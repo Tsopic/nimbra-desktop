@@ -20,25 +20,22 @@ jobs:
       run:
         working-directory: desktop
     steps:
-      # The mail engine (nimbra-core) comes from git at the tag in Cargo.toml.
+      # The mail engine (nimbra-core) comes from git at the revision in Cargo.toml.
       - uses: actions/checkout@v5
         with:
           path: desktop
       # A Cargo.lock made with scripts/local-core.sh on points nimbra-core at ../core;
-      # it must name a GitHub release, or a merged core commit pinned by rev.
+      # it must name the pinned engine commit instead.
       - name: Check the mail engine's source
         run: |
           source=$(awk '/^name = "nimbra-core"$/ { found = 1; next }
                         found && /^source = / { print; exit }
                         found && /^$/ { exit }' Cargo.lock)
-          case "$source" in
-            # A release tag, or a merged commit pinned by rev between core releases.
-            'source = "git+https://github.com/nimbra-mail/core?tag='*|'source = "git+https://github.com/nimbra-mail/core?rev='*) echo "$source" ;;
-            *)
-              echo "::error file=Cargo.lock::nimbra-core is not from github.com/nimbra-mail/core (${source:-a local path}). Run scripts/local-core.sh off and commit Cargo.lock again."
-              exit 1
-              ;;
-          esac
+          rev=$(sed -n 's/^nimbra-core = .*rev = "\([0-9a-f]\{40\}\)".*/\1/p' Cargo.toml | head -n 1)
+          if [[ -z "$rev" || "$source" != "source = \"git+https://github.com/Tsopic/nimbra-core?rev=$rev#$rev\"" ]]; then
+            echo "::error file=Cargo.lock::Expected the pinned Tsopic/nimbra-core revision. Run scripts/local-core.sh off and commit Cargo.lock again."
+            exit 1
+          fi
       # Cargo builds GPUI's patched crates from third_party/gpui: GPUI 0.3.0 from crates.io
       # plus patches/gpui.patch.
       - name: Make the patched GPUI

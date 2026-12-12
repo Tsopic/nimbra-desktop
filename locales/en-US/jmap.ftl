@@ -1,0 +1,15 @@
+jmap-contacts = Contacts
+jmap-calendar = Calendar
+jmap-server = Server settings
+jmap-open = Open
+jmap-shared = Shared mailboxes
+jmap-discover = Find mailboxes
+jmap-read-only = Read only
+jmap-no-shared-sender = This shared mailbox has no sending address. Choose another account.
+jmap-sharing-empty = No mailboxes are shared with you.
+jmap-sharing-loading = Checking access…
+jmap-sharing-error = Could not open shared mailboxes. Check your sign-in and try again.
+jmap-remove-shared-first = Remove this account’s shared mailboxes first.
+accounts-jmap-browser-sign-in = Sign in with your browser
+accounts-jmap-browser-waiting = Complete sign-in in your browser.
+accounts-jmap-oauth-config-missing = Set NIMBRA_JMAP_CLIENT_ID to your server’s registered client ID and restart Nimbra.
