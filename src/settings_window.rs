@@ -21,6 +21,9 @@ mod swipe_settings;
 #[path = "settings_backup.rs"]
 mod settings_backup;
 
+#[path = "jmap_settings.rs"]
+mod jmap_settings;
+
 /// The app's icon on About, in points.
 const ABOUT_ICON: f32 = 96.;
 /// The Default mail app row's control, in every state (the Make default button, the badge,
@@ -153,6 +156,7 @@ impl Tab {
 
 pub(super) struct SettingsWindow {
     owner: Entity<Nimbra>,
+    shared: Option<jmap_settings::Listing>,
     /// The language the window's title is in: picking another in General retitles it.
     titled_in: crate::i18n::Language,
     tab: Tab,
@@ -452,6 +456,7 @@ impl SettingsWindow {
             send_anchor: Default::default(),
             armed: None,
             confirm_remove: asking,
+            shared: None,
             dialog_focus,
             dialog_buttons: [cx.focus_handle(), cx.focus_handle()],
             dialog_return: None,
@@ -2675,8 +2680,7 @@ impl SettingsWindow {
                                 .tooltip(tip(t.dark, hint, ""))
                                 .on_click(cx.listener(move |this, _, _, cx| {
                                     let id = id.clone();
-                                    this.owner
-                                        .update(cx, |n, cx| n.open_token_form_in_settings(id, cx));
+                                    this.owner.update(cx, |n, cx| n.sign_in_again(id, cx));
                                 })),
                         )
                     });
@@ -4263,6 +4267,13 @@ impl SettingsWindow {
             group(t, None, vec![name_row, color_row]),
             group(t, Some(&t!("settings-account-sign-in")), vec![sign_in_row]),
         ];
+        if account
+            .jmap
+            .as_ref()
+            .is_some_and(|server| server.shared.is_none())
+        {
+            out.push(self.jmap_settings(t, &account, cx));
+        }
         out.extend(self.account_storage(t, &account.id, cx));
         out
     }
@@ -7922,6 +7933,7 @@ mod provider_tests {
         crate::settings::AccountRef {
             jmap: Some(crate::jmap::Server {
                 session_url: session_url.into(),
+                shared: None,
                 username: "a@example.com".into(),
                 login: None,
             }),

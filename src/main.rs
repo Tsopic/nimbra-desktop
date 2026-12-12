@@ -83,6 +83,22 @@ use nimbra_core::{
 
 use std::borrow::Cow;
 
+fn jmap_client(account: &settings::AccountRef) -> anyhow::Result<jmap::Client> {
+    let server = account
+        .jmap
+        .as_ref()
+        .filter(|server| server.shared.is_none())
+        .ok_or_else(|| anyhow::anyhow!("Select a primary JMAP account."))?;
+    let secret = jmap::stored_token(&account.id)?
+        .ok_or_else(|| anyhow::anyhow!("Sign in to this account first."))?;
+    Ok(jmap::Client::new(
+        account.id.clone(),
+        account.email.clone(),
+        server.clone(),
+        secret,
+    ))
+}
+
 use crate::ui::to_screen;
 
 use gpui::{

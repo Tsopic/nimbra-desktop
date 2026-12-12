@@ -2,7 +2,7 @@
 # Switches the mail engine between its release and a local checkout.
 #
 #   scripts/local-core.sh on      build against ../core (the nimbra-core repo, cloned next to this one)
-#   scripts/local-core.sh off     back to the release tag in Cargo.toml
+#   scripts/local-core.sh off     back to the revision in Cargo.toml
 #   scripts/local-core.sh status  which one is in use
 #
 # `on` writes .cargo/config.toml (gitignored) with a [patch] that points the git
@@ -16,7 +16,7 @@ CONFIG="$ROOT/.cargo/config.toml"
 CORE="$ROOT/../core"
 CRATE="$CORE/crates/nimbra-core"
 MARKER="# Written by scripts/local-core.sh"
-GIT_SOURCE='source = "git+https://github.com/nimbra-mail/core?'
+GIT_SOURCE='source = "git+https://github.com/Tsopic/nimbra-core?rev='
 
 ours() { [[ -f "$CONFIG" && "$(head -n 1 "$CONFIG")" == "$MARKER" ]]; }
 
@@ -37,13 +37,13 @@ case "${1:-}" in
   on)
     if [[ ! -f "$CRATE/Cargo.toml" ]]; then
       echo "No nimbra-core at $CRATE." >&2
-      echo "Clone it first: git clone https://github.com/nimbra-mail/core ../core" >&2
+      echo "Clone it first: git clone https://github.com/Tsopic/nimbra-core ../core and check out the revision in Cargo.toml" >&2
       exit 1
     fi
     if [[ -f "$CONFIG" ]] && ! ours; then
       echo "$CONFIG exists and was not written by this script; leaving it alone." >&2
       echo "Add this to it by hand instead:" >&2
-      echo '  [patch."https://github.com/nimbra-mail/core"]' >&2
+      echo '  [patch."https://github.com/Tsopic/nimbra-core"]' >&2
       echo '  nimbra-core = { path = "../core/crates/nimbra-core" }' >&2
       exit 1
     fi
@@ -52,7 +52,7 @@ case "${1:-}" in
 $MARKER
 # Builds nimbra-core from the local checkout in ../core instead of the release tag.
 # Remove with scripts/local-core.sh off. This file is gitignored.
-[patch."https://github.com/nimbra-mail/core"]
+[patch."https://github.com/Tsopic/nimbra-core"]
 nimbra-core = { path = "../core/crates/nimbra-core" }
 EOF
     resolve
@@ -77,7 +77,7 @@ EOF
     if ours; then
       echo "local: ../core/crates/nimbra-core (scripts/local-core.sh off to go back)"
     else
-      echo "release: $(sed -n 's/^nimbra-core = .*tag = "\([^"]*\)".*/\1/p' "$ROOT/Cargo.toml" | head -n 1) from github.com/nimbra-mail/core"
+      echo "revision: $(sed -n 's/^nimbra-core = .*rev = "\([^"]*\)".*/\1/p' "$ROOT/Cargo.toml" | head -n 1) from github.com/Tsopic/nimbra-core"
     fi
     source_line="$(lock_source)"
     if [[ "$source_line" == "$GIT_SOURCE"* ]]; then

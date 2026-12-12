@@ -155,7 +155,7 @@ Six color sets, each in light and dark, and the list laid out your way: beside t
 | --- | --- |
 | Gmail, Google Workspace | IMAP and SMTP with an [app password](https://nimbra.me/help/app-passwords#gmail) while Google reviews Nimbra; accounts that signed in with Google before keep the Gmail API |
 | Outlook.com, Hotmail, Microsoft 365 | IMAP and SMTP, signed in with Microsoft (OAuth, XOAUTH2) |
-| Fastmail, Stalwart, any JMAP server | JMAP, with an API token or the password |
+| Fastmail, Stalwart, any JMAP server | JMAP, with an API token, password or configured Stalwart browser sign-in |
 | iCloud, Yahoo, Zoho, any other | IMAP and SMTP, with the password or an app password |
 
 New mail arrives at once where the server supports it (IMAP IDLE, JMAP push), and only what changed is fetched (CONDSTORE). Passwords and sign-ins stay in your system's keychain. Not supported yet: POP3, and Exchange servers over EWS or ActiveSync. [Connecting your mail](docs/accounts.md) has the details.

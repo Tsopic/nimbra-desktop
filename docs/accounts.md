@@ -57,6 +57,21 @@ Such an account's folders are its labels and archiving moves to its Archive fold
 
 Outlook.com, Hotmail and Microsoft 365 sign in with Microsoft in the browser (the **Microsoft** card in Add account). That needs `NIMBRA_MICROSOFT_CLIENT_ID` (an app registered with Microsoft) in `~/.config/nimbra/oauth.env`; the sign-in is kept in the keychain, and IMAP and SMTP use it (XOAUTH2).
 
+## JMAP on Stalwart
+
+For browser sign-in, register a public native client on your server with authorization code, S256 PKCE, refresh tokens and a loopback redirect to `http://127.0.0.1:<port>/` that accepts a temporary port. Set `NIMBRA_JMAP_CLIENT_ID` in the environment or `~/.config/nimbra/oauth.env` to its client ID. No client secret is needed. Choose **JMAP**, enter your address, and select **Sign in with your browser**. Passwords and API keys still work without this setup.
+
+The authorization server must advertise HTTPS endpoints on the JMAP session origin, mail and offline access. Nimbra also asks for contacts, calendars and settings when advertised. Mail updates use secure WebSocket push on the API host and port when available, with an event stream as an alternative. The proxy must forward the WebSocket upgrade and `jmap` subprotocol. Mail requests still use HTTPS.
+
+Select the primary account in **Settings › Accounts**:
+
+- **Find mailboxes** lists mail accounts shared with you. Open one to add it to the account switcher with its own local mail store. It uses the owner's sign-in. Remove shared entries before removing the owner. Settings backups omit them; discover them again after restoring.
+- **Contacts** edits the name and first email address and phone number without replacing other fields. These address books are separate from Apple Contacts.
+- **Calendar** shows the last seven days and next 90 days. New events use local time, an IANA zone and a duration such as `PT30M`. Changes can notify participants. Use **Refresh** to fetch changes made elsewhere. Contacts show up to 200 per book and the agenda shows up to 200 across calendars.
+- **Server settings** lets you validate, save and activate Sieve scripts, change your vacation message and check quotas. Saving a new script does not activate it. Vacation edits preserve existing dates and subject.
+
+Availability depends on server capabilities and the permissions of your sign-in.
+
 ## Apple Contacts
 
 **Settings › Privacy & Security › Apple Contacts** is off until you turn it on. Turning it on asks macOS for permission to read your contacts, the first time only. While it is on, Nimbra uses their names, addresses and photos to suggest people as you write, to find them in search, and to show their photo on mail that passed DMARC; the photo on your own card becomes an account's picture when its provider has none. Contacts are read on this Mac and never sent anywhere; Nimbra never syncs contacts from Google, Microsoft or any other server. They are read again moments after Contacts changes, and when Nimbra comes to the front (every 15 minutes at most).

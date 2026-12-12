@@ -16,6 +16,47 @@ fn no_microsoft() -> SharedString {
 }
 
 impl Nimbra {
+    fn jmap_owner(&self, id: &str) -> String {
+        self.settings
+            .accounts
+            .iter()
+            .find(|entry| entry.id == id)
+            .and_then(|entry| entry.jmap.as_ref())
+            .map_or(id, |server| server.owner(id))
+            .to_owned()
+    }
+
+    fn has_shared_mailboxes(&mut self, id: &str, cx: &mut Context<Self>) -> bool {
+        let linked = self.settings.accounts.iter().any(|entry| {
+            entry
+                .jmap
+                .as_ref()
+                .and_then(|server| server.shared.as_ref())
+                .is_some_and(|shared| shared.owner == id)
+        });
+        if linked {
+            self.notice = Some(t!("jmap-remove-shared-first"));
+            cx.notify();
+        }
+        linked
+    }
+
+    pub(super) fn refresh_shared(&mut self, owner: &AccountRef) {
+        let Some(server) = &owner.jmap else { return };
+        for entry in &mut self.settings.accounts {
+            if let Some(target) = &mut entry.jmap
+                && let Some(link) = &target.shared
+                && link.owner == owner.id
+            {
+                *target = crate::jmap::Server {
+                    shared: Some(link.clone()),
+                    ..server.clone()
+                };
+                self.others.remove(&entry.id);
+            }
+        }
+    }
+
     /// Opens Google's consent page in the browser and waits for it in the background. For
     /// an account with its own servers, asks for its password again instead, and for a
     /// JMAP account its API token.
@@ -28,7 +69,7 @@ impl Nimbra {
             self.kind_of(&self.account_id),
             Some(AccountKind::Imap | AccountKind::Jmap)
         ) {
-            let account = self.account_id.clone();
+            let account = self.jmap_owner(&self.account_id);
             self.open_account_sheet(Some(account), cx);
             return;
         }
@@ -276,7 +317,8 @@ impl Nimbra {
                 cx.notify();
                 return;
             };
-            Box::new(move || stored_connection(&account, microsoft.as_ref()))
+            let accounts = self.settings.accounts.clone();
+            Box::new(move || stored_connection(&account, microsoft.as_ref(), &accounts))
         } else {
             let Some(config) = self.config.clone() else {
                 return;
@@ -410,6 +452,7 @@ impl Nimbra {
             })
             .collect();
         if !own.is_empty() {
+            let accounts = self.settings.accounts.clone();
             cx.spawn(async move |this, cx| {
                 let found = cx
                     .background_executor()
@@ -417,7 +460,8 @@ impl Nimbra {
                         own.into_iter()
                             .filter_map(|(account, microsoft)| {
                                 let connection =
-                                    stored_connection(&account, microsoft.as_ref()).ok()??;
+                                    stored_connection(&account, microsoft.as_ref(), &accounts)
+                                        .ok()??;
                                 Some((connection, account.id))
                             })
                             .collect::<Vec<_>>()
@@ -1029,6 +1073,7 @@ impl Nimbra {
     /// for an account with its own servers or a JMAP one, the form for its servers and
     /// password or its token, here in Settings.
     pub(super) fn sign_in_again(&mut self, account: String, cx: &mut Context<Self>) {
+        let account = self.jmap_owner(&account);
         if matches!(
             self.kind_of(&account),
             Some(AccountKind::Imap | AccountKind::Jmap)
@@ -1411,6 +1456,9 @@ impl Nimbra {
     /// its server is not touched. The account shown signs out as before; any other goes
     /// without switching away from what is open.
     pub(super) fn remove_account(&mut self, account: String, cx: &mut Context<Self>) {
+        if self.has_shared_mailboxes(&account, cx) {
+            return;
+        }
         if account == self.account_id {
             self.sign_out(cx);
             return;
@@ -1473,6 +1521,9 @@ impl Nimbra {
     /// theme) stay.
     pub(super) fn sign_out(&mut self, cx: &mut Context<Self>) {
         let account = self.account_id.clone();
+        if self.has_shared_mailboxes(&account, cx) {
+            return;
+        }
         // Signing out deletes what is kept of it.
         // (Not what waits for a connection: that would hold signing out up for as long.)
         let on_its_way = self.sends.iter().any(|job| {
@@ -1557,10 +1608,13 @@ impl Nimbra {
 pub(super) fn stored_connection(
     account: &AccountRef,
     microsoft: Option<&crate::microsoft::Config>,
+    accounts: &[AccountRef],
 ) -> anyhow::Result<Option<Arc<mail::Client>>> {
     Ok(match account.kind() {
         AccountKind::Jmap => {
-            nimbra_core::accounts::jmap_connection(account, crate::jmap::stored_token(&account.id)?)
+            let server = account.jmap.as_ref().expect("JMAP account");
+            let owner = server.credential_owner(&account.id, accounts)?;
+            nimbra_core::accounts::jmap_connection(account, crate::jmap::stored_token(owner)?)
         }
         _ => nimbra_core::accounts::imap_connection(
             account,

@@ -97,7 +97,7 @@ fn read() -> Option<Read> {
             } else {
                 None
             };
-            accounts::stored_connection(&account, microsoft.as_ref())
+            accounts::stored_connection(&account, microsoft.as_ref(), &settings.accounts)
         }
     };
     let client = match &connection {
