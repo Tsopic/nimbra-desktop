@@ -67,7 +67,7 @@ Select the primary account in **Settings › Accounts**:
 
 - **Find mailboxes** lists mail accounts shared with you. Open one to add it to the account switcher with its own local mail store. It uses the owner's sign-in. Its display name is not a sending address: Nimbra checks the mailbox's own identities before enabling composition. Open it again here after a change to its sending permissions. Remove shared entries before removing the owner. Settings backups omit them; discover them again after restoring.
 - **Contacts** edits the name and first email address and phone number without replacing other fields. These address books are separate from Apple Contacts.
-- **Calendar** shows the last seven days and next 90 days. New events use local time, an IANA zone and a duration such as `PT30M`. Changes can notify participants. Use **Refresh** to fetch changes made elsewhere. Contacts show up to 200 per book and the agenda shows up to 200 across calendars.
+- **Calendar** shows the last seven days and next 90 days. New events use local time, an IANA zone and a duration such as `PT30M`. Changes can notify participants. Use **Refresh** to fetch changes made elsewhere. Contacts show up to 200 per book and the agenda shows up to 200 per calendar.
 - **Server settings** lets you validate, save and activate Sieve scripts, change your vacation message and check quotas. Saving a new script does not activate it. Vacation edits preserve existing dates and subject.
 
 Availability depends on server capabilities and the permissions of your sign-in.

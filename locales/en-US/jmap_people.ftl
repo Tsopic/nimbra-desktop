@@ -38,4 +38,4 @@ jmap-people-confirm-contact = Delete this contact from the server? This cannot b
 jmap-people-confirm-event = Delete this event or occurrence from the server? This cannot be undone and may send cancellations to participants.
 jmap-people-occurrence = Editing or deleting this occurrence affects only this occurrence. Changes may send scheduling updates to participants.
 jmap-people-range = Previous 7 days and next 90 days. Event times include their time zone.
-jmap-people-limited = Showing at most 200 items. The agenda limit applies across all calendars before filtering.
+jmap-people-limited = Showing the first 200 items.

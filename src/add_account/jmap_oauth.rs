@@ -2,11 +2,20 @@
 use super::*;
 use std::sync::atomic::{AtomicBool, Ordering};
 
-pub(super) struct Waiting(pub Arc<AtomicBool>);
+pub(super) struct Waiting {
+    attempt: u64,
+    stop: Arc<AtomicBool>,
+}
+
+impl Waiting {
+    fn matches(&self, attempt: u64, stop: &Arc<AtomicBool>) -> bool {
+        self.attempt == attempt && Arc::ptr_eq(&self.stop, stop) && !stop.load(Ordering::Acquire)
+    }
+}
 
 impl Drop for Waiting {
     fn drop(&mut self) {
-        self.0.store(true, Ordering::Release);
+        self.stop.store(true, Ordering::Release);
     }
 }
 
@@ -53,8 +62,12 @@ impl Nimbra {
         sheet.busy = true;
         sheet.error = None;
         sheet.attempt += 1;
+        let attempt = sheet.attempt;
         let cancelled = Arc::new(AtomicBool::new(false));
-        sheet.jmap_oauth = Some(Waiting(cancelled.clone()));
+        sheet.jmap_oauth = Some(Waiting {
+            attempt,
+            stop: cancelled.clone(),
+        });
         cx.notify();
         cx.spawn(async move |this, cx| {
             let address = email.clone();
@@ -81,7 +94,7 @@ impl Nimbra {
                     sheet
                         .jmap_oauth
                         .as_ref()
-                        .is_some_and(|wait| Arc::ptr_eq(&wait.0, &cancelled))
+                        .is_some_and(|wait| wait.matches(sheet.attempt, &cancelled))
                 }) else {
                     return;
                 };
@@ -97,7 +110,10 @@ impl Nimbra {
                 };
                 // Replace the metadata-stage handle with the listener's own cancellation.
                 let stop = pending.cancellation();
-                sheet.jmap_oauth = Some(Waiting(stop.clone()));
+                sheet.jmap_oauth = Some(Waiting {
+                    attempt,
+                    stop: stop.clone(),
+                });
                 cx.open_url(&url);
                 cx.spawn(async move |this, cx| {
                     let address = email.clone();
@@ -110,13 +126,12 @@ impl Nimbra {
                             sheet
                                 .jmap_oauth
                                 .as_ref()
-                                .is_some_and(|wait| Arc::ptr_eq(&wait.0, &stop))
+                                .is_some_and(|wait| wait.matches(sheet.attempt, &stop))
                         }) else {
                             return;
                         };
                         sheet.busy = false;
                         sheet.jmap_oauth = None;
-                        let attempt = sheet.attempt;
                         let outcome = match outcome {
                             Ok((server, secret)) => JmapChecked::Works(server, secret),
                             Err(error) => JmapChecked::Failed(explain_jmap(&error)),
@@ -130,5 +145,26 @@ impl Nimbra {
             .ok();
         })
         .detach();
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{Arc, AtomicBool, Ordering, Waiting};
+
+    #[test]
+    fn browser_callback_must_match_the_unedited_form_and_current_stage() {
+        let stop = Arc::new(AtomicBool::new(false));
+        let pending = Waiting {
+            attempt: 1,
+            stop: stop.clone(),
+        };
+        assert!(pending.matches(1, &stop));
+        assert!(!pending.matches(2, &stop));
+        let replacement = Arc::new(AtomicBool::new(false));
+        assert!(!pending.matches(1, &replacement));
+        drop(pending);
+        assert!(stop.load(Ordering::Acquire));
+        assert!(!replacement.load(Ordering::Acquire));
     }
 }

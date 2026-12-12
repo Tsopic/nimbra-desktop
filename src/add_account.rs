@@ -435,6 +435,7 @@ impl Nimbra {
             return;
         };
         if sheet.busy && !sheet.microsoft {
+            sheet.jmap_oauth = None;
             sheet.busy = false;
             sheet.attempt += 1;
             cx.notify();
@@ -2885,6 +2886,7 @@ impl Nimbra {
 
     /// "Use a password instead": the address goes in over IMAP after all.
     fn use_password_instead(&mut self, cx: &mut Context<Self>) {
+        self.account_sheet_edited(cx);
         let Some(sheet) = &mut self.account_sheet else {
             return;
         };
@@ -2897,6 +2899,7 @@ impl Nimbra {
 
     /// "Use an API token instead": back to the token, for an address with JMAP.
     fn use_token_instead(&mut self, cx: &mut Context<Self>) {
+        self.account_sheet_edited(cx);
         let Some(sheet) = &mut self.account_sheet else {
             return;
         };

@@ -117,7 +117,7 @@ fn load(
     } else if calendar {
         let (after, before) = model::agenda_range();
         client
-            .agenda(&after, &before, LIMIT + 1)?
+            .agenda_in_calendar(folder.as_deref(), &after, &before, LIMIT + 1)?
             .into_iter()
             .map(serde_json::to_value)
             .collect::<Result<_, _>>()?
