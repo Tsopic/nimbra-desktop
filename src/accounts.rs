@@ -826,6 +826,12 @@ impl Nimbra {
     /// in to an account that is already listed keeps the existing entry.
     pub(super) fn remember_account(&mut self, email: &str, cx: &mut Context<Self>) {
         let id = self.account_id.clone();
+        if self
+            .account_ref(&id)
+            .is_some_and(AccountRef::is_shared_mailbox)
+        {
+            return;
+        }
         if let Some(other) =
             nimbra_core::accounts::duplicate_of(&self.settings, email, &id).map(|a| a.id.clone())
         {

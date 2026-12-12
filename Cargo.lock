@@ -4100,7 +4100,7 @@ dependencies = [
 [[package]]
 name = "nimbra-core"
 version = "0.1.63"
-source = "git+https://github.com/Tsopic/nimbra-core?rev=e8a00261e3c6e4484ff93d3d70ecc521c3a64017#e8a00261e3c6e4484ff93d3d70ecc521c3a64017"
+source = "git+https://github.com/Tsopic/nimbra-core?rev=06c62bb715dab8e2435f1d3cc02f562a460fb8e4#06c62bb715dab8e2435f1d3cc02f562a460fb8e4"
 dependencies = [
  "anyhow",
  "base64 0.22.1",

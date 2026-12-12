@@ -790,31 +790,27 @@ impl Render for Rules {
                                 ),
                         )
                     })
-                    .child(
-                        self.control(
-                            &t,
-                            "rules-refresh",
-                            t!("jmap-rules-refresh"),
-                            !self.editing,
-                            cx,
+                    .when(!self.editing, |el| {
+                        el.child(
+                            self.control(&t, "rules-refresh", t!("jmap-rules-refresh"), true, cx)
+                                .on_click(cx.listener(|this, _, _, cx| {
+                                    if this.busy
+                                        || this.editing
+                                        || this.confirm_delete
+                                        || this.confirm_discard
+                                    {
+                                        return;
+                                    }
+                                    if this.dirty(cx) {
+                                        this.note = Some(t!("jmap-rules-unsaved"));
+                                        this.failed = true;
+                                        cx.notify();
+                                    } else {
+                                        this.reload(cx);
+                                    }
+                                })),
                         )
-                        .on_click(cx.listener(|this, _, _, cx| {
-                            if this.busy
-                                || this.editing
-                                || this.confirm_delete
-                                || this.confirm_discard
-                            {
-                                return;
-                            }
-                            if this.dirty(cx) {
-                                this.note = Some(t!("jmap-rules-unsaved"));
-                                this.failed = true;
-                                cx.notify();
-                            } else {
-                                this.reload(cx);
-                            }
-                        })),
-                    ),
+                    }),
             )
             .relative()
             .when(self.busy, |el| {

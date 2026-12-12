@@ -634,6 +634,18 @@ impl Nimbra {
         (input, subscription)
     }
 
+    fn shared_without_sender(&mut self, id: &str, cx: &mut Context<Self>) -> bool {
+        if self
+            .account_ref(id)
+            .is_some_and(|entry| entry.is_shared_mailbox() && !mail::is_address(&entry.email))
+        {
+            self.notice = Some(t!("jmap-no-shared-sender"));
+            cx.notify();
+            return true;
+        }
+        false
+    }
+
     /// Opens the composer, empty or as a reply to the open thread.
     pub(super) fn open_compose(&mut self, kind: ComposeKind, cx: &mut Context<Self>) {
         // A scheduled message is the user's own: nothing to reply to or forward.
@@ -659,6 +671,15 @@ impl Nimbra {
         self.menu = None;
         // Not under a sheet or dialog (⌘N, the Dock): it would open beneath it.
         if self.compose.is_some() || self.palette || self.modal_open() {
+            return;
+        }
+        let account = if kind == ComposeKind::New {
+            self.new_message_account()
+        } else {
+            source.as_ref().and_then(|message| message.account.clone())
+        };
+        let sender = account.as_ref().unwrap_or(&self.account_id).clone();
+        if self.shared_without_sender(&sender, cx) {
             return;
         }
         let (to, s1) = self.new_field(Field::To, "name@example.com", cx);
@@ -719,11 +740,7 @@ impl Nimbra {
             checked_at: 0,
             save_failed: false,
             // A new message is from the account shown; an answer from its message's.
-            account: if kind == ComposeKind::New {
-                self.new_message_account()
-            } else {
-                source.as_ref().and_then(|s| s.account.clone())
-            },
+            account,
             from: None,
             quoted: None,
             quoted_html: None,
@@ -3649,7 +3666,7 @@ impl Nimbra {
         alias: Option<mail::Person>,
         cx: &mut Context<Self>,
     ) {
-        if !self.can_change_from() {
+        if !self.can_change_from() || self.shared_without_sender(&id, cx) {
             return;
         }
         let from = self.compose_from();

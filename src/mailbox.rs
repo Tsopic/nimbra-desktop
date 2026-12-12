@@ -2549,7 +2549,12 @@ impl Nimbra {
     /// keeping the open thread and any just-cleared threads as they were.
     pub(super) fn show_inbox(&mut self, email: String, fresh: Vec<Mail>, cx: &mut Context<Self>) {
         // A different Google account than the one the store was saved for: start clean.
-        if self.account.contains('@') && self.account.as_ref() != email.as_str() {
+        if self.account.contains('@')
+            && self.account.as_ref() != email.as_str()
+            && !self
+                .account_ref(&self.account_id)
+                .is_some_and(|entry| entry.is_shared_mailbox())
+        {
             if let Some(store) = &self.store {
                 store.clear_soon();
             }

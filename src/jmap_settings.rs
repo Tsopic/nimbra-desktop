@@ -95,7 +95,7 @@ impl SettingsWindow {
         ));
         if let Some(Some(Ok(mailboxes))) = listing.map(|listing| &listing.result) {
             for (index, mailbox) in mailboxes.iter().enumerate() {
-                let owner = account.id.clone();
+                let owner = account.clone();
                 let mailbox = mailbox.clone();
                 let detail = if mailbox.read_only {
                     t!("jmap-read-only")
@@ -111,30 +111,103 @@ impl SettingsWindow {
                         .id(("shared-mailbox", index))
                         .stop(self.stops.get(("shared-mailbox", index), cx), theme)
                         .on_click(cx.listener(move |this, _, _, cx| {
-                            this.owner
-                                .update(cx, |app, cx| app.open_shared(&owner, &mailbox, cx));
+                            this.resolve_shared(owner.clone(), mailbox.clone(), cx);
                         })),
                 ));
             }
         }
         group(theme, Some("JMAP"), rows)
     }
+
+    fn resolve_shared(
+        &mut self,
+        owner: AccountRef,
+        mailbox: SharedMailbox,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(listing) = &mut self.shared else {
+            return;
+        };
+        if listing.owner != owner.id {
+            return;
+        }
+        let Some(previous) = listing.result.take() else {
+            return;
+        };
+        cx.notify();
+        cx.spawn(async move |this, cx| {
+            let account = owner.clone();
+            let id = mailbox.id.clone();
+            let sender = cx
+                .background_executor()
+                .spawn(async move { crate::jmap_client(&account)?.shared_sender(&id) })
+                .await;
+            this.update(cx, |this, cx| {
+                let Some(listing) = &mut this.shared else {
+                    return;
+                };
+                if listing.owner != owner.id {
+                    return;
+                }
+                match sender {
+                    Ok(address) => {
+                        listing.result = Some(previous);
+                        this.owner.update(cx, |app, cx| {
+                            if app
+                                .account_ref(&owner.id)
+                                .is_some_and(|entry| entry.jmap == owner.jmap)
+                            {
+                                app.open_shared(
+                                    &owner.id,
+                                    &mailbox,
+                                    address.unwrap_or_default(),
+                                    cx,
+                                );
+                            }
+                        });
+                    }
+                    Err(_) => listing.result = Some(Err(())),
+                }
+                cx.notify();
+            })
+            .ok();
+        })
+        .detach();
+    }
 }
 
 impl Nimbra {
-    fn open_shared(&mut self, owner: &str, mailbox: &SharedMailbox, cx: &mut Context<Self>) {
+    fn open_shared(
+        &mut self,
+        owner: &str,
+        mailbox: &SharedMailbox,
+        email: String,
+        cx: &mut Context<Self>,
+    ) {
         let shared = Delegation {
             owner: owner.into(),
             account_id: mailbox.id.clone(),
         };
-        if let Some(existing) = self.settings.accounts.iter().find(|entry| {
+        if let Some(existing) = self.settings.accounts.iter_mut().find(|entry| {
             entry
                 .jmap
                 .as_ref()
                 .and_then(|server| server.shared.as_ref())
                 == Some(&shared)
         }) {
-            self.switch_account(existing.id.clone(), cx);
+            let id = existing.id.clone();
+            if existing.email != email {
+                existing.email = email;
+                existing.aliases.clear();
+                self.others.remove(&id);
+                self.save_settings(cx);
+                if self.account_id == id {
+                    self.reset_account(id, cx);
+                    self.connect(false, cx);
+                    return;
+                }
+            }
+            self.switch_account(id, cx);
             return;
         }
         let Some(mut server) = self
@@ -155,7 +228,7 @@ impl Nimbra {
         server.shared = Some(shared);
         self.settings.accounts.push(AccountRef {
             id: id.clone(),
-            email: mailbox.name.clone(),
+            email,
             nickname: mailbox.name.clone(),
             jmap: Some(server),
             servers: None,

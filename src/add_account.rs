@@ -2477,9 +2477,9 @@ fn guess(email: &str) -> Servers {
 /// Why an address cannot be added: it is here already, signed in with Google or with its
 /// own servers.
 fn already_here(accounts: &[AccountRef], email: &str) -> Option<SharedString> {
-    let existing = accounts
-        .iter()
-        .find(|a| a.email.eq_ignore_ascii_case(email.trim()))?;
+    let existing = accounts.iter().find(|entry| {
+        !entry.is_shared_mailbox() && entry.email.eq_ignore_ascii_case(email.trim())
+    })?;
     Some(if existing.kind() == nimbra_core::accounts::Kind::Gmail {
         t!("accounts-already-with-google")
     } else {
@@ -3486,9 +3486,14 @@ mod tests {
         let mut fastmail = account("j1", "jo@fastmail.com", None);
         fastmail.jmap = Some(fastmail_session());
         assert_eq!(
-            already_here(&[fastmail], "Jo@Fastmail.com"),
+            already_here(std::slice::from_ref(&fastmail), "Jo@Fastmail.com"),
             Some("That account is already in Nimbra.".into())
         );
+        fastmail.jmap.as_mut().unwrap().shared = Some(crate::jmap::Delegation {
+            owner: "a1".into(),
+            account_id: "team".into(),
+        });
+        assert_eq!(already_here(&[fastmail], "Jo@Fastmail.com"), None);
     }
 
     fn fastmail_session() -> crate::jmap::Server {
