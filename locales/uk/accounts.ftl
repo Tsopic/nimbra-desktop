@@ -9,6 +9,8 @@ accounts-check-jmap = Перевірити JMAP
 accounts-checking-jmap = Перевірка JMAP…
 accounts-jmap-missing = Цей сервер не підтримує JMAP.
 accounts-jmap-unreachable = Не вдалося зв’язатися із сервером, щоб перевірити JMAP.
+accounts-jmap-found = Цей сервер також підтримує JMAP.
+accounts-protocol = Протокол
 
 accounts-no-microsoft = Цей обліковий запис входить через Microsoft, а цей вхід не налаштовано на цьому { -device } (NIMBRA_MICROSOFT_CLIENT_ID).
 accounts-google-not-set-up = Щоб додати обліковий запис Gmail, спершу потрібно налаштувати вхід через Google.

@@ -9,6 +9,8 @@ accounts-check-jmap = Zoeken naar JMAP
 accounts-checking-jmap = Zoeken naar JMAP…
 accounts-jmap-missing = Deze server biedt geen JMAP.
 accounts-jmap-unreachable = Kon de server niet bereiken om naar JMAP te zoeken.
+accounts-jmap-found = Deze server biedt ook JMAP.
+accounts-protocol = Protocol
 
 accounts-no-microsoft = Dit account logt in met Microsoft, en dat is niet ingesteld op deze { -device } (NIMBRA_MICROSOFT_CLIENT_ID).
 accounts-google-not-set-up = Voor een Gmail-account moet eerst inloggen met Google zijn ingesteld.

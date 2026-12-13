@@ -9,6 +9,8 @@ accounts-check-jmap = Tarkista JMAP-tuki
 accounts-checking-jmap = Tarkistetaan JMAP-tukea…
 accounts-jmap-missing = Tämä palvelin ei tarjoa JMAPia.
 accounts-jmap-unreachable = Palvelimeen ei saatu yhteyttä JMAP-tuen tarkistamiseksi.
+accounts-jmap-found = Tämä palvelin tarjoaa myös JMAPin.
+accounts-protocol = Protokolla
 
 accounts-no-microsoft = Tämä tili kirjautuu Microsoftilla, jota ei ole määritetty tässä { -device } (NIMBRA_MICROSOFT_CLIENT_ID).
 accounts-google-not-set-up = Gmail-tilin lisääminen vaatii ensin Google-kirjautumisen määrittämisen.

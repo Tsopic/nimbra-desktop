@@ -9,6 +9,8 @@ accounts-check-jmap = JMAP’i denetle
 accounts-checking-jmap = JMAP denetleniyor…
 accounts-jmap-missing = Bu sunucu JMAP sunmuyor.
 accounts-jmap-unreachable = JMAP’i denetlemek için sunucuya ulaşılamadı.
+accounts-jmap-found = Bu sunucu JMAP de sunuyor.
+accounts-protocol = Protokol
 
 accounts-no-microsoft = Bu hesap Microsoft ile oturum açıyor, ancak bu { -device } üzerinde Microsoft ayarlı değil (NIMBRA_MICROSOFT_CLIENT_ID).
 accounts-google-not-set-up = Gmail hesabı eklemek için önce Google ile oturum açmanın ayarlanması gerekiyor.

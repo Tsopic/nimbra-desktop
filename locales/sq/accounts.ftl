@@ -9,6 +9,8 @@ accounts-check-jmap = Kërko JMAP
 accounts-checking-jmap = Po kërkohet JMAP…
 accounts-jmap-missing = Ky server nuk ofron JMAP.
 accounts-jmap-unreachable = Serveri nuk u arrit për të kërkuar JMAP.
+accounts-jmap-found = Ky server ofron edhe JMAP.
+accounts-protocol = Protokolli
 
 accounts-no-microsoft = Kjo llogari hyn me Microsoft, i cili nuk është konfiguruar në këtë { -device } (NIMBRA_MICROSOFT_CLIENT_ID).
 accounts-google-not-set-up = Për të shtuar një llogari Gmail, duhet konfiguruar më parë hyrja me Google.

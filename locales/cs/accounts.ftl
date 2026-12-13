@@ -9,6 +9,8 @@ accounts-check-jmap = Zjistit JMAP
 accounts-checking-jmap = Zjišťování JMAP…
 accounts-jmap-missing = Tento server JMAP nenabízí.
 accounts-jmap-unreachable = Nepodařilo se spojit se serverem a zjistit JMAP.
+accounts-jmap-found = Tento server nabízí i JMAP.
+accounts-protocol = Protokol
 
 accounts-no-microsoft = Tento účet se přihlašuje přes Microsoft, který na { $os ->
         [macos] tomto Macu

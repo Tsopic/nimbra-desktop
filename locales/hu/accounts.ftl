@@ -9,6 +9,8 @@ accounts-check-jmap = JMAP keresése
 accounts-checking-jmap = JMAP keresése…
 accounts-jmap-missing = Ez a szerver nem kínál JMAP-ot.
 accounts-jmap-unreachable = Nem sikerült elérni a szervert a JMAP kereséséhez.
+accounts-jmap-found = Ez a szerver JMAP-ot is kínál.
+accounts-protocol = Protokoll
 
 accounts-no-microsoft = Ez a fiók Microsofttal jelentkezik be, ami nincs beállítva ezen a { -device } (NIMBRA_MICROSOFT_CLIENT_ID).
 accounts-google-not-set-up = Gmail-fiók hozzáadásához előbb be kell állítani a Google-bejelentkezést.

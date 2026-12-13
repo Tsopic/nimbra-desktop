@@ -9,6 +9,8 @@ accounts-check-jmap = JMAPを確認
 accounts-checking-jmap = JMAPを確認中…
 accounts-jmap-missing = このサーバはJMAPに対応していません。
 accounts-jmap-unreachable = JMAPを確認するためにサーバに接続できませんでした。
+accounts-jmap-found = このサーバはJMAPにも対応しています。
+accounts-protocol = プロトコル
 
 accounts-no-microsoft = このアカウントはMicrosoftでサインインしますが、この{ -device }ではMicrosoftが設定されていません（NIMBRA_MICROSOFT_CLIENT_ID）。
 accounts-google-not-set-up = Gmailアカウントを追加するには、先にGoogleサインインの設定が必要です。
