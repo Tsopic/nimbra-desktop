@@ -152,13 +152,20 @@ fn can_commit(
 /// A switch under way, kept in the data folder from before the JMAP account's store and
 /// token exist until the switch has finished or rolled back. A quit or crash in between
 /// leaves it behind, and the next launch removes whichever account the saved settings do
-/// not hold (`finish_interrupted`), so no sign-in or mail outlives the switch.
+/// not hold (`finish_interrupted_switch`), so no sign-in or mail outlives the switch.
 #[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 struct Interrupted {
     /// The IMAP account being replaced.
     old: String,
     /// The JMAP account replacing it.
     new: String,
+}
+
+#[derive(Debug, PartialEq, Eq)]
+enum Recovery<'a> {
+    Wait,
+    Retire,
+    Forget(&'a str),
 }
 
 impl Interrupted {
@@ -193,6 +200,22 @@ impl Interrupted {
         }
     }
 
+    /// The settings read at launch and the ones under the journal lock must
+    /// agree. If both accounts are present or both are gone, retire just the
+    /// journal so an unrelated future conversion can proceed.
+    fn recovery(&self, launch: &[&str], disk: &[&str]) -> Recovery<'_> {
+        if [self.old.as_str(), self.new.as_str()]
+            .iter()
+            .any(|id| launch.contains(id) != disk.contains(id))
+        {
+            return Recovery::Wait;
+        }
+        match self.to_forget(disk) {
+            Some(id) if mail::is_account_id(id) => Recovery::Forget(id),
+            _ => Recovery::Retire,
+        }
+    }
+
     /// The account to remove after an interrupted switch: the one of the two the saved
     /// settings no longer hold. None when they hold both or neither, so an account in
     /// use is never removed.
@@ -210,30 +233,68 @@ impl Interrupted {
     }
 }
 
-/// Finishes a switch to JMAP that a quit or crash cut short: the account the saved
-/// settings (`accounts`) no longer hold loses its sign-ins, its mail and its previews, and
-/// the record goes. Blocking (Keychain, disk).
-fn finish_interrupted(accounts: &[AccountRef]) {
-    let Some(record) = Interrupted::read() else {
-        return;
-    };
-    let kept: Vec<&str> = accounts.iter().map(|account| account.id.as_str()).collect();
-    if let Some(id) = record.to_forget(&kept) {
-        nimbra_core::accounts::forget_secrets_and_mail(id);
-        forget_previews(id);
-    }
-    record.clear();
+/// One journal per data directory. Keep its separate lock file open across
+/// asynchronous work, including cleanup. Never unlink the lock file, as another
+/// process could then take a lock on a different inode.
+fn claim_journal(dir: &std::path::Path) -> Option<Arc<std::fs::File>> {
+    let file = std::fs::File::options()
+        .write(true)
+        .create(true)
+        .truncate(false)
+        .open(dir.join("conversion.lock"))
+        .ok()?;
+    file.try_lock().ok()?;
+    Some(Arc::new(file))
 }
 
-/// At launch, before any account connects: finishes a switch to JMAP left half done, off
-/// the main thread. Neither account it may remove is in `settings`, so nothing opens it
-/// meanwhile.
+#[derive(Debug, PartialEq, Eq)]
+enum JournalError {
+    Busy,
+    Unresolved,
+}
+
+fn claim_for_switch(dir: &std::path::Path) -> Result<Arc<std::fs::File>, JournalError> {
+    let claim = claim_journal(dir).ok_or(JournalError::Busy)?;
+    if dir.join("conversion.json").try_exists().unwrap_or(true) {
+        return Err(JournalError::Unresolved);
+    }
+    Ok(claim)
+}
+
+/// Only startup may recover an abandoned switch. An unconfirmed rollback
+/// must not be interpreted as a committed switch by a retry in the same run.
 pub(in crate::app) fn finish_interrupted_switch(settings: &Settings) {
     let accounts = settings.accounts.clone();
-    std::thread::spawn(move || finish_interrupted(&accounts));
+    std::thread::spawn(move || {
+        let Some(dir) = crate::folders::data() else {
+            return;
+        };
+        if !dir.join("conversion.json").exists() {
+            return;
+        }
+        let Some(_claim) = claim_journal(&dir) else {
+            return;
+        };
+        let Some(record) = Interrupted::read() else {
+            return;
+        };
+        let kept: Vec<_> = accounts.iter().map(|a| a.id.as_str()).collect();
+        let disk = crate::settings::load();
+        let saved: Vec<_> = disk.accounts.iter().map(|a| a.id.as_str()).collect();
+        match record.recovery(&kept, &saved) {
+            Recovery::Wait => return,
+            Recovery::Retire => {}
+            Recovery::Forget(id) => {
+                nimbra_core::accounts::forget_secrets_and_mail(id);
+                forget_previews(id);
+            }
+        }
+        record.clear();
+    });
 }
 
 struct Staged {
+    claim: Arc<std::fs::File>,
     id: String,
     /// The IMAP account it replaces, for the record of the switch.
     old: String,
@@ -249,7 +310,9 @@ impl Drop for Staged {
                 new: std::mem::take(&mut self.id),
             };
             // The record goes last: a quit while this runs leaves it for the next launch.
+            let claim = self.claim.clone();
             std::thread::spawn(move || {
+                let _claim = claim;
                 nimbra_core::accounts::forget_secrets_and_mail(&record.new);
                 record.clear();
             });
@@ -260,15 +323,13 @@ impl Drop for Staged {
 impl Staged {
     fn prepare(old: &Store, old_id: String, token: String) -> Result<Self, SharedString> {
         check_store(old)?;
-        // An earlier switch whose settings could not be confirmed: settled against the
-        // settings on disk before its record is replaced.
-        if Interrupted::read().is_some() {
-            if !crate::settings::flush() {
-                return Err(t!("accounts-convert-failed"));
-            }
-            finish_interrupted(&crate::settings::load().accounts);
-        }
+        let dir = crate::folders::data().ok_or_else(|| t!("accounts-convert-failed"))?;
+        let claim = claim_for_switch(&dir).map_err(|error| match error {
+            JournalError::Busy => t!("accounts-convert-wait"),
+            JournalError::Unresolved => t!("accounts-convert-failed"),
+        })?;
         let staged = Self {
+            claim,
             id: mail::new_account_id().map_err(|error| error_text(&error))?,
             old: old_id,
             token,
@@ -496,7 +557,7 @@ impl Nimbra {
                     }
                     cx.background_spawn(async move {
                         // Settings not confirmed on disk: nothing is removed now, and the
-                        // record stays for the next launch (or switch) to settle against
+                        // record stays for the next launch to settle against
                         // what was saved.
                         if crate::settings::flush() {
                             let disk = crate::settings::load();
@@ -527,6 +588,7 @@ impl Nimbra {
                     nimbra_core::accounts::forget_secrets_and_mail(&record.old);
                     forget_previews(&record.old);
                     record.clear();
+                    drop(staged);
                 })
                 .detach();
             })
@@ -551,6 +613,42 @@ mod tests {
         next_attempt, replace_imap, upgrade_domain,
     };
     use crate::servers::Security;
+
+    #[test]
+    fn journal_stays_exclusive_until_the_cleanup_worker_finishes() {
+        use super::{JournalError, claim_for_switch};
+        let dir = std::env::temp_dir().join(format!(
+            "nimbra-switch-{}",
+            crate::mail::new_account_id().unwrap()
+        ));
+        std::fs::create_dir(&dir).unwrap();
+        let first = claim_for_switch(&dir).unwrap();
+        let journal = dir.join("conversion.json");
+        std::fs::write(&journal, br#"{"old":"ab","new":"ef"}"#).unwrap();
+        let cleanup = first.clone();
+        drop(first);
+        let retry = dir.clone();
+        std::thread::spawn(move || {
+            assert_eq!(claim_for_switch(&retry).unwrap_err(), JournalError::Busy);
+            assert!(super::claim_journal(&retry).is_none());
+        })
+        .join()
+        .unwrap();
+        drop(cleanup);
+        // An unconfirmed rollback left its journal. Only launch may resolve it.
+        assert_eq!(
+            claim_for_switch(&dir).unwrap_err(),
+            JournalError::Unresolved
+        );
+        assert_eq!(
+            std::fs::read(&journal).unwrap(),
+            br#"{"old":"ab","new":"ef"}"#
+        );
+        std::fs::remove_file(journal).unwrap();
+        assert!(claim_for_switch(&dir).is_ok());
+        std::fs::remove_file(dir.join("conversion.lock")).unwrap();
+        std::fs::remove_dir(dir).unwrap();
+    }
 
     fn imap() -> AccountRef {
         let mut account = AccountRef {
@@ -725,6 +823,21 @@ mod tests {
         nimbra_core::outbox::queue(&store, "imap-id", crate::mail::Change::Archive).unwrap();
         assert!(check_store(&store).is_err());
         assert_eq!(nimbra_core::outbox::load(&store).changes.len(), 1);
+    }
+
+    #[test]
+    fn recovery_retires_orphaned_journals_without_wiping_either_store() {
+        use super::Recovery::*;
+        let record = Interrupted {
+            old: "ab".into(),
+            new: "ef".into(),
+        };
+        assert_eq!(record.recovery(&[], &["cd"]), Retire);
+        assert_eq!(record.recovery(&["ab", "ef"], &["ef", "ab"]), Retire);
+        assert_eq!(record.recovery(&["ab"], &["ef"]), Wait);
+        assert_eq!(record.recovery(&["ab"], &[]), Wait);
+        assert_eq!(record.recovery(&["ab"], &["ab", "cd"]), Forget("ef"));
+        assert_eq!(record.recovery(&["ef"], &["ef"]), Forget("ab"));
     }
 
     #[test]
