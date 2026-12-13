@@ -115,39 +115,71 @@ pub(super) struct Found {
 impl Found {
     /// Off the main thread (where pictures arrive): decoded once, capped to `PIXELS`,
     /// composited onto white if translucent, and converted to BGRA `RenderImage` so GPUI
-    /// never decodes it twice or retains it forever in its global asset cache.
-    fn of(picture: Picture) -> Found {
-        let image = match decode_avatar(&picture.bytes) {
-            Some(render) => AvatarImage::Render(render),
-            None => {
-                let format = match picture.kind {
-                    ImageKind::Png => gpui::ImageFormat::Png,
-                    ImageKind::Jpeg => gpui::ImageFormat::Jpeg,
-                    ImageKind::Gif => gpui::ImageFormat::Gif,
-                    ImageKind::Webp => gpui::ImageFormat::Webp,
-                };
-                AvatarImage::Encoded(Arc::new(gpui::Image::from_bytes(format, picture.bytes)))
-            }
-        };
-        Found {
-            image,
+    /// never decodes it twice or retains it forever in its global asset cache. `None` for
+    /// one `decode_avatar` refuses: GPUI would decode it whole, past every limit there.
+    fn of(picture: Picture) -> Option<Found> {
+        Some(Found {
+            image: AvatarImage::Render(decode_avatar(&picture.bytes)?),
             source: picture.source,
-        }
+        })
     }
 }
 
-/// Decodes a sender avatar to a compact (<= `PIXELS` x `PIXELS`) opaque BGRA `RenderImage`.
-fn decode_avatar(bytes: &[u8]) -> Option<Arc<gpui::RenderImage>> {
-    // Pictures come from the network: one far larger than any avatar is refused before it
-    // is decoded, so a small file can't make a huge one.
+/// Pictures come from the network: one far larger than any avatar is refused before it is
+/// decoded, so a small file can't make a huge one.
+fn limits() -> image::Limits {
     let mut limits = image::Limits::default();
     limits.max_image_width = Some(MOST_SIDE);
     limits.max_image_height = Some(MOST_SIDE);
     limits.max_alloc = Some(64 * 1024 * 1024);
+    limits
+}
+
+/// The most pixels an account's photo keeps on its longer side: the largest it is drawn is
+/// 36 pt, 72 pixels on a Retina screen and 90 at Windows' 250 %.
+const PHOTO_PIXELS: u32 = 128;
+
+/// An account's photo (its profile's, the user's card's, one they chose) at most
+/// `PHOTO_PIXELS` a side: a larger one made smaller, as a PNG, since GPUI keeps an image
+/// as large as it decodes it. `None` for one that can't be read or is past `limits`. Off
+/// the main thread: a large one takes a moment.
+pub(super) fn small_photo(bytes: Vec<u8>) -> Option<Vec<u8>> {
+    fn reader(bytes: &[u8]) -> Option<image::ImageReader<std::io::Cursor<&[u8]>>> {
+        image::ImageReader::new(std::io::Cursor::new(bytes))
+            .with_guessed_format()
+            .ok()
+    }
+    let (width, height) = reader(&bytes)?.into_dimensions().ok()?;
+    if width <= PHOTO_PIXELS && height <= PHOTO_PIXELS {
+        return Some(bytes);
+    }
+    let mut reader = reader(&bytes)?;
+    reader.limits(limits());
+    let mut png = Vec::new();
+    turned(reader.into_decoder().ok()?)?
+        .thumbnail(PHOTO_PIXELS, PHOTO_PIXELS)
+        .write_to(&mut std::io::Cursor::new(&mut png), image::ImageFormat::Png)
+        .ok()?;
+    Some(png)
+}
+
+/// A picture decoded and turned as the camera says, as GPUI does for one it decodes itself.
+/// Its orientation unreadable (a broken Exif block), it is drawn as it is stored.
+fn turned(mut decoder: impl image::ImageDecoder) -> Option<image::DynamicImage> {
+    let orientation = decoder
+        .orientation()
+        .unwrap_or(image::metadata::Orientation::NoTransforms);
+    let mut picture = image::DynamicImage::from_decoder(decoder).ok()?;
+    picture.apply_orientation(orientation);
+    Some(picture)
+}
+
+/// Decodes a sender avatar to a compact (<= `PIXELS` x `PIXELS`) opaque BGRA `RenderImage`.
+fn decode_avatar(bytes: &[u8]) -> Option<Arc<gpui::RenderImage>> {
     let mut reader = image::ImageReader::new(std::io::Cursor::new(bytes))
         .with_guessed_format()
         .ok()?;
-    reader.limits(limits);
+    reader.limits(limits());
     let mut picture = reader.decode().ok()?;
     if picture.width() > PIXELS || picture.height() > PIXELS {
         picture = picture.thumbnail(PIXELS, PIXELS);
@@ -559,8 +591,10 @@ impl Pictures {
         }
     }
 
-    /// What the store answered. Whether anything drawn changes.
-    fn stored(&mut self, generation: u64, answers: Vec<(Face, Option<Found>)>) -> bool {
+    /// What the store answered, for each face: `None` when it keeps no picture, `Some(None)`
+    /// when it keeps one that is not drawn (`Found::of`), as a source with none.
+    /// Whether anything drawn changes.
+    fn stored(&mut self, generation: u64, answers: Vec<(Face, Option<Option<Found>>)>) -> bool {
         if generation != self.generation {
             return false;
         }
@@ -568,7 +602,7 @@ impl Pictures {
         for (face, found) in answers {
             self.checking.remove(&face);
             match found {
-                Some(found) => {
+                Some(Some(found)) => {
                     if let Some(old) = self.stale.remove(&face) {
                         Self::queue_drop(&mut self.dropped, old);
                     }
@@ -578,6 +612,19 @@ impl Pictures {
                         Self::queue_drop(&mut self.dropped, old);
                     }
                     changed = true;
+                }
+                Some(None) => {
+                    if let Some(Known::Found(old, _)) = self
+                        .known
+                        .insert(face.clone(), Known::Nothing(Instant::now()))
+                    {
+                        Self::queue_drop(&mut self.dropped, old);
+                        changed = true;
+                    }
+                    if let Some(old) = self.stale.remove(&face) {
+                        Self::queue_drop(&mut self.dropped, old);
+                        changed = true;
+                    }
                 }
                 None => {
                     self.not_stored.insert(face.clone());
@@ -961,9 +1008,11 @@ impl Nimbra {
                 let request = face.request();
                 let answer = cx
                     .background_executor()
-                    .spawn(
-                        async move { lookup.fetch(&sources, &request).map(|p| p.map(Found::of)) },
-                    )
+                    .spawn(async move {
+                        lookup
+                            .fetch(&sources, &request)
+                            .map(|p| p.and_then(Found::of))
+                    })
                     .await;
                 this.update(cx, |this, cx| {
                     if this
@@ -1084,7 +1133,7 @@ mod tests {
         assert!(p.stored(
             generation,
             vec![
-                (ana.clone(), Some(found(Source::Gravatar))),
+                (ana.clone(), Some(Some(found(Source::Gravatar)))),
                 (ben.clone(), None)
             ]
         ));
@@ -1178,8 +1227,8 @@ mod tests {
         p.stored(
             old,
             vec![
-                (checked[0].clone(), Some(found(Source::Gravatar))),
-                (checked[1].clone(), Some(found(Source::Website))),
+                (checked[0].clone(), Some(Some(found(Source::Gravatar)))),
+                (checked[1].clone(), Some(Some(found(Source::Website)))),
             ],
         );
         p.reset(&[Source::Gravatar]);
@@ -1187,7 +1236,7 @@ mod tests {
         assert!(matches!(p.image(&ana), Some((_, None))));
         assert!(p.image(&ben).is_none());
         // Answers to the old question are dropped.
-        assert!(!p.stored(old, vec![(ben.clone(), Some(found(Source::Website)))]));
+        assert!(!p.stored(old, vec![(ben.clone(), Some(Some(found(Source::Website))))]));
         assert!(p.image(&ben).is_none());
         assert_eq!(p.plan(), vec![ana, ben]);
     }
@@ -1219,7 +1268,7 @@ mod tests {
         let generation = p.generation;
         p.stored(
             generation,
-            vec![(checked[0].clone(), Some(found(Source::Gravatar)))],
+            vec![(checked[0].clone(), Some(Some(found(Source::Gravatar))))],
         );
         p.clear_began();
         // Ben, drawn meanwhile, waits; Ana's picture stays until the store is cleared.
@@ -1241,7 +1290,7 @@ mod tests {
         p.clear_done();
         assert!(!p.stored(
             generation,
-            vec![(checked[0].clone(), Some(found(Source::Gravatar)))]
+            vec![(checked[0].clone(), Some(Some(found(Source::Gravatar))))]
         ));
         assert!(p.image(&ana).is_none());
     }
@@ -1350,6 +1399,83 @@ mod tests {
             )
             .unwrap();
         assert!(decode_avatar(&huge).is_none());
+        // Nor handed to GPUI to decode whole instead.
+        let refused = Picture {
+            bytes: huge,
+            kind: ImageKind::Png,
+            source: Source::Gravatar,
+        };
+        assert!(Found::of(refused).is_none());
+    }
+
+    #[test]
+    fn an_account_photo_is_kept_no_larger_than_drawn() {
+        // A photo as Google gives it (128 a side) stays as it came.
+        let small = png(PHOTO_PIXELS, &vec![[10, 20, 30, 255]; 128 * 128]);
+        assert_eq!(small_photo(small.clone()), Some(small));
+        // A larger one comes back as a PNG of at most PHOTO_PIXELS a side.
+        let large = png(1000, &vec![[10, 20, 30, 255]; 1000 * 1000]);
+        let made = image::load_from_memory(&small_photo(large).unwrap()).unwrap();
+        assert_eq!((made.width(), made.height()), (PHOTO_PIXELS, PHOTO_PIXELS));
+        assert_eq!(small_photo(b"not a picture".to_vec()), None);
+    }
+
+    #[test]
+    fn a_kept_picture_not_drawn_is_as_none_and_never_asked_of_the_sources() {
+        let mut p = pictures();
+        let ana = face("ana@example.com");
+        let checked = draw(&mut p, &[&ana]);
+        p.stored(p.generation, vec![(checked[0].clone(), Some(None))]);
+        assert!(p.image(&ana).is_none());
+        assert_eq!(p.next(), None, "not asked of the sources");
+        assert!(draw(&mut p, &[&ana]).is_empty(), "nor of the store again");
+    }
+
+    #[test]
+    fn a_picture_drawn_then_kept_undrawn_is_taken_away() {
+        let mut p = pictures();
+        let ana = face("ana@example.com");
+        let checked = draw(&mut p, &[&ana]);
+        let generation = p.generation;
+        assert!(p.stored(
+            generation,
+            vec![(checked[0].clone(), Some(Some(found(Source::Gravatar))))]
+        ));
+        assert!(p.image(&ana).is_some());
+        // The store's answer now is a picture that isn't drawn: what shows changes.
+        assert!(p.stored(generation, vec![(ana.clone(), Some(None))]));
+        assert!(p.image(&ana).is_none());
+    }
+
+    /// A decoder whose Exif can't be read, as a broken file's.
+    struct NoOrientation<D>(D);
+
+    impl<D: image::ImageDecoder> image::ImageDecoder for NoOrientation<D> {
+        fn dimensions(&self) -> (u32, u32) {
+            self.0.dimensions()
+        }
+        fn color_type(&self) -> image::ColorType {
+            self.0.color_type()
+        }
+        fn orientation(&mut self) -> image::ImageResult<image::metadata::Orientation> {
+            Err(image::ImageError::IoError(
+                std::io::ErrorKind::InvalidData.into(),
+            ))
+        }
+        fn read_image(self, buf: &mut [u8]) -> image::ImageResult<()> {
+            self.0.read_image(buf)
+        }
+        fn read_image_boxed(self: Box<Self>, buf: &mut [u8]) -> image::ImageResult<()> {
+            self.read_image(buf)
+        }
+    }
+
+    #[test]
+    fn a_photo_whose_orientation_cant_be_read_is_drawn_as_stored() {
+        let bytes = png(4, &[[10, 20, 30, 255]; 16]);
+        let decoder = image::codecs::png::PngDecoder::new(std::io::Cursor::new(&bytes)).unwrap();
+        let picture = turned(NoOrientation(decoder)).expect("still decoded");
+        assert_eq!((picture.width(), picture.height()), (4, 4));
     }
 
     #[test]

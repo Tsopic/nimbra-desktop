@@ -407,8 +407,10 @@ impl Slot {
 }
 
 /// How many emails no longer wanted stay loaded, hidden, so that going back to them is
-/// instant: the most recently left first.
-const KEEP_LEFT: usize = 3;
+/// instant. Each is a page of its own in the emails' web process (on a Mac, some 16 MB
+/// for a newsletter), so only one: of the conversation left last, its open message (the
+/// latest message when that was open), or its latest when none was.
+const KEEP_LEFT: usize = 1;
 
 /// The web views of the conversation a window shows.
 pub struct MailViews {
@@ -515,14 +517,19 @@ impl MailViews {
         }
         // Nothing else of the app's over the emails: a hole where the link shows.
         let cover = cover.or_else(|| self.peek_hole());
-        // Left now: hidden, and kept among the last few left; older ones go.
+        // Left now: hidden, and kept if among the last `KEEP_LEFT` left; older ones go.
+        // Of those left together, an open message goes in last (the latest message before
+        // other open ones; the latest when none was open), so it is the one kept.
         let mut gone: Vec<String> = self
             .slots
             .keys()
             .filter(|key| !wanted.iter().any(|w| w.key == **key) && !self.left.contains(key))
             .cloned()
             .collect();
-        gone.sort();
+        gone.sort_by_cached_key(|key| {
+            let slot = &self.slots[key];
+            (slot.open.get(), slot.latest.get(), key.clone())
+        });
         for key in gone {
             if let Some(slot) = self.slots.get(&key) {
                 slot.view.set_visible(false);
