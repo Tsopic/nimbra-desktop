@@ -1,5 +1,15 @@
 # Accounts: signing in and out, adding and removing them, and their pictures.
 
+accounts-convert-jmap = Přepnout na JMAP
+accounts-convert-wait = Nejdříve dokončete koncepty a čekající změny.
+accounts-convert-later = Nejdříve odstraňte naplánované a odložené zprávy.
+accounts-convert-failed = Přechod se nezdařil. IMAP zůstává beze změny.
+accounts-convert-save = Přechod byl přerušen. Data IMAP zůstala zachována.
+accounts-check-jmap = Zjistit JMAP
+accounts-checking-jmap = Zjišťování JMAP…
+accounts-jmap-missing = Tento server JMAP nenabízí.
+accounts-jmap-unreachable = Nepodařilo se spojit se serverem a zjistit JMAP.
+
 accounts-no-microsoft = Tento účet se přihlašuje přes Microsoft, který na { $os ->
         [macos] tomto Macu
         [windows] tomto PC

@@ -1,5 +1,15 @@
 # Accounts: signing in and out, adding and removing them, and their pictures.
 
+accounts-convert-jmap = Перейти на JMAP
+accounts-convert-wait = Спершу завершіть чернетки й зміни, що очікують.
+accounts-convert-later = Спершу приберіть заплановані й відкладені листи.
+accounts-convert-failed = Не вдалося перейти. IMAP не змінено.
+accounts-convert-save = Перехід перервано. Дані IMAP збережено.
+accounts-check-jmap = Перевірити JMAP
+accounts-checking-jmap = Перевірка JMAP…
+accounts-jmap-missing = Цей сервер не підтримує JMAP.
+accounts-jmap-unreachable = Не вдалося зв’язатися із сервером, щоб перевірити JMAP.
+
 accounts-no-microsoft = Цей обліковий запис входить через Microsoft, а цей вхід не налаштовано на цьому { -device } (NIMBRA_MICROSOFT_CLIENT_ID).
 accounts-google-not-set-up = Щоб додати обліковий запис Gmail, спершу потрібно налаштувати вхід через Google.
 accounts-sign-in-other = Увійдіть в інший обліковий запис у браузері.

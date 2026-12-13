@@ -1,5 +1,15 @@
 # Accounts: signing in and out, adding and removing them, and their pictures.
 
+accounts-convert-jmap = Passa a JMAP
+accounts-convert-wait = Completa prima le bozze e le modifiche in sospeso.
+accounts-convert-later = Rimuovi prima gli invii programmati e i posticipati.
+accounts-convert-failed = Impossibile cambiare. IMAP resta invariato.
+accounts-convert-save = Cambio interrotto. I dati IMAP sono conservati.
+accounts-check-jmap = Cerca JMAP
+accounts-checking-jmap = Ricerca di JMAP…
+accounts-jmap-missing = Questo server non offre JMAP.
+accounts-jmap-unreachable = Impossibile raggiungere il server per cercare JMAP.
+
 accounts-no-microsoft = Questo account accede con Microsoft, che non è configurato su questo { -device } (NIMBRA_MICROSOFT_CLIENT_ID).
 accounts-google-not-set-up = Per aggiungere un account Gmail bisogna prima configurare l’accesso con Google.
 accounts-sign-in-other = Accedi all’altro account nel browser.

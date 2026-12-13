@@ -159,9 +159,23 @@ impl Tab {
     }
 }
 
+/// Where Check for JMAP is for an account in Settings › Accounts.
+enum JmapCheck {
+    /// Its server is being asked.
+    Checking,
+    /// The server offers JMAP: the account can switch to it.
+    Found(crate::jmap::Discovered),
+    /// The server answered without JMAP.
+    Missing,
+    /// The server could not be asked (offline, or it did not answer).
+    Failed,
+}
+
 pub(super) struct SettingsWindow {
     owner: Entity<Nimbra>,
-    upgrades: std::collections::HashMap<String, Option<crate::jmap::Discovered>>,
+    /// Settings › Accounts › Check for JMAP, by account id: asked only when the user
+    /// presses it, never on opening the tab.
+    jmap_checks: std::collections::HashMap<String, JmapCheck>,
     /// The language the window's title is in: picking another in General retitles it.
     titled_in: crate::i18n::Language,
     tab: Tab,
@@ -418,7 +432,7 @@ impl SettingsWindow {
         SettingsWindow {
             text_slider: Default::default(),
             owner,
-            upgrades: Default::default(),
+            jmap_checks: Default::default(),
             // A screenshot state opens on its own section (`SCREENS`); otherwise General.
             tab: screen_tab(&screen).unwrap_or(Tab::General),
             // The screenshot of a key being typed holds the keyboard, as a click would.
@@ -2354,6 +2368,10 @@ impl SettingsWindow {
         on_page
     }
 
+    /// Check for JMAP, beside a password IMAP account's pencil: looks up whether its server
+    /// offers JMAP, only when pressed. While it looks, the arrow turns; found, the arrow to
+    /// switch takes its place and the form opens; not found, the row says so
+    /// (`jmap_note`) and the check can be asked again.
     fn jmap_upgrade(
         &mut self,
         account: &crate::settings::AccountRef,
@@ -2361,44 +2379,113 @@ impl SettingsWindow {
         theme: &Theme,
         cx: &mut Context<Self>,
     ) -> Option<AnyElement> {
-        let domain = super::add_account::upgrade_domain(account)?;
+        super::add_account::upgrade_domain(account)?;
         let owner = self.owner.read(cx);
         if owner.is_demo() || owner.store_of(&account.id).is_none() {
             return None;
         }
-        if !self.upgrades.contains_key(&domain) {
-            self.upgrades.insert(domain.clone(), None);
-            let address = account.email.clone();
-            cx.spawn(async move |this, cx| {
-                let found = cx
-                    .background_executor()
-                    .spawn(async move { crate::jmap::discover(&address).ok().flatten() })
-                    .await;
-                this.update(cx, |this, cx| {
-                    this.upgrades.insert(domain, found);
-                    cx.notify();
-                })
-                .ok();
-            })
-            .detach();
-            return None;
-        }
-        let found = self.upgrades.get(&domain)?.clone()?;
         let selected = account.clone();
-        Some(
-            icon_button(theme, "upgrade")
+        Some(match self.jmap_checks.get(&account.id) {
+            Some(JmapCheck::Checking) => div()
+                .id(("convert-jmap", index))
+                .flex()
+                .flex_none()
+                .items_center()
+                .justify_center()
+                .size(dp(30.))
+                .tooltip(tip(theme.dark, t!("accounts-checking-jmap"), ""))
+                .child(icon("reload", 15., theme.text3).with_animation(
+                    ("checking-jmap", index),
+                    Animation::new(Duration::from_millis(900)).repeat(),
+                    |svg, delta| svg.with_transformation(Transformation::rotate(percentage(delta))),
+                ))
+                .into_any_element(),
+            Some(JmapCheck::Found(found)) => {
+                let found = found.clone();
+                icon_button(theme, "upgrade")
+                    .id(("convert-jmap", index))
+                    .stop(self.stops.get(("convert-jmap", index), cx), theme)
+                    .tooltip(tip(theme.dark, t!("accounts-convert-jmap"), ""))
+                    .on_click(cx.listener(move |this, _, _, cx| {
+                        this.open_jmap_conversion(&selected, found.clone(), cx);
+                    }))
+                    .into_any_element()
+            }
+            Some(JmapCheck::Missing | JmapCheck::Failed) | None => icon_button(theme, "search")
                 .id(("convert-jmap", index))
                 .stop(self.stops.get(("convert-jmap", index), cx), theme)
-                .tooltip(tip(theme.dark, t!("accounts-convert-jmap"), ""))
+                .tooltip(tip(theme.dark, t!("accounts-check-jmap"), ""))
                 .on_click(cx.listener(move |this, _, _, cx| {
-                    let window = cx.entity_id();
-                    this.owner.update(cx, |owner, cx| {
-                        owner.open_jmap_conversion(&selected, found.clone(), window, cx)
-                    });
-                    cx.notify();
+                    this.check_jmap(&selected, cx);
                 }))
                 .into_any_element(),
-        )
+        })
+    }
+
+    /// Asks the account's server whether it offers JMAP: the one network request of the
+    /// switch before the user signs in, made only when Check for JMAP is pressed.
+    fn check_jmap(&mut self, account: &crate::settings::AccountRef, cx: &mut Context<Self>) {
+        if matches!(self.jmap_checks.get(&account.id), Some(JmapCheck::Checking)) {
+            return;
+        }
+        self.jmap_checks
+            .insert(account.id.clone(), JmapCheck::Checking);
+        cx.notify();
+        let selected = account.clone();
+        cx.spawn(async move |this, cx| {
+            let address = selected.email.clone();
+            let found = cx
+                .background_executor()
+                .spawn(async move { crate::jmap::discover(&address) })
+                .await;
+            this.update(cx, |this, cx| {
+                let check = match found {
+                    Ok(Some(found)) => JmapCheck::Found(found),
+                    Ok(None) => JmapCheck::Missing,
+                    Err(_) => JmapCheck::Failed,
+                };
+                let open = match &check {
+                    JmapCheck::Found(found) => Some(found.clone()),
+                    _ => None,
+                };
+                this.jmap_checks.insert(selected.id.clone(), check);
+                // Found while the list is still in front: on to signing in, as pressing
+                // the arrow would. Elsewhere, the arrow waits in the row.
+                if let Some(found) = open
+                    && this.tab == Tab::Accounts
+                    && this.editing_account.is_none()
+                    && this.owner.read(cx).account_sheet.is_none()
+                {
+                    this.open_jmap_conversion(&selected, found, cx);
+                }
+                cx.notify();
+            })
+            .ok();
+        })
+        .detach();
+    }
+
+    fn open_jmap_conversion(
+        &mut self,
+        account: &crate::settings::AccountRef,
+        found: crate::jmap::Discovered,
+        cx: &mut Context<Self>,
+    ) {
+        let window = cx.entity_id();
+        self.owner.update(cx, |owner, cx| {
+            owner.open_jmap_conversion(account, found, window, cx)
+        });
+        cx.notify();
+    }
+
+    /// What the last Check for JMAP found for an account, when it found no way to switch:
+    /// a line under the account, as other notes about it are.
+    fn jmap_note(&self, account: &str) -> Option<SharedString> {
+        match self.jmap_checks.get(account)? {
+            JmapCheck::Missing => Some(t!("accounts-jmap-missing")),
+            JmapCheck::Failed => Some(t!("accounts-jmap-unreachable")),
+            JmapCheck::Checking | JmapCheck::Found(_) => None,
+        }
     }
 
     fn accounts(&mut self, t: &Theme, cx: &mut Context<Self>) -> Vec<AnyElement> {
@@ -2482,7 +2569,8 @@ impl SettingsWindow {
                 let hint = account_hint
                     .as_ref()
                     .filter(|(id, _)| *id == account.id)
-                    .map(|(_, hint)| hint.clone());
+                    .map(|(_, hint)| hint.clone())
+                    .or_else(|| self.jmap_note(&account.id));
                 let error = picture_error
                     .as_ref()
                     .filter(|(id, _)| *id == account.id)

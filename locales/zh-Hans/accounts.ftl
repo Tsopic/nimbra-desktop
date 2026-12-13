@@ -1,5 +1,15 @@
 # Accounts: signing in and out, adding and removing them, and their pictures.
 
+accounts-convert-jmap = 切换到 JMAP
+accounts-convert-wait = 请先处理完草稿和待处理的更改。
+accounts-convert-later = 请先取消已安排的发送和延后。
+accounts-convert-failed = 无法切换。IMAP 保持不变。
+accounts-convert-save = 切换已中断。IMAP 数据已保留。
+accounts-check-jmap = 检查 JMAP
+accounts-checking-jmap = 正在检查 JMAP…
+accounts-jmap-missing = 此服务器不提供 JMAP。
+accounts-jmap-unreachable = 无法连接服务器以检查 JMAP。
+
 accounts-no-microsoft = 此账户使用 Microsoft 登录，但这台{ -device }上尚未设置（NIMBRA_MICROSOFT_CLIENT_ID）。
 accounts-google-not-set-up = 添加 Gmail 账户需要先设置 Google 登录。
 accounts-sign-in-other = 请在浏览器中登录另一个账户。

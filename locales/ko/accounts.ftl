@@ -1,5 +1,15 @@
 # Accounts: signing in and out, adding and removing them, and their pictures.
 
+accounts-convert-jmap = JMAP으로 전환
+accounts-convert-wait = 먼저 임시 보관 메일과 대기 중인 변경 사항을 마무리하세요.
+accounts-convert-later = 먼저 예약된 메일과 다시 알림을 해제하세요.
+accounts-convert-failed = 전환하지 못했습니다. IMAP은 그대로입니다.
+accounts-convert-save = 전환이 중단되었습니다. IMAP 데이터는 유지됩니다.
+accounts-check-jmap = JMAP 확인
+accounts-checking-jmap = JMAP 확인 중…
+accounts-jmap-missing = 이 서버는 JMAP을 제공하지 않습니다.
+accounts-jmap-unreachable = JMAP을 확인하기 위해 서버에 연결할 수 없었습니다.
+
 accounts-no-microsoft = 이 계정은 Microsoft로 로그인하지만, 이 { -device }에는 Microsoft 로그인이 설정되어 있지 않습니다(NIMBRA_MICROSOFT_CLIENT_ID).
 accounts-google-not-set-up = Gmail 계정을 추가하려면 먼저 Google 로그인을 설정해야 합니다.
 accounts-sign-in-other = 브라우저에서 다른 계정에 로그인하십시오.

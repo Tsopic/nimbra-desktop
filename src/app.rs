@@ -1511,6 +1511,10 @@ impl Nimbra {
         let (print_events, print_incoming) = futures::channel::mpsc::unbounded();
         let (wake_pictures, pictures_noted) = futures::channel::mpsc::unbounded();
         let mut settings = crate::settings::load();
+        // A switch to JMAP that a quit or crash cut short: the account it left behind goes.
+        if !sample {
+            add_account::finish_interrupted_switch(&settings);
+        }
         crate::ui::set_zoom_to_fit(settings.zoom(), cx);
         crate::usage::opened(settings.usage_counts);
         // Screenshots show the sample account with signatures of its own.

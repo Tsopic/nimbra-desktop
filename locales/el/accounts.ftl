@@ -1,5 +1,15 @@
 # Accounts: signing in and out, adding and removing them, and their pictures.
 
+accounts-convert-jmap = Μετάβαση σε JMAP
+accounts-convert-wait = Ολοκληρώστε πρώτα τα πρόχειρα και τις εκκρεμείς αλλαγές.
+accounts-convert-later = Αφαιρέστε πρώτα τα προγραμματισμένα και όσα είναι σε αναβολή.
+accounts-convert-failed = Η μετάβαση απέτυχε. Το IMAP δεν άλλαξε.
+accounts-convert-save = Η μετάβαση διακόπηκε. Τα δεδομένα IMAP διατηρήθηκαν.
+accounts-check-jmap = Έλεγχος για JMAP
+accounts-checking-jmap = Έλεγχος για JMAP…
+accounts-jmap-missing = Αυτός ο διακομιστής δεν προσφέρει JMAP.
+accounts-jmap-unreachable = Δεν ήταν δυνατή η σύνδεση με τον διακομιστή για έλεγχο JMAP.
+
 accounts-no-microsoft = Αυτός ο λογαριασμός συνδέεται με τη Microsoft, η οποία δεν έχει ρυθμιστεί σε αυτόν τον { -device } (NIMBRA_MICROSOFT_CLIENT_ID).
 accounts-google-not-set-up = Για την προσθήκη λογαριασμού Gmail πρέπει πρώτα να ρυθμιστεί η σύνδεση Google.
 accounts-sign-in-other = Συνδεθείτε στον άλλο λογαριασμό στο πρόγραμμα περιήγησής σας.

@@ -1,5 +1,15 @@
 # Accounts: signing in and out, adding and removing them, and their pictures.
 
+accounts-convert-jmap = Treci la JMAP
+accounts-convert-wait = Finalizați mai întâi ciornele și modificările în așteptare.
+accounts-convert-later = Eliminați mai întâi trimiterile programate și mesajele amânate.
+accounts-convert-failed = Trecerea nu a reușit. IMAP rămâne neschimbat.
+accounts-convert-save = Trecerea a fost întreruptă. Datele IMAP au fost păstrate.
+accounts-check-jmap = Căutați JMAP
+accounts-checking-jmap = Se caută JMAP…
+accounts-jmap-missing = Acest server nu oferă JMAP.
+accounts-jmap-unreachable = Serverul nu a putut fi contactat pentru a căuta JMAP.
+
 accounts-no-microsoft = Acest cont se conectează cu Microsoft, care nu este configurat pe acest { -device } (NIMBRA_MICROSOFT_CLIENT_ID).
 accounts-google-not-set-up = Pentru a adăuga un cont Gmail, configurați mai întâi conectarea cu Google.
 accounts-sign-in-other = Conectați-vă la celălalt cont în browser.
