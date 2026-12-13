@@ -24,19 +24,12 @@ impl Nimbra {
         let session = self
             .account_sheet
             .as_ref()
-            .and_then(|sheet| sheet.for_account.as_deref())
-            .and_then(|id| {
-                self.settings
-                    .accounts
-                    .iter()
-                    .find(|account| account.id == id)
-            })
-            .and_then(|account| account.jmap.as_ref())
-            .map(|server| server.session_url.clone());
+            .and_then(|sheet| sheet.jmap_session(&self.settings.accounts))
+            .map(|(url, _)| url);
         let Some(sheet) = &mut self.account_sheet else {
             return;
         };
-        if sheet.busy || !sheet.jmap || sheet.fastmail {
+        if sheet.busy || !sheet.browser_sign_in() {
             return;
         }
         let email = sheet.email.read(cx).text().trim().to_string();
@@ -61,7 +54,7 @@ impl Nimbra {
         };
         sheet.busy = true;
         sheet.error = None;
-        sheet.attempt += 1;
+        sheet.attempt = next_attempt();
         let attempt = sheet.attempt;
         let cancelled = Arc::new(AtomicBool::new(false));
         sheet.jmap_oauth = Some(Waiting {

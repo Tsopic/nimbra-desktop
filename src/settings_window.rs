@@ -157,6 +157,7 @@ impl Tab {
 pub(super) struct SettingsWindow {
     owner: Entity<Nimbra>,
     shared: Option<jmap_settings::Listing>,
+    upgrades: std::collections::HashMap<String, Option<crate::jmap::Discovered>>,
     /// The language the window's title is in: picking another in General retitles it.
     titled_in: crate::i18n::Language,
     tab: Tab,
@@ -368,7 +369,10 @@ impl SettingsWindow {
             }
         }));
         // Closed while a key was being typed: the app's keys come back.
-        subscriptions.push(cx.on_release(|this: &mut SettingsWindow, cx| {
+        let window = cx.entity_id();
+        subscriptions.push(cx.on_release(move |this: &mut SettingsWindow, cx| {
+            this.owner
+                .update(cx, |owner, cx| owner.cancel_jmap_conversion(window, cx));
             if this.record.is_some() {
                 crate::apply_shortcuts(cx);
             }
@@ -457,6 +461,7 @@ impl SettingsWindow {
             armed: None,
             confirm_remove: asking,
             shared: None,
+            upgrades: Default::default(),
             dialog_focus,
             dialog_buttons: [cx.focus_handle(), cx.focus_handle()],
             dialog_return: None,
@@ -522,6 +527,11 @@ impl SettingsWindow {
     /// Moves to a section; for Composing, to `account`'s addresses and signatures when one
     /// is given.
     pub(super) fn show(&mut self, tab: Tab, account: Option<String>, cx: &mut Context<Self>) {
+        if self.tab == Tab::Accounts && tab != Tab::Accounts {
+            let id = cx.entity_id();
+            let owner = self.owner.clone();
+            cx.defer(move |cx| owner.update(cx, |owner, cx| owner.cancel_jmap_conversion(id, cx)));
+        }
         if tab != self.tab {
             self.end_record(cx);
             self.sig_chips_measured = false;
@@ -2710,11 +2720,13 @@ impl SettingsWindow {
                 let rose = t.rose;
                 let hover = t.hover;
                 let edit_for = account.id.clone();
+                let upgrade = self.jmap_upgrade(account, i, t, cx);
                 let ends = div()
                     .flex()
                     .flex_none()
                     .items_center()
                     .gap(dp(4.))
+                    .children(upgrade)
                     // Its page: name, colour, and signing in again.
                     .child(
                         div()

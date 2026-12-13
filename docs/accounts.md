@@ -59,6 +59,8 @@ Outlook.com, Hotmail and Microsoft 365 sign in with Microsoft in the browser (th
 
 ## JMAP on Stalwart
 
+In **Settings › Accounts**, an up arrow appears next to signed-in IMAP accounts when Nimbra finds JMAP. Select it, check the server and sign in to convert. Nimbra downloads a fresh cache. Finish queued work, scheduled sends and snoozes first.
+
 For browser sign-in, register a public native client on your server with authorization code, S256 PKCE, refresh tokens and a loopback redirect to `http://127.0.0.1:<port>/` that accepts a temporary port. Set `NIMBRA_JMAP_CLIENT_ID` in the environment or `~/.config/nimbra/oauth.env` to its client ID. No client secret is needed. Choose **JMAP**, enter your address, and select **Sign in with your browser**. Passwords and API keys still work without this setup.
 
 The authorization server must advertise HTTPS endpoints on the JMAP session origin, mail and offline access. Nimbra also asks for contacts, calendars and settings when advertised. Mail updates use secure WebSocket push on the API host and port when available, with an event stream as an alternative. The proxy must forward the WebSocket upgrade and `jmap` subprotocol. Mail requests still use HTTPS.
