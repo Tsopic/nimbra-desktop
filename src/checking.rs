@@ -72,7 +72,12 @@ pub async fn within<T: Send + 'static>(
 /// Runs `work` ahead of every other request to the account (`quota::interactive`) when
 /// `view` is a search, which someone is waiting on as they type; otherwise as it is.
 pub fn searching<R>(view: View, work: impl FnOnce() -> R) -> R {
-    if view.base() == View::Search {
+    interactive_if(view.base() == View::Search, work)
+}
+
+/// Reserve priority for the user's current action, leaving prefetch at its own priority.
+pub fn interactive_if<R>(waiting: bool, work: impl FnOnce() -> R) -> R {
+    if waiting {
         nimbra_core::quota::interactive(work)
     } else {
         work()
@@ -195,6 +200,21 @@ impl Checks {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn prioritizing_a_visible_read_restores_the_original_queue() {
+        use nimbra_core::quota::{self, Priority};
+        quota::background(|| {
+            assert_eq!(interactive_if(true, quota::current), Priority::Interactive);
+            assert_eq!(interactive_if(false, quota::current), Priority::Background);
+            assert_eq!(
+                searching(View::Search, quota::current),
+                Priority::Interactive
+            );
+            assert_eq!(searching(View::Inbox, quota::current), Priority::Background);
+            assert_eq!(quota::current(), Priority::Background);
+        });
+    }
 
     #[test]
     fn a_check_left_behind_neither_shows_nor_blocks() {

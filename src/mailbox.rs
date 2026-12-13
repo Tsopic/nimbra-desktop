@@ -634,9 +634,12 @@ impl Nimbra {
         }
         let check = self.checks.start(view, &self.query);
         let asked = Asked::now(self.changes_seen());
-        let count = self
-            .counted
-            .is_none_or(|at| !at.stands(self.changes_seen()));
+        // JMAP's initial counts precede the page. Recount when the feed
+        // brings changes, even if a push notification hasn't arrived yet.
+        let count = self.kind_of(&self.account_id) == Some(AccountKind::Jmap)
+            || self
+                .counted
+                .is_none_or(|at| !at.stands(self.changes_seen()));
         // From this Mac, a list has no token for its next page.
         let (find_page, listed) = (!self.paged.contains(&view), self.mails.len());
         cx.notify();
@@ -1044,9 +1047,17 @@ impl Nimbra {
             self.labels = saved.labels;
             self.synced_to = saved.synced_to;
         }
-        // The labels kept are as they were when last saved: ask Gmail how they
-        // are now (one deleted or made since, here or elsewhere).
-        self.refresh_labels(true, cx);
+        // A fresh JMAP inbox already requests the folders with its sync point.
+        if self.kind_of(&self.account_id) == Some(AccountKind::Jmap)
+            && view == View::Inbox
+            && self.labels.is_empty()
+            && self.mails.is_empty()
+            && mails.as_ref().is_none_or(Vec::is_empty)
+        {
+            self.refresh_send_as(cx);
+        } else {
+            self.refresh_labels(true, cx);
+        }
         if let Some(mut mails) = mails {
             let shown = self.account_id.clone();
             self.pending.apply(
@@ -1929,7 +1940,9 @@ impl Nimbra {
             View::Search => Some(self.query.clone()),
             _ => None,
         };
-        let need_labels = self.labels.is_empty();
+        let interactive = view.base() == View::Search
+            || (self.mails.is_empty() && self.kind_of(&self.account_id) == Some(AccountKind::Jmap));
+        let need_labels = self.needs_listing_labels();
         let known_labels: Vec<String> = self.labels.iter().map(|l| l.id.clone()).collect();
         let count = need_labels
             || self
@@ -1942,7 +1955,7 @@ impl Nimbra {
         let store = self.store.clone();
         cx.spawn(async move |this, cx| {
             let result = within(cx.background_executor(), async move {
-                let mut page = crate::checking::searching(view, || {
+                let mut page = crate::checking::interactive_if(interactive, || {
                     listing::first_page(
                         &*client,
                         view,
@@ -2001,7 +2014,7 @@ impl Nimbra {
                         }
                         this.take_counts(counts, stamp, asked);
                         if let Some(labels) = labels {
-                            this.labels = labels;
+                            this.take_listing_labels(labels);
                         }
                         this.show_inbox(email, threads, cx);
                         // A change seen while this was loading may have come after it.
@@ -2709,6 +2722,7 @@ impl Nimbra {
         let draft = self
             .row_of(&id, &account)
             .is_some_and(|row| crate::data::has_draft(&self.mails[row]));
+        let jmap = self.kind_of(&account) == Some(AccountKind::Jmap);
         cx.spawn(async move |this, cx| {
             let thread_id = id.clone();
             let result = within(cx.background_executor(), async move {
@@ -2725,14 +2739,13 @@ impl Nimbra {
                     return Ok(Opened::Kept(Box::new(row)));
                 }
                 // A draft just saved has a new message: asked for once more if not found.
+                let read = || crate::checking::interactive_if(jmap, || client.thread(&thread_id));
                 let fetched = if draft {
-                    super::composer::once_more(
-                        || client.thread(&thread_id),
-                        mail::is_gone,
-                        || std::thread::sleep(std::time::Duration::from_millis(1500)),
-                    )
+                    super::composer::once_more(read, mail::is_gone, || {
+                        std::thread::sleep(std::time::Duration::from_millis(1500))
+                    })
                 } else {
-                    client.thread(&thread_id)
+                    read()
                 };
                 match fetched {
                     Ok(messages) => Ok(Opened::Fetched(messages)),
@@ -3345,11 +3358,13 @@ impl Nimbra {
         let generation = self.account_gen;
         let query = self.query.clone();
         let asked = page.clone();
+        let interactive = view.base() == View::Search
+            || self.kind_of(&self.account_id) == Some(AccountKind::Jmap);
         let store = self.store.clone();
         cx.spawn(async move |this, cx| {
             let result = within(cx.background_executor(), async move {
                 let page = (!from_top).then_some(page.as_str());
-                let (mut threads, next) = crate::checking::searching(view, || {
+                let (mut threads, next) = crate::checking::interactive_if(interactive, || {
                     client.threads_page(view, label_id.as_deref(), count, page)
                 })?;
                 if let Some(store) = &store {
