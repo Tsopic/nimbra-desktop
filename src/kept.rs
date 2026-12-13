@@ -211,6 +211,7 @@ impl Nimbra {
         }
         // The user may have changed the preference while the store opened.
         db.set_window_soon(self.settings.keep_mail_for(&account));
+        db.set_budget_soon(self.settings.budget_for(&account));
         self.dbs.insert(account, db);
         self.tend_fills(cx);
     }
@@ -354,18 +355,23 @@ impl Nimbra {
                     id.clone(),
                     self.settings.sync_for(id),
                     self.settings.keep_mail_for(id),
+                    self.settings.budget_for(id),
                 )
             })
             .collect();
         change(&mut self.settings);
         self.save_settings(cx);
-        for (id, limit, window) in before {
+        for (id, limit, window, budget) in before {
+            let next_budget = self.settings.budget_for(&id);
             let next = self.settings.keep_mail_for(&id);
-            if next != window || self.settings.sync_for(&id) != limit {
+            if next != window || next_budget != budget || self.settings.sync_for(&id) != limit {
                 self.fills.remove(&id);
             }
             if next != window {
                 self.dbs[&id].set_window_soon(next);
+            }
+            if next_budget != budget {
+                self.dbs[&id].set_budget_soon(next_budget);
             }
         }
         self.tend_fills(cx);

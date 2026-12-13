@@ -1197,6 +1197,7 @@ pub struct Nimbra {
     search_opened: Option<Mail>,
     /// A background fetch of thread contents is running.
     prefetching: bool,
+    skipped_prefetch: HashSet<mailbox::PrefetchKey>,
     /// The encrypted on-disk mail store, once opened (real mail only).
     store: Option<Arc<crate::store::Store>>,
     /// Where the new-mail check reads Gmail's change feed from; `None` until its first
@@ -1691,6 +1692,7 @@ impl Nimbra {
             },
             cache: HashMap::new(),
             prefetching: false,
+            skipped_prefetch: HashSet::new(),
             open_when_listed: None,
             search_opened: None,
             account_id: String::new(),
