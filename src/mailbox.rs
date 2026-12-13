@@ -864,6 +864,14 @@ impl Nimbra {
     /// Opens the encrypted mail store in the background and, if nothing has arrived from
     /// Gmail yet, shows what was saved last time straight away.
     pub(super) fn open_store(&mut self, cx: &mut Context<Self>) {
+        self.open_store_with(None, cx);
+    }
+
+    pub(super) fn open_store_with(
+        &mut self,
+        store: Option<Arc<crate::store::Store>>,
+        cx: &mut Context<Self>,
+    ) {
         // Ask once for permission to notify about new mail (macOS remembers the answer).
         static ASKED: std::sync::Once = std::sync::Once::new();
         ASKED.call_once(|| {
@@ -924,7 +932,7 @@ impl Nimbra {
                 .flatten()
             {
                 Some(opened) => opened,
-                None => read.run(Some(reading)),
+                None => read.run(Some(reading), store),
             }
         });
         cx.spawn(async move |this, cx| {
@@ -3824,7 +3832,11 @@ pub(super) struct StoreOpened {
 impl StoreRead {
     /// Opens the store and reads the first mailbox's page. Blocking. `reading` (the
     /// keychain being read, `Nimbra::read_keychain`) ends once the store is open.
-    pub(super) fn run(self, reading: Option<leaving::Working>) -> anyhow::Result<StoreOpened> {
+    pub(super) fn run(
+        self,
+        reading: Option<leaving::Working>,
+        store: Option<Arc<crate::store::Store>>,
+    ) -> anyhow::Result<StoreOpened> {
         let StoreRead {
             account,
             view,
@@ -3833,9 +3845,11 @@ impl StoreRead {
             window,
             client,
         } = self;
-        let opened = crate::store::Store::open(&account);
+        let store = match store {
+            Some(open) => open,
+            None => Arc::new(crate::store::Store::open(&account)?),
+        };
         drop(reading);
-        let store = Arc::new(opened?);
         let saved: Option<Saved> = store.load("meta");
         // The mail kept on this Mac, where the mailbox lists from; else (no
         // database, or a mailbox it does not keep) its record.

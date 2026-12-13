@@ -2544,13 +2544,7 @@ impl SettingsWindow {
                     && !has_chosen
                     && photo_answers.get(&account.id) == Some(&PhotoAnswer::NotAllowed);
                 let sign_in_for = account.id.clone();
-                // A JMAP account takes a new API token here (the old one revoked, or
-                // refused), as the main window's Sign in again does.
-                // Fastmail's takes a new API token; any other JMAP server a password or API key.
-                let token_for = account
-                    .jmap
-                    .as_ref()
-                    .map(|server| (account.id.clone(), server.is_fastmail()));
+                let token_for = token_shortcut(account);
                 let hint = account_hint
                     .as_ref()
                     .filter(|(id, _)| *id == account.id)
@@ -2811,23 +2805,12 @@ impl SettingsWindow {
                                 })),
                         )
                     })
-                    .when_some(token_for, |d, (id, fastmail)| {
-                        let (label, hint) = if fastmail {
-                            (
-                                t!("settings-account-new-token"),
-                                t!("settings-account-new-token-tip"),
-                            )
-                        } else {
-                            (
-                                t!("settings-account-sign-in-again"),
-                                t!("settings-account-sign-in-again-tip"),
-                            )
-                        };
+                    .when_some(token_for, |d, id| {
                         d.child(
-                            quiet(label)
+                            quiet(t!("settings-account-new-token"))
                                 .id(("account-token", i))
                                 .stop(self.stops.get(("account-token", i), cx), t)
-                                .tooltip(tip(t.dark, hint, ""))
+                                .tooltip(tip(t.dark, t!("settings-account-new-token-tip"), ""))
                                 .on_click(cx.listener(move |this, _, _, cx| {
                                     let id = id.clone();
                                     this.owner.update(cx, |n, cx| n.sign_in_again(id, cx));
@@ -4369,7 +4352,7 @@ impl SettingsWindow {
                 t!("settings-account-token-detail"),
             ),
             (Some(_), _) => (
-                t!("settings-account-sign-in-again"),
+                t!("jmap-update-credentials"),
                 t!("settings-account-password-detail"),
             ),
             (None, Some(servers)) if !microsoft => (
@@ -7808,6 +7791,16 @@ enum Provider {
     Other,
 }
 
+/// Fastmail has a dedicated token action. Other JMAP credentials are edited
+/// from the account detail page. Authentication errors have their own recovery UI.
+fn token_shortcut(account: &crate::settings::AccountRef) -> Option<String> {
+    account
+        .jmap
+        .as_ref()
+        .filter(|server| server.is_fastmail() && server.shared.is_none())
+        .map(|_| account.id.clone())
+}
+
 /// The account's provider, and the words for its tooltip.
 fn provider_of(account: &crate::settings::AccountRef) -> (Provider, String) {
     if let Some(server) = &account.jmap {
@@ -8211,6 +8204,21 @@ mod provider_tests {
         );
         assert_eq!(alias_placeholder("odd"), "name@example.com");
         assert_eq!(alias_placeholder("odd@"), "name@example.com");
+    }
+
+    #[test]
+    fn only_fastmail_offers_a_token_shortcut_in_the_account_list() {
+        let fastmail = jmap("https://api.fastmail.com/jmap/session");
+        assert_eq!(token_shortcut(&fastmail), Some(fastmail.id));
+        assert_eq!(
+            token_shortcut(&jmap("https://mail.example.org/.well-known/jmap")),
+            None
+        );
+        assert_eq!(
+            token_shortcut(&account(Some("imap.example.org"), None)),
+            None
+        );
+        assert_eq!(token_shortcut(&account(None, None)), None);
     }
 
     #[test]

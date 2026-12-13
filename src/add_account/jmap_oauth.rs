@@ -29,9 +29,12 @@ impl Nimbra {
         let Some(sheet) = &mut self.account_sheet else {
             return;
         };
-        if sheet.busy || !sheet.browser_sign_in() {
+        if sheet.busy {
             return;
         }
+        let Some(client_id) = sheet.browser_client().map(str::to_owned) else {
+            return;
+        };
         let email = sheet.email.read(cx).text().trim().to_string();
         if !mail::is_address(&email) {
             sheet.error = Some(t!("accounts-whole-address").into());
@@ -45,13 +48,6 @@ impl Nimbra {
             cx.notify();
             return;
         }
-        // A public native client, registered by the administrator on this Stalwart
-        // server. Its ID is not a secret. Refresh stores it with the Keychain credential.
-        let Some(client_id) = crate::jmap::oauth::client_id() else {
-            sheet.error = Some(t!("accounts-jmap-oauth-config-missing").into());
-            cx.notify();
-            return;
-        };
         sheet.busy = true;
         sheet.error = None;
         sheet.attempt = next_attempt();
@@ -142,14 +138,42 @@ impl Nimbra {
 }
 
 impl AccountSheet {
-    pub(super) fn browser_sign_in(&self) -> bool {
-        self.jmap && !self.fastmail && self.conversion.is_none()
+    // Rendering, keyboard traversal and activation all use the same registration.
+    pub(super) fn browser_client(&self) -> Option<&str> {
+        browser_client(
+            self.jmap_client_id.as_deref(),
+            self.jmap,
+            self.fastmail,
+            self.conversion.is_some(),
+        )
     }
+}
+
+fn browser_client(id: Option<&str>, jmap: bool, fastmail: bool, converting: bool) -> Option<&str> {
+    id.map(str::trim)
+        .filter(|id| !id.is_empty() && jmap && !fastmail && !converting)
 }
 
 #[cfg(test)]
 mod tests {
     use super::{Arc, AtomicBool, Ordering, Waiting};
+
+    #[test]
+    fn browser_sign_in_requires_a_registered_client_and_a_compatible_form() {
+        for id in [None, Some(""), Some("  "), Some("desktop")] {
+            for jmap in [false, true] {
+                for fastmail in [false, true] {
+                    for converting in [false, true] {
+                        let visible = id == Some("desktop") && jmap && !fastmail && !converting;
+                        assert_eq!(
+                            super::browser_client(id, jmap, fastmail, converting),
+                            visible.then_some("desktop")
+                        );
+                    }
+                }
+            }
+        }
+    }
 
     #[test]
     fn browser_callback_must_match_the_unedited_form_and_current_stage() {

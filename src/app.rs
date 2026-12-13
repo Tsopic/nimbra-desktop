@@ -881,6 +881,7 @@ pub struct Nimbra {
     from_choices: Vec<menus::FromChoice>,
     /// Connections to the signed-in accounts that are not the one shown (by account id).
     others: HashMap<String, Arc<mail::Client>>,
+    login_reads: accounts::LoginReads,
     /// Unread inbox conversations per account (for All inboxes and the Accounts list).
     account_unread: HashMap<String, u32>,
     /// Unread conversations in each account's own folders and labels and not in its inbox
@@ -1801,6 +1802,7 @@ impl Nimbra {
             message_windows: Vec::new(),
             pending_notes: Vec::new(),
             others: HashMap::new(),
+            login_reads: Default::default(),
             account_unread: HashMap::new(),
             unread_elsewhere: HashMap::new(),
             every_labels: Vec::new(),

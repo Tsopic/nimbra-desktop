@@ -116,6 +116,7 @@ pub(super) struct AccountSheet {
     slid: [(Option<std::time::Instant>, u64); 2],
     /// Waiting for Microsoft's sign-in in the browser (with `busy`).
     microsoft: bool,
+    jmap_client_id: Option<String>,
     jmap_oauth: Option<jmap_oauth::Waiting>,
     error: Option<Problem>,
     /// The button that opens the page for making an app password: a Tab stop.
@@ -361,6 +362,7 @@ impl Nimbra {
             busy: false,
             slid: [(None, 0); 2],
             microsoft: false,
+            jmap_client_id: crate::jmap::oauth::client_id(),
             jmap_oauth: None,
             error: None,
             how: cx.focus_handle(),
@@ -414,7 +416,7 @@ impl Nimbra {
             .into_iter()
             .map(|input| input.read(cx).focus_handle(cx))
             .collect();
-        if sheet.browser_sign_in() {
+        if sheet.browser_client().is_some() {
             order.insert(1, sheet.steps.clone());
         }
         if sheet.gmail {
@@ -513,6 +515,17 @@ impl Nimbra {
             .account_sheet
             .as_ref()
             .and_then(|sheet| sheet.jmap_session(&self.settings.accounts));
+        // Tell the user about outstanding work before submitting a password.
+        // Recheck after authentication and again before committing the switch.
+        if let Some(sheet) = &self.account_sheet
+            && !sheet.busy
+            && sheet.conversion.is_some()
+            && let Some(id) = &sheet.for_account
+            && let Err(reason) = self.ready_to_convert(id, cx)
+        {
+            self.conversion_error(reason, cx);
+            return;
+        }
         let Some(sheet) = &mut self.account_sheet else {
             return;
         };
@@ -917,20 +930,18 @@ impl Nimbra {
         self.settings.active = id.clone();
         self.save_settings(cx);
         self.close_account_sheet(cx);
-        // A connection to it from before (the old password or sign-in) goes.
-        self.others.remove(&id);
-        if self.account_id != id
-            || self.connection.is_none()
-            || matches!(self.status, Status::SignedOut | Status::SigningIn)
-        {
-            self.reset_account(id.clone(), cx);
-            self.connection = Some(crate::contacts::wrap(
-                crate::imap_mail::Client::new(id, email.clone(), servers, credential),
-                &email,
-            ));
-            self.status = Status::Loading;
-            self.open_store(cx);
-        }
+        // A warm account switch reuses the live client. Replace it now, even
+        // when editing the currently connected account, including its backfill.
+        let store = self.store_of(&id);
+        self.login_reads.forget(&id);
+        self.forget_db(&id);
+        self.reset_account(id.clone(), cx);
+        self.connection = Some(crate::contacts::wrap(
+            crate::imap_mail::Client::new(id, email.clone(), servers, credential),
+            &email,
+        ));
+        self.status = Status::Loading;
+        self.open_store_with(store, cx);
         cx.notify();
     }
 
@@ -1023,7 +1034,7 @@ impl Nimbra {
                     return;
                 }
                 match saved {
-                    Ok(token) => this.jmap_account_kept(id, email, server, token, cx),
+                    Ok(token) => this.jmap_account_kept(id, email, server, token, None, cx),
                     Err(error) => {
                         if let Some(sheet) = &mut this.account_sheet {
                             sheet.busy = false;
@@ -1045,6 +1056,7 @@ impl Nimbra {
         email: String,
         server: crate::jmap::Server,
         token: String,
+        staged_store: Option<Arc<crate::store::Store>>,
         cx: &mut Context<Self>,
     ) {
         let account = match self.settings.accounts.iter_mut().find(|a| a.id == id) {
@@ -1072,12 +1084,15 @@ impl Nimbra {
             }
         };
         self.close_account_sheet(cx);
+        self.login_reads.forget(&id);
+        self.forget_db(&id);
+        let store = staged_store.or_else(|| self.store_of(&id));
         self.reset_account(id, cx);
         self.refresh_shared(&account);
         self.save_settings(cx);
         self.connection = nimbra_core::accounts::jmap_connection(&account, Some(token));
         self.status = Status::Loading;
-        self.open_store(cx);
+        self.open_store_with(store, cx);
         cx.notify();
     }
 
@@ -1240,7 +1255,13 @@ impl Nimbra {
                 .bg(t.raised)
                 .border_1()
                 .border_color(t.border)
-                .child(self.account_form_lede(t, cx))
+                .when(
+                    !sheet.jmap
+                        || sheet.fastmail
+                        || sheet.conversion.is_some()
+                        || sheet.for_account.is_none(),
+                    |d| d.child(self.account_form_lede(t, cx)),
+                )
                 .child(self.account_fields(t, cx))
                 .children(self.google_sign_in_link(t, cx))
                 .children(self.sign_in_switch_link(t, cx))
@@ -1255,6 +1276,9 @@ impl Nimbra {
         let (accounts, add) = (t!("accounts-accounts"), t!("accounts-add-account"));
         Some(match () {
             _ if sheet.conversion.is_some() => (accounts, t!("accounts-convert-jmap")),
+            _ if sheet.for_account.is_some() && sheet.jmap && !sheet.fastmail => {
+                (accounts, t!("jmap-update-credentials"))
+            }
             _ if sheet.for_account.is_some() => (accounts, t!("app-status-sign-in-again")),
             _ if sheet.choosing => (accounts, add),
             _ if sheet.gmail => (add, "Gmail".into()),
@@ -1448,7 +1472,7 @@ impl Nimbra {
             .when(sheet.conversion.is_none(), |d| {
                 d.child(field(&t!("accounts-email"), &sheet.email))
             })
-            .when(sheet.browser_sign_in(), |d| {
+            .when(sheet.browser_client().is_some(), |d| {
                 let next = sheet.steps.clone();
                 let prev = sheet.steps.clone();
                 d.child(
@@ -1497,7 +1521,14 @@ impl Nimbra {
                     ))
             })
             .children(match &sheet.error {
-                None if sheet.conversion.is_some() => None,
+                None if sheet.conversion.is_some()
+                    || (sheet.jmap
+                        && !sheet.fastmail
+                        && sheet.for_account.is_some()
+                        && !sheet.busy) =>
+                {
+                    None
+                }
                 Some(error) => match &error.fix {
                     // A choice, not a failure: amber, with its button.
                     Some(fix) => warning_callout(
