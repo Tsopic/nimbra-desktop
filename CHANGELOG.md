@@ -10,6 +10,7 @@
 - **JMAP accounts open faster.** Nimbra requests folders and counts together and gives priority to the first page and the conversation you open. It retries busy mailbox reads quietly. Thanks, [Tsopic](https://github.com/Tsopic).
 
 ### Fixed
+- **Account updates.** JMAP switches can no longer overlap. Closing an account form during a Keychain save keeps the account in sync. A late browser response can no longer reopen a removed account.
 - **JMAP sign-in.** Change credentials from the account’s pencil. Browser sign-in appears only when configured. Switching from IMAP identifies the work that still needs attention.
 - **Fewer Keychain prompts.** Nimbra reuses open accounts and waits for **Try again** after a refused sign-in read.
 - **Drafts in the reading pane look as they were written.** Lines written one under the other no longer show a paragraph's gap between them, and a signature's icons are drawn at their size instead of filling the pane. The same goes for any email read in the reader view (`V`) (nimbra-core 0.1.69). Thanks, [rebdeg](https://github.com/rebdeg), for the report.

@@ -25,6 +25,24 @@ mod jmap_oauth;
 mod convert;
 pub(super) use convert::{finish_interrupted_switch, upgrade_domain};
 
+/// A form can be dismissed while Keychain is asking for permission. An
+/// existing account's write is already committed when it succeeds, so its
+/// client and settings must follow even if the form has since gone away.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+enum AfterWrite {
+    Show,
+    Refresh,
+    Discard,
+}
+
+fn after_write(new: bool, listed: bool, wanted: bool) -> AfterWrite {
+    match (new, listed, wanted) {
+        (true, _, false) | (false, false, _) => AfterWrite::Discard,
+        (false, true, false) => AfterWrite::Refresh,
+        _ => AfterWrite::Show,
+    }
+}
+
 fn next_attempt() -> u64 {
     use std::sync::atomic::{AtomicU64, Ordering};
     static NEXT: AtomicU64 = AtomicU64::new(1);
@@ -811,6 +829,51 @@ impl Nimbra {
         .detach();
     }
 
+    fn begin_credential_write(&mut self, id: &str, new: bool) -> Result<(), SharedString> {
+        if !new && (self.account_ref(id).is_none() || !self.credential_writes.insert(id.into())) {
+            return Err(t!("accounts-credential-busy"));
+        }
+        Ok(())
+    }
+
+    fn finish_credential_write(&mut self, id: &str, new: bool, wanted: bool) -> AfterWrite {
+        self.credential_writes.remove(id);
+        after_write(new, self.account_ref(id).is_some(), wanted)
+    }
+
+    /// Keep a newer form and the current mailbox in place after a delayed
+    /// save. Replace the old connection even if it is in the background.
+    fn install_login(
+        &mut self,
+        id: String,
+        client: Option<Arc<mail::Client>>,
+        store: Option<Arc<crate::store::Store>>,
+        action: AfterWrite,
+        cx: &mut Context<Self>,
+    ) {
+        self.login_reads.forget(&id);
+        self.forget_db(&id);
+        if action == AfterWrite::Refresh && self.account_id != id {
+            self.save_settings(cx);
+            self.others.remove(&id);
+            if let Some(client) = client {
+                self.others.insert(id.clone(), client);
+                self.open_other_store(id, cx);
+            }
+            cx.notify();
+            return;
+        }
+        if action == AfterWrite::Show {
+            self.close_account_sheet(cx);
+        }
+        let store = store.or_else(|| self.store_of(&id));
+        self.reset_account(id, cx);
+        self.connection = client;
+        self.status = Status::Loading;
+        self.open_store_with(store, cx);
+        cx.notify();
+    }
+
     /// Keeps an account whose servers took its password or Microsoft sign-in: that in the
     /// keychain (off the main thread, as macOS may ask about it; the sheet says it is busy
     /// meanwhile), the servers in the settings, and the account shown. Why not, if it is
@@ -834,6 +897,7 @@ impl Nimbra {
             Some(id) => id,
             None => mail::new_account_id().map_err(|error| error_text(&error))?,
         };
+        self.begin_credential_write(&id, new)?;
         let asked_in = self
             .account_sheet
             .as_mut()
@@ -853,8 +917,6 @@ impl Nimbra {
                 .spawn(async move { save_credential(&key, credential) })
                 .await;
             this.update(cx, |this, cx| {
-                // Closed or started again (the sheet), or another account shown meanwhile:
-                // nothing is kept.
                 let wanted = match asked_in {
                     Some(attempt) => this
                         .account_sheet
@@ -862,8 +924,9 @@ impl Nimbra {
                         .is_some_and(|sheet| sheet.attempt == attempt),
                     None => this.account_gen == generation,
                 };
-                if !wanted {
-                    if new && saved.is_ok() {
+                let action = this.finish_credential_write(&id, new, wanted);
+                if action == AfterWrite::Discard {
+                    if saved.is_ok() {
                         std::thread::spawn(move || {
                             crate::servers::forget_password(&id);
                             crate::microsoft::forget_refresh_token(&id);
@@ -873,8 +936,9 @@ impl Nimbra {
                 }
                 match saved {
                     Ok((credential, oauth)) => {
-                        this.imap_account_kept(id, email, credential, oauth, servers, cx)
+                        this.imap_account_kept(id, email, (credential, oauth), servers, action, cx)
                     }
+                    Err(_) if !wanted => (),
                     Err(error) => {
                         match &mut this.account_sheet {
                             Some(sheet) if asked_in.is_some() => {
@@ -900,9 +964,9 @@ impl Nimbra {
         &mut self,
         id: String,
         email: String,
-        credential: Credential,
-        oauth: Option<String>,
+        (credential, oauth): (Credential, Option<String>),
         servers: Servers,
+        action: AfterWrite,
         cx: &mut Context<Self>,
     ) {
         match self.settings.accounts.iter_mut().find(|a| a.id == id) {
@@ -927,22 +991,11 @@ impl Nimbra {
                 self.start_first_sync(&id, cx);
             }
         }
-        self.settings.active = id.clone();
-        self.save_settings(cx);
-        self.close_account_sheet(cx);
-        // A warm account switch reuses the live client. Replace it now, even
-        // when editing the currently connected account, including its backfill.
-        let store = self.store_of(&id);
-        self.login_reads.forget(&id);
-        self.forget_db(&id);
-        self.reset_account(id.clone(), cx);
-        self.connection = Some(crate::contacts::wrap(
-            crate::imap_mail::Client::new(id, email.clone(), servers, credential),
+        let client = crate::contacts::wrap(
+            crate::imap_mail::Client::new(id.clone(), email.clone(), servers, credential),
             &email,
-        ));
-        self.status = Status::Loading;
-        self.open_store_with(store, cx);
-        cx.notify();
+        );
+        self.install_login(id, Some(client), None, action, cx);
     }
 
     /// What checking a JMAP sign-in came to: the account kept (its token in the keychain
@@ -1003,9 +1056,11 @@ impl Nimbra {
             Some(id) => id,
             None => mail::new_account_id().map_err(|error| error_text(&error))?,
         };
-        let Some(sheet) = &mut self.account_sheet else {
+        if self.account_sheet.is_none() {
             return Ok(());
-        };
+        }
+        self.begin_credential_write(&id, new)?;
+        let sheet = self.account_sheet.as_mut().unwrap();
         sheet.busy = true;
         sheet.error = None;
         sheet.attempt = next_attempt();
@@ -1022,19 +1077,22 @@ impl Nimbra {
                 })
                 .await;
             this.update(cx, |this, cx| {
-                // Closed or started again meanwhile: nothing is kept.
-                if !this
+                let wanted = this
                     .account_sheet
                     .as_ref()
-                    .is_some_and(|sheet| sheet.attempt == attempt)
-                {
-                    if new && saved.is_ok() {
+                    .is_some_and(|sheet| sheet.attempt == attempt);
+                let action = this.finish_credential_write(&id, new, wanted);
+                if action == AfterWrite::Discard {
+                    if saved.is_ok() {
                         std::thread::spawn(move || crate::jmap::forget_token(&id));
                     }
                     return;
                 }
                 match saved {
-                    Ok(token) => this.jmap_account_kept(id, email, server, token, None, cx),
+                    Ok(token) => {
+                        this.jmap_account_kept(id, email, (server, token), None, action, cx)
+                    }
+                    Err(_) if !wanted => (),
                     Err(error) => {
                         if let Some(sheet) = &mut this.account_sheet {
                             sheet.busy = false;
@@ -1054,9 +1112,9 @@ impl Nimbra {
         &mut self,
         id: String,
         email: String,
-        server: crate::jmap::Server,
-        token: String,
+        (server, token): (crate::jmap::Server, String),
         staged_store: Option<Arc<crate::store::Store>>,
+        action: AfterWrite,
         cx: &mut Context<Self>,
     ) {
         let account = match self.settings.accounts.iter_mut().find(|a| a.id == id) {
@@ -1083,17 +1141,28 @@ impl Nimbra {
                 account
             }
         };
-        self.close_account_sheet(cx);
-        self.login_reads.forget(&id);
-        self.forget_db(&id);
-        let store = staged_store.or_else(|| self.store_of(&id));
-        self.reset_account(id, cx);
-        self.refresh_shared(&account);
+        let client = nimbra_core::accounts::jmap_connection(&account, Some(token.clone()));
+        self.install_login(id.clone(), client, staged_store, action, cx);
+        self.refresh_shared(&account, cx);
+        // The user may have switched to a delegate during its owner's write.
+        if self.account_id != id
+            && let Some(shown) = self.account_ref(&self.account_id)
+            && shown
+                .jmap
+                .as_ref()
+                .and_then(|s| s.shared.as_ref())
+                .is_some_and(|link| link.owner == id)
+        {
+            let client = nimbra_core::accounts::jmap_connection(shown, Some(token));
+            self.install_login(
+                self.account_id.clone(),
+                client,
+                None,
+                AfterWrite::Refresh,
+                cx,
+            );
+        }
         self.save_settings(cx);
-        self.connection = nimbra_core::accounts::jmap_connection(&account, Some(token));
-        self.status = Status::Loading;
-        self.open_store_with(store, cx);
-        cx.notify();
     }
 
     /// The sheet over the main window. A new account starts at the cards under a welcome
@@ -3276,6 +3345,17 @@ fn save_credential(
 mod tests {
     use super::*;
     use crate::imap_mail::ServerSaid;
+
+    #[test]
+    fn closing_a_form_during_a_write_preserves_an_existing_account_only() {
+        assert_eq!(after_write(false, true, false), AfterWrite::Refresh);
+        assert_eq!(after_write(true, false, false), AfterWrite::Discard);
+        for wanted in [false, true] {
+            assert_eq!(after_write(false, false, wanted), AfterWrite::Discard);
+        }
+        assert_eq!(after_write(true, false, true), AfterWrite::Show);
+        assert_eq!(after_write(false, true, true), AfterWrite::Show);
+    }
 
     fn refusal(said: &str) -> anyhow::Error {
         anyhow::anyhow!(mail::SignedOut {

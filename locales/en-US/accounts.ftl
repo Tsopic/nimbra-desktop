@@ -27,6 +27,7 @@ accounts-photo-not-added = The photo was not added: { $error }
 accounts-allow-deletion = Allow permanent deletion in your browser, then come back.
 accounts-nothing-deleted = Nothing was deleted: { $error }
 accounts-cleared = Cleared the mail kept on this { -device }. It is downloaded again as needed.
+accounts-credential-busy = Wait for the account update to finish, then retry.
 accounts-still-sending = A message from this account is still being sent. Sign out again in a moment.
 # { $email } is the account’s address.
 accounts-removed = Removed { $email }. Its mail was removed from this { -device }.
