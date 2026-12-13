@@ -161,6 +161,7 @@ impl Tab {
 
 pub(super) struct SettingsWindow {
     owner: Entity<Nimbra>,
+    upgrades: std::collections::HashMap<String, Option<crate::jmap::Discovered>>,
     /// The language the window's title is in: picking another in General retitles it.
     titled_in: crate::i18n::Language,
     tab: Tab,
@@ -380,7 +381,10 @@ impl SettingsWindow {
             }
         }));
         // Closed while a key was being typed: the app's keys come back.
-        subscriptions.push(cx.on_release(|this: &mut SettingsWindow, cx| {
+        let window = cx.entity_id();
+        subscriptions.push(cx.on_release(move |this: &mut SettingsWindow, cx| {
+            this.owner
+                .update(cx, |owner, cx| owner.cancel_jmap_conversion(window, cx));
             if this.record.is_some() {
                 crate::apply_shortcuts(cx);
             }
@@ -414,6 +418,7 @@ impl SettingsWindow {
         SettingsWindow {
             text_slider: Default::default(),
             owner,
+            upgrades: Default::default(),
             // A screenshot state opens on its own section (`SCREENS`); otherwise General.
             tab: screen_tab(&screen).unwrap_or(Tab::General),
             // The screenshot of a key being typed holds the keyboard, as a click would.
@@ -537,6 +542,11 @@ impl SettingsWindow {
     /// Moves to a section; for Composing, to `account`'s addresses and signatures when one
     /// is given.
     pub(super) fn show(&mut self, tab: Tab, account: Option<String>, cx: &mut Context<Self>) {
+        if self.tab == Tab::Accounts && tab != Tab::Accounts {
+            let id = cx.entity_id();
+            let owner = self.owner.clone();
+            cx.defer(move |cx| owner.update(cx, |owner, cx| owner.cancel_jmap_conversion(id, cx)));
+        }
         if tab != self.tab {
             self.end_record(cx);
             self.sig_chips_measured = false;
@@ -2344,6 +2354,53 @@ impl SettingsWindow {
         on_page
     }
 
+    fn jmap_upgrade(
+        &mut self,
+        account: &crate::settings::AccountRef,
+        index: usize,
+        theme: &Theme,
+        cx: &mut Context<Self>,
+    ) -> Option<AnyElement> {
+        let domain = super::add_account::upgrade_domain(account)?;
+        let owner = self.owner.read(cx);
+        if owner.is_demo() || owner.store_of(&account.id).is_none() {
+            return None;
+        }
+        if !self.upgrades.contains_key(&domain) {
+            self.upgrades.insert(domain.clone(), None);
+            let address = account.email.clone();
+            cx.spawn(async move |this, cx| {
+                let found = cx
+                    .background_executor()
+                    .spawn(async move { crate::jmap::discover(&address).ok().flatten() })
+                    .await;
+                this.update(cx, |this, cx| {
+                    this.upgrades.insert(domain, found);
+                    cx.notify();
+                })
+                .ok();
+            })
+            .detach();
+            return None;
+        }
+        let found = self.upgrades.get(&domain)?.clone()?;
+        let selected = account.clone();
+        Some(
+            icon_button(theme, "upgrade")
+                .id(("convert-jmap", index))
+                .stop(self.stops.get(("convert-jmap", index), cx), theme)
+                .tooltip(tip(theme.dark, t!("accounts-convert-jmap"), ""))
+                .on_click(cx.listener(move |this, _, _, cx| {
+                    let window = cx.entity_id();
+                    this.owner.update(cx, |owner, cx| {
+                        owner.open_jmap_conversion(&selected, found.clone(), window, cx)
+                    });
+                    cx.notify();
+                }))
+                .into_any_element(),
+        )
+    }
+
     fn accounts(&mut self, t: &Theme, cx: &mut Context<Self>) -> Vec<AnyElement> {
         // Adding an account: the form, here in Settings, instead of the list.
         if self
@@ -2732,11 +2789,13 @@ impl SettingsWindow {
                 let rose = t.rose;
                 let hover = t.hover;
                 let edit_for = account.id.clone();
+                let upgrade = self.jmap_upgrade(account, i, t, cx);
                 let ends = div()
                     .flex()
                     .flex_none()
                     .items_center()
                     .gap(dp(4.))
+                    .children(upgrade)
                     // Its page: name, colour, and signing in again.
                     .child(
                         div()

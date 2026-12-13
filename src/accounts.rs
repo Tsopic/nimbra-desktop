@@ -1440,19 +1440,7 @@ impl Nimbra {
             forget_previews(&gone);
         });
         nimbra_core::accounts::remove(&mut self.settings, &account);
-        self.forget_db(&account);
-        self.others.remove(&account);
-        self.forget_photo(&account);
-        self.other_stores.remove(&account);
-        self.snoozed_away.remove(&account);
-        self.away_waiting.remove(&account);
-        self.account_unread.remove(&account);
-        self.unread_elsewhere.remove(&account);
-        self.tally.forget(&account);
-        self.account_counts.remove(&account);
-        self.inboxes_saved_empty.remove(&account);
-        self.snoozed_elsewhere
-            .retain(|s| s.mail.account.as_deref() != Some(account.as_str()));
+        self.detach_account(&account);
         self.save_settings(cx);
         // Every account's mailboxes kept so far still have its mail.
         self.cache.retain(|view, _| !view.is_every());
@@ -1466,6 +1454,23 @@ impl Nimbra {
         }
         self.notice = Some(t!("accounts-removed", email = &email));
         cx.notify();
+    }
+
+    pub(super) fn detach_account(&mut self, account: &str) {
+        self.forget_db(account);
+        self.others.remove(account);
+        self.forget_photo(account);
+        self.other_stores.remove(account);
+        self.snoozed_away.remove(account);
+        self.scheduled_away.remove(account);
+        self.away_waiting.remove(account);
+        self.account_unread.remove(account);
+        self.unread_elsewhere.remove(account);
+        self.tally.forget(account);
+        self.account_counts.remove(account);
+        self.inboxes_saved_empty.remove(account);
+        self.snoozed_elsewhere
+            .retain(|s| s.mail.account.as_deref() != Some(account));
     }
 
     /// Signs out: ends a Google sign-in at Google, forgets the sign-in (Google's, the password,

@@ -55,6 +55,8 @@ Fastmail, and any server with JMAP (Stalwart and others), has its own card. Fast
 
 Such an account's folders are its labels and archiving moves to its Archive folder. New mail arrives at once where the server can say so (IMAP IDLE), and only what changed is asked for (CONDSTORE).
 
+In **Settings › Accounts**, an up arrow appears beside signed-in IMAP accounts when Nimbra finds JMAP. Finish queued work, scheduled sends and snoozes first. Select the arrow, check the server and sign in to convert. Nimbra downloads a fresh cache. If you use Assistants, grant access again for the converted account.
+
 Outlook.com, Hotmail and Microsoft 365 sign in with Microsoft in the browser (the **Microsoft** card in Add account). That needs `NIMBRA_MICROSOFT_CLIENT_ID` (an app registered with Microsoft) in `~/.config/nimbra/oauth.env`; the sign-in is kept in the keychain, and IMAP and SMTP use it (XOAUTH2).
 
 ## Apple Contacts
