@@ -4,6 +4,9 @@
 //! opened, answer search offline, and fill in older mail in the background, back as far
 //! as Settings says.
 
+#[path = "kept/refresh.rs"]
+mod refresh;
+
 use super::*;
 use nimbra_core::listing;
 use nimbra_core::mailstore::{self, Backfill, MailStore, Pace, Window};
@@ -244,10 +247,15 @@ impl Nimbra {
             let Some(db) = self.db_of(&account) else {
                 continue;
             };
+            let start = if self.kind_of(&account) == Some(AccountKind::Jmap) {
+                Backfill::start_adaptive
+            } else {
+                Backfill::start
+            };
             let fill = self
                 .fills
                 .entry(account)
-                .or_insert_with(|| Backfill::start(client, db, Pace::default()));
+                .or_insert_with(|| start(client, db, Pace::default()));
             if busy {
                 fill.pause();
             } else {
@@ -496,44 +504,49 @@ impl Nimbra {
         let asked = Asked::now(self.changes_seen());
         // The account's address once a session per mailbox, as a first listing asks it.
         let first = !self.paged.contains(&view);
-        let need_labels = self.labels.is_empty();
+        let jmap = self.kind_of(&self.account_id) == Some(AccountKind::Jmap);
+        let known_email = if jmap && first {
+            self.email_of(&self.account_id)
+        } else {
+            None
+        };
+        let need_labels = self.needs_listing_labels();
         let count = need_labels
             || self
                 .counted
                 .is_none_or(|at| !at.stands(self.changes_seen()));
         let known_ids = listing::count_ids(self.labels.iter().map(|l| l.id.as_str()));
         let depth = self.listed().len().clamp(listing::PAGE, 500);
+        let request = refresh::Refresh {
+            view,
+            label,
+            depth,
+            first,
+            jmap,
+            known_email,
+            need_labels,
+            known_ids,
+            count,
+        };
         let generation = self.account_gen;
         let stamp = self.tally.stamp();
         let store = self.store.clone();
         cx.notify();
         cx.spawn(async move |this, cx| {
             let result = within(cx.background_executor(), async move {
-                let email = if first {
-                    Some(client.profile()?.0)
-                } else {
-                    None
-                };
-                let labels = need_labels.then(|| client.labels().unwrap_or_default());
-                let ids = match &labels {
-                    Some(labels) => listing::count_ids(labels.iter().map(|l| l.id.as_str())),
-                    None => known_ids,
-                };
-                let wanted: &[String] = if count { &ids } else { &[] };
-                let synced = mailstore::sync(&*client, &db, wanted)?;
-                let mut page = mailstore::page(&*client, &db, view, label.as_deref(), None, depth)?;
+                let refresh::Refreshed {
+                    email,
+                    labels,
+                    counts,
+                    mut page,
+                    changed,
+                } = request.load(&*client, &db)?;
                 super::mailbox::screened(store.as_deref(), view, &mut page.rows);
-                let counts = match synced.counts {
-                    Some(counts) => counts,
-                    None if count && (need_labels || page.fetched) => client.counts(&ids),
-                    None => HashMap::new(),
-                };
                 let rows: Vec<Mail> = page
                     .rows
                     .into_iter()
                     .map(|row| kept_mail(row, None))
                     .collect();
-                let changed = synced.changed.len() + synced.gone.len();
                 anyhow::Ok((
                     email,
                     labels,
@@ -566,7 +579,7 @@ impl Nimbra {
                         };
                         this.take_counts(counts, stamp, asked);
                         if let Some(labels) = labels {
-                            this.labels = labels;
+                            this.take_listing_labels(labels);
                         }
                         // Count only; never log subjects or addresses.
                         eprintln!(
@@ -606,18 +619,21 @@ impl Nimbra {
         self.loading_more = true;
         self.pause_fills();
         cx.notify();
+        let jmap = self.kind_of(&self.account_id) == Some(AccountKind::Jmap);
         let generation = self.account_gen;
         let store = self.store.clone();
         cx.spawn(async move |this, cx| {
             let result = within(cx.background_executor(), async move {
-                let mut page = mailstore::page(
-                    &*client,
-                    &db,
-                    view,
-                    label.as_deref(),
-                    Some(&cursor),
-                    KEPT_PAGE,
-                )?;
+                let mut page = crate::checking::interactive_if(jmap, || {
+                    mailstore::page(
+                        &*client,
+                        &db,
+                        view,
+                        label.as_deref(),
+                        Some(&cursor),
+                        KEPT_PAGE,
+                    )
+                })?;
                 super::mailbox::screened(store.as_deref(), view, &mut page.rows);
                 let rows: Vec<Mail> = page
                     .rows

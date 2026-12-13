@@ -73,6 +73,23 @@ impl Nimbra {
         }
     }
 
+    // A successful JMAP listing may have no custom folders. The regular label
+    // refresh will still pick up new ones.
+    pub(super) fn needs_listing_labels(&self) -> bool {
+        self.labels.is_empty()
+            && (self.kind_of(&self.account_id) != Some(AccountKind::Jmap)
+                || !self
+                    .labels_asked
+                    .is_some_and(|(_, generation)| generation == self.account_gen))
+    }
+
+    pub(super) fn take_listing_labels(&mut self, labels: Vec<mail::Label>) {
+        self.labels = labels;
+        if self.kind_of(&self.account_id) == Some(AccountKind::Jmap) {
+            self.labels_asked = Some((std::time::Instant::now(), self.account_gen));
+        }
+    }
+
     /// Asks Gmail for the account's labels again, unless it was asked a few minutes ago
     /// (`now` asks whatever). The list is kept over a relaunch, so without this a label
     /// made or renamed in Gmail itself, or on another device, never showed up here.
@@ -137,7 +154,7 @@ impl Nimbra {
     /// (`AccountRef::set_listed_aliases`; typed ones stay).
     /// Settings are saved only when they changed. An account not connected yet is asked
     /// once it is. One request an account, in the background.
-    fn refresh_send_as(&mut self, cx: &mut Context<Self>) {
+    pub(super) fn refresh_send_as(&mut self, cx: &mut Context<Self>) {
         const EVERY: Duration = Duration::from_secs(300);
         if self.is_demo() {
             return;
@@ -165,7 +182,13 @@ impl Nimbra {
             cx.spawn(async move |this, cx| {
                 let listed = cx
                     .background_executor()
-                    .spawn(async move { client.send_as() })
+                    .spawn(async move {
+                        if source == AliasSource::Jmap {
+                            nimbra_core::quota::background(|| client.send_as())
+                        } else {
+                            client.send_as()
+                        }
+                    })
                     .await;
                 // A nicety, like labels: one that fails is asked again next time.
                 let Ok(listed) = listed else {
