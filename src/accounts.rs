@@ -889,7 +889,8 @@ impl Nimbra {
                     .spawn(async move {
                         let card = crate::system_contacts::my_photo(&email_kept);
                         (
-                            nimbra_core::accounts::shown_photo(&store, card, gravatar_on),
+                            nimbra_core::accounts::shown_photo(&store, card, gravatar_on)
+                                .and_then(|(_, bytes)| photo_image(bytes)),
                             nimbra_core::accounts::chosen_photo(&store).is_some(),
                         )
                     })
@@ -899,7 +900,7 @@ impl Nimbra {
                         return;
                     }
                     this.set_chosen(&account, chosen);
-                    match shown.and_then(|(_, bytes)| photo_image(bytes)) {
+                    match shown {
                         Some(image) => this.photos.insert(account.clone(), image),
                         None => this.photos.remove(&account),
                     };
@@ -928,6 +929,14 @@ impl Nimbra {
                         ),
                         None => client.profile_photo(),
                     }
+                    .map(|photo| match photo {
+                        mail::Photo::Image(bytes) => (PhotoAnswer::Theirs, photo_image(bytes)),
+                        mail::Photo::Unchecked(bytes) => {
+                            (PhotoAnswer::Unchecked, photo_image(bytes))
+                        }
+                        mail::Photo::NoPhoto => (PhotoAnswer::None, None),
+                        mail::Photo::NotAllowed => (PhotoAnswer::NotAllowed, None),
+                    })
                 })
                 .await;
             this.update(cx, |this, cx| {
@@ -935,8 +944,8 @@ impl Nimbra {
                 if !this.keeps(&account) {
                     return;
                 }
-                let photo = match fetched {
-                    Ok(photo) => photo,
+                let (answer, image) = match fetched {
+                    Ok(answered) => answered,
                     Err(error) => {
                         // Never the address or the photo's link.
                         eprintln!("nimbra: profile photo not loaded ({error})");
@@ -944,13 +953,7 @@ impl Nimbra {
                         return;
                     }
                 };
-                let (answer, bytes) = match photo {
-                    mail::Photo::Image(bytes) => (PhotoAnswer::Theirs, Some(bytes)),
-                    mail::Photo::Unchecked(bytes) => (PhotoAnswer::Unchecked, Some(bytes)),
-                    mail::Photo::NoPhoto => (PhotoAnswer::None, None),
-                    mail::Photo::NotAllowed => (PhotoAnswer::NotAllowed, None),
-                };
-                if let Some(image) = bytes.and_then(photo_image) {
+                if let Some(image) = image {
                     this.photos.insert(account.clone(), image);
                 } else if answer == PhotoAnswer::None {
                     this.photos.remove(&account);
@@ -1029,20 +1032,22 @@ impl Nimbra {
             let Some(path) = paths.into_iter().next() else {
                 return;
             };
-            let chosen =
-                cx.background_executor()
-                    .spawn(async move {
-                        read_picture(&path).and_then(|bytes| keep_picture(&store, bytes))
-                    })
-                    .await;
+            let chosen = cx
+                .background_executor()
+                .spawn(async move {
+                    read_picture(&path)
+                        .and_then(|bytes| keep_picture(&store, bytes))
+                        .map(photo_image)
+                })
+                .await;
             this.update(cx, |this, cx| {
                 if !this.keeps(&account) {
                     return;
                 }
                 match chosen {
-                    Ok(bytes) => {
+                    Ok(image) => {
                         this.set_chosen(&account, true);
-                        if let Some(image) = photo_image(bytes) {
+                        if let Some(image) = image {
                             this.photos.insert(account.clone(), image);
                         }
                         // The chosen picture answers for the account now.

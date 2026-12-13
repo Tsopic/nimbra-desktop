@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Changed
+- **Nimbra uses less memory after reading a few conversations.** It kept the last three emails you left loaded in the background, each a page of its own (a newsletter can take some 16 MB on a Mac). Now it keeps one, the message you had open, so going back to the conversation you just left is still instant. Thanks, [pincetgore](https://github.com/pincetgore).
+- **Account photos use less memory.** An account's photo (from the account, your contact card, or one you chose) was kept at the size it came, up to 2048 pixels a side, though it is drawn at most 36 points wide. It is now made no larger than it is drawn, turned the right way up, and decoded away from the main thread. A sender's picture Nimbra can't decode within its limits now shows as having none, instead of being decoded whole. Thanks, [pincetgore](https://github.com/pincetgore).
+
 ### Fixed
 - **An account removed while its sign-in page is open stays removed.** Removing your only account while Google's or Microsoft's page waited in the browser, then finishing there, brought the account back. Nimbra now ignores a sign-in that finishes after its account is gone, and a Google one is ended at Google and forgotten, as removing the account does. Thanks, [Tsopic](https://github.com/Tsopic).
 

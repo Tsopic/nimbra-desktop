@@ -4755,8 +4755,10 @@ impl Nimbra {
     }
 }
 
-/// A profile photo's bytes as an image, if they are one of the formats Google serves.
+/// A profile photo's bytes as an image, if they are one of the formats Google serves, no
+/// larger than it is drawn (`pictures::small_photo`). Off the main thread.
 fn photo_image(bytes: Vec<u8>) -> Option<Arc<gpui::Image>> {
+    let bytes = pictures::small_photo(bytes)?;
     let format = if bytes.starts_with(&[0x89, b'P', b'N', b'G']) {
         gpui::ImageFormat::Png
     } else if bytes.starts_with(&[0xff, 0xd8, 0xff]) {
