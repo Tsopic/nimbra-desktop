@@ -37,12 +37,16 @@ impl BrowserLogin {
     }
 
     /// Gmail's exchange stores the token before returning. A switched-away
-    /// account keeps it, but a removed one must not regain it.
+    /// account keeps it, but a removed one must not regain it: the token is
+    /// revoked at Google, as signing out does, then forgotten, off the UI thread.
     fn accept_google(&self, app: &Nimbra, saved: bool) -> bool {
         let listed = app.account_ref(&self.id).is_some();
         if saved && self.listed && !listed {
             let removed = self.id.clone();
-            std::thread::spawn(move || gmail::forget_refresh_token(&removed));
+            std::thread::spawn(move || {
+                gmail::revoke_refresh_token(&removed);
+                gmail::forget_refresh_token(&removed);
+            });
         }
         self.current(&app.account_id, app.account_gen, listed)
     }

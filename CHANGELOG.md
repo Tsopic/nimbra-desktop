@@ -1,5 +1,10 @@
 # Nimbra changelog
 
+## [Unreleased]
+
+### Fixed
+- **An account removed while its sign-in page is open stays removed.** Removing your only account while Google's or Microsoft's page waited in the browser, then finishing there, brought the account back. Nimbra now ignores a sign-in that finishes after its account is gone, and a Google one is ended at Google and forgotten, as removing the account does. Thanks, [Tsopic](https://github.com/Tsopic).
+
 ## [0.1.61] - 2026-12-13
 
 ### New
