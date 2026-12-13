@@ -571,3 +571,7 @@ settings-assistants-fact-never-title = Algumas coisas ficam fora de alcance
 settings-assistants-fact-never = Os assistentes nunca podem eliminar e-mail permanentemente, alterar filtros ou definições, nem ver os seus inícios de sessão.
 settings-assistants-fact-injection-title = O e-mail pode trazer instruções
 settings-assistants-fact-injection = Um e-mail pode tentar dar instruções a um assistente. Dê a cada conta apenas o nível de que precisa.
+settings-sidebar = Barra lateral
+settings-sidebar-inbox-stays = Com uma só conta, este é o caminho para a sua caixa de entrada, por isso fica.
+settings-sidebar-hidden-row = Mostrar uma linha para as caixas ocultas
+settings-sidebar-hidden-row-detail = Termina uma secção com “4 ocultas”, para as mostrar por momentos. Desativado, volte a ativá-las aqui.

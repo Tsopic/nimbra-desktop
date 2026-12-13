@@ -122,7 +122,7 @@ fn read() -> Option<Read> {
         window: kept::window_of(&settings),
         client: client.clone(),
     }
-    .run(None);
+    .run(None, None);
     Some(Read {
         account: account.id,
         connection: Some(connection),

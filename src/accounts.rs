@@ -15,6 +15,98 @@ fn no_microsoft() -> SharedString {
     t!("accounts-no-microsoft")
 }
 
+/// Keep only the identity of a read and its UI waiter, never the secret. An
+/// explicit retry can ask again. Reopening another mailbox cannot.
+#[derive(Default)]
+pub(super) struct LoginReads {
+    pending: HashMap<String, PendingLogin>,
+    refused: HashSet<String>,
+}
+
+struct PendingLogin {
+    ticket: Arc<()>,
+    shown: Option<(u64, bool, leaving::Working)>,
+}
+
+impl LoginReads {
+    fn blocked(&self, id: &str, retry: bool) -> bool {
+        !retry && !self.pending.contains_key(id) && self.refused.contains(id)
+    }
+
+    fn begin(&mut self, id: &str, shown: Option<(u64, bool, leaving::Working)>) -> Option<Arc<()>> {
+        if let Some(read) = self.pending.get_mut(id) {
+            if shown.is_some() {
+                read.shown = shown;
+            }
+            return None;
+        }
+        if self.blocked(id, shown.as_ref().is_some_and(|(_, retry, _)| *retry)) {
+            return None;
+        }
+        let ticket = Arc::new(());
+        self.pending.insert(
+            id.to_owned(),
+            PendingLogin {
+                ticket: ticket.clone(),
+                shown,
+            },
+        );
+        Some(ticket)
+    }
+
+    fn finish(&mut self, id: &str, ticket: &Arc<()>, refused: bool) -> Option<PendingLogin> {
+        if !Arc::ptr_eq(ticket, &self.pending.get(id)?.ticket) {
+            return None;
+        }
+        if refused {
+            self.refused.insert(id.to_owned());
+        } else {
+            self.refused.remove(id);
+        }
+        self.pending.remove(id)
+    }
+
+    pub(super) fn forget(&mut self, id: &str) {
+        self.pending.remove(id);
+        self.refused.remove(id);
+    }
+}
+
+/// A browser can finish after the account has been removed. The empty ID is
+/// also a valid legacy Gmail account, so comparing account IDs alone is unsafe.
+struct BrowserLogin {
+    id: String,
+    generation: u64,
+    listed: bool,
+}
+
+impl BrowserLogin {
+    fn new(app: &Nimbra) -> Self {
+        Self {
+            id: app.account_id.clone(),
+            generation: app.account_gen,
+            listed: app.account_ref(&app.account_id).is_some(),
+        }
+    }
+
+    fn current(&self, shown: &str, generation: u64, listed: bool) -> bool {
+        self.id == shown && self.generation == generation && (!self.listed || listed)
+    }
+
+    /// Gmail's exchange stores the token before returning. A switched-away
+    /// account keeps it, but a removed one must not regain it.
+    fn accept_google(&self, app: &Nimbra, saved: bool) -> bool {
+        let listed = app.account_ref(&self.id).is_some();
+        if saved && self.listed && !listed {
+            let removed = self.id.clone();
+            std::thread::spawn(move || gmail::forget_refresh_token(&removed));
+        }
+        self.current(&app.account_id, app.account_gen, listed)
+    }
+}
+
+type Login = anyhow::Result<Option<Arc<mail::Client>>>;
+
 impl Nimbra {
     fn jmap_owner(&self, id: &str) -> String {
         self.settings
@@ -41,7 +133,8 @@ impl Nimbra {
         linked
     }
 
-    pub(super) fn refresh_shared(&mut self, owner: &AccountRef) {
+    pub(super) fn refresh_shared(&mut self, owner: &AccountRef, cx: &mut Context<Self>) {
+        let mut reconnect = false;
         let Some(server) = &owner.jmap else { return };
         for entry in &mut self.settings.accounts {
             if let Some(target) = &mut entry.jmap
@@ -52,8 +145,18 @@ impl Nimbra {
                     shared: Some(link.clone()),
                     ..server.clone()
                 };
+                self.login_reads.forget(&entry.id);
+                if let Some(fill) = self.fills.remove(&entry.id) {
+                    fill.stop();
+                }
                 self.others.remove(&entry.id);
+                reconnect = true;
             }
+        }
+        // The owner may already have opened its store. Reconnect after
+        // invalidating the old delegates, including on a background save.
+        if reconnect {
+            self.connect_others(cx);
         }
     }
 
@@ -76,8 +179,8 @@ impl Nimbra {
         let Some(config) = self.config.clone() else {
             return;
         };
-        let account = self.account_id.clone();
-        let generation = self.account_gen;
+        let login = BrowserLogin::new(self);
+        let account = login.id.clone();
         let expected = self.email_of(&account);
         match gmail::SignIn::start(&config, false, expected.as_deref()) {
             Ok((pending, url)) => {
@@ -89,19 +192,23 @@ impl Nimbra {
                         .background_executor()
                         .spawn(async move { pending.finish(&config, &account) })
                         .await;
-                    this.update(cx, |this, cx| match result {
-                        // Saved for its account, which is not the one shown any more.
-                        _ if this.account_gen != generation => {}
-                        Ok(client) => {
-                            this.connection = Some(this.signed_in_again(client));
-                            this.open_store(cx);
+                    this.update(cx, |this, cx| {
+                        if !login.accept_google(this, result.is_ok()) {
+                            return;
                         }
-                        // Given up on meanwhile (Use an app password, while it waited):
-                        // nothing to say when Google's page times out.
-                        Err(_) if this.status != Status::SigningIn => {}
-                        Err(error) => {
-                            this.status = Status::Failed(error_text(&error).into());
-                            cx.notify();
+                        match result {
+                            Ok(client) => {
+                                this.login_reads.forget(&this.account_id);
+                                this.connection = Some(this.signed_in_again(client));
+                                this.open_store(cx);
+                            }
+                            // Given up on meanwhile (Use an app password, while it waited):
+                            // nothing to say when Google's page times out.
+                            Err(_) if this.status != Status::SigningIn => {}
+                            Err(error) => {
+                                this.status = Status::Failed(error_text(&error).into());
+                                cx.notify();
+                            }
                         }
                     })
                     .ok();
@@ -122,8 +229,8 @@ impl Nimbra {
             cx.notify();
             return;
         };
-        let account = self.account_id.clone();
-        let generation = self.account_gen;
+        let login = BrowserLogin::new(self);
+        let account = login.id.clone();
         let expected = self.email_of(&account);
         match crate::microsoft::SignIn::start(&config, expected.as_deref()) {
             Ok((pending, url)) => {
@@ -143,7 +250,11 @@ impl Nimbra {
                         .await;
                     this.update(cx, |this, cx| {
                         // Another account was switched to meanwhile: nothing is kept.
-                        if this.account_gen != generation {
+                        if !login.current(
+                            &this.account_id,
+                            this.account_gen,
+                            this.account_ref(&account).is_some(),
+                        ) {
                             return;
                         }
                         let kept = match result {
@@ -292,8 +403,24 @@ impl Nimbra {
         if !reachable || id == self.account_id || !mail::is_account_id(&id) {
             return;
         }
+        // The background mailbox already holds these two handles. Still run
+        // normal mailbox restoration, including the outbox and new-mail checks.
+        let connected = self.others.remove(&id);
+        let store = self.other_stores.remove(&id);
         self.reset_account(id, cx);
-        self.connect(false, cx);
+        if let Some(client) = connected {
+            self.connection = Some(client);
+            if store.is_none() && crate::store::Store::unreadable(&self.account_id) {
+                // The background open was refused. Try again opens the store
+                // deliberately without rereading the account credential.
+                self.status = Status::Failed(store_unavailable());
+                cx.notify();
+            } else {
+                self.open_store_with(store, cx);
+            }
+        } else {
+            self.connect(false, cx);
+        }
     }
 
     /// Connects the account shown with its saved sign-in. `sign_in` is for when there is
@@ -301,14 +428,22 @@ impl Nimbra {
     pub(super) fn connect(&mut self, sign_in: bool, cx: &mut Context<Self>) {
         let id = self.account_id.clone();
         let generation = self.account_gen;
+        // Switching accounts is not permission to repeat a refused prompt.
+        // Only the status screen's Try again passes sign_in = true.
+        if self.login_reads.blocked(&id, sign_in) {
+            self.status = Status::Failed(keychain_refused());
+            cx.notify();
+            return;
+        }
         // Read at launch, while the window was made: in its first frame.
         if let Some(read) = prefetch::connection(&id, false) {
+            if read.is_err() {
+                self.login_reads.refused.insert(id.clone());
+            }
             self.connected(generation, &id, read, sign_in, cx);
             return;
         }
-        let read: Box<dyn FnOnce() -> anyhow::Result<Option<Arc<mail::Client>>> + Send> = if self
-            .not_gmail(&id)
-        {
+        let read: Box<dyn FnOnce() -> Login + Send> = if self.not_gmail(&id) {
             let Some(account) = self.settings.accounts.iter().find(|a| a.id == id).cloned() else {
                 return;
             };
@@ -332,10 +467,15 @@ impl Nimbra {
         };
         let prefetched = prefetch::reading(&id);
         let reading = self.read_keychain(cx);
+        let Some(ticket) = self
+            .login_reads
+            .begin(&id, Some((generation, sign_in, reading)))
+        else {
+            return; // A background read will deliver its answer here.
+        };
         // Started now, not when the main thread is next free (a launch keeps it busy).
         let key = id.clone();
         let connection = cx.background_executor().spawn(async move {
-            let _reading = reading;
             // Still being read from launch: that, not the keychain a second time.
             match prefetched
                 .then(|| prefetch::connection(&key, true))
@@ -348,11 +488,30 @@ impl Nimbra {
         cx.spawn(async move |this, cx| {
             let connection = connection.await;
             this.update(cx, |this, cx| {
-                this.connected(generation, &id, connection, sign_in, cx);
+                this.login_read(id, ticket, connection, cx);
             })
             .ok();
         })
         .detach();
+    }
+
+    fn login_read(&mut self, id: String, ticket: Arc<()>, result: Login, cx: &mut Context<Self>) {
+        let Some(read) = self.login_reads.finish(&id, &ticket, result.is_err()) else {
+            return; // Since removed or signed in with another credential.
+        };
+        if self.account_id == id {
+            if let Some((generation, sign_in, reading)) = read.shown {
+                drop(reading);
+                self.connected(generation, &id, result, sign_in, cx);
+            }
+        } else if let Ok(Some(client)) = result
+            && self.account_ref(&id).is_some()
+            && !self.others.contains_key(&id)
+        {
+            self.others.insert(id.clone(), client);
+            self.open_other_store(id, cx);
+            cx.notify();
+        }
     }
 
     /// The keychain read for `connect`: signed in (the store opens), or not.
@@ -360,7 +519,7 @@ impl Nimbra {
         &mut self,
         generation: u64,
         id: &str,
-        connection: anyhow::Result<Option<Arc<mail::Client>>>,
+        connection: Login,
         sign_in: bool,
         cx: &mut Context<Self>,
     ) {
@@ -427,108 +586,87 @@ impl Nimbra {
     /// Opens a connection to every signed-in account that is not shown (their sign-ins are
     /// in the keychain). Accounts already connected are left as they are.
     pub(super) fn connect_others(&mut self, cx: &mut Context<Self>) {
-        let config = self.config.clone();
-        let missing: Vec<String> = self
-            .settings
-            .accounts
-            .iter()
-            .map(|a| a.id.clone())
-            .filter(|id| *id != self.account_id && !self.others.contains_key(id))
-            .filter(|id| mail::is_account_id(id))
-            .collect();
+        let mut missing = Vec::new();
+        for account in &self.settings.accounts {
+            let id = &account.id;
+            if id == &self.account_id || self.others.contains_key(id) || !mail::is_account_id(id) {
+                continue;
+            }
+            let Ok(microsoft) = self.credential_setup(id) else {
+                continue;
+            };
+            if account.kind() == AccountKind::Gmail && self.config.is_none() {
+                continue;
+            }
+            if let Some(ticket) = self.login_reads.begin(id, None) {
+                missing.push((account.clone(), microsoft, ticket));
+            }
+        }
         if missing.is_empty() {
             return;
         }
-        // Accounts with their own servers sign in with a password or Microsoft, and JMAP
-        // ones with an API token; Gmail ones with Google.
-        let (own, missing): (Vec<String>, Vec<String>) =
-            missing.into_iter().partition(|id| self.not_gmail(id));
-        // A Microsoft account without Microsoft's setup here waits until it is shown.
-        let own: Vec<(AccountRef, Option<crate::microsoft::Config>)> = own
-            .into_iter()
-            .filter_map(|id| {
-                let account = self.settings.accounts.iter().find(|a| a.id == id)?;
-                Some((account.clone(), self.credential_setup(&id).ok()?))
-            })
-            .collect();
-        if !own.is_empty() {
-            let accounts = self.settings.accounts.clone();
-            cx.spawn(async move |this, cx| {
-                let found = cx
+        let accounts = Arc::new(self.settings.accounts.clone());
+        let config = self.config.clone();
+        cx.spawn(async move |this, cx| {
+            // One Keychain question at a time. Deliver each answer immediately,
+            // including to an account selected while this batch was running.
+            for (account, microsoft, ticket) in missing {
+                let id = account.id.clone();
+                let accounts = accounts.clone();
+                let config = config.clone();
+                if this
+                    .read_with(cx, |this, _| {
+                        this.login_reads
+                            .pending
+                            .get(&id)
+                            .is_some_and(|read| Arc::ptr_eq(&read.ticket, &ticket))
+                    })
+                    .ok()
+                    != Some(true)
+                {
+                    continue;
+                }
+                let result = cx
                     .background_executor()
                     .spawn(async move {
-                        own.into_iter()
-                            .filter_map(|(account, microsoft)| {
-                                let connection =
-                                    stored_connection(&account, microsoft.as_ref(), &accounts)
-                                        .ok()??;
-                                Some((connection, account.id))
-                            })
-                            .collect::<Vec<_>>()
+                        if account.kind() != AccountKind::Gmail {
+                            return stored_connection(&account, microsoft.as_ref(), &accounts);
+                        }
+                        Ok(gmail::stored_refresh_token(&account.id)?.and_then(|token| {
+                            Some(nimbra_core::accounts::gmail_connection(
+                                config?, token, &account,
+                            ))
+                        }))
                     })
                     .await;
-                this.update(cx, |this, cx| {
-                    for (connection, id) in found {
-                        if id != this.account_id
-                            && !this.others.contains_key(&id)
-                            && this.not_gmail(&id)
-                        {
-                            this.others.insert(id.clone(), connection);
-                            this.open_other_store(id, cx);
-                        }
-                    }
-                    cx.notify();
-                })
-                .ok();
-            })
-            .detach();
-        }
-        let Some(config) = config else {
-            return;
-        };
-        if missing.is_empty() {
-            return;
-        }
-        cx.spawn(async move |this, cx| {
-            let found = cx
-                .background_executor()
-                .spawn(async move {
-                    missing
-                        .into_iter()
-                        .filter_map(|id| Some((gmail::stored_refresh_token(&id).ok()??, id)))
-                        .map(|(token, id)| (id, token))
-                        .collect::<Vec<_>>()
-                })
-                .await;
-            this.update(cx, |this, cx| {
-                for (id, token) in found {
-                    if id != this.account_id && this.settings.accounts.iter().any(|a| a.id == id) {
-                        let client = gmail::Client::new(config.clone(), token, id.clone());
-                        let email = this.email_of(&id).unwrap_or_default();
-                        this.others
-                            .insert(id.clone(), crate::contacts::wrap(client, &email));
-                        this.open_other_store(id, cx);
-                    }
+                if this
+                    .update(cx, |this, cx| this.login_read(id, ticket, result, cx))
+                    .is_err()
+                {
+                    break;
                 }
-                cx.notify();
-            })
-            .ok();
+            }
         })
         .detach();
     }
 
     /// Opens the store of a connected account that is not shown.
-    fn open_other_store(&self, account: String, cx: &mut Context<Self>) {
+    pub(super) fn open_other_store(&self, account: String, cx: &mut Context<Self>) {
         let Some(client) = self.others.get(&account).cloned() else {
             return;
         };
         let window = super::kept::window_of(&self.settings);
+        let existing = self.other_stores.get(&account).cloned();
         cx.spawn(async move |this, cx| {
             let key = account.clone();
+            let expected = client.clone();
             let opened = cx
                 .background_executor()
                 .spawn(async move {
-                    let store = Arc::new(crate::store::Store::open_quietly(&key)?);
+                    let store = match existing {
+                        Some(store) => store,
+                        None => Arc::new(crate::store::Store::open_quietly(&key)?),
+                    };
                     client.keep_rows_in(&store);
                     let waiting = store
                         .load::<Outbox>("outbox")
@@ -545,7 +683,12 @@ impl Nimbra {
             };
             this.update(cx, |this, cx| {
                 // Not if it was opened or signed out meanwhile.
-                if account != this.account_id && this.others.contains_key(&account) {
+                if account != this.account_id
+                    && this
+                        .others
+                        .get(&account)
+                        .is_some_and(|client| Arc::ptr_eq(client, &expected))
+                {
                     if waiting {
                         this.away_waiting.insert(account.clone());
                     }
@@ -1154,8 +1297,8 @@ impl Nimbra {
         let Some(config) = self.config.clone() else {
             return;
         };
-        let account = self.account_id.clone();
-        let generation = self.account_gen;
+        let login = BrowserLogin::new(self);
+        let account = login.id.clone();
         let expected = self.email_of(&account);
         match gmail::SignIn::start(&config, false, expected.as_deref()) {
             Ok((pending, url)) => {
@@ -1166,18 +1309,24 @@ impl Nimbra {
                         .background_executor()
                         .spawn(async move { pending.finish(&config, &account) })
                         .await;
-                    this.update(cx, |this, cx| match result {
-                        // Another account was switched to while the browser was open.
-                        Ok(_) if this.account_gen != generation => {}
-                        Ok(client) => {
-                            this.connection = Some(this.signed_in_again(client));
-                            this.notice = None;
-                            this.check_photo_again(cx);
+                    this.update(cx, |this, cx| {
+                        if !login.accept_google(this, result.is_ok()) {
+                            return;
                         }
-                        Err(error) => {
-                            this.notice =
-                                Some(t!("accounts-photo-not-added", error = error_text(&error)));
-                            cx.notify();
+                        match result {
+                            Ok(client) => {
+                                this.login_reads.forget(&this.account_id);
+                                this.connection = Some(this.signed_in_again(client));
+                                this.notice = None;
+                                this.check_photo_again(cx);
+                            }
+                            Err(error) => {
+                                this.notice = Some(t!(
+                                    "accounts-photo-not-added",
+                                    error = error_text(&error)
+                                ));
+                                cx.notify();
+                            }
                         }
                     })
                     .ok();
@@ -1333,8 +1482,8 @@ impl Nimbra {
         let Some(config) = self.config.clone() else {
             return;
         };
-        let account = self.account_id.clone();
-        let generation = self.account_gen;
+        let login = BrowserLogin::new(self);
+        let account = login.id.clone();
         let expected = self.email_of(&account);
         match gmail::SignIn::start(&config, true, expected.as_deref()) {
             Ok((pending, url)) => {
@@ -1345,23 +1494,29 @@ impl Nimbra {
                         .background_executor()
                         .spawn(async move { pending.finish(&config, &account) })
                         .await;
-                    this.update(cx, |this, cx| match result {
-                        // Those threads are not the account's that is shown by now.
-                        Ok(_) if this.account_gen != generation => {}
-                        Ok(client) => {
-                            this.connection = Some(this.signed_in_again(client));
-                            match granted {
-                                Granted::Delete(ids) => this.delete_forever(ids, cx),
-                                Granted::Empty(bin) => {
-                                    let account = this.account_id.clone();
-                                    this.empty_bin(bin, vec![account], cx)
+                    this.update(cx, |this, cx| {
+                        if !login.accept_google(this, result.is_ok()) {
+                            return;
+                        }
+                        match result {
+                            Ok(client) => {
+                                this.login_reads.forget(&this.account_id);
+                                this.connection = Some(this.signed_in_again(client));
+                                match granted {
+                                    Granted::Delete(ids) => this.delete_forever(ids, cx),
+                                    Granted::Empty(bin) => {
+                                        let account = this.account_id.clone();
+                                        this.empty_bin(bin, vec![account], cx)
+                                    }
                                 }
                             }
-                        }
-                        Err(error) => {
-                            this.notice =
-                                Some(t!("accounts-nothing-deleted", error = error_text(&error)));
-                            cx.notify();
+                            Err(error) => {
+                                this.notice = Some(t!(
+                                    "accounts-nothing-deleted",
+                                    error = error_text(&error)
+                                ));
+                                cx.notify();
+                            }
                         }
                     })
                     .ok();
@@ -1512,6 +1667,7 @@ impl Nimbra {
 
     pub(super) fn detach_account(&mut self, account: &str) {
         self.forget_db(account);
+        self.login_reads.forget(account);
         self.others.remove(account);
         self.forget_photo(account);
         self.other_stores.remove(account);
@@ -1553,6 +1709,7 @@ impl Nimbra {
         });
         self.settings.accounts.retain(|a| a.id != account);
         self.forget_db(&account);
+        self.login_reads.forget(&account);
         self.others.remove(&account);
         self.forget_photo(&account);
         self.other_stores.remove(&account);
@@ -1568,6 +1725,9 @@ impl Nimbra {
             self.notice = Some(t!("accounts-signed-out-other"));
             return;
         }
+        // No switch_account/reset_account follows the last removal. Invalidate
+        // late browser and mailbox callbacks here too.
+        self.account_gen += 1;
         self.settings.active = String::new();
         self.account_id = String::new();
         self.save_settings(cx);
@@ -1657,6 +1817,78 @@ fn keep_picture(store: &crate::store::Store, bytes: Vec<u8>) -> anyhow::Result<V
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn late_browser_results_cannot_restore_the_last_account() {
+        for id in ["ab", ""] {
+            let login = BrowserLogin {
+                id: id.into(),
+                generation: 7,
+                listed: true,
+            };
+            assert!(login.current(id, 7, true));
+            assert!(!login.current("", 8, false));
+            assert!(!login.current(id, 7, false));
+            assert!(!login.current(id, 8, true));
+            assert!(!login.current("cd", 7, true));
+        }
+        let first = BrowserLogin {
+            id: String::new(),
+            generation: 7,
+            listed: false,
+        };
+        assert!(first.current("", 7, false));
+    }
+
+    #[test]
+    fn background_keychain_reads_join_once_and_stop_on_refusal() {
+        let mut reads = LoginReads::default();
+        let working = Underway::default();
+        let first = reads.begin("a", None).unwrap();
+        for _ in 0..100 {
+            assert!(reads.begin("a", None).is_none());
+        }
+        // Switching to the account joins the outstanding request.
+        assert!(
+            reads
+                .begin("a", Some((1, false, working.begin())))
+                .is_none()
+        );
+        assert!(working.any());
+        let completed = reads.finish("a", &first, true).unwrap();
+        assert_eq!(completed.shown.as_ref().unwrap().0, 1);
+        drop(completed);
+        assert!(!working.any());
+        for _ in 0..100 {
+            assert!(reads.begin("a", None).is_none());
+        }
+        assert!(reads.blocked("a", false));
+        assert!(
+            reads
+                .begin("a", Some((2, false, working.begin())))
+                .is_none()
+        );
+        assert!(!working.any());
+        assert!(!reads.blocked("a", true));
+        assert!(reads.begin("b", None).is_some());
+        // Try again deliberately. A successful answer unblocks future reads.
+        let retry = reads.begin("a", Some((2, true, working.begin()))).unwrap();
+        assert!(reads.finish("a", &retry, false).unwrap().shown.unwrap().1);
+        assert!(reads.begin("a", None).is_some());
+    }
+
+    #[test]
+    fn replacing_an_account_invalidates_old_keychain_answers_and_refusals() {
+        let mut reads = LoginReads::default();
+        let old = reads.begin("a", None).unwrap();
+        reads.forget("a");
+        let replacement = reads.begin("a", None).unwrap();
+        assert!(reads.finish("a", &old, false).is_none());
+        assert!(reads.finish("a", &replacement, true).is_some());
+        assert!(reads.begin("a", None).is_none());
+        reads.forget("a");
+        assert!(reads.begin("a", None).is_some());
+    }
 
     #[test]
     fn a_picked_file_is_read_no_further_than_the_largest_picture_taken() {

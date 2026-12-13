@@ -3,6 +3,9 @@
 errors-offline = You’re offline. Nimbra will catch up when the connection is back.
 errors-signed-out = Your sign-in has expired
 errors-rate-limited = Gmail is busy right now (too many requests). Try again in a minute.
+# A JMAP request that waited too long for one of the account’s request slots: nothing
+# was changed, and it is tried again by itself where it can be.
+errors-busy = The mail server is busy. Try again in a moment.
 errors-may-have-arrived = Gmail’s answer did not arrive. Check your connection.
 errors-draft-gone = That draft is no longer in Gmail.
 # A password was refused where the provider takes only an app password. { $provider } is

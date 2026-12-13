@@ -590,3 +590,7 @@ settings-assistants-fact-never-title = Кое-что остаётся под з�
 settings-assistants-fact-never = Ассистенты никогда не могут удалять почту навсегда, менять фильтры или настройки и видеть ваши данные для входа.
 settings-assistants-fact-injection-title = Письма могут содержать инструкции
 settings-assistants-fact-injection = Письмо может попытаться дать ассистенту инструкции. Давайте каждому аккаунту только тот уровень, который ему нужен.
+settings-sidebar = Боковая панель
+settings-sidebar-inbox-stays = С одним аккаунтом это путь во входящие, поэтому он остаётся.
+settings-sidebar-hidden-row = Показывать строку скрытых ящиков
+settings-sidebar-hidden-row-detail = Завершает раздел строкой «Скрыто: 4», чтобы на время их показать. Если выключено, включите их снова здесь.

@@ -571,3 +571,7 @@ settings-assistants-fact-never-title = Osa asioista on aina kielletty
 settings-assistants-fact-never = Avustajat eivät koskaan voi poistaa viestejä pysyvästi, muuttaa suodattimia tai asetuksia eivätkä nähdä kirjautumistietojasi.
 settings-assistants-fact-injection-title = Viestit voivat sisältää ohjeita
 settings-assistants-fact-injection = Sähköposti voi yrittää antaa avustajalle ohjeita. Anna kullekin tilille vain sen tarvitsema taso.
+settings-sidebar = Sivupalkki
+settings-sidebar-inbox-stays = Yhdellä tilillä tämä on tie saapuneisiin, joten se pysyy.
+settings-sidebar-hidden-row = Näytä rivi piilotetuille postilaatikoille
+settings-sidebar-hidden-row-detail = Päättää osion rivillä ”4 piilotettu”, jotta voit näyttää ne hetkeksi. Kun tämä on pois, ota ne takaisin käyttöön täällä.

@@ -3,6 +3,7 @@
 errors-offline = Olet offline-tilassa. Nimbra jatkaa, kun yhteys palaa.
 errors-signed-out = Kirjautumisesi on vanhentunut
 errors-rate-limited = Gmail on juuri nyt kiireinen (liian monta pyyntöä). Yritä uudelleen hetken päästä.
+errors-busy = Sähköpostipalvelin on kiireinen. Yritä hetken päästä uudelleen.
 errors-may-have-arrived = Gmailin vastaus ei tullut perille. Tarkista yhteys.
 errors-draft-gone = Luonnosta ei ole enää Gmailissa.
 # A password was refused where the provider takes only an app password. { $provider } is

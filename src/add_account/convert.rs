@@ -78,29 +78,79 @@ fn replace_imap(
     true
 }
 
-fn check_store(store: &Store) -> Result<(), SharedString> {
-    if !nimbra_core::store::flush(std::time::Instant::now() + std::time::Duration::from_secs(3)) {
-        return Err(t!("accounts-convert-wait"));
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum ConversionBlock {
+    Writes,
+    Draft,
+    DraftSaving,
+    Sending,
+    Queue,
+    StoreBusy,
+    StoreUnreadable,
+    Later,
+}
+
+impl ConversionBlock {
+    fn message(self) -> SharedString {
+        match self {
+            Self::Writes => t!("jmap-conversion-writes"),
+            Self::Draft => t!("jmap-conversion-draft"),
+            Self::DraftSaving => t!("jmap-conversion-draft-saving"),
+            Self::Sending => t!("jmap-conversion-sending"),
+            Self::Queue => t!("jmap-conversion-queue"),
+            Self::StoreBusy => t!("jmap-conversion-store-busy"),
+            Self::StoreUnreadable => t!("jmap-conversion-store-unreadable"),
+            Self::Later => t!("accounts-convert-later"),
+        }
     }
-    let names = store.names("");
+}
+
+/// An account-less composer uses the active account. A From change can still be
+/// reading attachments from its old account, so both sides must be protected.
+fn composer_blocks(
+    account: Option<&str>,
+    moving_to: Option<&str>,
+    active: &str,
+    source: &str,
+    has_work: bool,
+) -> bool {
+    has_work && (account.unwrap_or(active) == source || moving_to == Some(source))
+}
+
+/// The replacement will be active. A blank composer follows its mailbox,
+/// while a draft from another account keeps its original sender.
+fn sender_after_switch(owner: Option<&str>, active: &str, source: &str) -> Option<String> {
+    let owner = owner.unwrap_or(active);
+    (owner != source).then(|| owner.to_owned())
+}
+
+fn store_block(store: &Store) -> Result<(), ConversionBlock> {
+    if !nimbra_core::store::flush(std::time::Instant::now() + std::time::Duration::from_secs(3)) {
+        return Err(ConversionBlock::StoreBusy);
+    }
+    let names = store
+        .try_names("")
+        .map_err(|_| ConversionBlock::StoreUnreadable)?;
     if names.iter().any(|name| name.starts_with("sending-")) {
-        return Err(t!("accounts-convert-wait"));
+        return Err(ConversionBlock::Sending);
     }
     for name in names {
         match name.as_str() {
-            nimbra_core::outbox::RECORD
-                if !store
+            nimbra_core::outbox::RECORD => {
+                let queue = store
                     .load::<Outbox>(&name)
-                    .is_some_and(|queue| queue.changes.is_empty() && queue.mail.is_empty()) =>
-            {
-                return Err(t!("accounts-convert-wait"));
+                    .ok_or(ConversionBlock::StoreUnreadable)?;
+                if !queue.changes.is_empty() || !queue.mail.is_empty() {
+                    return Err(ConversionBlock::Queue);
+                }
             }
-            nimbra_core::snooze::LIST | "scheduled"
-                if !store
+            nimbra_core::snooze::LIST | "scheduled" => {
+                let items = store
                     .load::<Vec<serde_json::Value>>(&name)
-                    .is_some_and(|items| items.is_empty()) =>
-            {
-                return Err(t!("accounts-convert-later"));
+                    .ok_or(ConversionBlock::StoreUnreadable)?;
+                if !items.is_empty() {
+                    return Err(ConversionBlock::Later);
+                }
             }
             _ => {}
         }
@@ -108,8 +158,12 @@ fn check_store(store: &Store) -> Result<(), SharedString> {
     Ok(())
 }
 
+fn check_store(store: &Store) -> Result<(), SharedString> {
+    store_block(store).map_err(ConversionBlock::message)
+}
+
 fn copy_preferences(old: &Store, fresh: &Store) -> anyhow::Result<()> {
-    let names = old.names("");
+    let names = old.try_names("")?;
     for key in [nimbra_core::accounts::CHOSEN_PHOTO, "contacts", "blocked"] {
         if !names.iter().any(|name| name == key) {
             continue;
@@ -153,13 +207,20 @@ fn can_commit(
 /// A switch under way, kept in the data folder from before the JMAP account's store and
 /// token exist until the switch has finished or rolled back. A quit or crash in between
 /// leaves it behind, and the next launch removes whichever account the saved settings do
-/// not hold (`finish_interrupted`), so no sign-in or mail outlives the switch.
+/// not hold (`finish_interrupted_switch`), so no sign-in or mail outlives the switch.
 #[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 struct Interrupted {
     /// The IMAP account being replaced.
     old: String,
     /// The JMAP account replacing it.
     new: String,
+}
+
+#[derive(Debug, PartialEq, Eq)]
+enum Recovery<'a> {
+    Wait,
+    Retire,
+    Forget(&'a str),
 }
 
 impl Interrupted {
@@ -194,6 +255,22 @@ impl Interrupted {
         }
     }
 
+    /// The settings read at launch and the ones under the journal lock must
+    /// agree. If both accounts are present or both are gone, retire just the
+    /// journal so an unrelated future conversion can proceed.
+    fn recovery(&self, launch: &[&str], disk: &[&str]) -> Recovery<'_> {
+        if [self.old.as_str(), self.new.as_str()]
+            .iter()
+            .any(|id| launch.contains(id) != disk.contains(id))
+        {
+            return Recovery::Wait;
+        }
+        match self.to_forget(disk) {
+            Some(id) if mail::is_account_id(id) => Recovery::Forget(id),
+            _ => Recovery::Retire,
+        }
+    }
+
     /// The account to remove after an interrupted switch: the one of the two the saved
     /// settings no longer hold. None when they hold both or neither, so an account in
     /// use is never removed.
@@ -211,30 +288,62 @@ impl Interrupted {
     }
 }
 
-/// Finishes a switch to JMAP that a quit or crash cut short: the account the saved
-/// settings (`accounts`) no longer hold loses its sign-ins, its mail and its previews, and
-/// the record goes. Blocking (Keychain, disk).
-fn finish_interrupted(accounts: &[AccountRef]) {
-    let Some(record) = Interrupted::read() else {
-        return;
-    };
-    let kept: Vec<&str> = accounts.iter().map(|account| account.id.as_str()).collect();
-    if let Some(id) = record.to_forget(&kept) {
-        nimbra_core::accounts::forget_secrets_and_mail(id);
-        forget_previews(id);
-    }
-    record.clear();
+/// One journal per data directory. Keep its separate lock file open across
+/// asynchronous work, including cleanup. Never unlink the lock file, as another
+/// process could then take a lock on a different inode.
+fn claim_journal(dir: &std::path::Path) -> Option<Arc<std::fs::File>> {
+    let file = std::fs::File::options()
+        .write(true)
+        .create(true)
+        .truncate(false)
+        .open(dir.join("conversion.lock"))
+        .ok()?;
+    file.try_lock().ok()?;
+    Some(Arc::new(file))
 }
 
-/// At launch, before any account connects: finishes a switch to JMAP left half done, off
-/// the main thread. Neither account it may remove is in `settings`, so nothing opens it
-/// meanwhile.
+fn claim_for_switch(dir: &std::path::Path) -> Result<Arc<std::fs::File>, ConversionBlock> {
+    let claim = claim_journal(dir).ok_or(ConversionBlock::StoreBusy)?;
+    if dir.join("conversion.json").try_exists().unwrap_or(true) {
+        return Err(ConversionBlock::StoreUnreadable);
+    }
+    Ok(claim)
+}
+
+/// Only startup may recover an abandoned switch. An unconfirmed rollback
+/// must not be interpreted as a committed switch by a retry in the same run.
 pub(in crate::app) fn finish_interrupted_switch(settings: &Settings) {
     let accounts = settings.accounts.clone();
-    std::thread::spawn(move || finish_interrupted(&accounts));
+    std::thread::spawn(move || {
+        let Some(dir) = crate::folders::data() else {
+            return;
+        };
+        if !dir.join("conversion.json").exists() {
+            return;
+        }
+        let Some(_claim) = claim_journal(&dir) else {
+            return;
+        };
+        let Some(record) = Interrupted::read() else {
+            return;
+        };
+        let kept: Vec<_> = accounts.iter().map(|a| a.id.as_str()).collect();
+        let disk = crate::settings::load();
+        let saved: Vec<_> = disk.accounts.iter().map(|a| a.id.as_str()).collect();
+        match record.recovery(&kept, &saved) {
+            Recovery::Wait => return,
+            Recovery::Retire => {}
+            Recovery::Forget(id) => {
+                nimbra_core::accounts::forget_secrets_and_mail(id);
+                forget_previews(id);
+            }
+        }
+        record.clear();
+    });
 }
 
 struct Staged {
+    claim: Arc<std::fs::File>,
     id: String,
     /// The IMAP account it replaces, for the record of the switch.
     old: String,
@@ -250,7 +359,9 @@ impl Drop for Staged {
                 new: std::mem::take(&mut self.id),
             };
             // The record goes last: a quit while this runs leaves it for the next launch.
+            let claim = self.claim.clone();
             std::thread::spawn(move || {
+                let _claim = claim;
                 nimbra_core::accounts::forget_secrets_and_mail(&record.new);
                 record.clear();
             });
@@ -259,17 +370,16 @@ impl Drop for Staged {
 }
 
 impl Staged {
-    fn prepare(old: &Store, old_id: String, token: String) -> Result<Self, SharedString> {
+    fn prepare(
+        old: &Store,
+        old_id: String,
+        token: String,
+    ) -> Result<(Self, Arc<Store>), SharedString> {
         check_store(old)?;
-        // An earlier switch whose settings could not be confirmed: settled against the
-        // settings on disk before its record is replaced.
-        if Interrupted::read().is_some() {
-            if !crate::settings::flush() {
-                return Err(t!("accounts-convert-failed"));
-            }
-            finish_interrupted(&crate::settings::load().accounts);
-        }
+        let dir = crate::folders::data().ok_or_else(|| t!("accounts-convert-failed"))?;
+        let claim = claim_for_switch(&dir).map_err(ConversionBlock::message)?;
         let staged = Self {
+            claim,
             id: mail::new_account_id().map_err(|error| error_text(&error))?,
             old: old_id,
             token,
@@ -287,7 +397,7 @@ impl Staged {
         crate::jmap::store_token(&staged.id, &staged.token)
             .map_err(|_| t!("accounts-convert-failed"))?;
         check_store(old)?;
-        Ok(staged)
+        Ok((staged, Arc::new(fresh)))
     }
 }
 
@@ -336,17 +446,32 @@ impl Nimbra {
         }
     }
 
-    fn ready_to_convert(&self, account: &str) -> Result<Arc<Store>, SharedString> {
+    pub(super) fn ready_to_convert(
+        &self,
+        account: &str,
+        cx: &App,
+    ) -> Result<Arc<Store>, SharedString> {
         let current = self.account_id == account;
-        if self.writes.any()
-            || self.steps.all().iter().any(|step| step.account == account)
-            || self.composers().next().is_some()
-            || self.parked.iter().any(|(_, composer)| {
-                composer.account.as_deref().unwrap_or(&self.account_id) == account
-            })
-            || self.closed_drafts.iter().any(|(_, composer)| {
-                composer.account.as_deref().unwrap_or(&self.account_id) == account
-                    && composer.dirty()
+        // These writes have no account ownership. Keep the global guard until they do.
+        if self.writes.any() || self.credential_writes.contains(account) {
+            return Err(ConversionBlock::Writes.message());
+        }
+        // A composer can change From while its save still runs in the old account.
+        // The global save tracker has no account id, so it cannot safely be narrowed.
+        if self.saves.any() {
+            return Err(ConversionBlock::DraftSaving.message());
+        }
+        if self
+            .composers()
+            .chain(self.parked.iter().map(|(_, c)| c))
+            .any(|c| {
+                composer_blocks(
+                    c.account.as_deref(),
+                    None,
+                    &self.account_id,
+                    account,
+                    c.sending,
+                )
             })
             || self
                 .sends
@@ -354,7 +479,44 @@ impl Nimbra {
                 .chain(&self.stranded)
                 .chain(&self.queue)
                 .any(|job| job.account == account)
+        {
+            return Err(ConversionBlock::Sending.message());
+        }
+        if self
+            .composers()
+            .chain(self.parked.iter().map(|(_, c)| c))
+            .any(|c| {
+                composer_blocks(
+                    c.account.as_deref(),
+                    c.moving_to.as_ref().map(|(id, _)| id.as_str()),
+                    &self.account_id,
+                    account,
+                    c.dirty()
+                        || c.has_content(cx)
+                        || c.draft_id.is_some()
+                        || c.saving
+                        || c.sending
+                        || c.after_save.is_some()
+                        || c.moving_to.is_some()
+                        || c.reply.is_some()
+                        || c.quoted.is_some()
+                        || c.quoted_html.is_some(),
+                )
+            })
+            || self.closed_drafts.iter().any(|(_, c)| {
+                composer_blocks(
+                    c.account.as_deref(),
+                    None,
+                    &self.account_id,
+                    account,
+                    c.dirty() || c.saving || c.sending,
+                )
+            })
             || self.discarding.iter().any(|(_, owner)| owner == account)
+        {
+            return Err(ConversionBlock::Draft.message());
+        }
+        if self.steps.all().iter().any(|step| step.account == account)
             || self.away_waiting.contains(account)
             || self.catching_up.contains(account)
             || self.homeless.contains_key(account)
@@ -363,7 +525,7 @@ impl Nimbra {
                     || !self.outbox.changes.is_empty()
                     || !self.outbox.mail.is_empty()))
         {
-            return Err(t!("accounts-convert-wait"));
+            return Err(ConversionBlock::Queue.message());
         }
         if (current
             && (!self.scheduled.is_empty()
@@ -391,7 +553,7 @@ impl Nimbra {
             return Err(t!("accounts-convert-later"));
         }
         self.store_of(account)
-            .ok_or_else(|| t!("accounts-convert-failed"))
+            .ok_or_else(|| ConversionBlock::StoreUnreadable.message())
     }
 
     pub(super) fn convert_imap(
@@ -419,7 +581,7 @@ impl Nimbra {
             self.conversion_error(t!("accounts-convert-failed"), cx);
             return;
         };
-        let store = match self.ready_to_convert(&source.id) {
+        let store = match self.ready_to_convert(&source.id, cx) {
             Ok(store) => store,
             Err(error) => {
                 self.conversion_error(error, cx);
@@ -434,23 +596,26 @@ impl Nimbra {
                 .background_executor()
                 .spawn(async move { Staged::prepare(&original, old_id, token) })
                 .await;
-            let Ok(Some((mut staged, before, candidate))) = this.update(cx, |this, cx| {
+            let Ok(Some((mut staged, fresh, before, candidate))) = this.update(cx, |this, cx| {
                 if !this.converting(attempt) {
                     return None;
                 }
-                let mut staged = match result {
-                    Ok(staged) => staged,
+                let (mut staged, fresh) = match result {
+                    Ok(prepared) => prepared,
                     Err(error) => {
                         this.conversion_error(error, cx);
                         return None;
                     }
                 };
-                if this.conversion_pending
-                    || !this
-                        .ready_to_convert(&source.id)
-                        .is_ok_and(|current| Arc::ptr_eq(&store, &current))
-                {
-                    this.conversion_error(t!("accounts-convert-wait"), cx);
+                let readiness = this.ready_to_convert(&source.id, cx).and_then(|current| {
+                    if this.conversion_pending || !Arc::ptr_eq(&store, &current) {
+                        Err(ConversionBlock::StoreBusy.message())
+                    } else {
+                        Ok(current)
+                    }
+                });
+                if let Err(error) = readiness {
+                    this.conversion_error(error, cx);
                     return None;
                 }
                 let mut candidate = this.settings.clone();
@@ -465,39 +630,42 @@ impl Nimbra {
                 }
                 this.conversion_pending = true;
                 staged.discard = false;
-                Some((staged, this.settings.clone(), candidate))
+                Some((staged, fresh, this.settings.clone(), candidate))
             }) else {
                 return;
             };
             let old = source.id;
             let original = store.clone();
-            let saved = cx
+            let (saved, checked) = cx
                 .background_executor()
                 .spawn(async move {
-                    crate::settings::flush()
-                        .then(crate::settings::load)
-                        .filter(|_| check_store(&original).is_ok())
+                    let saved = crate::settings::flush().then(crate::settings::load);
+                    (saved, check_store(&original))
                 })
                 .await;
             this.update(cx, |this, cx| {
                 this.conversion_pending = false;
+                let ready = checked.and_then(|()| this.ready_to_convert(&old, cx));
                 if !can_commit(
                     this.converting(attempt),
                     &before,
                     &this.settings,
                     &candidate,
                     saved.as_ref(),
-                ) || !this
-                    .ready_to_convert(&old)
-                    .is_ok_and(|current| Arc::ptr_eq(&store, &current))
+                ) || !ready
+                    .as_ref()
+                    .is_ok_and(|current| Arc::ptr_eq(&store, current))
                 {
                     this.save_settings(cx);
                     if this.converting(attempt) {
-                        this.conversion_error(t!("accounts-convert-save"), cx);
+                        this.conversion_error(
+                            ready.err().unwrap_or_else(|| t!("accounts-convert-save")),
+                            cx,
+                        );
                     }
                     cx.background_spawn(async move {
                         // Settings not confirmed on disk: nothing is removed now, and the
-                        // record stays for the next launch (or switch) to settle against
+                        // record stays for the next launch to settle against
                         // what was saved.
                         if crate::settings::flush() {
                             let disk = crate::settings::load();
@@ -516,9 +684,34 @@ impl Nimbra {
                     old: old.clone(),
                     new: id.clone(),
                 };
+                // The guard above allows only untouched composers for the old
+                // account. reset_account closes the current desk and rebases
+                // parked drafts, but other windows survive the switch.
+                let active = this.account_id.clone();
+                for composer in this.other_composers_mut() {
+                    composer.account =
+                        sender_after_switch(composer.account.as_deref(), &active, &old);
+                }
+                for (_, composer) in &mut this.parked {
+                    if composer.account.as_deref().unwrap_or(&active) == old {
+                        composer.account = Some(id.clone());
+                    }
+                }
+                this.closed_drafts.retain_mut(|(_, composer)| {
+                    composer.account =
+                        sender_after_switch(composer.account.as_deref(), &active, &old);
+                    composer.account.is_some()
+                });
                 this.detach_account(&old);
                 this.start_first_sync(&id, cx);
-                this.jmap_account_kept(id, email, server, token, cx);
+                this.jmap_account_kept(
+                    id,
+                    email,
+                    (server, token),
+                    Some(fresh),
+                    AfterWrite::Show,
+                    cx,
+                );
                 // The switch is in force: the IMAP account's sign-in and mail go, whatever
                 // it held, as removing an account does. The record goes last, so a quit
                 // meanwhile finishes this at the next launch.
@@ -528,6 +721,7 @@ impl Nimbra {
                     nimbra_core::accounts::forget_secrets_and_mail(&record.old);
                     forget_previews(&record.old);
                     record.clear();
+                    drop(staged);
                 })
                 .detach();
             })
@@ -536,7 +730,7 @@ impl Nimbra {
         .detach();
     }
 
-    fn conversion_error(&mut self, error: SharedString, cx: &mut Context<Self>) {
+    pub(super) fn conversion_error(&mut self, error: SharedString, cx: &mut Context<Self>) {
         if let Some(sheet) = &mut self.account_sheet {
             sheet.error = Some(error.into());
             sheet.busy = false;
@@ -552,6 +746,45 @@ mod tests {
         next_attempt, replace_imap, upgrade_domain,
     };
     use crate::servers::Security;
+
+    #[test]
+    fn journal_stays_exclusive_until_the_cleanup_worker_finishes() {
+        use super::{ConversionBlock, claim_for_switch};
+        let dir = std::env::temp_dir().join(format!(
+            "nimbra-switch-{}",
+            crate::mail::new_account_id().unwrap()
+        ));
+        std::fs::create_dir(&dir).unwrap();
+        let first = claim_for_switch(&dir).unwrap();
+        let journal = dir.join("conversion.json");
+        std::fs::write(&journal, br#"{"old":"ab","new":"ef"}"#).unwrap();
+        let cleanup = first.clone();
+        drop(first);
+        let retry = dir.clone();
+        std::thread::spawn(move || {
+            assert_eq!(
+                claim_for_switch(&retry).unwrap_err(),
+                ConversionBlock::StoreBusy
+            );
+            assert!(super::claim_journal(&retry).is_none());
+        })
+        .join()
+        .unwrap();
+        drop(cleanup);
+        // An unconfirmed rollback left its journal. Only launch may resolve it.
+        assert_eq!(
+            claim_for_switch(&dir).unwrap_err(),
+            ConversionBlock::StoreUnreadable
+        );
+        assert_eq!(
+            std::fs::read(&journal).unwrap(),
+            br#"{"old":"ab","new":"ef"}"#
+        );
+        std::fs::remove_file(journal).unwrap();
+        assert!(claim_for_switch(&dir).is_ok());
+        std::fs::remove_file(dir.join("conversion.lock")).unwrap();
+        std::fs::remove_dir(dir).unwrap();
+    }
 
     fn imap() -> AccountRef {
         let mut account = AccountRef {
@@ -707,6 +940,65 @@ mod tests {
     }
 
     #[test]
+    fn surviving_composers_follow_their_original_sender() {
+        use super::sender_after_switch;
+        assert_eq!(sender_after_switch(Some("old"), "other", "old"), None);
+        assert_eq!(sender_after_switch(None, "old", "old"), None);
+        assert_eq!(
+            sender_after_switch(None, "other", "old").as_deref(),
+            Some("other")
+        );
+        assert_eq!(
+            sender_after_switch(Some("other"), "old", "old").as_deref(),
+            Some("other")
+        );
+    }
+
+    #[test]
+    fn composers_only_block_their_accounts_and_only_with_work() {
+        use super::composer_blocks;
+        // Blank, untouched windows are harmless, including a default From account.
+        for owner in [None, Some("ab"), Some("cd")] {
+            assert!(!composer_blocks(owner, None, "ab", "ab", false));
+        }
+        // Content, a persisted draft, dirty edits, or a send/save in flight must block.
+        assert!(composer_blocks(None, None, "ab", "ab", true));
+        assert!(composer_blocks(Some("ab"), None, "cd", "ab", true));
+        assert!(!composer_blocks(Some("cd"), None, "ab", "ab", true));
+        assert!(!composer_blocks(None, None, "cd", "ab", true));
+        // A From change still owns its old attachments and may write to its destination.
+        assert!(composer_blocks(Some("ab"), Some("cd"), "ef", "ab", true));
+        assert!(composer_blocks(Some("ab"), Some("cd"), "ef", "cd", true));
+        assert!(!composer_blocks(Some("ab"), Some("cd"), "ef", "ef", true));
+    }
+
+    #[test]
+    fn store_reports_distinct_blocks_without_removing_records() {
+        use super::{ConversionBlock, store_block};
+        let store = Store::temp();
+        for (record, expected) in [
+            ("sending-unsure", ConversionBlock::Sending),
+            ("outbox", ConversionBlock::StoreUnreadable),
+            ("scheduled", ConversionBlock::Later),
+            (nimbra_core::snooze::LIST, ConversionBlock::Later),
+        ] {
+            store.save(record, &vec!["pending"]).unwrap();
+            assert_eq!(store_block(&store), Err(expected));
+            assert_eq!(store.load::<Vec<String>>(record).unwrap(), ["pending"]);
+            store.remove(record);
+        }
+        for record in ["scheduled", nimbra_core::snooze::LIST] {
+            store.save(record, &42).unwrap();
+            assert_eq!(store_block(&store), Err(ConversionBlock::StoreUnreadable));
+            assert_eq!(store.load::<u32>(record), Some(42));
+            store.remove(record);
+        }
+        nimbra_core::outbox::queue(&store, "imap-id", crate::mail::Change::Archive).unwrap();
+        assert_eq!(store_block(&store), Err(ConversionBlock::Queue));
+        assert_eq!(nimbra_core::outbox::load(&store).changes.len(), 1);
+    }
+
+    #[test]
     fn queued_or_unreadable_work_blocks_conversion_without_deleting_it() {
         let store = Store::temp();
         assert!(check_store(&store).is_ok());
@@ -727,6 +1019,21 @@ mod tests {
         nimbra_core::outbox::queue(&store, "imap-id", crate::mail::Change::Archive).unwrap();
         assert!(check_store(&store).is_err());
         assert_eq!(nimbra_core::outbox::load(&store).changes.len(), 1);
+    }
+
+    #[test]
+    fn recovery_retires_orphaned_journals_without_wiping_either_store() {
+        use super::Recovery::*;
+        let record = Interrupted {
+            old: "ab".into(),
+            new: "ef".into(),
+        };
+        assert_eq!(record.recovery(&[], &["cd"]), Retire);
+        assert_eq!(record.recovery(&["ab", "ef"], &["ef", "ab"]), Retire);
+        assert_eq!(record.recovery(&["ab"], &["ef"]), Wait);
+        assert_eq!(record.recovery(&["ab"], &[]), Wait);
+        assert_eq!(record.recovery(&["ab"], &["ab", "cd"]), Forget("ef"));
+        assert_eq!(record.recovery(&["ef"], &["ef"]), Forget("ab"));
     }
 
     #[test]

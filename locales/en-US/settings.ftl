@@ -574,3 +574,10 @@ settings-assistants-fact-never-title = Some things stay off limits
 settings-assistants-fact-never = Assistants can never delete mail for good, change filters or settings, or see your sign-ins.
 settings-assistants-fact-injection-title = Mail can carry instructions
 settings-assistants-fact-injection = An email can try to give an assistant instructions. Give each account only the level it needs.
+
+## Appearance › Sidebar: which mailboxes the sidebar shows.
+
+settings-sidebar = Sidebar
+settings-sidebar-inbox-stays = With one account, this is the way to your inbox, so it stays.
+settings-sidebar-hidden-row = Show a row for hidden mailboxes
+settings-sidebar-hidden-row-detail = Ends a section with “4 hidden”, to show them for now. Off, turn them back on here.

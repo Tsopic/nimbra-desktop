@@ -23,6 +23,12 @@ pub(super) fn is_busy(error: &anyhow::Error) -> bool {
     error.is::<mail::RateLimited>()
 }
 
+/// A JMAP read that could not get a request slot can wait for the next
+/// page or sync attempt. Keep reporting failed edits that were not queued.
+fn retry_read(error: &anyhow::Error) -> bool {
+    is_busy(error) || error.is::<mail::Busy>()
+}
+
 /// Whether a failed check is kept quiet (tried again at the next check): whenever the
 /// server only asked to slow down, also for one the user asked for (Reload). A rate limit
 /// passes by itself; Nimbra waits it out rather than saying so.
@@ -268,7 +274,7 @@ impl Nimbra {
     /// again quietly after a pause, longer each time (a rate limit passes), and never said.
     /// Any other failure is said at once.
     pub(super) fn page_failed(&mut self, view: View, error: anyhow::Error, cx: &mut Context<Self>) {
-        let waits = is_busy(&error);
+        let waits = retry_read(&error);
         self.page_failures += 1;
         // A rate limit: tried again quietly, waiting longer each time, never said.
         if waits {
@@ -745,7 +751,7 @@ impl Nimbra {
     /// time (`TooSlow`) while the account's requests waited on that limit, which is no slow
     /// server. Said and tried again as a slow-down, not as "took too long".
     pub(super) fn held_by_limit(&self, error: &anyhow::Error) -> bool {
-        is_busy(error)
+        retry_read(error)
             || (error.is::<crate::checking::TooSlow>()
                 && nimbra_core::quota::held_back(&self.account_id))
     }
@@ -947,6 +953,15 @@ mod tests {
     }
 
     #[test]
+    fn a_busy_jmap_read_waits_without_hiding_failed_edits() {
+        let busy = anyhow::Error::new(mail::Busy);
+        assert!(super::retry_read(&busy));
+        assert!(!is_busy(&busy));
+        assert!(super::retry_read(&anyhow::Error::new(mail::RateLimited)));
+        assert!(!super::retry_read(&anyhow::Error::new(mail::Offline)));
+    }
+
+    #[test]
     fn a_rate_limit_is_never_said() {
         assert!(quiet_failure(true));
         // Any other failure: said, as before.
@@ -954,6 +969,15 @@ mod tests {
         assert!(is_busy(&anyhow::Error::new(mail::RateLimited)));
         // The words alone are not the server asking to slow down.
         assert!(!is_busy(&anyhow::anyhow!("too many requests")));
+    }
+
+    #[test]
+    fn a_busy_server_is_said_in_the_language_shown() {
+        // An edit or a send that could not get a slot, when it is said.
+        assert_eq!(
+            error_text(&anyhow::Error::new(mail::Busy)),
+            t!("errors-busy").to_string()
+        );
     }
 
     fn row(id: &str, account: &str, timestamp_ms: i64) -> Mail {

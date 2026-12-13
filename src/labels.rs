@@ -73,16 +73,22 @@ impl Nimbra {
         }
     }
 
-    // A successful JMAP listing may have no custom folders. The regular label
-    // refresh will still pick up new ones.
+    /// Whether a listing of the open mailbox should bring the account's labels with it:
+    /// none are known yet. For a JMAP account, not once a listing (or `refresh_labels`) has
+    /// asked this session, as one with no folders of its own is listed with none: asked
+    /// every time, each check would ask again. `refresh_labels` still picks up new ones.
     pub(super) fn needs_listing_labels(&self) -> bool {
-        self.labels.is_empty()
-            && (self.kind_of(&self.account_id) != Some(AccountKind::Jmap)
-                || !self
-                    .labels_asked
-                    .is_some_and(|(_, generation)| generation == self.account_gen))
+        listing_wants_labels(
+            self.labels.is_empty(),
+            self.kind_of(&self.account_id),
+            self.labels_asked
+                .is_some_and(|(_, generation)| generation == self.account_gen),
+        )
     }
 
+    /// The labels a listing brought (`needs_listing_labels`). For a JMAP account, marked as
+    /// asked this session, so the next check does not ask again for a list that may be
+    /// empty, and `refresh_labels` waits its few minutes.
     pub(super) fn take_listing_labels(&mut self, labels: Vec<mail::Label>) {
         self.labels = labels;
         if self.kind_of(&self.account_id) == Some(AccountKind::Jmap) {
@@ -116,9 +122,17 @@ impl Nimbra {
                 .spawn(async move { client.labels() })
                 .await;
             this.update(cx, |this, cx| {
+                // Asked again next time, unless something newer has asked since (a later
+                // refresh, or a listing that brought the labels, `take_listing_labels`):
+                // its mark stands.
+                let forget = |this: &mut Self| {
+                    if this.labels_asked == Some(asked) {
+                        this.labels_asked = None;
+                    }
+                };
                 // Labels are a nicety: one that fails is asked again next time.
                 let Ok(listed) = listed else {
-                    this.labels_asked = None;
+                    forget(this);
                     return;
                 };
                 // Another account by now, or a label made, renamed or deleted here since
@@ -127,7 +141,7 @@ impl Nimbra {
                     || this.labels_asked != Some(asked)
                     || this.writes.any()
                 {
-                    this.labels_asked = None;
+                    forget(this);
                     return;
                 }
                 // Kept in an order from before (`label_order`): put in order.
@@ -2257,6 +2271,45 @@ fn renamed_path(name: &str, old: &str, new: &str) -> Option<String> {
         name.strip_prefix(old)
             .filter(|rest| rest.starts_with('/'))
             .map(|rest| format!("{new}{rest}"))
+    }
+}
+
+/// `Nimbra::needs_listing_labels`: no labels known, and for a JMAP account (`kind`) none
+/// asked for this session (`asked`).
+fn listing_wants_labels(none_known: bool, kind: Option<AccountKind>, asked: bool) -> bool {
+    none_known && (kind != Some(AccountKind::Jmap) || !asked)
+}
+
+#[cfg(test)]
+mod listing_labels_tests {
+    use super::*;
+
+    #[test]
+    fn a_listing_asks_for_labels_only_while_none_are_known() {
+        for kind in [
+            Some(AccountKind::Gmail),
+            Some(AccountKind::Microsoft),
+            Some(AccountKind::Imap),
+            Some(AccountKind::Jmap),
+            None,
+        ] {
+            assert!(listing_wants_labels(true, kind, false), "{kind:?}");
+            assert!(!listing_wants_labels(false, kind, false), "{kind:?}");
+            assert!(!listing_wants_labels(false, kind, true), "{kind:?}");
+        }
+    }
+
+    #[test]
+    fn a_jmap_account_with_no_folders_is_not_asked_at_every_check() {
+        assert!(!listing_wants_labels(true, Some(AccountKind::Jmap), true));
+        // The others have labels or folders of their own: asked until some come.
+        for kind in [
+            AccountKind::Gmail,
+            AccountKind::Microsoft,
+            AccountKind::Imap,
+        ] {
+            assert!(listing_wants_labels(true, Some(kind), true), "{kind:?}");
+        }
     }
 }
 

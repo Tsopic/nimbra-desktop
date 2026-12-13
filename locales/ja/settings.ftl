@@ -562,3 +562,7 @@ settings-assistants-fact-never-title = 一部の操作はできません
 settings-assistants-fact-never = アシスタントは、メールを完全に削除したり、フィルタや設定を変更したり、サインイン情報を見たりすることはできません。
 settings-assistants-fact-injection-title = メールに指示が含まれていることがあります
 settings-assistants-fact-injection = メールがアシスタントに指示を与えようとすることがあります。各アカウントには必要なレベルだけを与えてください。
+settings-sidebar = サイドバー
+settings-sidebar-inbox-stays = アカウントが1つの場合は受信ボックスへの入り口なので、表示されたままです。
+settings-sidebar-hidden-row = 非表示のメールボックスの行を表示
+settings-sidebar-hidden-row-detail = セクションの最後に「4件を非表示」を表示し、一時的に表示できます。オフにした場合は、ここで再び表示できます。

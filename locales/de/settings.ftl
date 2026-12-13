@@ -571,3 +571,7 @@ settings-assistants-fact-never-title = Manches bleibt tabu
 settings-assistants-fact-never = Assistenten können nie E-Mails endgültig löschen, Filter oder Einstellungen ändern oder deine Anmeldedaten sehen.
 settings-assistants-fact-injection-title = E-Mails können Anweisungen enthalten
 settings-assistants-fact-injection = Eine E-Mail kann versuchen, einem Assistenten Anweisungen zu geben. Gib jedem Konto nur die Stufe, die es braucht.
+settings-sidebar = Seitenleiste
+settings-sidebar-inbox-stays = Mit einem Konto ist das der Weg zu deinem Posteingang, deshalb bleibt er.
+settings-sidebar-hidden-row = Zeile für ausgeblendete Postfächer zeigen
+settings-sidebar-hidden-row-detail = Beendet einen Abschnitt mit „4 ausgeblendet“, um sie kurz zu zeigen. Ist das aus, blendest du sie hier wieder ein.

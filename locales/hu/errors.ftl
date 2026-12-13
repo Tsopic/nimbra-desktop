@@ -3,6 +3,7 @@
 errors-offline = Offline állapotban van. A Nimbra pótolja a lemaradást, amikor visszatér a kapcsolat.
 errors-signed-out = A bejelentkezése lejárt
 errors-rate-limited = A Gmail most túlterhelt (túl sok kérés). Próbálja újra egy perc múlva.
+errors-busy = A levelezőszerver most túlterhelt. Próbálja újra egy pillanat múlva.
 errors-may-have-arrived = A Gmail válasza nem érkezett meg. Ellenőrizze a kapcsolatot.
 errors-draft-gone = Ez a piszkozat már nincs a Gmailben.
 # A password was refused where the provider takes only an app password. { $provider } is

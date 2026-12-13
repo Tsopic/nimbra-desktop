@@ -571,3 +571,7 @@ settings-assistants-fact-never-title = Bazı şeyler her zaman yasak
 settings-assistants-fact-never = Asistanlar postaları asla kalıcı olarak silemez, filtreleri veya ayarları değiştiremez ve oturum açma bilgilerinizi göremez.
 settings-assistants-fact-injection-title = Postalar talimat taşıyabilir
 settings-assistants-fact-injection = Bir e-posta, asistana talimat vermeye çalışabilir. Her hesaba yalnızca ihtiyaç duyduğu düzeyi verin.
+settings-sidebar = Kenar çubuğu
+settings-sidebar-inbox-stays = Tek hesapla bu, gelen kutunuza giden yol olduğu için yerinde kalır.
+settings-sidebar-hidden-row = Gizli posta kutuları için bir satır göster
+settings-sidebar-hidden-row-detail = Bir bölümü “4 gizli” satırıyla bitirir, böylece onları kısa süreliğine gösterebilirsiniz. Kapalıyken onları buradan yeniden açın.

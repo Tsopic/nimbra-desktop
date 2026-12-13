@@ -467,6 +467,8 @@ pub(crate) fn error_text(error: &anyhow::Error) -> String {
         t!("errors-signed-out")
     } else if own::<mail::RateLimited>(error).is_some() {
         t!("errors-rate-limited")
+    } else if own::<mail::Busy>(error).is_some() {
+        t!("errors-busy")
     } else if own::<mail::DraftGone>(error).is_some() {
         t!("errors-draft-gone")
     } else if own::<smtp::AuthFailed>(error).is_some() {
@@ -881,6 +883,9 @@ pub struct Nimbra {
     from_choices: Vec<menus::FromChoice>,
     /// Connections to the signed-in accounts that are not the one shown (by account id).
     others: HashMap<String, Arc<mail::Client>>,
+    login_reads: accounts::LoginReads,
+    /// Existing accounts whose verified credentials are being committed.
+    credential_writes: HashSet<String>,
     /// Unread inbox conversations per account (for All inboxes and the Accounts list).
     account_unread: HashMap<String, u32>,
     /// Unread conversations in each account's own folders and labels and not in its inbox
@@ -1442,6 +1447,8 @@ pub struct Nimbra {
     composer_place: crate::composer_place::ComposerPlace,
     /// The swipes' actions (Settings › General), and the row being swiped (`swiping.rs`).
     swipes: crate::swipe::Swipes,
+    /// The desktop's own sidebar preferences (`sidebar_prefs`).
+    pub(super) sidebar_prefs: crate::sidebar_prefs::SidebarPrefs,
     swiping: swiping::Swiping,
     list_grab: Option<(f32, f32)>,
     /// Dragging the sidebar's right edge: where the pointer started, and the width then.
@@ -1801,6 +1808,8 @@ impl Nimbra {
             message_windows: Vec::new(),
             pending_notes: Vec::new(),
             others: HashMap::new(),
+            login_reads: Default::default(),
+            credential_writes: Default::default(),
             account_unread: HashMap::new(),
             unread_elsewhere: HashMap::new(),
             every_labels: Vec::new(),
@@ -1988,6 +1997,7 @@ impl Nimbra {
             look: crate::list_look::load(),
             composer_place: crate::composer_place::load(),
             swipes: crate::swipe::load(),
+            sidebar_prefs: crate::sidebar_prefs::load(),
             swiping: Default::default(),
             list_grab: None,
             sidebar_grab: None,

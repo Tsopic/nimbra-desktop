@@ -74,6 +74,9 @@ actions-menu-delete-label = ラベルを削除…
 
 # A mailbox's right-click menu in the sidebar.
 actions-menu-show-in-sidebar = サイドバーに表示
+actions-menu-show-mailbox = { $name }を表示
+actions-menu-show-all-hidden = すべて表示
+actions-menu-sidebar-settings = サイドバーの設定…
 actions-menu-hide-from-sidebar = サイドバーで非表示
 # Puts a sidebar section's mailboxes back in their first order. { $section } is "split" (the Split Inbox), "labels" or another.
 actions-menu-reset-order =

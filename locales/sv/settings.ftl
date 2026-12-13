@@ -571,3 +571,7 @@ settings-assistants-fact-never-title = Vissa saker är alltid spärrade
 settings-assistants-fact-never = Assistenter kan aldrig radera e-post för gott, ändra filter eller inställningar eller se dina inloggningar.
 settings-assistants-fact-injection-title = E-post kan innehålla instruktioner
 settings-assistants-fact-injection = Ett mejl kan försöka ge en assistent instruktioner. Ge varje konto bara den nivå det behöver.
+settings-sidebar = Sidofält
+settings-sidebar-inbox-stays = Med ett konto är det här vägen till din inkorg, så den stannar.
+settings-sidebar-hidden-row = Visa en rad för dolda brevlådor
+settings-sidebar-hidden-row-detail = Avslutar ett avsnitt med ”4 dolda”, så att du kan visa dem en stund. När det är av slår du på dem igen här.

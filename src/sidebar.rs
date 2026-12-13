@@ -304,16 +304,46 @@ impl Nimbra {
 
     /// Hides a mailbox from the sidebar, or shows it again.
     pub(super) fn set_hidden(&mut self, view: View, hidden: bool, cx: &mut Context<Self>) {
+        self.mark_hidden(view, hidden);
+        self.save_settings(cx);
+        cx.notify();
+    }
+
+    /// `set_hidden` without saving (Settings saves once it is done). The inbox only while
+    /// it can be (`keyboard::Sidebar::can_hide`).
+    pub(super) fn mark_hidden(&mut self, view: View, hidden: bool) {
         // Every account's is hidden with each account's own.
         let view = view.base();
-        let Some(name) = keyboard::view_name(view).filter(|_| view != View::Inbox) else {
+        if !self.sidebar_now().can_hide(view) {
+            return;
+        }
+        let Some(name) = keyboard::view_name(view) else {
             return;
         };
         self.settings.sidebar_hidden.retain(|h| h != name);
         if hidden {
             self.settings.sidebar_hidden.push(name.to_string());
         }
+    }
+
+    /// Shows every hidden mailbox of a section again (a right-click on its "4 hidden").
+    pub(super) fn show_hidden_in(&mut self, section: &'static str, cx: &mut Context<Self>) {
+        for view in self.sidebar_now().hidden_views(section) {
+            self.mark_hidden(view, false);
+        }
+        self.revealing.retain(|s| *s != section);
         self.save_settings(cx);
+        cx.notify();
+    }
+
+    /// The desktop's own sidebar preferences, changed: saved, and drawn.
+    pub(super) fn set_sidebar_prefs(
+        &mut self,
+        prefs: crate::sidebar_prefs::SidebarPrefs,
+        cx: &mut Context<Self>,
+    ) {
+        self.sidebar_prefs = prefs;
+        crate::sidebar_prefs::save(prefs);
         cx.notify();
     }
 
@@ -1116,7 +1146,8 @@ impl Nimbra {
         // "2 hidden": shows the section's hidden mailboxes for now, or hides them again.
         let hidden_row = |key: &'static str, cx: &Context<Self>| -> Option<AnyElement> {
             let count = bar.hidden_in(key);
-            if count == 0 || !self.section_open(key) {
+            // Settings › Appearance › Sidebar can leave it out.
+            if count == 0 || !self.section_open(key) || !self.sidebar_prefs.hidden_row {
                 return None;
             }
             let showing = self.revealing.contains(&key);
@@ -1135,6 +1166,16 @@ impl Nimbra {
                     Some(if showing { t.text3 } else { t.text2 }),
                 )
                 .id(("sidebar-hidden", view_key_for_section(key)))
+                // Right-click: show one of them again, or them all, or Settings.
+                .on_mouse_down(
+                    MouseButton::Right,
+                    cx.listener(move |this, event: &gpui::MouseDownEvent, window, cx| {
+                        this.menu_at =
+                            (from_screen(event.position.x), from_screen(event.position.y));
+                        this.menu_dismissed = None;
+                        this.toggle_menu(Menu::Hidden(key), window, cx);
+                    }),
+                )
                 .on_click(cx.listener(move |this, _, _, cx| {
                     if this.revealing.contains(&key) {
                         this.revealing.retain(|s| *s != key);

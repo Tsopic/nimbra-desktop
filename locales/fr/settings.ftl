@@ -571,3 +571,7 @@ settings-assistants-fact-never-title = Certaines choses restent interdites
 settings-assistants-fact-never = Les assistants ne peuvent jamais supprimer définitivement du courrier, modifier les filtres ou les réglages, ni voir vos identifiants.
 settings-assistants-fact-injection-title = Un message peut contenir des instructions
 settings-assistants-fact-injection = Un e-mail peut tenter de donner des instructions à un assistant. N’accordez à chaque compte que le niveau dont il a besoin.
+settings-sidebar = Barre latérale
+settings-sidebar-inbox-stays = Avec un seul compte, c’est le chemin vers votre boîte de réception : elle reste.
+settings-sidebar-hidden-row = Afficher une ligne pour les boîtes masquées
+settings-sidebar-hidden-row-detail = Termine une section par « 4 masquées », pour les afficher un moment. Désactivé, réactivez-les ici.

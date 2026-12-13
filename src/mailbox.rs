@@ -864,6 +864,14 @@ impl Nimbra {
     /// Opens the encrypted mail store in the background and, if nothing has arrived from
     /// Gmail yet, shows what was saved last time straight away.
     pub(super) fn open_store(&mut self, cx: &mut Context<Self>) {
+        self.open_store_with(None, cx);
+    }
+
+    pub(super) fn open_store_with(
+        &mut self,
+        store: Option<Arc<crate::store::Store>>,
+        cx: &mut Context<Self>,
+    ) {
         // Ask once for permission to notify about new mail (macOS remembers the answer).
         static ASKED: std::sync::Once = std::sync::Once::new();
         ASKED.call_once(|| {
@@ -924,7 +932,7 @@ impl Nimbra {
                 .flatten()
             {
                 Some(opened) => opened,
-                None => read.run(Some(reading)),
+                None => read.run(Some(reading), store),
             }
         });
         cx.spawn(async move |this, cx| {
@@ -1051,7 +1059,6 @@ impl Nimbra {
         if self.kind_of(&self.account_id) == Some(AccountKind::Jmap)
             && view == View::Inbox
             && self.labels.is_empty()
-            && self.mails.is_empty()
             && mails.as_ref().is_none_or(Vec::is_empty)
         {
             self.refresh_send_as(cx);
@@ -1940,8 +1947,11 @@ impl Nimbra {
             View::Search => Some(self.query.clone()),
             _ => None,
         };
-        let interactive = view.base() == View::Search
-            || (self.mails.is_empty() && self.kind_of(&self.account_id) == Some(AccountKind::Jmap));
+        let interactive = first_page_waited_on(
+            view,
+            self.kind_of(&self.account_id) == Some(AccountKind::Jmap),
+            self.mails.is_empty() && self.status == Status::Loading,
+        );
         let need_labels = self.needs_listing_labels();
         let known_labels: Vec<String> = self.labels.iter().map(|l| l.id.clone()).collect();
         let count = need_labels
@@ -3824,7 +3834,11 @@ pub(super) struct StoreOpened {
 impl StoreRead {
     /// Opens the store and reads the first mailbox's page. Blocking. `reading` (the
     /// keychain being read, `Nimbra::read_keychain`) ends once the store is open.
-    pub(super) fn run(self, reading: Option<leaving::Working>) -> anyhow::Result<StoreOpened> {
+    pub(super) fn run(
+        self,
+        reading: Option<leaving::Working>,
+        store: Option<Arc<crate::store::Store>>,
+    ) -> anyhow::Result<StoreOpened> {
         let StoreRead {
             account,
             view,
@@ -3833,9 +3847,11 @@ impl StoreRead {
             window,
             client,
         } = self;
-        let opened = crate::store::Store::open(&account);
+        let store = match store {
+            Some(open) => open,
+            None => Arc::new(crate::store::Store::open(&account)?),
+        };
         drop(reading);
-        let store = Arc::new(opened?);
         let saved: Option<Saved> = store.load("meta");
         // The mail kept on this Mac, where the mailbox lists from; else (no
         // database, or a mailbox it does not keep) its record.
@@ -3943,6 +3959,14 @@ fn page_still_next(next: Option<&String>, asked: &str) -> bool {
     next.is_some_and(|next| next == asked)
 }
 
+/// Whether a mailbox's first page goes ahead of the account's other requests
+/// (`quota::interactive`): a search, which someone is waiting on as they type, or a JMAP
+/// mailbox's first load, its loading screen up (`first_load`: nothing listed, `Loading`).
+/// A check of a mailbox already shown, even an empty one, waits its turn.
+fn first_page_waited_on(view: View, jmap: bool, first_load: bool) -> bool {
+    view.base() == View::Search || (jmap && first_load)
+}
+
 #[cfg(test)]
 mod filed_mail_tests {
     use super::*;
@@ -3950,6 +3974,29 @@ mod filed_mail_tests {
 
     fn ids(list: &[String]) -> Vec<&str> {
         list.iter().map(String::as_str).collect()
+    }
+
+    #[test]
+    fn returning_to_an_open_mailbox_reuses_its_store_and_reloads_the_page() {
+        let store = Arc::new(crate::store::Store::temp());
+        let client: Arc<mail::Client> = Fake::new("mira@example.org");
+        let page = record(View::Inbox);
+        store.save(&page, &stored(&crate::data::inbox())).unwrap();
+        let working = Underway::default();
+        let opened = StoreRead {
+            // Invalid for Keychain access. A second store open would fail.
+            account: "test-mailbox".into(),
+            view: View::Inbox,
+            view_record: page,
+            kept_label: None,
+            window: kept::window_of(&crate::settings::Settings::default()),
+            client: Some(client),
+        }
+        .run(Some(working.begin()), Some(store.clone()))
+        .unwrap();
+        assert!(Arc::ptr_eq(&opened.store, &store));
+        assert!(!working.any());
+        assert_eq!(opened.mails.unwrap().len(), crate::data::inbox().len());
     }
 
     #[test]
@@ -4075,6 +4122,19 @@ mod paging_tests {
     fn a_list_not_laid_out_yet_asks_for_nothing() {
         assert!(!page_due(0., 0.));
         assert!(!page_due(-10., 0.));
+    }
+
+    #[test]
+    fn only_a_first_load_or_a_search_goes_ahead() {
+        // A JMAP mailbox's loading screen: someone is waiting on it.
+        assert!(first_page_waited_on(View::Inbox, true, true));
+        // An empty JMAP mailbox checked again: in the background, like the rest.
+        assert!(!first_page_waited_on(View::Inbox, true, false));
+        // Other accounts' first loads keep their place, as before.
+        assert!(!first_page_waited_on(View::Inbox, false, true));
+        // A search always goes ahead.
+        assert!(first_page_waited_on(View::Search, false, false));
+        assert!(first_page_waited_on(View::Search, true, false));
     }
 
     #[test]

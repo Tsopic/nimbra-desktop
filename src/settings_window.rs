@@ -2544,13 +2544,7 @@ impl SettingsWindow {
                     && !has_chosen
                     && photo_answers.get(&account.id) == Some(&PhotoAnswer::NotAllowed);
                 let sign_in_for = account.id.clone();
-                // A JMAP account takes a new API token here (the old one revoked, or
-                // refused), as the main window's Sign in again does.
-                // Fastmail's takes a new API token; any other JMAP server a password or API key.
-                let token_for = account
-                    .jmap
-                    .as_ref()
-                    .map(|server| (account.id.clone(), server.is_fastmail()));
+                let token_for = token_shortcut(account);
                 let hint = account_hint
                     .as_ref()
                     .filter(|(id, _)| *id == account.id)
@@ -2811,23 +2805,12 @@ impl SettingsWindow {
                                 })),
                         )
                     })
-                    .when_some(token_for, |d, (id, fastmail)| {
-                        let (label, hint) = if fastmail {
-                            (
-                                t!("settings-account-new-token"),
-                                t!("settings-account-new-token-tip"),
-                            )
-                        } else {
-                            (
-                                t!("settings-account-sign-in-again"),
-                                t!("settings-account-sign-in-again-tip"),
-                            )
-                        };
+                    .when_some(token_for, |d, id| {
                         d.child(
-                            quiet(label)
+                            quiet(t!("settings-account-new-token"))
                                 .id(("account-token", i))
                                 .stop(self.stops.get(("account-token", i), cx), t)
-                                .tooltip(tip(t.dark, hint, ""))
+                                .tooltip(tip(t.dark, t!("settings-account-new-token-tip"), ""))
                                 .on_click(cx.listener(move |this, _, _, cx| {
                                     let id = id.clone();
                                     this.owner.update(cx, |n, cx| n.sign_in_again(id, cx));
@@ -3349,7 +3332,96 @@ impl SettingsWindow {
             group(t, Some(&t!("settings-row-buttons")), row_buttons),
             group_divided(t, Some(&t!("settings-pictures")), pictures),
         ])
+        .chain(self.sidebar_groups(t, cx))
         .collect()
+    }
+
+    /// Settings › Appearance › Sidebar: each mailbox of the Split Inbox and Mailbox
+    /// sections, shown or hidden (as its right-click does), and whether a section ends with
+    /// its "4 hidden" row. The inbox can only go while the accounts lead to it.
+    fn sidebar_groups(&mut self, t: &Theme, cx: &mut Context<Self>) -> Vec<AnyElement> {
+        /// The switches' ids, one per mailbox (ids are static).
+        const IDS: [&str; 24] = [
+            "sidebar-show-0",
+            "sidebar-show-1",
+            "sidebar-show-2",
+            "sidebar-show-3",
+            "sidebar-show-4",
+            "sidebar-show-5",
+            "sidebar-show-6",
+            "sidebar-show-7",
+            "sidebar-show-8",
+            "sidebar-show-9",
+            "sidebar-show-10",
+            "sidebar-show-11",
+            "sidebar-show-12",
+            "sidebar-show-13",
+            "sidebar-show-14",
+            "sidebar-show-15",
+            "sidebar-show-16",
+            "sidebar-show-17",
+            "sidebar-show-18",
+            "sidebar-show-19",
+            "sidebar-show-20",
+            "sidebar-show-21",
+            "sidebar-show-22",
+            "sidebar-show-23",
+        ];
+        let (entries, hidden_row) = {
+            let owner = self.owner.read(cx);
+            let bar = owner.sidebar_now();
+            let entries: Vec<(View, SharedString, bool, bool)> = ["split", "mailbox"]
+                .into_iter()
+                .flat_map(|section| bar.all_views(section))
+                .map(|view| {
+                    (
+                        view,
+                        owner.title(view),
+                        !bar.is_hidden(view),
+                        bar.can_hide(view),
+                    )
+                })
+                .collect();
+            (entries, owner.sidebar_prefs.hidden_row)
+        };
+        let mut rows = Vec::new();
+        for (index, (view, title, shown, can)) in entries.into_iter().enumerate() {
+            let Some(id) = IDS.get(index).copied() else {
+                break;
+            };
+            if !can {
+                // The only way to the inbox (one account): on, and not to be turned off.
+                rows.push(row(
+                    t,
+                    &title,
+                    &t!("settings-sidebar-inbox-stays"),
+                    switch(t, true).opacity(0.4),
+                ));
+                continue;
+            }
+            rows.push(self.toggle(t, id, &title, "", shown, cx, move |n| {
+                let hidden = n.sidebar_now().is_hidden(view);
+                n.mark_hidden(view, !hidden);
+            }));
+        }
+        let row_switch = self.toggle(
+            t,
+            "sidebar-hidden-row",
+            &t!("settings-sidebar-hidden-row"),
+            &t!("settings-sidebar-hidden-row-detail"),
+            hidden_row,
+            cx,
+            |n| {
+                let mut prefs = n.sidebar_prefs;
+                prefs.hidden_row = !prefs.hidden_row;
+                n.sidebar_prefs = prefs;
+                crate::sidebar_prefs::save(prefs);
+            },
+        );
+        vec![
+            group(t, Some(&t!("settings-sidebar")), rows),
+            group(t, None, vec![row_switch]),
+        ]
     }
 
     /// The buttons a row in the list shows under the pointer, each on or off. Once
@@ -4369,7 +4441,7 @@ impl SettingsWindow {
                 t!("settings-account-token-detail"),
             ),
             (Some(_), _) => (
-                t!("settings-account-sign-in-again"),
+                t!("jmap-update-credentials"),
                 t!("settings-account-password-detail"),
             ),
             (None, Some(servers)) if !microsoft => (
@@ -7808,6 +7880,16 @@ enum Provider {
     Other,
 }
 
+/// Fastmail has a dedicated token action. Other JMAP credentials are edited
+/// from the account detail page. Authentication errors have their own recovery UI.
+fn token_shortcut(account: &crate::settings::AccountRef) -> Option<String> {
+    account
+        .jmap
+        .as_ref()
+        .filter(|server| server.is_fastmail() && server.shared.is_none())
+        .map(|_| account.id.clone())
+}
+
 /// The account's provider, and the words for its tooltip.
 fn provider_of(account: &crate::settings::AccountRef) -> (Provider, String) {
     if let Some(server) = &account.jmap {
@@ -8211,6 +8293,21 @@ mod provider_tests {
         );
         assert_eq!(alias_placeholder("odd"), "name@example.com");
         assert_eq!(alias_placeholder("odd@"), "name@example.com");
+    }
+
+    #[test]
+    fn only_fastmail_offers_a_token_shortcut_in_the_account_list() {
+        let fastmail = jmap("https://api.fastmail.com/jmap/session");
+        assert_eq!(token_shortcut(&fastmail), Some(fastmail.id));
+        assert_eq!(
+            token_shortcut(&jmap("https://mail.example.org/.well-known/jmap")),
+            None
+        );
+        assert_eq!(
+            token_shortcut(&account(Some("imap.example.org"), None)),
+            None
+        );
+        assert_eq!(token_shortcut(&account(None, None)), None);
     }
 
     #[test]

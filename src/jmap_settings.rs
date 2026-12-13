@@ -232,6 +232,7 @@ impl Nimbra {
             if existing.email != email {
                 existing.email = email;
                 existing.aliases.clear();
+                self.login_reads.forget(&id);
                 self.others.remove(&id);
                 self.save_settings(cx);
                 if self.account_id == id {

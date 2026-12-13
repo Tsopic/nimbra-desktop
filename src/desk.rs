@@ -221,6 +221,13 @@ impl Nimbra {
             .chain(self.desks.iter().filter_map(|d| d.compose.as_ref()))
     }
 
+    /// The windows left open by an account switch, including detached drafts.
+    pub(super) fn other_composers_mut(&mut self) -> impl Iterator<Item = &mut Composer> {
+        self.desks
+            .iter_mut()
+            .filter_map(|desk| desk.compose.as_mut())
+    }
+
     /// The window of the first composer in another window's desk that `is` picks:
     /// `Some(None)` for the main window.
     pub(super) fn desk_with(

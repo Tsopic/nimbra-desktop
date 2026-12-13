@@ -75,6 +75,9 @@ actions-menu-delete-label = Címke törlése…
 
 # A mailbox's right-click menu in the sidebar.
 actions-menu-show-in-sidebar = Megjelenítés az oldalsávban
+actions-menu-show-mailbox = { $name } megjelenítése
+actions-menu-show-all-hidden = Összes megjelenítése
+actions-menu-sidebar-settings = Oldalsáv beállításai…
 actions-menu-hide-from-sidebar = Elrejtés az oldalsávból
 # Puts a sidebar section's mailboxes back in their first order. { $section } is "split" (the Split Inbox), "labels" or another.
 actions-menu-reset-order =
