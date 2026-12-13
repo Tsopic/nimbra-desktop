@@ -59,7 +59,7 @@ jobs:
         run: |
           scripts/bundle-macos.sh
           cd target/bundle
-          lipo -verify_arch arm64 Nimbra.app/Contents/MacOS/nimbra
+          lipo Nimbra.app/Contents/MacOS/nimbra -verify_arch arm64
           codesign --force --sign - Nimbra.app/Contents/PlugIns/NimbraDockTile.docktileplugin
           codesign --force --sign - Nimbra.app
           codesign --verify --deep --strict Nimbra.app
