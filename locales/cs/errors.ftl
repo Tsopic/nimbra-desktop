@@ -3,6 +3,7 @@
 errors-offline = Jsi offline. Nimbra vše dožene, až bude připojení zpět.
 errors-signed-out = Tvé přihlášení vypršelo
 errors-rate-limited = Gmail je teď zaneprázdněný (příliš mnoho požadavků). Zkus to znovu za minutu.
+errors-busy = Poštovní server je teď zaneprázdněný. Zkus to znovu za chvíli.
 errors-may-have-arrived = Odpověď od Gmailu nedorazila. Zkontroluj připojení.
 errors-draft-gone = Tento koncept už v Gmailu není.
 # A password was refused where the provider takes only an app password. { $provider } is

@@ -3,6 +3,7 @@
 errors-offline = 你目前離線。連線恢復後，Nimbra 會自動同步。
 errors-signed-out = 你的登入已過期
 errors-rate-limited = Gmail 目前忙碌中（請求過多）。請過一分鐘再試一次。
+errors-busy = 郵件伺服器忙碌中。請稍後再試一次。
 errors-may-have-arrived = 沒有收到 Gmail 的回應。請檢查你的連線。
 errors-draft-gone = 該草稿已不在 Gmail 中。
 # A password was refused where the provider takes only an app password. { $provider } is

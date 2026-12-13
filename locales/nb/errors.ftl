@@ -3,6 +3,7 @@
 errors-offline = Du er frakoblet. Nimbra tar det igjen når tilkoblingen er tilbake.
 errors-signed-out = Påloggingen din er utløpt
 errors-rate-limited = Gmail er opptatt akkurat nå (for mange forespørsler). Prøv igjen om et minutt.
+errors-busy = E-postserveren er opptatt. Prøv igjen om litt.
 errors-may-have-arrived = Svaret fra Gmail kom ikke frem. Sjekk tilkoblingen.
 errors-draft-gone = Det utkastet finnes ikke lenger i Gmail.
 # A password was refused where the provider takes only an app password. { $provider } is

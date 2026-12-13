@@ -971,6 +971,15 @@ mod tests {
         assert!(!is_busy(&anyhow::anyhow!("too many requests")));
     }
 
+    #[test]
+    fn a_busy_server_is_said_in_the_language_shown() {
+        // An edit or a send that could not get a slot, when it is said.
+        assert_eq!(
+            error_text(&anyhow::Error::new(mail::Busy)),
+            t!("errors-busy").to_string()
+        );
+    }
+
     fn row(id: &str, account: &str, timestamp_ms: i64) -> Mail {
         let mut row = crate::data::Row::from_summary(mail::Summary {
             id: id.into(),

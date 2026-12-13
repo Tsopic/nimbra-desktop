@@ -3,6 +3,7 @@
 errors-offline = Нет подключения к сети. Nimbra наверстает, когда связь вернётся.
 errors-signed-out = Срок входа истёк
 errors-rate-limited = Gmail сейчас занят (слишком много запросов). Повторите через минуту.
+errors-busy = Почтовый сервер сейчас занят. Повторите чуть позже.
 errors-may-have-arrived = Ответ от Gmail не пришёл. Проверьте подключение.
 errors-draft-gone = Этого черновика больше нет в Gmail.
 # A password was refused where the provider takes only an app password. { $provider } is

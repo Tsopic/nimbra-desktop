@@ -3,6 +3,7 @@
 errors-offline = Je bent offline. Nimbra haalt alles in zodra de verbinding terug is.
 errors-signed-out = Je inlog is verlopen
 errors-rate-limited = Gmail is nu even druk (te veel verzoeken). Probeer het over een minuut opnieuw.
+errors-busy = De mailserver is even druk. Probeer het zo opnieuw.
 errors-may-have-arrived = Het antwoord van Gmail kwam niet aan. Controleer je verbinding.
 errors-draft-gone = Dat concept staat niet meer in Gmail.
 # A password was refused where the provider takes only an app password. { $provider } is

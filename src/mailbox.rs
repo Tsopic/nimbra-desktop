@@ -1051,7 +1051,6 @@ impl Nimbra {
         if self.kind_of(&self.account_id) == Some(AccountKind::Jmap)
             && view == View::Inbox
             && self.labels.is_empty()
-            && self.mails.is_empty()
             && mails.as_ref().is_none_or(Vec::is_empty)
         {
             self.refresh_send_as(cx);
@@ -1940,8 +1939,11 @@ impl Nimbra {
             View::Search => Some(self.query.clone()),
             _ => None,
         };
-        let interactive = view.base() == View::Search
-            || (self.mails.is_empty() && self.kind_of(&self.account_id) == Some(AccountKind::Jmap));
+        let interactive = first_page_waited_on(
+            view,
+            self.kind_of(&self.account_id) == Some(AccountKind::Jmap),
+            self.mails.is_empty() && self.status == Status::Loading,
+        );
         let need_labels = self.needs_listing_labels();
         let known_labels: Vec<String> = self.labels.iter().map(|l| l.id.clone()).collect();
         let count = need_labels
@@ -3938,6 +3940,14 @@ fn page_still_next(next: Option<&String>, asked: &str) -> bool {
     next.is_some_and(|next| next == asked)
 }
 
+/// Whether a mailbox's first page goes ahead of the account's other requests
+/// (`quota::interactive`): a search, which someone is waiting on as they type, or a JMAP
+/// mailbox's first load, its loading screen up (`first_load`: nothing listed, `Loading`).
+/// A check of a mailbox already shown, even an empty one, waits its turn.
+fn first_page_waited_on(view: View, jmap: bool, first_load: bool) -> bool {
+    view.base() == View::Search || (jmap && first_load)
+}
+
 #[cfg(test)]
 mod filed_mail_tests {
     use super::*;
@@ -4070,6 +4080,19 @@ mod paging_tests {
     fn a_list_not_laid_out_yet_asks_for_nothing() {
         assert!(!page_due(0., 0.));
         assert!(!page_due(-10., 0.));
+    }
+
+    #[test]
+    fn only_a_first_load_or_a_search_goes_ahead() {
+        // A JMAP mailbox's loading screen: someone is waiting on it.
+        assert!(first_page_waited_on(View::Inbox, true, true));
+        // An empty JMAP mailbox checked again: in the background, like the rest.
+        assert!(!first_page_waited_on(View::Inbox, true, false));
+        // Other accounts' first loads keep their place, as before.
+        assert!(!first_page_waited_on(View::Inbox, false, true));
+        // A search always goes ahead.
+        assert!(first_page_waited_on(View::Search, false, false));
+        assert!(first_page_waited_on(View::Search, true, false));
     }
 
     #[test]

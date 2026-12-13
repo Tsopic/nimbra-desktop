@@ -3,6 +3,7 @@
 errors-offline = オフラインです。接続が戻るとNimbraが同期します。
 errors-signed-out = サインインの有効期限が切れました
 errors-rate-limited = Gmailが混み合っています（リクエストが多すぎます）。1分後にもう一度お試しください。
+errors-busy = メールサーバーが混み合っています。しばらくしてからもう一度お試しください。
 errors-may-have-arrived = Gmailからの応答が届きませんでした。接続を確認してください。
 errors-draft-gone = その下書きはGmailにもうありません。
 # A password was refused where the provider takes only an app password. { $provider } is
