@@ -1474,6 +1474,7 @@ impl Nimbra {
             })
             .when(sheet.browser_client().is_some(), |d| {
                 let next = sheet.steps.clone();
+                let accent = t.violet;
                 let prev = sheet.steps.clone();
                 d.child(
                     button(
@@ -1485,6 +1486,7 @@ impl Nimbra {
                     .id("account-jmap-oauth")
                     .key_context("AccountLink")
                     .track_focus(&sheet.steps)
+                    .focus(move |s| s.border_color(accent))
                     .on_action(|_: &LinkOpen, _, _| {})
                     .on_action(cx.listener(move |this, _: &LinkNext, _, cx| {
                         this.account_sheet_tab(&next, false, cx)

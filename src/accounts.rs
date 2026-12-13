@@ -363,7 +363,14 @@ impl Nimbra {
         self.reset_account(id, cx);
         if let Some(client) = connected {
             self.connection = Some(client);
-            self.open_store_with(store, cx);
+            if store.is_none() && crate::store::Store::unreadable(&self.account_id) {
+                // The background open was refused. Try again opens the store
+                // deliberately without rereading the account credential.
+                self.status = Status::Failed(store_unavailable());
+                cx.notify();
+            } else {
+                self.open_store_with(store, cx);
+            }
         } else {
             self.connect(false, cx);
         }

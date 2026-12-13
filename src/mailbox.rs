@@ -3967,6 +3967,29 @@ mod filed_mail_tests {
     }
 
     #[test]
+    fn returning_to_an_open_mailbox_reuses_its_store_and_reloads_the_page() {
+        let store = Arc::new(crate::store::Store::temp());
+        let client: Arc<mail::Client> = Fake::new("mira@example.org");
+        let page = record(View::Inbox);
+        store.save(&page, &stored(&crate::data::inbox())).unwrap();
+        let working = Underway::default();
+        let opened = StoreRead {
+            // Invalid for Keychain access. A second store open would fail.
+            account: "test-mailbox".into(),
+            view: View::Inbox,
+            view_record: page,
+            kept_label: None,
+            window: kept::window_of(&crate::settings::Settings::default()),
+            client: Some(client),
+        }
+        .run(Some(working.begin()), Some(store.clone()))
+        .unwrap();
+        assert!(Arc::ptr_eq(&opened.store, &store));
+        assert!(!working.any());
+        assert_eq!(opened.mails.unwrap().len(), crate::data::inbox().len());
+    }
+
+    #[test]
     fn filed_mail_notifies_only_when_wanted_and_never_joins_the_lists() {
         let fake = Fake::new("me@example.com");
         *fake.labels.lock().unwrap() = vec![mail::Label::new("Label_1", "Work")];
