@@ -562,3 +562,7 @@ settings-assistants-fact-never-title = 일부 작업은 허용되지 않습니�
 settings-assistants-fact-never = 어시스턴트는 메일을 영구적으로 삭제하거나, 필터나 설정을 변경하거나, 로그인 정보를 볼 수 없습니다.
 settings-assistants-fact-injection-title = 메일에 지시가 담겨 있을 수 있습니다
 settings-assistants-fact-injection = 이메일이 어시스턴트에게 지시를 내리려 할 수 있습니다. 각 계정에는 필요한 수준만 부여하십시오.
+settings-sidebar = 사이드바
+settings-sidebar-inbox-stays = 계정이 하나일 때는 받은 편지함으로 가는 길이라 그대로 남아 있습니다.
+settings-sidebar-hidden-row = 숨긴 메일함 행 표시
+settings-sidebar-hidden-row-detail = 섹션 끝에 “4개 숨겨짐”을 표시해 잠시 볼 수 있습니다. 끄면 여기에서 다시 켜세요.

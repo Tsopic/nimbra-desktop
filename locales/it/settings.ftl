@@ -578,3 +578,7 @@ settings-assistants-fact-never-title = Alcune cose restano vietate
 settings-assistants-fact-never = Gli assistenti non possono mai eliminare definitivamente la posta, cambiare filtri o impostazioni, né vedere i tuoi accessi.
 settings-assistants-fact-injection-title = La posta può contenere istruzioni
 settings-assistants-fact-injection = Un’email può cercare di dare istruzioni a un assistente. Dai a ogni account solo il livello che gli serve.
+settings-sidebar = Barra laterale
+settings-sidebar-inbox-stays = Con un solo account è la strada per la posta in arrivo, quindi resta.
+settings-sidebar-hidden-row = Mostra una riga per le caselle nascoste
+settings-sidebar-hidden-row-detail = Chiude una sezione con “4 nascoste”, per mostrarle per un momento. Se è disattivato, riattivale qui.

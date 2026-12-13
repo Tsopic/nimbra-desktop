@@ -75,6 +75,9 @@ actions-menu-delete-label = Fshi etiketën…
 
 # A mailbox's right-click menu in the sidebar.
 actions-menu-show-in-sidebar = Shfaq në shiritin anësor
+actions-menu-show-mailbox = Shfaq { $name }
+actions-menu-show-all-hidden = Shfaqi të gjitha
+actions-menu-sidebar-settings = Preferencat e shiritit anësor…
 actions-menu-hide-from-sidebar = Fshih nga shiriti anësor
 # Puts a sidebar section's mailboxes back in their first order. { $section } is "split" (the Split Inbox), "labels" or another.
 actions-menu-reset-order =

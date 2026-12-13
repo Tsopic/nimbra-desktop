@@ -74,6 +74,9 @@ actions-menu-delete-label = 라벨 삭제…
 
 # A mailbox's right-click menu in the sidebar.
 actions-menu-show-in-sidebar = 사이드바에 표시
+actions-menu-show-mailbox = { $name } 표시
+actions-menu-show-all-hidden = 모두 표시
+actions-menu-sidebar-settings = 사이드바 설정…
 actions-menu-hide-from-sidebar = 사이드바에서 가리기
 # Puts a sidebar section's mailboxes back in their first order. { $section } is "split" (the Split Inbox), "labels" or another.
 actions-menu-reset-order =

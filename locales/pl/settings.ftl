@@ -594,3 +594,7 @@ settings-assistants-fact-never-title = Niektóre rzeczy pozostają niedostępne
 settings-assistants-fact-never = Asystenci nigdy nie mogą trwale usunąć poczty, zmienić filtrów ani ustawień, ani zobaczyć twoich danych logowania.
 settings-assistants-fact-injection-title = Poczta może zawierać polecenia
 settings-assistants-fact-injection = E-mail może próbować wydawać asystentowi polecenia. Daj każdemu kontu tylko taki poziom, jakiego potrzebuje.
+settings-sidebar = Pasek boczny
+settings-sidebar-inbox-stays = Przy jednym koncie to droga do odebranych, więc zostaje.
+settings-sidebar-hidden-row = Pokazuj wiersz z ukrytymi skrzynkami
+settings-sidebar-hidden-row-detail = Kończy sekcję wierszem „Ukryte: 4”, by na chwilę je pokazać. Gdy jest wyłączone, włącz je ponownie tutaj.

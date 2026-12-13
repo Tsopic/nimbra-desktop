@@ -3332,7 +3332,96 @@ impl SettingsWindow {
             group(t, Some(&t!("settings-row-buttons")), row_buttons),
             group_divided(t, Some(&t!("settings-pictures")), pictures),
         ])
+        .chain(self.sidebar_groups(t, cx))
         .collect()
+    }
+
+    /// Settings › Appearance › Sidebar: each mailbox of the Split Inbox and Mailbox
+    /// sections, shown or hidden (as its right-click does), and whether a section ends with
+    /// its "4 hidden" row. The inbox can only go while the accounts lead to it.
+    fn sidebar_groups(&mut self, t: &Theme, cx: &mut Context<Self>) -> Vec<AnyElement> {
+        /// The switches' ids, one per mailbox (ids are static).
+        const IDS: [&str; 24] = [
+            "sidebar-show-0",
+            "sidebar-show-1",
+            "sidebar-show-2",
+            "sidebar-show-3",
+            "sidebar-show-4",
+            "sidebar-show-5",
+            "sidebar-show-6",
+            "sidebar-show-7",
+            "sidebar-show-8",
+            "sidebar-show-9",
+            "sidebar-show-10",
+            "sidebar-show-11",
+            "sidebar-show-12",
+            "sidebar-show-13",
+            "sidebar-show-14",
+            "sidebar-show-15",
+            "sidebar-show-16",
+            "sidebar-show-17",
+            "sidebar-show-18",
+            "sidebar-show-19",
+            "sidebar-show-20",
+            "sidebar-show-21",
+            "sidebar-show-22",
+            "sidebar-show-23",
+        ];
+        let (entries, hidden_row) = {
+            let owner = self.owner.read(cx);
+            let bar = owner.sidebar_now();
+            let entries: Vec<(View, SharedString, bool, bool)> = ["split", "mailbox"]
+                .into_iter()
+                .flat_map(|section| bar.all_views(section))
+                .map(|view| {
+                    (
+                        view,
+                        owner.title(view),
+                        !bar.is_hidden(view),
+                        bar.can_hide(view),
+                    )
+                })
+                .collect();
+            (entries, owner.sidebar_prefs.hidden_row)
+        };
+        let mut rows = Vec::new();
+        for (index, (view, title, shown, can)) in entries.into_iter().enumerate() {
+            let Some(id) = IDS.get(index).copied() else {
+                break;
+            };
+            if !can {
+                // The only way to the inbox (one account): on, and not to be turned off.
+                rows.push(row(
+                    t,
+                    &title,
+                    &t!("settings-sidebar-inbox-stays"),
+                    switch(t, true).opacity(0.4),
+                ));
+                continue;
+            }
+            rows.push(self.toggle(t, id, &title, "", shown, cx, move |n| {
+                let hidden = n.sidebar_now().is_hidden(view);
+                n.mark_hidden(view, !hidden);
+            }));
+        }
+        let row_switch = self.toggle(
+            t,
+            "sidebar-hidden-row",
+            &t!("settings-sidebar-hidden-row"),
+            &t!("settings-sidebar-hidden-row-detail"),
+            hidden_row,
+            cx,
+            |n| {
+                let mut prefs = n.sidebar_prefs;
+                prefs.hidden_row = !prefs.hidden_row;
+                n.sidebar_prefs = prefs;
+                crate::sidebar_prefs::save(prefs);
+            },
+        );
+        vec![
+            group(t, Some(&t!("settings-sidebar")), rows),
+            group(t, None, vec![row_switch]),
+        ]
     }
 
     /// The buttons a row in the list shows under the pointer, each on or off. Once

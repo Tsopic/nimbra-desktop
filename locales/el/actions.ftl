@@ -75,6 +75,9 @@ actions-menu-delete-label = Διαγραφή ετικέτας…
 
 # A mailbox's right-click menu in the sidebar.
 actions-menu-show-in-sidebar = Εμφάνιση στην πλαϊνή στήλη
+actions-menu-show-mailbox = Εμφάνιση { $name }
+actions-menu-show-all-hidden = Εμφάνιση όλων
+actions-menu-sidebar-settings = Ρυθμίσεις πλαϊνής στήλης…
 actions-menu-hide-from-sidebar = Απόκρυψη από την πλαϊνή στήλη
 # Puts a sidebar section's mailboxes back in their first order. { $section } is "split" (the Split Inbox), "labels" or another.
 actions-menu-reset-order =

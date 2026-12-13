@@ -566,3 +566,7 @@ settings-assistants-fact-never-title = 有些操作始终禁止
 settings-assistants-fact-never = 助手永远无法永久删除邮件、更改过滤规则或设置，也无法看到你的登录信息。
 settings-assistants-fact-injection-title = 邮件可能包含指令
 settings-assistants-fact-injection = 电子邮件可能会试图向助手下达指令。只为每个账户授予所需的权限级别。
+settings-sidebar = 边栏
+settings-sidebar-inbox-stays = 只有一个账户时，这是通往收件箱的路，所以会保留。
+settings-sidebar-hidden-row = 显示已隐藏邮箱的行
+settings-sidebar-hidden-row-detail = 在分区末尾显示“4 个已隐藏”，以便暂时显示它们。关闭后，可在这里重新打开。

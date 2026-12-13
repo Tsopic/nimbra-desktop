@@ -77,6 +77,9 @@ actions-menu-delete-label = Удалить ярлык…
 
 # A mailbox's right-click menu in the sidebar.
 actions-menu-show-in-sidebar = Показать в боковой панели
+actions-menu-show-mailbox = Показать { $name }
+actions-menu-show-all-hidden = Показать все
+actions-menu-sidebar-settings = Настройки боковой панели…
 actions-menu-hide-from-sidebar = Скрыть из боковой панели
 # Puts a sidebar section's mailboxes back in their first order. { $section } is "split" (the Split Inbox), "labels" or another.
 actions-menu-reset-order =

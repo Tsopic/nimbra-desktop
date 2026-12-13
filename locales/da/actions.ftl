@@ -75,6 +75,9 @@ actions-menu-delete-label = Slet etiket…
 
 # A mailbox's right-click menu in the sidebar.
 actions-menu-show-in-sidebar = Vis i indholdsoversigt
+actions-menu-show-mailbox = Vis { $name }
+actions-menu-show-all-hidden = Vis alle
+actions-menu-sidebar-settings = Indstillinger for indholdsoversigt…
 actions-menu-hide-from-sidebar = Skjul fra indholdsoversigt
 # Puts a sidebar section's mailboxes back in their first order. { $section } is "split" (the Split Inbox), "labels" or another.
 actions-menu-reset-order =

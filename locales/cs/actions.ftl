@@ -77,6 +77,9 @@ actions-menu-delete-label = Smazat štítek…
 
 # A mailbox's right-click menu in the sidebar.
 actions-menu-show-in-sidebar = Zobrazit v postranním panelu
+actions-menu-show-mailbox = Zobrazit { $name }
+actions-menu-show-all-hidden = Zobrazit vše
+actions-menu-sidebar-settings = Nastavení postranního panelu…
 actions-menu-hide-from-sidebar = Skrýt z postranního panelu
 # Puts a sidebar section's mailboxes back in their first order. { $section } is "split" (the Split Inbox), "labels" or another.
 actions-menu-reset-order =

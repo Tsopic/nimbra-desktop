@@ -47,6 +47,7 @@ mod quoted;
 mod saving;
 mod scheduled_box;
 mod shortcuts;
+mod sidebar_prefs;
 mod signature_images;
 mod sky;
 mod storage;

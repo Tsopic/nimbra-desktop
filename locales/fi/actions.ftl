@@ -75,6 +75,9 @@ actions-menu-delete-label = Poista tunniste…
 
 # A mailbox's right-click menu in the sidebar.
 actions-menu-show-in-sidebar = Näytä sivupalkissa
+actions-menu-show-mailbox = Näytä { $name }
+actions-menu-show-all-hidden = Näytä kaikki
+actions-menu-sidebar-settings = Sivupalkin asetukset…
 actions-menu-hide-from-sidebar = Piilota sivupalkista
 # Puts a sidebar section's mailboxes back in their first order. { $section } is "split" (the Split Inbox), "labels" or another.
 actions-menu-reset-order =
