@@ -467,6 +467,8 @@ pub(crate) fn error_text(error: &anyhow::Error) -> String {
         t!("errors-signed-out")
     } else if own::<mail::RateLimited>(error).is_some() {
         t!("errors-rate-limited")
+    } else if own::<mail::Busy>(error).is_some() {
+        t!("errors-busy")
     } else if own::<mail::DraftGone>(error).is_some() {
         t!("errors-draft-gone")
     } else if own::<smtp::AuthFailed>(error).is_some() {

@@ -6,6 +6,9 @@
 - **Switch an IMAP account to JMAP.** Open the account in **Settings › Accounts** (its pencil) and press **Check for JMAP**. When your server offers JMAP, press **Switch to JMAP** and sign in again: the account keeps its place, aliases and signatures, and its mail is downloaded again over JMAP. An up arrow appears next to eligible accounts when Nimbra discovers JMAP. Thanks, [Tsopic](https://github.com/Tsopic).
 - **Choose what the sidebar shows in Settings.** Settings › Appearance › Sidebar lists every mailbox of Split Inbox and Mailbox with a switch, and **Show a row for hidden mailboxes** takes the "4 hidden" row away for good. Right-click that row to show one hidden mailbox again, or all of them. With two accounts or more, Inbox can be hidden too, as each account's row opens its inbox.
 
+### Changed
+- **JMAP accounts open faster.** Nimbra requests folders and counts together and gives priority to the first page and the conversation you open. It retries busy mailbox reads quietly. Thanks, [Tsopic](https://github.com/Tsopic).
+
 ### Fixed
 - **JMAP sign-in.** Change credentials from the account’s pencil. Browser sign-in appears only when configured. Switching from IMAP identifies the work that still needs attention.
 - **Fewer Keychain prompts.** Nimbra reuses open accounts and waits for **Try again** after a refused sign-in read.

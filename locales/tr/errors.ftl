@@ -3,6 +3,7 @@
 errors-offline = Çevrimdışısınız. Bağlantı geri geldiğinde Nimbra eksikleri tamamlayacak.
 errors-signed-out = Oturumunuzun süresi doldu
 errors-rate-limited = Gmail şu anda meşgul (çok fazla istek). Bir dakika sonra yeniden deneyin.
+errors-busy = Posta sunucusu meşgul. Biraz sonra yeniden deneyin.
 errors-may-have-arrived = Gmail’den yanıt gelmedi. Bağlantınızı kontrol edin.
 errors-draft-gone = Bu taslak artık Gmail’de değil.
 # A password was refused where the provider takes only an app password. { $provider } is

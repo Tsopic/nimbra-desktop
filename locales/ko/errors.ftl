@@ -3,6 +3,7 @@
 errors-offline = 오프라인 상태입니다. 연결되면 Nimbra가 이어서 동기화합니다.
 errors-signed-out = 로그인이 만료되었습니다
 errors-rate-limited = 지금은 Gmail이 혼잡합니다(요청이 너무 많음). 잠시 후 다시 시도하십시오.
+errors-busy = 메일 서버가 혼잡합니다. 잠시 후 다시 시도하십시오.
 errors-may-have-arrived = Gmail의 응답이 도착하지 않았습니다. 연결 상태를 확인하십시오.
 errors-draft-gone = 해당 임시 저장 메일이 더 이상 Gmail에 없습니다.
 # A password was refused where the provider takes only an app password. { $provider } is
