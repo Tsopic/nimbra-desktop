@@ -97,7 +97,7 @@ fn read() -> Option<Read> {
             } else {
                 None
             };
-            accounts::stored_connection(&account, microsoft.as_ref())
+            accounts::stored_connection(&account, microsoft.as_ref(), &settings.accounts)
         }
     };
     let client = match &connection {
@@ -119,10 +119,10 @@ fn read() -> Option<Read> {
         view,
         view_record: listing::record(view, None),
         kept_label: mailstore::stored_name(view, None).map(|_| None),
-        window: kept::window_of(&settings),
+        window: settings.keep_mail_for(&account.id),
         client: client.clone(),
     }
-    .run(None);
+    .run(None, None);
     Some(Read {
         account: account.id,
         connection: Some(connection),

@@ -18,9 +18,30 @@ use crate::servers::{Secret, Security, Server, Servers};
 use crate::settings::AccountRef;
 use crate::ui::{error_callout, primary_fill, warning_callout};
 
+#[path = "add_account/jmap_oauth.rs"]
+mod jmap_oauth;
+
 #[path = "add_account/convert.rs"]
 mod convert;
 pub(super) use convert::{finish_interrupted_switch, upgrade_domain};
+
+/// A form can be dismissed while Keychain is asking for permission. An
+/// existing account's write is already committed when it succeeds, so its
+/// client and settings must follow even if the form has since gone away.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+enum AfterWrite {
+    Show,
+    Refresh,
+    Discard,
+}
+
+fn after_write(new: bool, listed: bool, wanted: bool) -> AfterWrite {
+    match (new, listed, wanted) {
+        (true, _, false) | (false, false, _) => AfterWrite::Discard,
+        (false, true, false) => AfterWrite::Refresh,
+        _ => AfterWrite::Show,
+    }
+}
 
 fn next_attempt() -> u64 {
     use std::sync::atomic::{AtomicU64, Ordering};
@@ -113,6 +134,8 @@ pub(super) struct AccountSheet {
     slid: [(Option<std::time::Instant>, u64); 2],
     /// Waiting for Microsoft's sign-in in the browser (with `busy`).
     microsoft: bool,
+    jmap_client_id: Option<String>,
+    jmap_oauth: Option<jmap_oauth::Waiting>,
     error: Option<Problem>,
     /// The button that opens the page for making an app password: a Tab stop.
     how: FocusHandle,
@@ -357,6 +380,8 @@ impl Nimbra {
             busy: false,
             slid: [(None, 0); 2],
             microsoft: false,
+            jmap_client_id: crate::jmap::oauth::client_id(),
+            jmap_oauth: None,
             error: None,
             how: cx.focus_handle(),
             steps: cx.focus_handle(),
@@ -409,6 +434,9 @@ impl Nimbra {
             .into_iter()
             .map(|input| input.read(cx).focus_handle(cx))
             .collect();
+        if sheet.browser_client().is_some() {
+            order.insert(1, sheet.steps.clone());
+        }
         if sheet.gmail {
             order.extend([sheet.how.clone(), sheet.steps.clone()]);
         } else if (sheet.jmap && sheet.fastmail)
@@ -442,6 +470,7 @@ impl Nimbra {
             return;
         };
         if sheet.busy && !sheet.microsoft {
+            sheet.jmap_oauth = None;
             sheet.busy = false;
             sheet.attempt = next_attempt();
             cx.notify();
@@ -504,6 +533,17 @@ impl Nimbra {
             .account_sheet
             .as_ref()
             .and_then(|sheet| sheet.jmap_session(&self.settings.accounts));
+        // Tell the user about outstanding work before submitting a password.
+        // Recheck after authentication and again before committing the switch.
+        if let Some(sheet) = &self.account_sheet
+            && !sheet.busy
+            && sheet.conversion.is_some()
+            && let Some(id) = &sheet.for_account
+            && let Err(reason) = self.ready_to_convert(id, cx)
+        {
+            self.conversion_error(reason, cx);
+            return;
+        }
         let Some(sheet) = &mut self.account_sheet else {
             return;
         };
@@ -789,6 +829,51 @@ impl Nimbra {
         .detach();
     }
 
+    fn begin_credential_write(&mut self, id: &str, new: bool) -> Result<(), SharedString> {
+        if !new && (self.account_ref(id).is_none() || !self.credential_writes.insert(id.into())) {
+            return Err(t!("accounts-credential-busy"));
+        }
+        Ok(())
+    }
+
+    fn finish_credential_write(&mut self, id: &str, new: bool, wanted: bool) -> AfterWrite {
+        self.credential_writes.remove(id);
+        after_write(new, self.account_ref(id).is_some(), wanted)
+    }
+
+    /// Keep a newer form and the current mailbox in place after a delayed
+    /// save. Replace the old connection even if it is in the background.
+    fn install_login(
+        &mut self,
+        id: String,
+        client: Option<Arc<mail::Client>>,
+        store: Option<Arc<crate::store::Store>>,
+        action: AfterWrite,
+        cx: &mut Context<Self>,
+    ) {
+        self.login_reads.forget(&id);
+        self.forget_db(&id);
+        if action == AfterWrite::Refresh && self.account_id != id {
+            self.save_settings(cx);
+            self.others.remove(&id);
+            if let Some(client) = client {
+                self.others.insert(id.clone(), client);
+                self.open_other_store(id, cx);
+            }
+            cx.notify();
+            return;
+        }
+        if action == AfterWrite::Show {
+            self.close_account_sheet(cx);
+        }
+        let store = store.or_else(|| self.store_of(&id));
+        self.reset_account(id, cx);
+        self.connection = client;
+        self.status = Status::Loading;
+        self.open_store_with(store, cx);
+        cx.notify();
+    }
+
     /// Keeps an account whose servers took its password or Microsoft sign-in: that in the
     /// keychain (off the main thread, as macOS may ask about it; the sheet says it is busy
     /// meanwhile), the servers in the settings, and the account shown. Why not, if it is
@@ -812,6 +897,7 @@ impl Nimbra {
             Some(id) => id,
             None => mail::new_account_id().map_err(|error| error_text(&error))?,
         };
+        self.begin_credential_write(&id, new)?;
         let asked_in = self
             .account_sheet
             .as_mut()
@@ -831,8 +917,6 @@ impl Nimbra {
                 .spawn(async move { save_credential(&key, credential) })
                 .await;
             this.update(cx, |this, cx| {
-                // Closed or started again (the sheet), or another account shown meanwhile:
-                // nothing is kept.
                 let wanted = match asked_in {
                     Some(attempt) => this
                         .account_sheet
@@ -840,8 +924,9 @@ impl Nimbra {
                         .is_some_and(|sheet| sheet.attempt == attempt),
                     None => this.account_gen == generation,
                 };
-                if !wanted {
-                    if new && saved.is_ok() {
+                let action = this.finish_credential_write(&id, new, wanted);
+                if action == AfterWrite::Discard {
+                    if saved.is_ok() {
                         std::thread::spawn(move || {
                             crate::servers::forget_password(&id);
                             crate::microsoft::forget_refresh_token(&id);
@@ -851,8 +936,9 @@ impl Nimbra {
                 }
                 match saved {
                     Ok((credential, oauth)) => {
-                        this.imap_account_kept(id, email, credential, oauth, servers, cx)
+                        this.imap_account_kept(id, email, (credential, oauth), servers, action, cx)
                     }
+                    Err(_) if !wanted => (),
                     Err(error) => {
                         match &mut this.account_sheet {
                             Some(sheet) if asked_in.is_some() => {
@@ -878,9 +964,9 @@ impl Nimbra {
         &mut self,
         id: String,
         email: String,
-        credential: Credential,
-        oauth: Option<String>,
+        (credential, oauth): (Credential, Option<String>),
         servers: Servers,
+        action: AfterWrite,
         cx: &mut Context<Self>,
     ) {
         match self.settings.accounts.iter_mut().find(|a| a.id == id) {
@@ -902,27 +988,14 @@ impl Nimbra {
                     jmap: None,
                     own: Default::default(),
                 });
-                self.start_first_sync(&id, cx);
+                self.start_first_sync(&id);
             }
         }
-        self.settings.active = id.clone();
-        self.save_settings(cx);
-        self.close_account_sheet(cx);
-        // A connection to it from before (the old password or sign-in) goes.
-        self.others.remove(&id);
-        if self.account_id != id
-            || self.connection.is_none()
-            || matches!(self.status, Status::SignedOut | Status::SigningIn)
-        {
-            self.reset_account(id.clone(), cx);
-            self.connection = Some(crate::contacts::wrap(
-                crate::imap_mail::Client::new(id, email.clone(), servers, credential),
-                &email,
-            ));
-            self.status = Status::Loading;
-            self.open_store(cx);
-        }
-        cx.notify();
+        let client = crate::contacts::wrap(
+            crate::imap_mail::Client::new(id.clone(), email.clone(), servers, credential),
+            &email,
+        );
+        self.install_login(id, Some(client), None, action, cx);
     }
 
     /// What checking a JMAP sign-in came to: the account kept (its token in the keychain
@@ -983,9 +1056,11 @@ impl Nimbra {
             Some(id) => id,
             None => mail::new_account_id().map_err(|error| error_text(&error))?,
         };
-        let Some(sheet) = &mut self.account_sheet else {
+        if self.account_sheet.is_none() {
             return Ok(());
-        };
+        }
+        self.begin_credential_write(&id, new)?;
+        let sheet = self.account_sheet.as_mut().unwrap();
         sheet.busy = true;
         sheet.error = None;
         sheet.attempt = next_attempt();
@@ -1002,19 +1077,22 @@ impl Nimbra {
                 })
                 .await;
             this.update(cx, |this, cx| {
-                // Closed or started again meanwhile: nothing is kept.
-                if !this
+                let wanted = this
                     .account_sheet
                     .as_ref()
-                    .is_some_and(|sheet| sheet.attempt == attempt)
-                {
-                    if new && saved.is_ok() {
+                    .is_some_and(|sheet| sheet.attempt == attempt);
+                let action = this.finish_credential_write(&id, new, wanted);
+                if action == AfterWrite::Discard {
+                    if saved.is_ok() {
                         std::thread::spawn(move || crate::jmap::forget_token(&id));
                     }
                     return;
                 }
                 match saved {
-                    Ok(token) => this.jmap_account_kept(id, email, server, token, cx),
+                    Ok(token) => {
+                        this.jmap_account_kept(id, email, (server, token), None, action, cx)
+                    }
+                    Err(_) if !wanted => (),
                     Err(error) => {
                         if let Some(sheet) = &mut this.account_sheet {
                             sheet.busy = false;
@@ -1034,8 +1112,9 @@ impl Nimbra {
         &mut self,
         id: String,
         email: String,
-        server: crate::jmap::Server,
-        token: String,
+        (server, token): (crate::jmap::Server, String),
+        staged_store: Option<Arc<crate::store::Store>>,
+        action: AfterWrite,
         cx: &mut Context<Self>,
     ) {
         let account = match self.settings.accounts.iter_mut().find(|a| a.id == id) {
@@ -1058,20 +1137,32 @@ impl Nimbra {
                     own: Default::default(),
                 };
                 self.settings.accounts.push(account.clone());
-                self.start_first_sync(&id, cx);
+                self.start_first_sync(&id);
                 account
             }
         };
-        self.settings.active = id.clone();
+        let client = nimbra_core::accounts::jmap_connection(&account, Some(token.clone()));
+        self.install_login(id.clone(), client, staged_store, action, cx);
+        self.refresh_shared(&account, cx);
+        // The user may have switched to a delegate during its owner's write.
+        if self.account_id != id
+            && let Some(shown) = self.account_ref(&self.account_id)
+            && shown
+                .jmap
+                .as_ref()
+                .and_then(|s| s.shared.as_ref())
+                .is_some_and(|link| link.owner == id)
+        {
+            let client = nimbra_core::accounts::jmap_connection(shown, Some(token));
+            self.install_login(
+                self.account_id.clone(),
+                client,
+                None,
+                AfterWrite::Refresh,
+                cx,
+            );
+        }
         self.save_settings(cx);
-        self.close_account_sheet(cx);
-        // A connection with the old token (refused, or about to be) goes, shown or not.
-        self.others.remove(&id);
-        self.reset_account(id, cx);
-        self.connection = nimbra_core::accounts::jmap_connection(&account, Some(token));
-        self.status = Status::Loading;
-        self.open_store(cx);
-        cx.notify();
     }
 
     /// The sheet over the main window. A new account starts at the cards under a welcome
@@ -1233,7 +1324,13 @@ impl Nimbra {
                 .bg(t.raised)
                 .border_1()
                 .border_color(t.border)
-                .child(self.account_form_lede(t, cx))
+                .when(
+                    !sheet.jmap
+                        || sheet.fastmail
+                        || sheet.conversion.is_some()
+                        || sheet.for_account.is_none(),
+                    |d| d.child(self.account_form_lede(t, cx)),
+                )
                 .child(self.account_fields(t, cx))
                 .children(self.google_sign_in_link(t, cx))
                 .children(self.sign_in_switch_link(t, cx))
@@ -1248,6 +1345,9 @@ impl Nimbra {
         let (accounts, add) = (t!("accounts-accounts"), t!("accounts-add-account"));
         Some(match () {
             _ if sheet.conversion.is_some() => (accounts, t!("accounts-convert-jmap")),
+            _ if sheet.for_account.is_some() && sheet.jmap && !sheet.fastmail => {
+                (accounts, t!("jmap-update-credentials"))
+            }
             _ if sheet.for_account.is_some() => (accounts, t!("app-status-sign-in-again")),
             _ if sheet.choosing => (accounts, add),
             _ if sheet.gmail => (add, "Gmail".into()),
@@ -1441,6 +1541,32 @@ impl Nimbra {
             .when(sheet.conversion.is_none(), |d| {
                 d.child(field(&t!("accounts-email"), &sheet.email))
             })
+            .when(sheet.browser_client().is_some(), |d| {
+                let next = sheet.steps.clone();
+                let accent = t.violet;
+                let prev = sheet.steps.clone();
+                d.child(
+                    button(
+                        t,
+                        ButtonKind::Secondary,
+                        &t!("accounts-jmap-browser-sign-in"),
+                        None,
+                    )
+                    .id("account-jmap-oauth")
+                    .key_context("AccountLink")
+                    .track_focus(&sheet.steps)
+                    .focus(move |s| s.border_color(accent))
+                    .on_action(|_: &LinkOpen, _, _| {})
+                    .on_action(cx.listener(move |this, _: &LinkNext, _, cx| {
+                        this.account_sheet_tab(&next, false, cx)
+                    }))
+                    .on_action(cx.listener(move |this, _: &LinkPrev, _, cx| {
+                        this.account_sheet_tab(&prev, true, cx)
+                    }))
+                    .when(sheet.busy, |b| b.opacity(0.5).cursor_default())
+                    .on_click(cx.listener(|this, _, _, cx| this.continue_with_jmap_oauth(cx))),
+                )
+            })
             .child(field(
                 &match () {
                     _ if sheet.gmail => t!("accounts-app-password"),
@@ -1466,7 +1592,14 @@ impl Nimbra {
                     ))
             })
             .children(match &sheet.error {
-                None if sheet.conversion.is_some() => None,
+                None if sheet.conversion.is_some()
+                    || (sheet.jmap
+                        && !sheet.fastmail
+                        && sheet.for_account.is_some()
+                        && !sheet.busy) =>
+                {
+                    None
+                }
                 Some(error) => match &error.fix {
                     // A choice, not a failure: amber, with its button.
                     Some(fix) => warning_callout(
@@ -1490,6 +1623,7 @@ impl Nimbra {
                 .into(),
                 None => meta(
                     match () {
+                        _ if sheet.jmap_oauth.is_some() => t!("accounts-jmap-browser-waiting"),
                         _ if sheet.microsoft => t!("accounts-finish-microsoft"),
                         _ if sheet.busy && sheet.jmap && sheet.fastmail => {
                             t!("accounts-checking-token")
@@ -2473,9 +2607,9 @@ fn guess(email: &str) -> Servers {
 /// Why an address cannot be added: it is here already, signed in with Google or with its
 /// own servers.
 fn already_here(accounts: &[AccountRef], email: &str) -> Option<SharedString> {
-    let existing = accounts
-        .iter()
-        .find(|a| a.email.eq_ignore_ascii_case(email.trim()))?;
+    let existing = accounts.iter().find(|entry| {
+        !entry.is_shared_mailbox() && entry.email.eq_ignore_ascii_case(email.trim())
+    })?;
     Some(if existing.kind() == nimbra_core::accounts::Kind::Gmail {
         t!("accounts-already-with-google")
     } else {
@@ -2627,6 +2761,7 @@ impl Nimbra {
             return;
         };
         sheet.choosing = true;
+        sheet.jmap_oauth = None;
         sheet.error = None;
         for input in [
             &sheet.email,
@@ -2891,6 +3026,7 @@ impl Nimbra {
 
     /// "Use a password instead": the address goes in over IMAP after all.
     fn use_password_instead(&mut self, cx: &mut Context<Self>) {
+        self.account_sheet_edited(cx);
         let Some(sheet) = &mut self.account_sheet else {
             return;
         };
@@ -2903,6 +3039,7 @@ impl Nimbra {
 
     /// "Use an API token instead": back to the token, for an address with JMAP.
     fn use_token_instead(&mut self, cx: &mut Context<Self>) {
+        self.account_sheet_edited(cx);
         let Some(sheet) = &mut self.account_sheet else {
             return;
         };
@@ -3209,6 +3346,17 @@ mod tests {
     use super::*;
     use crate::imap_mail::ServerSaid;
 
+    #[test]
+    fn closing_a_form_during_a_write_preserves_an_existing_account_only() {
+        assert_eq!(after_write(false, true, false), AfterWrite::Refresh);
+        assert_eq!(after_write(true, false, false), AfterWrite::Discard);
+        for wanted in [false, true] {
+            assert_eq!(after_write(false, false, wanted), AfterWrite::Discard);
+        }
+        assert_eq!(after_write(true, false, true), AfterWrite::Show);
+        assert_eq!(after_write(false, true, true), AfterWrite::Show);
+    }
+
     fn refusal(said: &str) -> anyhow::Error {
         anyhow::anyhow!(mail::SignedOut {
             account: String::new(),
@@ -3492,13 +3640,19 @@ mod tests {
         let mut fastmail = account("j1", "jo@fastmail.com", None);
         fastmail.jmap = Some(fastmail_session());
         assert_eq!(
-            already_here(&[fastmail], "Jo@Fastmail.com"),
+            already_here(std::slice::from_ref(&fastmail), "Jo@Fastmail.com"),
             Some("That account is already in Nimbra.".into())
         );
+        fastmail.jmap.as_mut().unwrap().shared = Some(crate::jmap::Delegation {
+            owner: "a1".into(),
+            account_id: "team".into(),
+        });
+        assert_eq!(already_here(&[fastmail], "Jo@Fastmail.com"), None);
     }
 
     fn fastmail_session() -> crate::jmap::Server {
         crate::jmap::Server {
+            shared: None,
             login: None,
             session_url: "https://api.fastmail.com/jmap/session".into(),
             username: "jo@fastmail.com".into(),

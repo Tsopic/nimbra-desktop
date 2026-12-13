@@ -5,6 +5,26 @@ use super::*;
 use futures::StreamExt as _;
 use nimbra_core::listing;
 
+/// A declined speculative read stays declined until the row or budget changes.
+#[derive(Clone, Debug, Eq, PartialEq, Hash)]
+pub(super) struct PrefetchKey {
+    account: String,
+    id: String,
+    timestamp: i64,
+    messages: usize,
+    bytes: u64,
+}
+
+/// Push wakes us immediately. Keep a slower safety check while the stream
+/// is healthy, and resume the selected cadence as soon as it drops.
+fn reconciliation(interval: Duration, status: Option<mail::PushStatus>) -> Duration {
+    if matches!(status, Some(mail::PushStatus::Listening { .. })) {
+        interval.max(Duration::from_secs(300))
+    } else {
+        interval
+    }
+}
+
 /// A thread to open as soon as the list has it (`Nimbra::open_when_listed`): one a
 /// notification or a search result asked for.
 #[derive(Clone, Debug, PartialEq)]
@@ -778,8 +798,7 @@ impl Nimbra {
             return;
         }
         // Each thread with its own account's connection (All inboxes mixes accounts).
-        let mut ids = Vec::new();
-        let mut accounts = Vec::new();
+        let mut keys = Vec::new();
         let mut clients = Vec::new();
         // The top few only, not the next few that are missing: each check would fetch more.
         for i in self.visible().into_iter().take(AHEAD) {
@@ -789,12 +808,26 @@ impl Nimbra {
             if let Some(mail) = self.mails.get(i).filter(|mail| !mail.loaded)
                 && let (Some(id), Some(client)) = (mail.id.clone(), self.client_at(i))
             {
-                ids.push(id);
-                accounts.push(self.account_of(mail).to_string());
-                clients.push(client);
+                let account = self.account_of(mail);
+                let bytes = if self.kind_of(account) == Some(AccountKind::Jmap) {
+                    self.settings.automatic_read_bytes(account)
+                } else {
+                    u64::MAX
+                };
+                let key = PrefetchKey {
+                    account: account.to_string(),
+                    id,
+                    timestamp: mail.timestamp_ms,
+                    messages: mail.message_count,
+                    bytes,
+                };
+                if bytes != 0 && !self.skipped_prefetch.contains(&key) {
+                    keys.push(key);
+                    clients.push(client);
+                }
             }
         }
-        if ids.is_empty() {
+        if keys.is_empty() {
             return;
         }
         self.prefetching = true;
@@ -803,27 +836,26 @@ impl Nimbra {
         cx.spawn(async move |this, cx| {
             let fetched = within(cx.background_executor(), async move {
                 let mut results: Vec<Option<anyhow::Result<Vec<mail::Message>>>> =
-                    (0..ids.len()).map(|_| None).collect();
-                let chunk = ids.len().div_ceil(WORKERS).max(1);
+                    (0..keys.len()).map(|_| None).collect();
+                let chunk = keys.len().div_ceil(WORKERS).max(1);
                 std::thread::scope(|scope| {
-                    for ((ids, clients), out) in ids
+                    for ((keys, clients), out) in keys
                         .chunks(chunk)
                         .zip(clients.chunks(chunk))
                         .zip(results.chunks_mut(chunk))
                     {
                         scope.spawn(move || {
-                            for ((id, client), slot) in ids.iter().zip(clients).zip(out) {
+                            for ((key, client), slot) in keys.iter().zip(clients).zip(out) {
                                 // Ahead of being asked for: it gives way to the list.
-                                *slot = Some(nimbra_core::quota::background(|| client.thread(id)));
+                                *slot = nimbra_core::quota::background(|| {
+                                    client.prefetch_thread(&key.id, key.bytes)
+                                })
+                                .transpose();
                             }
                         });
                     }
                 });
-                Ok(ids
-                    .into_iter()
-                    .zip(accounts)
-                    .zip(results.into_iter().flatten())
-                    .collect::<Vec<_>>())
+                Ok(keys.into_iter().zip(results).collect::<Vec<_>>())
             })
             .await
             .unwrap_or_default();
@@ -834,7 +866,15 @@ impl Nimbra {
                 }
                 this.prefetching = false;
                 let mut filled = 0;
-                for ((id, account), result) in fetched {
+                for (key, result) in fetched {
+                    let Some(result) = result else {
+                        if this.skipped_prefetch.len() >= 128 {
+                            this.skipped_prefetch.clear();
+                        }
+                        this.skipped_prefetch.insert(key);
+                        continue;
+                    };
+                    let PrefetchKey { id, account, .. } = key;
                     match result {
                         Ok(messages) => {
                             if let Some(row) = this.row_of(&id, &account)
@@ -869,6 +909,14 @@ impl Nimbra {
     /// Opens the encrypted mail store in the background and, if nothing has arrived from
     /// Gmail yet, shows what was saved last time straight away.
     pub(super) fn open_store(&mut self, cx: &mut Context<Self>) {
+        self.open_store_with(None, cx);
+    }
+
+    pub(super) fn open_store_with(
+        &mut self,
+        store: Option<Arc<crate::store::Store>>,
+        cx: &mut Context<Self>,
+    ) {
         // Ask once for permission to notify about new mail (macOS remembers the answer).
         static ASKED: std::sync::Once = std::sync::Once::new();
         ASKED.call_once(|| {
@@ -917,7 +965,7 @@ impl Nimbra {
             view,
             view_record: self.record_for(view),
             kept_label: self.kept_label(view),
-            window: kept::window_of(&self.settings),
+            window: self.settings.keep_mail_for(&account),
             client: self.connection.clone(),
         };
         let reading = self.read_keychain(cx);
@@ -929,7 +977,7 @@ impl Nimbra {
                 .flatten()
             {
                 Some(opened) => opened,
-                None => read.run(Some(reading)),
+                None => read.run(Some(reading), store),
             }
         });
         cx.spawn(async move |this, cx| {
@@ -1507,7 +1555,7 @@ impl Nimbra {
                 let ready = this
                     .update(cx, |this, _| this.connection.is_some())
                     .unwrap_or(false);
-                let wait = if first && !ready {
+                let interval = if first && !ready {
                     Duration::from_secs(3)
                 } else if first && failed {
                     // Without a pause a first look that fails is made again and again.
@@ -1527,6 +1575,19 @@ impl Nimbra {
                 let began = std::time::Instant::now();
                 let start_gen = this.update(cx, |this, _| this.account_gen).ok();
                 loop {
+                    let wait = if first || failed {
+                        interval
+                    } else {
+                        this.update(cx, |this, _| {
+                            reconciliation(
+                                interval,
+                                this.connection
+                                    .as_ref()
+                                    .and_then(|client| client.push_status()),
+                            )
+                        })
+                        .unwrap_or(interval)
+                    };
                     let left = wait.saturating_sub(began.elapsed());
                     if left.is_zero() {
                         break;
@@ -1716,6 +1777,9 @@ impl Nimbra {
         cx.spawn(async move |this, cx| {
             // Where each account's feed was last read, by account id.
             let mut feeds: HashMap<String, String> = HashMap::new();
+            // A push for one account must never reset other accounts' timers.
+            let mut last_round = std::time::Instant::now();
+            let mut started = HashSet::new();
             loop {
                 let wait = this
                     .update(cx, |this, _| {
@@ -1730,7 +1794,72 @@ impl Nimbra {
                         }
                     })
                     .unwrap_or(EVERY);
-                crate::integration::pause(cx.background_executor().timer(wait)).await;
+                let Ok(live) = this.update(cx, |this, _| {
+                    this.others
+                        .iter()
+                        .filter(|(id, _)| {
+                            this.settings.background_push.contains(*id)
+                                && this.kind_of(id) == Some(AccountKind::Jmap)
+                        })
+                        .map(|(id, client)| (id.clone(), client.clone()))
+                        .collect::<Vec<_>>()
+                }) else {
+                    break;
+                };
+                let remaining = wait.saturating_sub(last_round.elapsed());
+                let slice = if live.is_empty() {
+                    remaining
+                } else {
+                    remaining.min(Duration::from_secs(2))
+                };
+                let resumed =
+                    crate::integration::pause(cx.background_executor().timer(slice)).await;
+                let regular = resumed || last_round.elapsed() >= wait;
+                let mut signalled = HashSet::new();
+                if regular {
+                    last_round = std::time::Instant::now();
+                } else {
+                    // A zero wait starts the account stream once and checks a
+                    // local counter. No HTTP request per tick.
+                    let Some(live) = this
+                        .update(cx, |this, _| {
+                            live.into_iter()
+                                .filter(|(id, c)| {
+                                    this.settings.background_push.contains(id)
+                                        && this
+                                            .others
+                                            .get(id)
+                                            .is_some_and(|current| Arc::ptr_eq(current, c))
+                                })
+                                .collect::<Vec<_>>()
+                        })
+                        .ok()
+                    else {
+                        break;
+                    };
+                    // Try a baseline once. Failures wait for a normal round,
+                    // even if the server never advertises a push transport.
+                    started.retain(|id| live.iter().any(|(key, _)| key == id));
+                    for (id, _) in &live {
+                        if started.insert(id.clone()) && !feeds.contains_key(id) {
+                            signalled.insert(id.clone());
+                        }
+                    }
+                    let ready = cx
+                        .background_executor()
+                        .spawn(async move {
+                            live.into_iter()
+                                .filter_map(|(id, client)| {
+                                    client.wait_for_change(Duration::ZERO).then_some(id)
+                                })
+                                .collect::<HashSet<_>>()
+                        })
+                        .await;
+                    signalled.extend(ready);
+                    if signalled.is_empty() {
+                        continue;
+                    }
+                }
                 let Ok((others, connected, writes)) = this.update(cx, |this, _| {
                     let others = this
                         .others
@@ -1748,6 +1877,9 @@ impl Nimbra {
                 };
                 feeds.retain(|id, _| others.iter().any(|(other, _)| other == id));
                 for (id, client) in others {
+                    if !regular && !signalled.contains(&id) {
+                        continue;
+                    }
                     // First, so that reading the account does not bring back what was cleared.
                     Self::catch_up_away(&this, cx, &id, &client).await;
                     let from = feeds.get(&id).cloned();
@@ -2707,7 +2839,12 @@ impl Nimbra {
     /// keeping the open thread and any just-cleared threads as they were.
     pub(super) fn show_inbox(&mut self, email: String, fresh: Vec<Mail>, cx: &mut Context<Self>) {
         // A different Google account than the one the store was saved for: start clean.
-        if self.account.contains('@') && self.account.as_ref() != email.as_str() {
+        if self.account.contains('@')
+            && self.account.as_ref() != email.as_str()
+            && !self
+                .account_ref(&self.account_id)
+                .is_some_and(|entry| entry.is_shared_mailbox())
+        {
             if let Some(store) = &self.store {
                 store.clear_soon();
             }
@@ -3962,7 +4099,11 @@ pub(super) struct StoreOpened {
 impl StoreRead {
     /// Opens the store and reads the first mailbox's page. Blocking. `reading` (the
     /// keychain being read, `Nimbra::read_keychain`) ends once the store is open.
-    pub(super) fn run(self, reading: Option<leaving::Working>) -> anyhow::Result<StoreOpened> {
+    pub(super) fn run(
+        self,
+        reading: Option<leaving::Working>,
+        store: Option<Arc<crate::store::Store>>,
+    ) -> anyhow::Result<StoreOpened> {
         let StoreRead {
             account,
             view,
@@ -3971,9 +4112,11 @@ impl StoreRead {
             window,
             client,
         } = self;
-        let opened = crate::store::Store::open(&account);
+        let store = match store {
+            Some(open) => open,
+            None => Arc::new(crate::store::Store::open(&account)?),
+        };
         drop(reading);
-        let store = Arc::new(opened?);
         let saved: Option<Saved> = store.load("meta");
         // The mail kept on this Mac, where the mailbox lists from; else (no
         // database, or a mailbox it does not keep) its record.
@@ -4124,6 +4267,29 @@ mod filed_mail_tests {
 
     fn ids(list: &[String]) -> Vec<&str> {
         list.iter().map(String::as_str).collect()
+    }
+
+    #[test]
+    fn returning_to_an_open_mailbox_reuses_its_store_and_reloads_the_page() {
+        let store = Arc::new(crate::store::Store::temp());
+        let client: Arc<mail::Client> = Fake::new("mira@example.org");
+        let page = record(View::Inbox);
+        store.save(&page, &stored(&crate::data::inbox())).unwrap();
+        let working = Underway::default();
+        let opened = StoreRead {
+            // Invalid for Keychain access. A second store open would fail.
+            account: "test-mailbox".into(),
+            view: View::Inbox,
+            view_record: page,
+            kept_label: None,
+            window: Default::default(),
+            client: Some(client),
+        }
+        .run(Some(working.begin()), Some(store.clone()))
+        .unwrap();
+        assert!(Arc::ptr_eq(&opened.store, &store));
+        assert!(!working.any());
+        assert_eq!(opened.mails.unwrap().len(), crate::data::inbox().len());
     }
 
     #[test]
@@ -4544,5 +4710,33 @@ mod other_account_tests {
         assert!(catch_up_other(&*client, Some(&db), &ids, true).is_some());
         // No labels known: nothing to count.
         assert!(catch_up_other(&*client, None, &[], true).is_none());
+    }
+}
+
+#[cfg(test)]
+mod reconciliation_tests {
+    use super::{Duration, reconciliation};
+    use crate::mail::{PushStatus, PushTransport};
+
+    #[test]
+    fn only_a_listening_stream_slows_periodic_checks() {
+        let normal = Duration::from_secs(30);
+        for state in [
+            None,
+            Some(PushStatus::Polling),
+            Some(PushStatus::Connecting),
+            Some(PushStatus::Retrying),
+        ] {
+            assert_eq!(reconciliation(normal, state), normal);
+        }
+        let live = Some(PushStatus::Listening {
+            via: PushTransport::WebSocket,
+            last_inbox: None,
+        });
+        assert_eq!(reconciliation(normal, live), Duration::from_secs(300));
+        assert_eq!(
+            reconciliation(Duration::from_secs(600), live),
+            Duration::from_secs(600)
+        );
     }
 }
