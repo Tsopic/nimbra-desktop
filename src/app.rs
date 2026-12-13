@@ -1228,6 +1228,7 @@ pub struct Nimbra {
     label_moves: bool,
     /// The Add account sheet (an address that is not Gmail), when it is open.
     account_sheet: Option<AccountSheet>,
+    conversion_pending: bool,
     /// Text selected in the reader.
     reader_selection: Option<ReaderSelection>,
     /// The reader's text blocks as last drawn, to find the one under the pointer while
@@ -1437,6 +1438,8 @@ pub struct Nimbra {
     composer_place: crate::composer_place::ComposerPlace,
     /// The swipes' actions (Settings › General), and the row being swiped (`swiping.rs`).
     swipes: crate::swipe::Swipes,
+    /// The desktop's own sidebar preferences (`sidebar_prefs`).
+    pub(super) sidebar_prefs: crate::sidebar_prefs::SidebarPrefs,
     swiping: swiping::Swiping,
     list_grab: Option<(f32, f32)>,
     /// Dragging the sidebar's right edge: where the pointer started, and the width then.
@@ -1510,6 +1513,10 @@ impl Nimbra {
         let (print_events, print_incoming) = futures::channel::mpsc::unbounded();
         let (wake_pictures, pictures_noted) = futures::channel::mpsc::unbounded();
         let mut settings = crate::settings::load();
+        // A switch to JMAP that a quit or crash cut short: the account it left behind goes.
+        if !sample {
+            add_account::finish_interrupted_switch(&settings);
+        }
         crate::ui::set_zoom_to_fit(settings.zoom(), cx);
         crate::usage::opened(settings.usage_counts);
         // Screenshots show the sample account with signatures of its own.
@@ -1872,6 +1879,7 @@ impl Nimbra {
             labels_asked: None,
             send_as_asked: HashMap::new(),
             account_sheet: None,
+            conversion_pending: false,
             reader_selection: None,
             reader_layouts: Default::default(),
             link_peek: None,
@@ -1978,6 +1986,7 @@ impl Nimbra {
             look: crate::list_look::load(),
             composer_place: crate::composer_place::load(),
             swipes: crate::swipe::load(),
+            sidebar_prefs: crate::sidebar_prefs::load(),
             swiping: Default::default(),
             list_grab: None,
             sidebar_grab: None,

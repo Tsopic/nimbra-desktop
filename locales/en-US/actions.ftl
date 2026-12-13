@@ -76,6 +76,10 @@ actions-menu-delete-label = Delete label…
 
 # A mailbox's right-click menu in the sidebar.
 actions-menu-show-in-sidebar = Show in sidebar
+# The right-click menu of the sidebar's "4 hidden" row. { $name } is a mailbox ("Spam").
+actions-menu-show-mailbox = Show { $name }
+actions-menu-show-all-hidden = Show all
+actions-menu-sidebar-settings = Sidebar settings…
 actions-menu-hide-from-sidebar = Hide from sidebar
 # Puts a sidebar section's mailboxes back in their first order. { $section } is "split" (the Split Inbox), "labels" or another.
 actions-menu-reset-order =

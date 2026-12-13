@@ -571,3 +571,7 @@ settings-assistants-fact-never-title = Noe er alltid utenfor rekkevidde
 settings-assistants-fact-never = Assistenter kan aldri slette e-post for godt, endre filtre eller innstillinger eller se påloggingene dine.
 settings-assistants-fact-injection-title = E-post kan inneholde instrukser
 settings-assistants-fact-injection = En e-post kan prøve å gi en assistent instrukser. Gi hver konto bare det nivået den trenger.
+settings-sidebar = Sidepanel
+settings-sidebar-inbox-stays = Med én konto er dette veien til innboksen din, så den blir.
+settings-sidebar-hidden-row = Vis en rad for skjulte postbokser
+settings-sidebar-hidden-row-detail = Avslutter en del med «4 skjult», så du kan vise dem en stund. Når det er av, slår du dem på igjen her.

@@ -580,3 +580,7 @@ settings-assistants-fact-never-title = Unele lucruri rămân interzise
 settings-assistants-fact-never = Asistenții nu pot niciodată să șteargă definitiv e-mailuri, să schimbe filtre sau setări ori să vă vadă datele de conectare.
 settings-assistants-fact-injection-title = E-mailurile pot conține instrucțiuni
 settings-assistants-fact-injection = Un e-mail poate încerca să dea instrucțiuni unui asistent. Dați fiecărui cont doar nivelul de care are nevoie.
+settings-sidebar = Bara laterală
+settings-sidebar-inbox-stays = Cu un singur cont, acesta este drumul spre inbox, așa că rămâne.
+settings-sidebar-hidden-row = Afișează un rând pentru căsuțele ascunse
+settings-sidebar-hidden-row-detail = Încheie o secțiune cu „Ascunse: 4”, ca să le afișați pentru moment. Când este dezactivat, le reactivați de aici.

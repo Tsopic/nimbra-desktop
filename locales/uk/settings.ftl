@@ -593,3 +593,7 @@ settings-assistants-fact-never-title = Дещо залишається під з
 settings-assistants-fact-never = Асистенти ніколи не можуть остаточно видаляти пошту, змінювати фільтри чи параметри або бачити ваші дані для входу.
 settings-assistants-fact-injection-title = Пошта може містити інструкції
 settings-assistants-fact-injection = Лист може спробувати дати асистенту інструкції. Надавайте кожному обліковому запису лише той рівень, який йому потрібен.
+settings-sidebar = Бічна панель
+settings-sidebar-inbox-stays = З одним обліковим записом це шлях до вхідних, тому він лишається.
+settings-sidebar-hidden-row = Показувати рядок прихованих скриньок
+settings-sidebar-hidden-row-detail = Завершує розділ рядком «Приховано: 4», щоб тимчасово їх показати. Якщо вимкнено, увімкніть їх знову тут.

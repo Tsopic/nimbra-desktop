@@ -84,6 +84,9 @@ pub(super) enum Menu {
     Row(usize),
     /// The right-click menu of a mailbox in the sidebar: hide it, or reset its section.
     Mailbox(View),
+    /// The right-click menu of a section's "4 hidden" row: show one of them again, all of
+    /// them, or Settings › Appearance › Sidebar.
+    Hidden(&'static str),
     /// The From account's signatures, from the handle above the composer's signature.
     Signature,
     /// Right-click on the reader's text: Copy (`copy_from` says which reader).
@@ -1702,6 +1705,27 @@ impl Nimbra {
                 ("tag", t!("actions-menu-edit"), t.text2),
                 ("trash", t!("actions-menu-delete-label"), t.rose),
             ],
+            // Each hidden one to show again, then them all, then Settings.
+            Menu::Hidden(section) => {
+                let mut items: Vec<_> = self
+                    .sidebar_now()
+                    .hidden_views(section)
+                    .into_iter()
+                    .map(|view| {
+                        (
+                            "eye",
+                            t!(
+                                "actions-menu-show-mailbox",
+                                name = self.title(view).to_string()
+                            ),
+                            t.text2,
+                        )
+                    })
+                    .collect();
+                items.push(("eye", t!("actions-menu-show-all-hidden"), t.text2));
+                items.push(("settings", t!("actions-menu-sidebar-settings"), t.text2));
+                items
+            }
             Menu::Mailbox(view) => {
                 let section = if matches!(
                     view,
@@ -1713,7 +1737,7 @@ impl Nimbra {
                     "mailbox"
                 };
                 let mut items = Vec::new();
-                if view != View::Inbox {
+                if self.sidebar_now().can_hide(view) {
                     if self.sidebar_now().is_hidden(view) {
                         items.push(("eye", t!("actions-menu-show-in-sidebar"), t.text2));
                     } else {
@@ -1983,6 +2007,7 @@ impl Nimbra {
             | Menu::Label(_)
             | Menu::EveryLabel(_)
             | Menu::Mailbox(_)
+            | Menu::Hidden(_)
             | Menu::Signature
             | Menu::Copy => (
                 self.menu_at.0.min(from_screen(viewport.width) - width - 8.),
@@ -2248,6 +2273,16 @@ impl Nimbra {
                     self.move_selected(target, cx);
                 }
             }
+            (Menu::Hidden(section), index) => {
+                let hidden = self.sidebar_now().hidden_views(section);
+                if let Some(view) = hidden.get(index) {
+                    self.set_hidden(*view, false, cx);
+                } else if index == hidden.len() {
+                    self.show_hidden_in(section, cx);
+                } else {
+                    self.open_settings_on(Some(settings_window::Tab::Appearance), None, cx);
+                }
+            }
             (Menu::Mailbox(view), index) => {
                 let section = if matches!(
                     view,
@@ -2258,8 +2293,8 @@ impl Nimbra {
                 } else {
                     "mailbox"
                 };
-                // Hide (not for the inbox), Reset, then Empty (Trash and Spam).
-                let reset = usize::from(view != View::Inbox);
+                // Hide (the inbox only when it can be), Reset, then Empty (Trash and Spam).
+                let reset = usize::from(self.sidebar_now().can_hide(view));
                 if index < reset {
                     let hidden = self.sidebar_now().is_hidden(view);
                     self.set_hidden(view, !hidden, cx);
@@ -2791,7 +2826,8 @@ impl Nimbra {
             | Menu::From
             | Menu::Signature
             | Menu::Copy
-            | Menu::Mailbox(_) => {
+            | Menu::Mailbox(_)
+            | Menu::Hidden(_) => {
                 return None;
             }
             Menu::Labels => panel

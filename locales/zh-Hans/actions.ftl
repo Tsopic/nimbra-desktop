@@ -74,6 +74,9 @@ actions-menu-delete-label = 删除标签…
 
 # A mailbox's right-click menu in the sidebar.
 actions-menu-show-in-sidebar = 在边栏中显示
+actions-menu-show-mailbox = 显示{ $name }
+actions-menu-show-all-hidden = 全部显示
+actions-menu-sidebar-settings = 边栏设置…
 actions-menu-hide-from-sidebar = 从边栏中隐藏
 # Puts a sidebar section's mailboxes back in their first order. { $section } is "split" (the Split Inbox), "labels" or another.
 actions-menu-reset-order =

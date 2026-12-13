@@ -76,6 +76,9 @@ actions-menu-delete-label = Șterge eticheta…
 
 # A mailbox's right-click menu in the sidebar.
 actions-menu-show-in-sidebar = Afișează în bara laterală
+actions-menu-show-mailbox = Afișează { $name }
+actions-menu-show-all-hidden = Afișează tot
+actions-menu-sidebar-settings = Setări pentru bara laterală…
 actions-menu-hide-from-sidebar = Ascunde din bara laterală
 # Puts a sidebar section's mailboxes back in their first order. { $section } is "split" (the Split Inbox), "labels" or another.
 actions-menu-reset-order =

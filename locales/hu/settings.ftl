@@ -571,3 +571,7 @@ settings-assistants-fact-never-title = Néhány dolog mindig tiltott
 settings-assistants-fact-never = Az asszisztensek soha nem törölhetnek véglegesen levelet, nem módosíthatnak szűrőket vagy beállításokat, és nem láthatják a bejelentkezési adatait.
 settings-assistants-fact-injection-title = A levelek utasításokat hordozhatnak
 settings-assistants-fact-injection = Egy e-mail megpróbálhat utasításokat adni egy asszisztensnek. Minden fióknak csak akkora szintet adjon, amekkorára szüksége van.
+settings-sidebar = Oldalsáv
+settings-sidebar-inbox-stays = Egy fióknál ez az út a bejövő levelekhez, ezért marad.
+settings-sidebar-hidden-row = Sor a rejtett postafiókoknak
+settings-sidebar-hidden-row-detail = A szakasz végén „4 rejtett” sort mutat, hogy egy időre megjelenítsd őket. Kikapcsolva itt kapcsolhatod vissza őket.

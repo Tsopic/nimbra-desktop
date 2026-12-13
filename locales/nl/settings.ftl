@@ -571,3 +571,7 @@ settings-assistants-fact-never-title = Sommige dingen blijven verboden terrein
 settings-assistants-fact-never = Assistenten kunnen nooit e-mail definitief verwijderen, filters of instellingen wijzigen of je inloggegevens zien.
 settings-assistants-fact-injection-title = E-mail kan instructies bevatten
 settings-assistants-fact-injection = Een e-mail kan proberen een assistent instructies te geven. Geef elk account alleen het niveau dat het nodig heeft.
+settings-sidebar = Navigatiekolom
+settings-sidebar-inbox-stays = Met één account is dit de weg naar je inbox, dus die blijft.
+settings-sidebar-hidden-row = Rij tonen voor verborgen mailboxen
+settings-sidebar-hidden-row-detail = Sluit een sectie af met ‘4 verborgen’, om ze even te tonen. Staat dit uit, zet ze dan hier weer aan.

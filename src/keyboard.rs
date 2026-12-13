@@ -213,8 +213,8 @@ impl Sidebar<'_> {
     }
 
     /// The section's mailboxes as the sidebar shows them: in the order dragged, without
-    /// those hidden (unless the section is showing them). The open mailbox and the inbox
-    /// are never hidden.
+    /// those hidden (unless the section is showing them). The open mailbox is never hidden,
+    /// nor the inbox with one account.
     pub fn section(&self, section: &'static str) -> Vec<View> {
         let order = self
             .order
@@ -241,11 +241,45 @@ impl Sidebar<'_> {
             .collect()
     }
 
-    /// Whether the mailbox is hidden (the inbox never is).
+    /// Whether the mailbox is hidden. The inbox is only while it can be (`inbox_hideable`).
     pub fn is_hidden(&self, view: View) -> bool {
         let view = view.base();
-        view != View::Inbox
+        (view != View::Inbox || self.inbox_hideable())
             && view_name(view).is_some_and(|name| self.hidden.iter().any(|h| h == name))
+    }
+
+    /// Whether the inbox may leave the sidebar: with two accounts or more, each account's
+    /// row opens its inbox. With one, the Inbox row is the only way there (besides G I),
+    /// so it stays, whatever was saved.
+    pub fn inbox_hideable(&self) -> bool {
+        self.accounts.len() >= 2
+    }
+
+    /// Whether the user can hide this mailbox (or show it again) now.
+    pub fn can_hide(&self, view: View) -> bool {
+        let view = view.base();
+        view_name(view).is_some() && (view != View::Inbox || self.inbox_hideable())
+    }
+
+    /// The section's hidden mailboxes, in their order.
+    pub fn hidden_views(&self, section: &'static str) -> Vec<View> {
+        self.all_views(section)
+            .into_iter()
+            .filter(|view| self.is_hidden(*view))
+            .collect()
+    }
+
+    /// Every mailbox of the section, hidden or not, in its order (Settings lists them).
+    pub fn all_views(&self, section: &'static str) -> Vec<View> {
+        let revealing = [section];
+        Sidebar {
+            revealing: &revealing,
+            accounts: self.accounts.clone(),
+            label_ids: self.label_ids.clone(),
+            label_names: self.label_names.clone(),
+            ..*self
+        }
+        .section(section)
     }
 
     /// How many of the section's mailboxes are hidden.
@@ -903,6 +937,37 @@ mod tests {
             ..sidebar(&accounts, &[], View::Spam)
         };
         assert!(open.section("mailbox").contains(&View::Spam));
+    }
+
+    #[test]
+    fn the_inbox_hides_only_while_the_accounts_lead_to_it() {
+        let hidden = ["inbox".to_string(), "spam".to_string()];
+        // One account: the Inbox row is the only way there; it stays.
+        let one = ids(1);
+        let alone = Sidebar {
+            hidden: &hidden,
+            ..sidebar(&one, &[], View::Sent)
+        };
+        assert!(!alone.can_hide(View::Inbox));
+        assert!(!alone.is_hidden(View::Inbox));
+        assert_eq!(alone.section("split")[0], View::Inbox);
+        // Two: each account's row opens its inbox, so it can go.
+        let two = ids(2);
+        let several = Sidebar {
+            hidden: &hidden,
+            ..sidebar(&two, &[], View::Sent)
+        };
+        assert!(several.can_hide(View::Inbox));
+        assert!(several.is_hidden(View::Inbox));
+        assert!(!several.section("split").contains(&View::Inbox));
+        assert_eq!(several.hidden_views("split"), [View::Inbox]);
+        assert_eq!(several.hidden_views("mailbox"), [View::Spam]);
+        // The one open stays, hidden or not.
+        let open = Sidebar {
+            hidden: &hidden,
+            ..sidebar(&two, &[], View::Inbox)
+        };
+        assert!(open.section("split").contains(&View::Inbox));
     }
 
     #[test]

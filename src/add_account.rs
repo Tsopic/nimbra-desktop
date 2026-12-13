@@ -18,6 +18,16 @@ use crate::servers::{Secret, Security, Server, Servers};
 use crate::settings::AccountRef;
 use crate::ui::{error_callout, primary_fill, warning_callout};
 
+#[path = "add_account/convert.rs"]
+mod convert;
+pub(super) use convert::{finish_interrupted_switch, upgrade_domain};
+
+fn next_attempt() -> u64 {
+    use std::sync::atomic::{AtomicU64, Ordering};
+    static NEXT: AtomicU64 = AtomicU64::new(1);
+    NEXT.fetch_add(1, Ordering::Relaxed)
+}
+
 /// Google’s "G", in its colours, for the Add account cards. A PNG made from
 /// `assets/google.svg` (`rsvg-convert -h 64 assets/google.svg -o assets/google.png`): GPUI
 /// draws an SVG image with its red and blue swapped.
@@ -72,6 +82,7 @@ pub(super) struct AccountSheet {
     /// a JMAP account. Fastmail's takes an API token in the password field; any other
     /// server's takes the password, or an API key where the server makes them.
     jmap: bool,
+    conversion: Option<convert::Conversion>,
     /// The JMAP form is Fastmail's: its title, the button to its page for a token, and a
     /// token, not a password. Kept after "Use a password instead", for the link back.
     fastmail: bool,
@@ -328,6 +339,7 @@ impl Nimbra {
             choices,
             gmail: false,
             jmap,
+            conversion: None,
             fastmail,
             looked_up: None,
             chose_password: None,
@@ -380,7 +392,10 @@ impl Nimbra {
         let Some(sheet) = &mut self.account_sheet else {
             return;
         };
-        let mut inputs = vec![&sheet.email, &sheet.password];
+        let mut inputs = vec![&sheet.password];
+        if sheet.conversion.is_none() {
+            inputs.insert(0, &sheet.email);
+        }
         if sheet.manual {
             inputs.extend([
                 &sheet.username,
@@ -428,12 +443,15 @@ impl Nimbra {
         };
         if sheet.busy && !sheet.microsoft {
             sheet.busy = false;
-            sheet.attempt += 1;
+            sheet.attempt = next_attempt();
             cx.notify();
         }
     }
 
     pub(super) fn close_account_sheet(&mut self, cx: &mut Context<Self>) {
+        if self.conversion_pending {
+            self.save_settings(cx);
+        }
         let in_settings = self
             .account_sheet
             .take()
@@ -485,10 +503,7 @@ impl Nimbra {
         let session = self
             .account_sheet
             .as_ref()
-            .and_then(|sheet| sheet.for_account.as_deref())
-            .and_then(|id| self.settings.accounts.iter().find(|a| a.id == id))
-            .and_then(|account| account.jmap.as_ref())
-            .map(|server| (server.session_url.clone(), server.login.clone()));
+            .and_then(|sheet| sheet.jmap_session(&self.settings.accounts));
         let Some(sheet) = &mut self.account_sheet else {
             return;
         };
@@ -528,7 +543,7 @@ impl Nimbra {
             sheet.busy = true;
             sheet.microsoft = false;
             sheet.error = None;
-            sheet.attempt += 1;
+            sheet.attempt = next_attempt();
             let attempt = sheet.attempt;
             cx.notify();
             cx.spawn(async move |this, cx| {
@@ -570,7 +585,7 @@ impl Nimbra {
         sheet.busy = true;
         sheet.microsoft = false;
         sheet.error = None;
-        sheet.attempt += 1;
+        sheet.attempt = next_attempt();
         let attempt = sheet.attempt;
         cx.notify();
         cx.spawn(async move |this, cx| {
@@ -725,7 +740,7 @@ impl Nimbra {
         sheet.busy = true;
         sheet.microsoft = true;
         sheet.error = None;
-        sheet.attempt += 1;
+        sheet.attempt = next_attempt();
         let attempt = sheet.attempt;
         cx.notify();
         cx.spawn(async move |this, cx| {
@@ -804,7 +819,7 @@ impl Nimbra {
             .map(|sheet| {
                 sheet.busy = true;
                 sheet.error = None;
-                sheet.attempt += 1;
+                sheet.attempt = next_attempt();
                 sheet.attempt
             });
         let generation = self.account_gen;
@@ -926,6 +941,10 @@ impl Nimbra {
         match outcome {
             JmapChecked::Works(server, token) => {
                 let for_account = sheet.for_account.clone();
+                if sheet.conversion.is_some() {
+                    self.convert_imap(attempt, email, server, token, cx);
+                    return;
+                }
                 if let Err(error) = self.keep_jmap_account(for_account, email, server, token, cx)
                     && let Some(sheet) = &mut self.account_sheet
                 {
@@ -969,7 +988,7 @@ impl Nimbra {
         };
         sheet.busy = true;
         sheet.error = None;
-        sheet.attempt += 1;
+        sheet.attempt = next_attempt();
         let attempt = sheet.attempt;
         cx.notify();
         cx.spawn(async move |this, cx| {
@@ -1228,6 +1247,7 @@ impl Nimbra {
         let sheet = self.account_sheet.as_ref().filter(|s| s.in_settings)?;
         let (accounts, add) = (t!("accounts-accounts"), t!("accounts-add-account"));
         Some(match () {
+            _ if sheet.conversion.is_some() => (accounts, t!("accounts-convert-jmap")),
             _ if sheet.for_account.is_some() => (accounts, t!("app-status-sign-in-again")),
             _ if sheet.choosing => (accounts, add),
             _ if sheet.gmail => (add, "Gmail".into()),
@@ -1418,7 +1438,9 @@ impl Nimbra {
             .flex()
             .flex_col()
             .gap(dp(14.))
-            .child(field(&t!("accounts-email"), &sheet.email))
+            .when(sheet.conversion.is_none(), |d| {
+                d.child(field(&t!("accounts-email"), &sheet.email))
+            })
             .child(field(
                 &match () {
                     _ if sheet.gmail => t!("accounts-app-password"),
@@ -1443,7 +1465,8 @@ impl Nimbra {
                             .into_any_element(),
                     ))
             })
-            .child(match &sheet.error {
+            .children(match &sheet.error {
+                None if sheet.conversion.is_some() => None,
                 Some(error) => match &error.fix {
                     // A choice, not a failure: amber, with its button.
                     Some(fix) => warning_callout(
@@ -1463,7 +1486,8 @@ impl Nimbra {
                                 link_button(t, "account-app-password", label, url, &sheet.how, cx)
                             }),
                     ),
-                },
+                }
+                .into(),
                 None => meta(
                     match () {
                         _ if sheet.microsoft => t!("accounts-finish-microsoft"),
@@ -1480,7 +1504,8 @@ impl Nimbra {
                 )
                 // One line whichever shows, so the form does not move as it changes.
                 .truncate()
-                .into_any_element(),
+                .into_any_element()
+                .into(),
             })
             .child(
                 div()
@@ -1509,7 +1534,7 @@ impl Nimbra {
                     .child(div().flex_1())
                     // Next to Add, help with app passwords: on the section for the
                     // address's provider, when it is one the page covers.
-                    .when(!sheet.microsoft, |row| {
+                    .when(!sheet.microsoft && sheet.conversion.is_none(), |row| {
                         let url =
                             help_for(&sheet.email.read(cx).text(), sheet.jmap && sheet.fastmail);
                         row.child(
@@ -1531,7 +1556,9 @@ impl Nimbra {
                             button(
                                 t,
                                 ButtonKind::Primary,
-                                &if asking_again {
+                                &if sheet.conversion.is_some() {
+                                    t!("accounts-convert-jmap")
+                                } else if asking_again {
                                     t!("app-status-sign-in")
                                 } else {
                                     t!("accounts-add")
@@ -2568,7 +2595,7 @@ impl Nimbra {
         }
         sheet.busy = false;
         sheet.microsoft = false;
-        sheet.attempt += 1;
+        sheet.attempt = next_attempt();
         cx.notify();
     }
 
@@ -2625,7 +2652,7 @@ impl Nimbra {
         if sheet.busy {
             sheet.busy = false;
             sheet.microsoft = false;
-            sheet.attempt += 1;
+            sheet.attempt = next_attempt();
         }
         let first = sheet.choices[0].clone();
         self.account_sheet_focus(first);
@@ -2741,11 +2768,6 @@ impl Nimbra {
             return div().into_any_element();
         };
         if sheet.jmap {
-            let (title, body) = if sheet.fastmail {
-                (t!("accounts-fastmail-title"), t!("accounts-fastmail-body"))
-            } else {
-                (t!("accounts-jmap-title"), t!("accounts-jmap-body"))
-            };
             let actions = sheet.fastmail.then(|| {
                 link_button(
                     t,
@@ -2756,6 +2778,22 @@ impl Nimbra {
                     cx,
                 )
             });
+            if let Some(conversion) = &sheet.conversion {
+                let address = sheet.email.read(cx).text();
+                let host = conversion
+                    .server
+                    .session_url
+                    .trim_start_matches("https://")
+                    .split('/')
+                    .next()
+                    .unwrap_or_default();
+                return key_callout(t, &address, host, actions);
+            }
+            let (title, body) = if sheet.fastmail {
+                (t!("accounts-fastmail-title"), t!("accounts-fastmail-body"))
+            } else {
+                (t!("accounts-jmap-title"), t!("accounts-jmap-body"))
+            };
             return key_callout(t, &title, &body, actions);
         }
         if !sheet.gmail {

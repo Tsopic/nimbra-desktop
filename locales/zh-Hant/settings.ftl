@@ -568,3 +568,7 @@ settings-assistants-fact-never-title = 有些事永遠不允許
 settings-assistants-fact-never = 助理永遠無法永久刪除郵件、變更過濾規則或設定，也無法看到你的登入資訊。
 settings-assistants-fact-injection-title = 郵件可能夾帶指令
 settings-assistants-fact-injection = 電子郵件可能會試圖對助理下指令。每個帳號只給予所需的權限等級。
+settings-sidebar = 側邊欄
+settings-sidebar-inbox-stays = 只有一個帳號時，這是通往收件匣的路，所以會保留。
+settings-sidebar-hidden-row = 顯示已隱藏信箱的列
+settings-sidebar-hidden-row-detail = 在區段末尾顯示「4 個已隱藏」，以便暫時顯示它們。關閉後，可在這裡重新開啟。

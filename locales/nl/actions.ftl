@@ -75,6 +75,9 @@ actions-menu-delete-label = Verwijder label…
 
 # A mailbox's right-click menu in the sidebar.
 actions-menu-show-in-sidebar = Toon in navigatiekolom
+actions-menu-show-mailbox = { $name } tonen
+actions-menu-show-all-hidden = Alles tonen
+actions-menu-sidebar-settings = Instellingen navigatiekolom…
 actions-menu-hide-from-sidebar = Verberg in navigatiekolom
 # Puts a sidebar section's mailboxes back in their first order. { $section } is "split" (the Split Inbox), "labels" or another.
 actions-menu-reset-order =

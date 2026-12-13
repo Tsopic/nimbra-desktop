@@ -574,3 +574,7 @@ settings-assistants-fact-never-title = Disa gjëra mbeten të ndaluara
 settings-assistants-fact-never = Asistentët nuk mund të fshijnë kurrë postë përgjithmonë, të ndryshojnë filtrat ose preferencat, apo të shohin kredencialet tuaja të hyrjes.
 settings-assistants-fact-injection-title = Posta mund të mbartë udhëzime
 settings-assistants-fact-injection = Një email mund të përpiqet t’i japë udhëzime një asistenti. Jepini çdo llogarie vetëm nivelin që i duhet.
+settings-sidebar = Shiriti anësor
+settings-sidebar-inbox-stays = Me një llogari, kjo është rruga për te kutia hyrëse, ndaj mbetet.
+settings-sidebar-hidden-row = Shfaq një rresht për kutitë e fshehura
+settings-sidebar-hidden-row-detail = Mbyll një seksion me “4 të fshehura”, për t’i shfaqur për pak. Kur është çaktivizuar, aktivizoji përsëri këtu.

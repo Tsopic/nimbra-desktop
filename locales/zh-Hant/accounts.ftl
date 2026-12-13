@@ -1,5 +1,17 @@
 # Accounts: signing in and out, adding and removing them, and their pictures.
 
+accounts-convert-jmap = 切換到 JMAP
+accounts-convert-wait = 請先處理完草稿和待處理的變更。
+accounts-convert-later = 請先取消已排程的傳送和延後。
+accounts-convert-failed = 無法切換。IMAP 維持不變。
+accounts-convert-save = 切換已中斷。IMAP 資料已保留。
+accounts-check-jmap = 檢查 JMAP
+accounts-checking-jmap = 正在檢查 JMAP…
+accounts-jmap-missing = 此伺服器不提供 JMAP。
+accounts-jmap-unreachable = 無法連線至伺服器以檢查 JMAP。
+accounts-jmap-found = 此伺服器也提供 JMAP。
+accounts-protocol = 通訊協定
+
 accounts-no-microsoft = 此帳號使用 Microsoft 登入，但這部{ -device }尚未設定（NIMBRA_MICROSOFT_CLIENT_ID）。
 accounts-google-not-set-up = 加入 Gmail 帳號前，需要先設定 Google 登入。
 accounts-sign-in-other = 請在瀏覽器中登入另一個帳號。

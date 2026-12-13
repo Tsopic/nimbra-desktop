@@ -159,8 +159,23 @@ impl Tab {
     }
 }
 
+/// Where Check for JMAP is for an account in Settings › Accounts.
+enum JmapCheck {
+    /// Its server is being asked.
+    Checking,
+    /// The server offers JMAP: the account can switch to it.
+    Found(crate::jmap::Discovered),
+    /// The server answered without JMAP.
+    Missing,
+    /// The server could not be asked (offline, or it did not answer).
+    Failed,
+}
+
 pub(super) struct SettingsWindow {
     owner: Entity<Nimbra>,
+    /// Settings › Accounts › Check for JMAP, by account id: asked only when the user
+    /// presses it, never on opening the tab.
+    jmap_checks: std::collections::HashMap<String, JmapCheck>,
     /// The language the window's title is in: picking another in General retitles it.
     titled_in: crate::i18n::Language,
     tab: Tab,
@@ -380,7 +395,10 @@ impl SettingsWindow {
             }
         }));
         // Closed while a key was being typed: the app's keys come back.
-        subscriptions.push(cx.on_release(|this: &mut SettingsWindow, cx| {
+        let window = cx.entity_id();
+        subscriptions.push(cx.on_release(move |this: &mut SettingsWindow, cx| {
+            this.owner
+                .update(cx, |owner, cx| owner.cancel_jmap_conversion(window, cx));
             if this.record.is_some() {
                 crate::apply_shortcuts(cx);
             }
@@ -414,6 +432,7 @@ impl SettingsWindow {
         SettingsWindow {
             text_slider: Default::default(),
             owner,
+            jmap_checks: Default::default(),
             // A screenshot state opens on its own section (`SCREENS`); otherwise General.
             tab: screen_tab(&screen).unwrap_or(Tab::General),
             // The screenshot of a key being typed holds the keyboard, as a click would.
@@ -537,6 +556,11 @@ impl SettingsWindow {
     /// Moves to a section; for Composing, to `account`'s addresses and signatures when one
     /// is given.
     pub(super) fn show(&mut self, tab: Tab, account: Option<String>, cx: &mut Context<Self>) {
+        if self.tab == Tab::Accounts && tab != Tab::Accounts {
+            let id = cx.entity_id();
+            let owner = self.owner.clone();
+            cx.defer(move |cx| owner.update(cx, |owner, cx| owner.cancel_jmap_conversion(id, cx)));
+        }
         if tab != self.tab {
             self.end_record(cx);
             self.sig_chips_measured = false;
@@ -2344,6 +2368,106 @@ impl SettingsWindow {
         on_page
     }
 
+    /// An account's page › Sign-in › Protocol, for a password IMAP account: Check for JMAP
+    /// asks its server whether it offers JMAP, only when pressed. Found, Switch to JMAP
+    /// opens the sign-in form; not found, the line says so and the check can be asked again.
+    fn jmap_row(
+        &mut self,
+        t: &Theme,
+        account: &crate::settings::AccountRef,
+        cx: &mut Context<Self>,
+    ) -> Option<AnyElement> {
+        super::add_account::upgrade_domain(account)?;
+        let host = account.servers.as_ref()?.imap.host.clone();
+        let owner = self.owner.read(cx);
+        if owner.is_demo() || owner.store_of(&account.id).is_none() {
+            return None;
+        }
+        let selected = account.clone();
+        let check = self.jmap_checks.get(&account.id);
+        let detail = match check {
+            Some(JmapCheck::Found(_)) => t!("accounts-jmap-found").to_string(),
+            Some(JmapCheck::Missing) => t!("accounts-jmap-missing").to_string(),
+            Some(JmapCheck::Failed) => t!("accounts-jmap-unreachable").to_string(),
+            Some(JmapCheck::Checking) | None => format!("IMAP · {host}"),
+        };
+        let action = match check {
+            Some(JmapCheck::Checking) => button(
+                t,
+                ButtonKind::Secondary,
+                &t!("accounts-checking-jmap"),
+                None,
+            )
+            .opacity(crate::theme::DISABLED)
+            .cursor_default()
+            .into_any_element(),
+            Some(JmapCheck::Found(found)) => {
+                let found = found.clone();
+                button(t, ButtonKind::Primary, &t!("accounts-convert-jmap"), None)
+                    .id("account-jmap")
+                    .stop(self.stops.get("account-jmap", cx), t)
+                    .on_click(cx.listener(move |this, _, _, cx| {
+                        this.open_jmap_conversion(&selected, found.clone(), cx);
+                    }))
+                    .into_any_element()
+            }
+            Some(JmapCheck::Missing | JmapCheck::Failed) | None => {
+                button(t, ButtonKind::Secondary, &t!("accounts-check-jmap"), None)
+                    .id("account-jmap")
+                    .stop(self.stops.get("account-jmap", cx), t)
+                    .on_click(cx.listener(move |this, _, _, cx| {
+                        this.check_jmap(&selected, cx);
+                    }))
+                    .into_any_element()
+            }
+        };
+        Some(row(t, &t!("accounts-protocol"), &detail, action))
+    }
+
+    /// Asks the account's server whether it offers JMAP: the one network request of the
+    /// switch before the user signs in, made only when Check for JMAP is pressed.
+    fn check_jmap(&mut self, account: &crate::settings::AccountRef, cx: &mut Context<Self>) {
+        if matches!(self.jmap_checks.get(&account.id), Some(JmapCheck::Checking)) {
+            return;
+        }
+        self.jmap_checks
+            .insert(account.id.clone(), JmapCheck::Checking);
+        cx.notify();
+        let selected = account.clone();
+        cx.spawn(async move |this, cx| {
+            let address = selected.email.clone();
+            let found = cx
+                .background_executor()
+                .spawn(async move { crate::jmap::discover(&address) })
+                .await;
+            this.update(cx, |this, cx| {
+                let check = match found {
+                    Ok(Some(found)) => JmapCheck::Found(found),
+                    Ok(None) => JmapCheck::Missing,
+                    Err(_) => JmapCheck::Failed,
+                };
+                // Found, Switch to JMAP waits on the account's page to be pressed.
+                this.jmap_checks.insert(selected.id.clone(), check);
+                cx.notify();
+            })
+            .ok();
+        })
+        .detach();
+    }
+
+    fn open_jmap_conversion(
+        &mut self,
+        account: &crate::settings::AccountRef,
+        found: crate::jmap::Discovered,
+        cx: &mut Context<Self>,
+    ) {
+        let window = cx.entity_id();
+        self.owner.update(cx, |owner, cx| {
+            owner.open_jmap_conversion(account, found, window, cx)
+        });
+        cx.notify();
+    }
+
     fn accounts(&mut self, t: &Theme, cx: &mut Context<Self>) -> Vec<AnyElement> {
         // Adding an account: the form, here in Settings, instead of the list.
         if self
@@ -3219,7 +3343,96 @@ impl SettingsWindow {
             group(t, Some(&t!("settings-row-buttons")), row_buttons),
             group_divided(t, Some(&t!("settings-pictures")), pictures),
         ])
+        .chain(self.sidebar_groups(t, cx))
         .collect()
+    }
+
+    /// Settings › Appearance › Sidebar: each mailbox of the Split Inbox and Mailbox
+    /// sections, shown or hidden (as its right-click does), and whether a section ends with
+    /// its "4 hidden" row. The inbox can only go while the accounts lead to it.
+    fn sidebar_groups(&mut self, t: &Theme, cx: &mut Context<Self>) -> Vec<AnyElement> {
+        /// The switches' ids, one per mailbox (ids are static).
+        const IDS: [&str; 24] = [
+            "sidebar-show-0",
+            "sidebar-show-1",
+            "sidebar-show-2",
+            "sidebar-show-3",
+            "sidebar-show-4",
+            "sidebar-show-5",
+            "sidebar-show-6",
+            "sidebar-show-7",
+            "sidebar-show-8",
+            "sidebar-show-9",
+            "sidebar-show-10",
+            "sidebar-show-11",
+            "sidebar-show-12",
+            "sidebar-show-13",
+            "sidebar-show-14",
+            "sidebar-show-15",
+            "sidebar-show-16",
+            "sidebar-show-17",
+            "sidebar-show-18",
+            "sidebar-show-19",
+            "sidebar-show-20",
+            "sidebar-show-21",
+            "sidebar-show-22",
+            "sidebar-show-23",
+        ];
+        let (entries, hidden_row) = {
+            let owner = self.owner.read(cx);
+            let bar = owner.sidebar_now();
+            let entries: Vec<(View, SharedString, bool, bool)> = ["split", "mailbox"]
+                .into_iter()
+                .flat_map(|section| bar.all_views(section))
+                .map(|view| {
+                    (
+                        view,
+                        owner.title(view),
+                        !bar.is_hidden(view),
+                        bar.can_hide(view),
+                    )
+                })
+                .collect();
+            (entries, owner.sidebar_prefs.hidden_row)
+        };
+        let mut rows = Vec::new();
+        for (index, (view, title, shown, can)) in entries.into_iter().enumerate() {
+            let Some(id) = IDS.get(index).copied() else {
+                break;
+            };
+            if !can {
+                // The only way to the inbox (one account): on, and not to be turned off.
+                rows.push(row(
+                    t,
+                    &title,
+                    &t!("settings-sidebar-inbox-stays"),
+                    switch(t, true).opacity(0.4),
+                ));
+                continue;
+            }
+            rows.push(self.toggle(t, id, &title, "", shown, cx, move |n| {
+                let hidden = n.sidebar_now().is_hidden(view);
+                n.mark_hidden(view, !hidden);
+            }));
+        }
+        let row_switch = self.toggle(
+            t,
+            "sidebar-hidden-row",
+            &t!("settings-sidebar-hidden-row"),
+            &t!("settings-sidebar-hidden-row-detail"),
+            hidden_row,
+            cx,
+            |n| {
+                let mut prefs = n.sidebar_prefs;
+                prefs.hidden_row = !prefs.hidden_row;
+                n.sidebar_prefs = prefs;
+                crate::sidebar_prefs::save(prefs);
+            },
+        );
+        vec![
+            group(t, Some(&t!("settings-sidebar")), rows),
+            group(t, None, vec![row_switch]),
+        ]
     }
 
     /// The buttons a row in the list shows under the pointer, each on or off. Once
@@ -4285,9 +4498,12 @@ impl SettingsWindow {
                     cx.notify();
                 })),
         );
+        // A password IMAP account: Check for JMAP, and Switch to JMAP once found.
+        let mut sign_in = vec![sign_in_row];
+        sign_in.extend(self.jmap_row(t, &account, cx));
         let mut out = vec![
             group(t, None, vec![name_row, color_row]),
-            group(t, Some(&t!("settings-account-sign-in")), vec![sign_in_row]),
+            group(t, Some(&t!("settings-account-sign-in")), sign_in),
         ];
         out.extend(self.account_storage(t, &account.id, cx));
         out

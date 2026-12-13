@@ -77,6 +77,9 @@ actions-menu-delete-label = Usuń etykietę…
 
 # A mailbox's right-click menu in the sidebar.
 actions-menu-show-in-sidebar = Pokaż na pasku bocznym
+actions-menu-show-mailbox = Pokaż { $name }
+actions-menu-show-all-hidden = Pokaż wszystkie
+actions-menu-sidebar-settings = Ustawienia paska bocznego…
 actions-menu-hide-from-sidebar = Ukryj na pasku bocznym
 # Puts a sidebar section's mailboxes back in their first order. { $section } is "split" (the Split Inbox), "labels" or another.
 actions-menu-reset-order =

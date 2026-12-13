@@ -635,3 +635,7 @@ settings-assistants-fact-never-title = Něco zůstává mimo dosah
 settings-assistants-fact-never = Asistenti nikdy nemohou smazat poštu natrvalo, měnit filtry či nastavení ani vidět tvé přihlašovací údaje.
 settings-assistants-fact-injection-title = Pošta může nést pokyny
 settings-assistants-fact-injection = E-mail se může pokusit dát asistentovi pokyny. Dej každému účtu jen takovou úroveň, jakou potřebuje.
+settings-sidebar = Postranní panel
+settings-sidebar-inbox-stays = S jedním účtem je to cesta k doručené poště, proto zůstává.
+settings-sidebar-hidden-row = Zobrazit řádek se skrytými schránkami
+settings-sidebar-hidden-row-detail = Na konci sekce ukáže „Skryté: 4“, abyste je mohli dočasně zobrazit. Když je to vypnuté, zapnete je znovu zde.

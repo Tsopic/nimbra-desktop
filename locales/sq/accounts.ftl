@@ -1,5 +1,17 @@
 # Accounts: signing in and out, adding and removing them, and their pictures.
 
+accounts-convert-jmap = Kalo në JMAP
+accounts-convert-wait = Përfundo fillimisht skicat dhe ndryshimet në pritje.
+accounts-convert-later = Hiq fillimisht dërgimet e planifikuara dhe të shtyrat.
+accounts-convert-failed = Kalimi nuk u bë. IMAP mbetet i pandryshuar.
+accounts-convert-save = Kalimi u ndërpre. Të dhënat IMAP u ruajtën.
+accounts-check-jmap = Kërko JMAP
+accounts-checking-jmap = Po kërkohet JMAP…
+accounts-jmap-missing = Ky server nuk ofron JMAP.
+accounts-jmap-unreachable = Serveri nuk u arrit për të kërkuar JMAP.
+accounts-jmap-found = Ky server ofron edhe JMAP.
+accounts-protocol = Protokolli
+
 accounts-no-microsoft = Kjo llogari hyn me Microsoft, i cili nuk është konfiguruar në këtë { -device } (NIMBRA_MICROSOFT_CLIENT_ID).
 accounts-google-not-set-up = Për të shtuar një llogari Gmail, duhet konfiguruar më parë hyrja me Google.
 accounts-sign-in-other = Hyni në llogarinë tjetër në shfletuesin tuaj.

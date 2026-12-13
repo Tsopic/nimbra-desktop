@@ -1,5 +1,17 @@
 # Accounts: signing in and out, adding and removing them, and their pictures.
 
+accounts-convert-jmap = Overschakelen naar JMAP
+accounts-convert-wait = Rond eerst concepten en wachtende wijzigingen af.
+accounts-convert-later = Verwijder eerst geplande en uitgestelde berichten.
+accounts-convert-failed = Overstappen lukte niet. IMAP is ongewijzigd.
+accounts-convert-save = Overstap onderbroken. IMAP-gegevens zijn bewaard.
+accounts-check-jmap = Zoeken naar JMAP
+accounts-checking-jmap = Zoeken naar JMAP…
+accounts-jmap-missing = Deze server biedt geen JMAP.
+accounts-jmap-unreachable = Kon de server niet bereiken om naar JMAP te zoeken.
+accounts-jmap-found = Deze server biedt ook JMAP.
+accounts-protocol = Protocol
+
 accounts-no-microsoft = Dit account logt in met Microsoft, en dat is niet ingesteld op deze { -device } (NIMBRA_MICROSOFT_CLIENT_ID).
 accounts-google-not-set-up = Voor een Gmail-account moet eerst inloggen met Google zijn ingesteld.
 accounts-sign-in-other = Log in je browser in bij het andere account.
