@@ -50,6 +50,10 @@ pub(crate) use add_account::link_bindings as account_link_bindings;
 mod jmap_people;
 #[path = "jmap_rules.rs"]
 mod jmap_rules;
+#[path = "jmap_sharing.rs"]
+mod jmap_sharing;
+#[path = "jmap_subscriptions.rs"]
+mod jmap_subscriptions;
 #[path = "settings_keys.rs"]
 mod settings_keys;
 pub(crate) use settings_keys::bindings as settings_key_bindings;

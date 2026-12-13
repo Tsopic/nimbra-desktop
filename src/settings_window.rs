@@ -179,6 +179,8 @@ enum JmapCheck {
 pub(super) struct SettingsWindow {
     owner: Entity<Nimbra>,
     shared: Option<jmap_settings::Listing>,
+    /// The shown JMAP account's server features and storage, as last asked.
+    jmap_probe: Option<jmap_settings::Probe>,
     /// One discovery per domain, shared by the upgrade icon and Protocol row.
     jmap_checks: std::collections::HashMap<String, JmapCheck>,
     /// The language the window's title is in: picking another in General retitles it.
@@ -496,6 +498,7 @@ impl SettingsWindow {
             assistants_loading: false,
             confirm_remove: asking,
             shared: None,
+            jmap_probe: None,
             dialog_focus,
             dialog_buttons: [cx.focus_handle(), cx.focus_handle()],
             dialog_return: None,

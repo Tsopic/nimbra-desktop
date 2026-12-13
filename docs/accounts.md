@@ -63,7 +63,11 @@ Outlook.com, Hotmail and Microsoft 365 sign in with Microsoft in the browser (th
 
 For browser sign-in, register a public native client on your server with authorization code, S256 PKCE, refresh tokens and a loopback redirect to `http://127.0.0.1:<port>/` that accepts a temporary port. Set `NIMBRA_JMAP_CLIENT_ID` in the environment or `~/.config/nimbra/oauth.env` to its client ID. No client secret is needed. Reopen the JMAP form to see **Sign in with your browser**. Switching an existing IMAP account still uses a password or API key. Passwords and API keys still work without this setup.
 
-The authorization server must advertise HTTPS endpoints on the JMAP session origin, mail and offline access. Nimbra also asks for contacts, calendars and settings when advertised. Mail updates use secure WebSocket push on the API host and port when available, with an event stream as an alternative. The proxy must forward the WebSocket upgrade and `jmap` subprotocol. Mail requests still use HTTPS.
+The authorization server must advertise HTTPS endpoints on the JMAP session origin, mail and offline access. Nimbra also asks for contacts, calendars and settings when advertised. Mail updates use secure WebSocket push on the API host and port when available, with an event stream as an alternative. The proxy must forward the WebSocket upgrade and `jmap` subprotocol. Small, bounded metadata reads can share the WebSocket. Writes, message bodies and attachments use HTTPS.
+
+Open the account in **Settings › Accounts** to check the connection, the last sync and, when available, server storage. **Live updates in the background** lets this account react to pushes while another account is selected. The selected account listens automatically when supported. A listening connection has sent its subscription. **Last push with new mail** means a push matched new unread inbox mail.
+
+The account shows tools supported by its server. Granting access to a mailbox requires the recipient’s server Principal ID. Contacts and Calendar refresh when changes arrive and wait for an in-progress edit to finish. [External notification bridges](push-bridge.md) are optional and require a separate relay.
 
 Select the primary account in **Settings › Accounts**:
 

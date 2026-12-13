@@ -8,7 +8,7 @@ What Nimbra keeps, where it keeps it, what it sends, and to whom.
 
 ## Your mail and your Mac
 
-- **Your mail stays on your Mac.** Nimbra talks straight to Gmail, Microsoft or your IMAP and SMTP servers; there is no server of its own in between, and your mail never goes anywhere else.
+- **Your mail stays on your Mac.** Nimbra connects directly to your provider. If you register an [external notification bridge](push-bridge.md), your server sends account and change metadata to the relay you choose. This feature is off by default.
 - **Encrypted at rest.** Mailboxes, opened threads, counts, the offline queue and snoozes are kept in `~/Library/Application Support/Nimbra/store`. Each record is encrypted with ChaCha20-Poly1305 using a key kept only in the system keychain (`nimbra` / `store-key`); the files alone, or a backup of them, are unreadable. Search results are never stored. When an account's sign-in ends, that account's store and its key are deleted; a keychain that cannot be read deletes nothing.
 - **Mail kept on this Mac.** In **Settings › Privacy & Security › Data & Storage**, choose automatic downloads, local retention and storage per account. New installations start on demand with 30 days and 500 MB. Existing time windows carry over. [Learn how local copies work](guide.md). Clearing all local mail also clears pictures and address suggestions and turns off Apple Contacts. Clearing one account in **Settings › Accounts** leaves other accounts alone. Your mail stays on the server.
 - **Secrets in the Keychain.** Sign-ins, refresh tokens and passwords live only in the system keychain. OAuth client files stay in `~/.config/nimbra`, never in the repo.

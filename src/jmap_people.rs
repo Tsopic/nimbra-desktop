@@ -3,9 +3,12 @@
 #[path = "jmap_people/model.rs"]
 mod model;
 
+use std::time::Duration;
+
 use gpui::{
     AnyElement, App, Context, Entity, FocusHandle, Focusable, FontWeight, KeyDownEvent, Render,
-    SharedString, Window, WindowAppearance, WindowBounds, WindowOptions, div, prelude::*, size,
+    SharedString, Task, Window, WindowAppearance, WindowBounds, WindowOptions, div, prelude::*,
+    size,
 };
 use serde_json::{Value, json};
 
@@ -35,6 +38,7 @@ pub(crate) fn open(account: crate::settings::AccountRef, calendar: bool, cx: &mu
                 cx.new(|cx| {
                     let focus = cx.focus_handle();
                     window.focus(&focus, cx);
+                    let seen = generation(&account.id, cx);
                     let mut view = People {
                         account,
                         calendar,
@@ -52,6 +56,9 @@ pub(crate) fn open(account: crate::settings::AccountRef, calendar: bool, cx: &mu
                         focus,
                         stops: Stops::new(),
                         list_stops: Stops::new(),
+                        seen,
+                        stale: false,
+                        _live: watch(cx),
                     };
                     view.refresh(cx);
                     view
@@ -59,6 +66,41 @@ pub(crate) fn open(account: crate::settings::AccountRef, calendar: bool, cx: &mu
             },
         );
     });
+}
+
+/// How often the open window looks at the main connection's collaboration generation: an
+/// atomic read, no network. Changes within one look coalesce into one reload.
+const LIVE_LOOK: Duration = Duration::from_secs(2);
+
+fn connection(account: &str, cx: &App) -> Option<std::sync::Arc<crate::mail::Client>> {
+    crate::main_window(cx)?
+        .read(cx)
+        .ok()?
+        .client_for(Some(account))
+}
+
+/// Bumped by the main connection when Contacts or Calendar data changes on the server, and
+/// when its push stream reconnects (changes may have been missed). `None` while the
+/// account has no running connection.
+fn generation(account: &str, cx: &App) -> Option<u64> {
+    connection(account, cx).map(|client| client.collaboration_generation())
+}
+
+/// A new connection (after a reconnect or an account switch) restarts its count, so any
+/// difference is a change. No connection says nothing.
+fn live_changed(seen: Option<u64>, now: Option<u64>) -> bool {
+    now.is_some() && seen != now
+}
+
+fn watch(cx: &mut Context<People>) -> Task<()> {
+    cx.spawn(async move |this, cx| {
+        loop {
+            cx.background_executor().timer(LIVE_LOOK).await;
+            if this.update(cx, |this, cx| this.look(cx)).is_err() {
+                break;
+            }
+        }
+    })
 }
 
 fn appearance(cx: &App) -> Theme {
@@ -81,11 +123,10 @@ struct Snapshot {
 }
 
 fn load(
-    account: &crate::settings::AccountRef,
+    client: &crate::jmap::Client,
     calendar: bool,
     wanted: Option<String>,
 ) -> anyhow::Result<Snapshot> {
-    let client = crate::jmap_client(account)?;
     let folders: Vec<Folder> = if calendar {
         client
             .calendars()?
@@ -222,9 +263,27 @@ struct People {
     focus: FocusHandle,
     stops: Stops,
     list_stops: Stops,
+    /// The collaboration generation the shown list includes.
+    seen: Option<u64>,
+    /// The server changed while the list could not be replaced (editing, confirming a
+    /// delete, or busy): it reloads once that ends, never under an open edit.
+    stale: bool,
+    _live: Task<()>,
 }
 
 impl People {
+    fn look(&mut self, cx: &mut Context<Self>) {
+        let now = generation(&self.account.id, cx);
+        if live_changed(self.seen, now) {
+            self.seen = now;
+            self.stale = true;
+            cx.notify();
+        }
+        if self.stale {
+            self.refresh(cx);
+        }
+    }
+
     fn picked(&self) -> Option<&Record> {
         self.rows
             .iter()
@@ -241,14 +300,21 @@ impl People {
         if self.busy || self.editor.is_some() || self.confirming {
             return;
         }
+        // Whatever changed before this load starts is in it.
+        self.seen = generation(&self.account.id, cx).or(self.seen);
+        self.stale = false;
         self.busy = true;
         self.error = None;
-        let account = self.account.clone();
+        let live = connection(&self.account.id, cx);
         let calendar = self.calendar;
         let folder = self.folder.clone();
-        let task = cx
-            .background_executor()
-            .spawn(async move { load(&account, calendar, folder) });
+        let task = cx.background_executor().spawn(async move {
+            let client = live
+                .as_ref()
+                .and_then(|c| c.as_jmap())
+                .ok_or_else(|| anyhow::anyhow!("Account disconnected"))?;
+            load(client, calendar, folder)
+        });
         cx.spawn(async move |this, cx| {
             let result = task.await;
             this.update(cx, |this, cx| {
@@ -441,11 +507,14 @@ impl People {
     fn write(&mut self, write: Write, cx: &mut Context<Self>) {
         self.busy = true;
         self.error = None;
-        let account = self.account.clone();
+        let live = connection(&self.account.id, cx);
         let calendar = self.calendar;
         let deleted = matches!(write, Write::Delete(_));
         let task = cx.background_executor().spawn(async move {
-            let client = crate::jmap_client(&account)?;
+            let client = live
+                .as_ref()
+                .and_then(|c| c.as_jmap())
+                .ok_or_else(|| anyhow::anyhow!("Account disconnected"))?;
             match write {
                 Write::Create { folder, document } => {
                     if calendar {
@@ -530,6 +599,9 @@ impl People {
                 self.confirming = false;
                 self.error = None;
                 window.focus(&self.focus, cx);
+                if self.stale {
+                    self.refresh(cx);
+                }
             }
             Action::Save if !self.confirming => self.save(cx),
             Action::AskDelete
@@ -951,6 +1023,15 @@ impl Render for People {
                     .text_color(t.rose)
                     .child(error)
             }))
+            .when(self.stale && (editing || self.confirming), |d| {
+                d.child(
+                    div()
+                        .px(dp(24.))
+                        .py(dp(6.))
+                        .text_color(t.amber)
+                        .child(t!("jmap-live-changed")),
+                )
+            })
             .children(self.notice.clone().map(|notice| {
                 div()
                     .px(dp(24.))
@@ -987,5 +1068,22 @@ impl Render for People {
                     .child(div().w(dp(1.)).bg(t.border))
                     .child(detail),
             )
+    }
+}
+
+#[cfg(test)]
+mod live_tests {
+    use super::live_changed;
+
+    #[test]
+    fn only_a_running_connection_with_a_new_count_reloads() {
+        assert!(!live_changed(Some(3), Some(3)));
+        assert!(live_changed(Some(3), Some(4)));
+        // Reconnected, or another connection: its count restarted.
+        assert!(live_changed(Some(3), Some(0)));
+        assert!(live_changed(None, Some(0)));
+        // Disconnected: keep what was seen, reload once a connection reports again.
+        assert!(!live_changed(Some(3), None));
+        assert!(!live_changed(None, None));
     }
 }
