@@ -12,6 +12,7 @@ settings-tab-reading = Lesing
 settings-tab-composing = Skriving
 settings-tab-notifications = Varslinger
 settings-tab-privacy = Personvern og sikkerhet
+settings-tab-assistants = Assistenter MCP
 settings-tab-shortcuts = Snarveier
 settings-tab-about = Om
 settings-tab-diagnostics = Diagnose
@@ -376,8 +377,30 @@ settings-clear = Slett e-post lagret på denne { -device }
 settings-clear-detail = E-posten din blir på tjeneren og lastes ned igjen ved behov.
 settings-clear-detail-contacts = E-posten din blir på tjeneren og lastes ned igjen ved behov. Det Nimbra har lagret fra Apple Kontakter, slettes også, og Apple Kontakter slås av.
 settings-clear-button = Slett
+# Privacy's Clear: every account's mail.
+settings-clear-all-button = Slett alt
 # The Clear button once clicked, asking for a second click.
 settings-clear-armed = Klikk igjen for å slette
+# Every account's mail on this device. { $size } is a size such as "4.8 GB".
+settings-used = Brukt på denne { -device }
+# { $messages } is settings-messages; { $accounts } is how many accounts.
+settings-used-detail =
+    { $accounts ->
+        [one] { $messages } i 1 konto
+       *[other] { $messages } i { $accounts } kontoer
+    }
+# How many messages are kept. { $count } is the number, written for the language.
+settings-messages =
+    { $n ->
+        [one] { $count } melding
+       *[other] { $count } meldinger
+    }
+# The storage bar's key. { $size }, { $free } and { $total } are sizes such as "4.8 GB".
+settings-storage-nimbra = Nimbra · { $size }
+settings-storage-this-account = Denne kontoen · { $size }
+settings-storage-other-accounts = Andre kontoer · { $size }
+settings-storage-other-apps = Andre apper · { $size }
+settings-storage-free = Ledig · { $free } av { $total }
 settings-usage-counts = Anonym brukstelling
 settings-usage-counts-detail = Hver oppstart sender én telling med versjonen av appen og { -os }: ingen ID, ingen adresse, ingenting om e-posten din. Den forteller oss hvor mange som bruker Nimbra.
 # What Nimbra does to keep mail private, under the settings.
@@ -471,3 +494,80 @@ settings-account-token-detail = Logger på med et API-token fra Fastmail. Lag et
 settings-account-password-detail = Logger på med passordet sitt eller en API-nøkkel.
 settings-account-sign-in-microsoft = Logger på med Microsoft i nettleseren din.
 settings-account-sign-in-google = Logger på med Google i nettleseren din.
+# The group title above the account's mail on this device.
+settings-account-storage = Lagring
+settings-account-storage-here = På denne { -device }
+# { $messages } is settings-messages; { $date } a month and year, such as "January 2025".
+settings-account-storage-detail = { $messages }, lagret siden { $date }
+settings-account-storage-nothing = Ingenting lagret ennå
+settings-account-clear = Slett e-posten til denne kontoen
+# { $size } is how much it frees, such as "1.2 GB".
+settings-account-clear-detail = Frigjør omtrent { $size }. E-posten blir på tjeneren og lastes ned igjen ved behov. Kontoen forblir pålogget.
+
+## Assistants: apps like Claude or Cursor that use Nimbra through MCP.
+
+settings-assistants-loading = Laster inn…
+settings-assistants-on = La assistenter bruke Nimbra
+settings-assistants-on-detail = Claude, Cursor og andre apper som snakker MCP, kan nå kontoene du tillater nedenfor. Ingenting deles før du velger et nivå for en konto.
+settings-assistants-accounts = Kontoer
+settings-assistants-live = Bruker Nimbra nå
+settings-assistants-off = Av
+settings-assistants-read = Lese
+settings-assistants-triage = Sortere
+settings-assistants-drafts = Utkast
+settings-assistants-send = Sende
+settings-assistants-off-detail = Assistenter kan ikke se denne kontoen.
+settings-assistants-read-detail = Assistenter kan søke i og lese e-posten og vedleggene i kontoen.
+settings-assistants-triage-detail = Kan også arkivere, kaste, stjernemerke og markere e-post som lest eller ulest.
+settings-assistants-drafts-detail = Kan også skrive utkast. De lagres bare i Utkast.
+settings-assistants-send-detail = Kan også be om å sende et utkast. Nimbra viser deg hver melding, og bare ditt ja sender den.
+settings-assistants-connect-title = Koble til en assistent
+settings-assistants-claude-code = Kjør dette én gang i en terminal for å legge til Nimbra i Claude Code.
+settings-assistants-copy = Kopier
+settings-assistants-copied = Kopiert. Lim det inn der assistenten ber om det.
+settings-assistants-connect = Koble til
+settings-assistants-disconnect = Koble fra
+settings-assistants-connected = { $name } er koblet til Nimbra.
+settings-assistants-not-connected = Legger til Nimbra i innstillingene til { $name }.
+settings-assistants-not-installed = { $name } er ikke satt opp på denne datamaskinen ennå.
+settings-assistants-restart-app = Koblet til. Start appen på nytt for å se Nimbra i den.
+settings-assistants-removed = Koblet fra.
+settings-assistants-status-connected = Tilkoblet
+settings-assistants-status-ready = Ikke tilkoblet
+settings-assistants-status-missing = Ikke installert
+settings-assistants-other = En annen app
+settings-assistants-other-detail = Gi denne kommandoen til en hvilken som helst app som kjører en lokal MCP-tjener.
+settings-assistants-clients = Assistenter du har svart
+settings-assistants-allowed = Tillatt
+settings-assistants-refused = Ikke tillatt
+settings-assistants-forget = Glem
+settings-assistants-activity = Nylig aktivitet
+settings-assistants-activity-all = All aktivitet
+settings-assistants-clear = Slett aktivitet
+settings-assistants-clear-detail = Fjerner loggen over hva assistentene har gjort. Det angrer ikke noe av det de gjorde.
+settings-assistants-clear-button = Slett
+settings-assistants-clear-armed = Klikk igjen for å slette
+# { $name } is the assistant, such as "Claude".
+settings-assistants-did-accounts = { $name } så på kontoene dine
+settings-assistants-did-mailboxes = { $name } listet opp postbokser
+settings-assistants-did-list = { $name } listet opp samtaler
+settings-assistants-did-search = { $name } søkte i e-posten din
+settings-assistants-did-read = { $name } leste en samtale
+settings-assistants-did-attachments = { $name } så på vedlegg
+settings-assistants-did-change = { $name } organiserte samtaler
+settings-assistants-did-draft = { $name } skrev et utkast
+settings-assistants-did-edit-draft = { $name } redigerte et utkast
+settings-assistants-did-delete-draft = { $name } slettet et utkast
+settings-assistants-did-send = { $name } ba om å sende et utkast
+settings-assistants-no-activity = Ingenting ennå.
+settings-assistants-was-refused = Avvist
+settings-assistants-failed = Mislyktes
+settings-assistants-facts = Personvern og sikkerhet
+settings-assistants-fact-provider-title = E-posten din går til assistentens leverandør
+settings-assistants-fact-provider = E-post som en assistent leser, behandles etter leverandørens vilkår. Nimbra trener aldri på e-posten din.
+settings-assistants-fact-send-title = Du godkjenner hver melding
+settings-assistants-fact-send = Ingenting sendes uten ditt ja i Nimbra, og du kan fortsatt angre det i noen sekunder etterpå.
+settings-assistants-fact-never-title = Noe er alltid utenfor rekkevidde
+settings-assistants-fact-never = Assistenter kan aldri slette e-post for godt, endre filtre eller innstillinger eller se påloggingene dine.
+settings-assistants-fact-injection-title = E-post kan inneholde instrukser
+settings-assistants-fact-injection = En e-post kan prøve å gi en assistent instrukser. Gi hver konto bare det nivået den trenger.

@@ -55,3 +55,5 @@ search-hint-navigate = Навигация
 search-hint-open = Открыть
 search-hint-account = Аккаунт
 search-hint-close = Закрыть
+search-trash-and-spam = Корзина и спам
+search-trash-and-spam-tip = Искать также в корзине и спаме

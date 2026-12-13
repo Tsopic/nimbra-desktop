@@ -45,11 +45,18 @@ pub fn install() {
     platform::install();
 }
 
+/// Takes every window off the screen now, before quitting waits for what is on its way:
+/// asking the app to hide only takes effect once its main thread is free again, so the
+/// window stayed up, beachballing, for as long as the wait. Main thread only.
+pub fn hide_now() {
+    platform::hide_now();
+}
+
 #[cfg(target_os = "macos")]
 #[allow(unexpected_cfgs)] // emitted by the objc crate's macros
 mod platform {
     use objc::runtime::{Class, Imp, Object, Sel, class_addMethod};
-    use objc::{sel, sel_impl};
+    use objc::{class, msg_send, sel, sel_impl};
 
     const TERMINATE_CANCEL: usize = 0;
     const TERMINATE_NOW: usize = 1;
@@ -59,6 +66,26 @@ mod platform {
             TERMINATE_NOW
         } else {
             TERMINATE_CANCEL
+        }
+    }
+
+    pub fn hide_now() {
+        // SAFETY: called on the main thread (quitting); every object is AppKit's own, and
+        // a window ordered out stays alive.
+        unsafe {
+            let nil: *mut Object = std::ptr::null_mut();
+            let app: *mut Object = msg_send![class!(NSApplication), sharedApplication];
+            let windows: *mut Object = msg_send![app, windows];
+            let count: usize = msg_send![windows, count];
+            for i in 0..count {
+                let window: *mut Object = msg_send![windows, objectAtIndex: i];
+                let _: () = msg_send![window, orderOut: nil];
+            }
+            // What was ordered out reaches the screen now, not at the next turn of the
+            // main thread's loop, which is what quitting waits through.
+            if let Some(transaction) = Class::get("CATransaction") {
+                let _: () = msg_send![transaction, flush];
+            }
         }
     }
 
@@ -86,6 +113,7 @@ mod platform {
 #[cfg(not(target_os = "macos"))]
 mod platform {
     pub fn install() {}
+    pub fn hide_now() {}
 }
 
 #[cfg(test)]

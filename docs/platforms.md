@@ -201,6 +201,16 @@ sudo apt install build-essential pkg-config cmake clang perl libssl-dev \
 Then `scripts/gpui-patch.sh sync` once, and `cargo run` or `cargo build --release`, as on a
 Mac. OpenSSL comes from the system (`libssl3`): no `vendored-openssl` here.
 
+The interface's scale comes from `Xft.dpi` (192 is 2×), or `GPUI_X11_SCALE_FACTOR` when set.
+Under XWayland with neither, it is 1, as for GTK and Qt apps: XWayland gives each monitor's
+physical size, not the scale the desktop was set to (`patches/gpui.patch`).
+
+In a virtual machine with a virtio GPU (render node vendor `0x1af4`: QEMU, UTM), Mesa's virgl
+OpenGL driver passes GPUI's surface check but never presents a frame, so the window would stay
+empty. `main` sets `LIBGL_ALWAYS_SOFTWARE=1` there (software OpenGL, llvmpipe), unless it is
+set already, and logs it (Settings › Diagnostics). A VM Vulkan driver (Venus) is still taken
+first when there is one. Physical hardware never reports that vendor, so nothing changes there.
+
 CI builds, lints and tests on `ubuntu-24.04` (x86_64) and `ubuntu-24.04-arm` (arm64)
 (`.github/workflows/linux.yml`). The tests need no display. Each build packs the .deb, the
 .rpm and the tarball, checks the desktop file and the metainfo, installs the .deb to see its
@@ -279,7 +289,7 @@ What the packages install comes from `linux/`:
   `scripts/linux-icons.sh` from the app icon (`assets/AppIcon.icon`, through Icon Composer
   on a Mac). The PNGs are committed; run the script again when the icon changes.
 
-On Linux the system updates the packages: the .deb adds Nimbra's APT repository (`https://nimbra.me/apt stable main`, signed with the key in `linux/nimbra-archive-keyring.gpg`), the .rpm its DNF repository (`https://nimbra.me/rpm/$basearch`), and on Arch people add its pacman repository (`https://nimbra.me/arch/$arch`), so the system's updates bring new versions. All three are signed with the one key (`DFD9 A1F5 CE28 3D88 4C38 6096 E9C5 9CB2 22B3 28D5`, in the `NIMBRA_APT_SIGNING_KEY` secret of the `linux-release` environment, see [Releasing](releasing.md#on-github)). In the app, the check reads the Mac's feed for the newest version only (`src/update_linux.rs`); for the .deb and the .rpm, **Update** asks PackageKit to install it from that source (trusted packages only; the desktop asks for the password), and a restart opens it. A version the system installed meanwhile is offered as a restart too. At each release the Linux workflow signs the .rpm packages and the three indexes (`scripts/apt-index.sh`, `scripts/rpm-repo.sh`, `scripts/arch-repo.sh`) and attaches them to the GitHub Release; the website serves the indexes from the newest release that has them and redirects everything else there. Each index goes up after its packages, so it never names one not yet there.
+On Linux the system updates the packages: the .deb adds Nimbra's APT repository (`https://nimbra.me/apt stable main`, signed with the key in `linux/nimbra-archive-keyring.gpg`), the .rpm its DNF repository (`https://nimbra.me/rpm/$basearch`), and on Arch people add its pacman repository (`https://nimbra.me/arch/$arch`), so the system's updates bring new versions. All three are signed with the one key (`DFD9 A1F5 CE28 3D88 4C38 6096 E9C5 9CB2 22B3 28D5`, in the `NIMBRA_APT_SIGNING_KEY` secret of the `linux-release` environment, see [Releasing](releasing.md#on-github)). In the app, the check reads the Mac's feed for the newest version only (`src/update_linux.rs`); for the .deb and the .rpm, **Update** asks PackageKit to install it from that source (trusted packages only; the desktop asks for the password), and a restart opens it. It refreshes the package lists first, and once more forced when the version isn't in them yet (dnf keeps lists it thinks are fresh; the .rpm's source sets `metadata_expire=1h`). A version the system installed meanwhile is offered as a restart too. At each release the Linux workflow signs the .rpm packages and the three indexes (`scripts/apt-index.sh`, `scripts/rpm-repo.sh`, `scripts/arch-repo.sh`) and attaches them to the GitHub Release; the website serves the indexes from the newest release that has them and redirects everything else there. Each index goes up after its packages, so it never names one not yet there.
 
 The tarball's Nimbra updates itself, as on Windows: a copy outside `/usr`, `/app`, `/nix` and `/snap`, not in a Flatpak, in a folder the person can write to (`~/.local/bin` after `install.sh`). It reads `releases/latest/download/latest-linux-<machine>.json` on GitHub, which the publish job writes last: the version, the tarball for that machine, its SHA-256, and an Ed25519 signature of `nimbra-linux-update`, the machine, the version and the checksum, made with the Windows update key (`NIMBRA_WINDOWS_UPDATE_KEY`; the text is Linux's own, so a Windows signature never passes for it). The app checks the signature and the checksum, unpacks only `bin/nimbra` into `~/.cache/nimbra/update`, and once Nimbra quits the new binary is copied beside the old one and renamed over it, then opened if the person asked for a restart.
 

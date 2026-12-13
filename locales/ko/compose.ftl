@@ -85,5 +85,6 @@ compose-sent-elsewhere = 이 메시지는 이미 다른 기기에서 전송되�
 compose-editor-source-placeholder = 서명의 HTML을 붙여넣거나 작성하십시오
 compose-editor-signature-tip = 서명 선택
 compose-editor-signature-add = 서명 추가
+compose-editor-signature-edited = 편집됨
 compose-editor-quote-tip = 인용된 메시지 보기
 compose-editor-link-placeholder = 링크를 붙여넣거나 입력한 다음 Return 키를 누르십시오

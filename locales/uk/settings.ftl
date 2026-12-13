@@ -12,6 +12,7 @@ settings-tab-reading = Читання
 settings-tab-composing = Написання
 settings-tab-notifications = Сповіщення
 settings-tab-privacy = Приватність і безпека
+settings-tab-assistants = Асистенти MCP
 settings-tab-shortcuts = Скорочення
 settings-tab-about = Про програму
 settings-tab-diagnostics = Діагностика
@@ -394,8 +395,34 @@ settings-clear = Очистити пошту, збережену на цьому
 settings-clear-detail = Ваша пошта залишається на сервері й знову завантажується за потреби.
 settings-clear-detail-contacts = Ваша пошта залишається на сервері й знову завантажується за потреби. Те, що Nimbra зберігає з Контактів Apple, теж буде видалено, а Контакти Apple буде вимкнено.
 settings-clear-button = Очистити
+# Privacy's Clear: every account's mail.
+settings-clear-all-button = Очистити все
 # The Clear button once clicked, asking for a second click.
 settings-clear-armed = Натисніть ще раз, щоб очистити
+# Every account's mail on this device. { $size } is a size such as "4.8 GB".
+settings-used = Зайнято на цьому { -device }
+# { $messages } is settings-messages; { $accounts } is how many accounts.
+settings-used-detail =
+    { $accounts ->
+        [one] { $messages } в { $accounts } обліковому записі
+        [few] { $messages } в { $accounts } облікових записах
+        [many] { $messages } в { $accounts } облікових записах
+       *[other] { $messages } в { $accounts } облікового запису
+    }
+# How many messages are kept. { $count } is the number, written for the language.
+settings-messages =
+    { $n ->
+        [one] { $count } лист
+        [few] { $count } листи
+        [many] { $count } листів
+       *[other] { $count } листа
+    }
+# The storage bar's key. { $size }, { $free } and { $total } are sizes such as "4.8 GB".
+settings-storage-nimbra = Nimbra · { $size }
+settings-storage-this-account = Цей обліковий запис · { $size }
+settings-storage-other-accounts = Інші облікові записи · { $size }
+settings-storage-other-apps = Інші застосунки · { $size }
+settings-storage-free = Вільно · { $free } з { $total }
 settings-usage-counts = Анонімна статистика використання
 settings-usage-counts-detail = Кожен запуск надсилає один лічильник із версіями програми та { -os }: без ID, без адреси, нічого про вашу пошту. Так ми знаємо, скільки людей користуються Nimbra.
 # What Nimbra does to keep mail private, under the settings.
@@ -489,3 +516,80 @@ settings-account-token-detail = Входить з API-токеном Fastmail. �
 settings-account-password-detail = Входить з паролем або ключем API.
 settings-account-sign-in-microsoft = Входить через Microsoft у браузері.
 settings-account-sign-in-google = Входить через Google у браузері.
+# The group title above the account's mail on this device.
+settings-account-storage = Сховище
+settings-account-storage-here = На цьому { -device }
+# { $messages } is settings-messages; { $date } a month and year, such as "January 2025".
+settings-account-storage-detail = { $messages }, найстаріший: { $date }
+settings-account-storage-nothing = Поки нічого не збережено
+settings-account-clear = Очистити пошту цього облікового запису
+# { $size } is how much it frees, such as "1.2 GB".
+settings-account-clear-detail = Звільнить близько { $size }. Пошта залишиться на сервері й знову завантажиться за потреби. Вхід в обліковий запис збережеться.
+
+## Assistants: apps like Claude or Cursor that use Nimbra through MCP.
+
+settings-assistants-loading = Завантаження…
+settings-assistants-on = Дозволити асистентам використовувати Nimbra
+settings-assistants-on-detail = Claude, Cursor та інші застосунки, що підтримують MCP, матимуть доступ до облікових записів, які ви дозволите нижче. Нічого не передається, доки ви не виберете рівень для облікового запису.
+settings-assistants-accounts = Облікові записи
+settings-assistants-live = Зараз використовують Nimbra
+settings-assistants-off = Вимкнено
+settings-assistants-read = Читання
+settings-assistants-triage = Сортування
+settings-assistants-drafts = Чернетки
+settings-assistants-send = Надсилання
+settings-assistants-off-detail = Асистенти не бачать цей обліковий запис.
+settings-assistants-read-detail = Асистенти можуть шукати й читати його пошту та вкладення.
+settings-assistants-triage-detail = А також архівувати, видаляти в кошик, позначати зірочкою й позначати листи прочитаними чи непрочитаними.
+settings-assistants-drafts-detail = А також писати чернетки. Вони лише зберігаються в «Чернетках».
+settings-assistants-send-detail = А також просити надіслати чернетку. Nimbra показує вам кожен лист і надсилає його, лише якщо ви скажете «так».
+settings-assistants-connect-title = Підключити асистента
+settings-assistants-claude-code = Виконайте це один раз у терміналі, щоб додати Nimbra до Claude Code.
+settings-assistants-copy = Копіювати
+settings-assistants-copied = Скопійовано. Вставте туди, де це просить асистент.
+settings-assistants-connect = Підключити
+settings-assistants-disconnect = Відключити
+settings-assistants-connected = Застосунок { $name } підключено до Nimbra.
+settings-assistants-not-connected = Додає Nimbra в параметри застосунку { $name }.
+settings-assistants-not-installed = Застосунок { $name } ще не налаштовано на цьому комп’ютері.
+settings-assistants-restart-app = Підключено. Перезапустіть застосунок, щоб побачити в ньому Nimbra.
+settings-assistants-removed = Відключено.
+settings-assistants-status-connected = Підключено
+settings-assistants-status-ready = Не підключено
+settings-assistants-status-missing = Не встановлено
+settings-assistants-other = Інший застосунок
+settings-assistants-other-detail = Будь-якому застосунку, що запускає локальний MCP-сервер, дайте цю команду.
+settings-assistants-clients = Асистенти, яким ви відповіли
+settings-assistants-allowed = Дозволено
+settings-assistants-refused = Не дозволено
+settings-assistants-forget = Забути
+settings-assistants-activity = Нещодавні дії
+settings-assistants-activity-all = Усі дії
+settings-assistants-clear = Очистити журнал дій
+settings-assistants-clear-detail = Видаляє записи про те, що робили асистенти. Нічого з того, що вони зробили, не скасовується.
+settings-assistants-clear-button = Очистити
+settings-assistants-clear-armed = Натисніть ще раз, щоб очистити
+# { $name } is the assistant, such as "Claude".
+settings-assistants-did-accounts = { $name }: перегляд ваших облікових записів
+settings-assistants-did-mailboxes = { $name }: список поштових скриньок
+settings-assistants-did-list = { $name }: список розмов
+settings-assistants-did-search = { $name }: пошук у вашій пошті
+settings-assistants-did-read = { $name }: читання розмови
+settings-assistants-did-attachments = { $name }: перегляд вкладень
+settings-assistants-did-change = { $name }: упорядкування розмов
+settings-assistants-did-draft = { $name }: створення чернетки
+settings-assistants-did-edit-draft = { $name }: редагування чернетки
+settings-assistants-did-delete-draft = { $name }: видалення чернетки
+settings-assistants-did-send = { $name }: запит на надсилання чернетки
+settings-assistants-no-activity = Поки нічого.
+settings-assistants-was-refused = Відмовлено
+settings-assistants-failed = Помилка
+settings-assistants-facts = Приватність і безпека
+settings-assistants-fact-provider-title = Ваша пошта потрапляє до провайдера асистента
+settings-assistants-fact-provider = Пошта, яку читає асистент, обробляється за умовами цього провайдера. Nimbra ніколи не навчає моделі на вашій пошті.
+settings-assistants-fact-send-title = Кожен лист схвалюєте ви
+settings-assistants-fact-send = Без вашого «так» у Nimbra нічого не надсилається, і ще кілька секунд після надсилання це можна скасувати.
+settings-assistants-fact-never-title = Дещо залишається під забороною
+settings-assistants-fact-never = Асистенти ніколи не можуть остаточно видаляти пошту, змінювати фільтри чи параметри або бачити ваші дані для входу.
+settings-assistants-fact-injection-title = Пошта може містити інструкції
+settings-assistants-fact-injection = Лист може спробувати дати асистенту інструкції. Надавайте кожному обліковому запису лише той рівень, який йому потрібен.

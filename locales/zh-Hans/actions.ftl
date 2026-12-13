@@ -61,6 +61,7 @@ actions-menu-copy = 拷贝
 # The composer's signature menu.
 actions-menu-no-signature = 无签名
 actions-menu-edit-signatures = 编辑签名…
+actions-menu-reset-signature = 恢复已保存的签名
 # A signature saved without a name.
 actions-menu-untitled-signature = 未命名
 

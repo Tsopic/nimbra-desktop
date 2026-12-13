@@ -12,6 +12,7 @@ settings-tab-reading = Olvasás
 settings-tab-composing = Írás
 settings-tab-notifications = Értesítések
 settings-tab-privacy = Adatvédelem és biztonság
+settings-tab-assistants = Asszisztensek MCP
 settings-tab-shortcuts = Billentyűparancsok
 settings-tab-about = Névjegy
 settings-tab-diagnostics = Diagnosztika
@@ -376,8 +377,30 @@ settings-clear = Az ezen a { -device } tárolt levelek törlése
 settings-clear-detail = A levelei a szerveren maradnak, és szükség szerint újra letöltődnek.
 settings-clear-detail-contacts = A levelei a szerveren maradnak, és szükség szerint újra letöltődnek. Amit a Nimbra az Apple Kontaktokból tárol, az is törlődik, és az Apple Kontaktok kikapcsol.
 settings-clear-button = Törlés
+# Privacy's Clear: every account's mail.
+settings-clear-all-button = Összes törlése
 # The Clear button once clicked, asking for a second click.
 settings-clear-armed = Kattintson újra a törléshez
+# Every account's mail on this device. { $size } is a size such as "4.8 GB".
+settings-used = Felhasználva ezen a { -device }
+# { $messages } is settings-messages; { $accounts } is how many accounts.
+settings-used-detail =
+    { $accounts ->
+        [one] { $messages } 1 fiókban
+       *[other] { $messages } { $accounts } fiókban
+    }
+# How many messages are kept. { $count } is the number, written for the language.
+settings-messages =
+    { $n ->
+        [one] { $count } üzenet
+       *[other] { $count } üzenet
+    }
+# The storage bar's key. { $size }, { $free } and { $total } are sizes such as "4.8 GB".
+settings-storage-nimbra = Nimbra · { $size }
+settings-storage-this-account = Ez a fiók · { $size }
+settings-storage-other-accounts = Többi fiók · { $size }
+settings-storage-other-apps = Más alkalmazások · { $size }
+settings-storage-free = Szabad · { $free } / { $total }
 settings-usage-counts = Névtelen használati számlálás
 settings-usage-counts-detail = Minden indításkor egyetlen számlálás megy el az alkalmazás és a { -os } verziószámával: nincs azonosító, nincs cím, semmi a leveleiről. Ebből tudjuk, hányan használják a Nimbrát.
 # What Nimbra does to keep mail private, under the settings.
@@ -471,3 +494,80 @@ settings-account-token-detail = Fastmail API-tokennel jelentkezik be. Hozzon lé
 settings-account-password-detail = A jelszavával vagy API-kulccsal jelentkezik be.
 settings-account-sign-in-microsoft = Microsofttal jelentkezik be, a böngészőben.
 settings-account-sign-in-google = Google-lel jelentkezik be, a böngészőben.
+# The group title above the account's mail on this device.
+settings-account-storage = Tárhely
+settings-account-storage-here = Ezen a { -device }
+# { $messages } is settings-messages; { $date } a month and year, such as "January 2025".
+settings-account-storage-detail = { $messages }, { $date } óta tárolva
+settings-account-storage-nothing = Még nincs tárolva semmi
+settings-account-clear = A fiók leveleinek törlése
+# { $size } is how much it frees, such as "1.2 GB".
+settings-account-clear-detail = Körülbelül { $size } helyet szabadít fel. A levelei a szerveren maradnak, és szükség szerint újra letöltődnek. A fiók bejelentkezve marad.
+
+## Assistants: apps like Claude or Cursor that use Nimbra through MCP.
+
+settings-assistants-loading = Betöltés…
+settings-assistants-on = Az asszisztensek használhatják a Nimbrát
+settings-assistants-on-detail = A Claude, a Cursor és más, MCP-t ismerő alkalmazások elérhetik az alább engedélyezett fiókokat. Semmi sincs megosztva, amíg ki nem választja egy fiók szintjét.
+settings-assistants-accounts = Fiókok
+settings-assistants-live = Most használják a Nimbrát
+settings-assistants-off = Ki
+settings-assistants-read = Olvasás
+settings-assistants-triage = Rendszerezés
+settings-assistants-drafts = Piszkozatok
+settings-assistants-send = Küldés
+settings-assistants-off-detail = Az asszisztensek nem látják ezt a fiókot.
+settings-assistants-read-detail = Az asszisztensek kereshetnek a fiók leveleiben és mellékleteiben, és elolvashatják őket.
+settings-assistants-triage-detail = Emellett archiválhatják, a kukába helyezhetik, csillagozhatják, és olvasottnak vagy olvasatlannak jelölhetik a leveleket.
+settings-assistants-drafts-detail = Emellett piszkozatokat írhatnak. Ezek csak a Piszkozatok közé kerülnek.
+settings-assistants-send-detail = Emellett kérhetik egy piszkozat elküldését. A Nimbra minden üzenetet megmutat Önnek, és csak az Ön igenjére küldi el.
+settings-assistants-connect-title = Asszisztens csatlakoztatása
+settings-assistants-claude-code = Futtassa ezt egyszer egy terminálban, hogy hozzáadja a Nimbrát a Claude Code-hoz.
+settings-assistants-copy = Másolás
+settings-assistants-copied = Kimásolva. Illessze be oda, ahol az asszisztens kéri.
+settings-assistants-connect = Csatlakoztatás
+settings-assistants-disconnect = Leválasztás
+settings-assistants-connected = { $name } csatlakoztatva van a Nimbrához.
+settings-assistants-not-connected = Hozzáadja a Nimbrát ennek a beállításaihoz: { $name }.
+settings-assistants-not-installed = { $name } még nincs beállítva ezen a számítógépen.
+settings-assistants-restart-app = Csatlakoztatva. Indítsa újra az alkalmazást, hogy megjelenjen benne a Nimbra.
+settings-assistants-removed = Leválasztva.
+settings-assistants-status-connected = Csatlakoztatva
+settings-assistants-status-ready = Nincs csatlakoztatva
+settings-assistants-status-missing = Nincs telepítve
+settings-assistants-other = Másik alkalmazás
+settings-assistants-other-detail = Bármely alkalmazásnak, amely helyi MCP-szervert futtat, adja meg ezt a parancsot.
+settings-assistants-clients = Asszisztensek, amelyeknek már válaszolt
+settings-assistants-allowed = Engedélyezve
+settings-assistants-refused = Nincs engedélyezve
+settings-assistants-forget = Elfelejtés
+settings-assistants-activity = Legutóbbi tevékenység
+settings-assistants-activity-all = Minden tevékenység
+settings-assistants-clear = Tevékenység törlése
+settings-assistants-clear-detail = Törli a nyilvántartást arról, mit tettek az asszisztensek. Semmit sem von vissza abból, amit tettek.
+settings-assistants-clear-button = Törlés
+settings-assistants-clear-armed = Kattintson újra a törléshez
+# { $name } is the assistant, such as "Claude".
+settings-assistants-did-accounts = { $name } megnézte a fiókjait
+settings-assistants-did-mailboxes = { $name } listázta a postafiókokat
+settings-assistants-did-list = { $name } listázta a beszélgetéseket
+settings-assistants-did-search = { $name } keresett a leveleiben
+settings-assistants-did-read = { $name } elolvasott egy beszélgetést
+settings-assistants-did-attachments = { $name } megnézte a mellékleteket
+settings-assistants-did-change = { $name } rendszerezte a beszélgetéseket
+settings-assistants-did-draft = { $name } írt egy piszkozatot
+settings-assistants-did-edit-draft = { $name } szerkesztett egy piszkozatot
+settings-assistants-did-delete-draft = { $name } törölt egy piszkozatot
+settings-assistants-did-send = { $name } egy piszkozat elküldését kérte
+settings-assistants-no-activity = Még semmi.
+settings-assistants-was-refused = Elutasítva
+settings-assistants-failed = Sikertelen
+settings-assistants-facts = Adatvédelem és biztonság
+settings-assistants-fact-provider-title = A levelei az asszisztens szolgáltatójához kerülnek
+settings-assistants-fact-provider = Az asszisztens által olvasott leveleket az adott szolgáltató feltételei szerint kezelik. A Nimbra soha nem tanít modellt az Ön leveleivel.
+settings-assistants-fact-send-title = Minden üzenetet Ön hagy jóvá
+settings-assistants-fact-send = Az Ön igenje nélkül a Nimbra semmit sem küld el, és utána még néhány másodpercig visszavonhatja.
+settings-assistants-fact-never-title = Néhány dolog mindig tiltott
+settings-assistants-fact-never = Az asszisztensek soha nem törölhetnek véglegesen levelet, nem módosíthatnak szűrőket vagy beállításokat, és nem láthatják a bejelentkezési adatait.
+settings-assistants-fact-injection-title = A levelek utasításokat hordozhatnak
+settings-assistants-fact-injection = Egy e-mail megpróbálhat utasításokat adni egy asszisztensnek. Minden fióknak csak akkora szintet adjon, amekkorára szüksége van.

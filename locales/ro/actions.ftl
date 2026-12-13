@@ -63,6 +63,7 @@ actions-menu-copy = Copiază
 # The composer's signature menu.
 actions-menu-no-signature = Fără semnătură
 actions-menu-edit-signatures = Editează semnăturile…
+actions-menu-reset-signature = Revino la semnătura salvată
 # A signature saved without a name.
 actions-menu-untitled-signature = Fără titlu
 

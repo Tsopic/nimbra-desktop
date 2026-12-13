@@ -65,6 +65,7 @@
 - **Inbox împărțit.** Principale, Noutăți, Promoții și Social din Gmail, fiecare cu propriul contor.
 - **Amânare și mementouri,** anularea trimiterii și trimitere mai târziu, pe fiecare cont.
 - **E-mailurile rămân pe computerul dvs.,** criptate, și funcționează offline.
+- **Funcționează cu asistentul dvs.** Claude, Cursor sau orice aplicație MCP, în conturile pe care le permiteți.
 - **Temă luminoasă și întunecată,** cu e-mailurile întunecate pe măsură.
 - **Vorbește limba dvs.,** după cea a sistemului.
 
@@ -114,6 +115,7 @@ Orice tastă poate fi schimbată în **Setări › Scurtături**. Lista complet�
 - **Niciun server Nimbra.** Nimbra comunică direct cu serverele dvs. de e-mail.
 - **Criptat pe disc,** cu datele de conectare și cheia în portchei (în Managerul de acreditări pe Windows, în inelul de chei de autentificare pe Linux).
 - **E-mailuri izolate:** fără scripturi, nimic de la distanță în afară de imagini, iar în cititor imaginile apar doar când le cereți.
+- **Asistenți doar când vreți dvs.** Dezactivați implicit și doar locali; e-mailurile citite de un asistent ajung la furnizorul acestuia.
 - **Doar numărători anonime de utilizare:** câte computere deschid Nimbra în fiecare zi, cu versiunea aplicației și a sistemului. Nimic despre dvs. sau despre e-mailurile dvs. Le puteți dezactiva în **Setări › Confidențialitate și securitate**; [`src/usage.rs`](../../src/usage.rs) conține tot codul.
 
 [Confidențialitate și securitate](../../docs/privacy.md) are toate detaliile, inclusiv evenimentul de telemetrie.
@@ -124,6 +126,7 @@ Orice tastă poate fi schimbată în **Setări › Scurtături**. Lista complet�
 - [Scurtături de tastatură](../../docs/keys.md)
 - [Conectarea e-mailului](../../docs/accounts.md)
 - [Confidențialitate și securitate](../../docs/privacy.md)
+- [Asistenți (MCP)](../../docs/assistants.md)
 - [Dezvoltarea Nimbra](../../docs/development.md) și [testarea](../../docs/testing.md)
 
 ## Contribuții

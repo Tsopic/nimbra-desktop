@@ -65,6 +65,15 @@ pub enum EditorEvent {
         session: u64,
         text: String,
     },
+    /// The signature as edited in this message (`signature::for_display`'s form, its
+    /// pictures as the page shows them): it never changes the saved one.
+    SignatureEdited {
+        session: u64,
+        html: String,
+    },
+    /// The pointer went onto one of the page's buttons (`true`) or off it: the app shows the
+    /// pointing hand there, since on the Mac its window sets the cursor over the view too.
+    Pointer(bool),
 }
 
 /// The largest message the page may send back (HTML of what the user wrote).
@@ -105,6 +114,13 @@ enum Raw {
     Source {
         s: u64,
         text: String,
+    },
+    Pointer {
+        on: bool,
+    },
+    Sigedit {
+        s: u64,
+        html: String,
     },
 }
 
@@ -155,6 +171,8 @@ fn parse(body: &str) -> Option<EditorEvent> {
             }
         }
         Raw::Source { s, text } => EditorEvent::Source { session: s, text },
+        Raw::Pointer { on } => EditorEvent::Pointer(on),
+        Raw::Sigedit { s, html } => EditorEvent::SignatureEdited { session: s, html },
     })
 }
 
@@ -190,6 +208,10 @@ fn page(nonce: &str) -> String {
         ),
         ("__SIGNATURE_TIP__", t!("compose-editor-signature-tip")),
         ("__SIGNATURE_ADD__", t!("compose-editor-signature-add")),
+        (
+            "__SIGNATURE_EDITED__",
+            t!("compose-editor-signature-edited"),
+        ),
         ("__QUOTE_TIP__", t!("compose-editor-quote-tip")),
         (
             "__LINK_PLACEHOLDER__",
@@ -406,10 +428,18 @@ mod platform {
             crate::gtk_loop::give_keyboard(&wry::WebViewExtUnix::webview(&*self.view));
         }
 
-        /// Shows `html` (from `signature::for_display`) as the signature, under a handle
-        /// that opens the menu of signatures. Empty: no signature, the handle only.
-        pub fn signature(&self, html: &str) {
-            self.call("signature", &[html.into()]);
+        /// Shows `html` (from `signature::for_display`) as the signature, editable for this
+        /// message, named `name` on the chip that opens the menu of signatures on hover, and
+        /// marked `edited` when it is no longer the saved one. Empty: no signature, only the
+        /// handle that adds one.
+        pub fn signature(&self, html: &str, name: &str, edited: bool) {
+            self.call("signature", &[html.into(), name.into(), edited.into()]);
+        }
+
+        /// Shows `html` (from `signature::for_display`) alone and read-only, as it is sent:
+        /// Settings' Preview. `load` or `source` goes back to editing.
+        pub fn preview(&self, html: &str) {
+            self.call("preview", &[html.into()]);
         }
 
         /// Shows `text` as editable HTML source for `session`, in place of the formatted
@@ -547,7 +577,8 @@ mod platform {
             None
         }
         pub fn load(&self, _: u64, _: &str, _: &str, _: bool) {}
-        pub fn signature(&self, _: &str) {}
+        pub fn signature(&self, _: &str, _: &str, _: bool) {}
+        pub fn preview(&self, _: &str) {}
         pub fn source(&self, _: u64, _: &str) {}
         pub fn placeholder(&self, _: &str) {}
         pub fn exec(&self, _: &str) {}
@@ -605,6 +636,15 @@ mod tests {
             Some(EditorEvent::Up)
         ));
         assert!(parse(r#"{"t":"key","k":"rm -rf"}"#).is_none());
+        assert!(matches!(
+            parse(r#"{"t":"pointer","on":true}"#),
+            Some(EditorEvent::Pointer(true))
+        ));
+        assert!(parse(r#"{"t":"pointer","on":"yes"}"#).is_none());
+        assert!(matches!(
+            parse(r#"{"t":"sigedit","s":4,"html":"<b>Luan</b>"}"#),
+            Some(EditorEvent::SignatureEdited { session: 4, .. })
+        ));
         assert!(matches!(
             parse(r#"{"t":"sig","s":2,"x":20.5,"y":180}"#),
             Some(EditorEvent::SignatureMenu {

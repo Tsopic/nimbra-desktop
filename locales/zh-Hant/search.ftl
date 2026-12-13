@@ -49,3 +49,5 @@ search-hint-navigate = 瀏覽
 search-hint-open = 打開
 search-hint-account = 帳號
 search-hint-close = 關閉
+search-trash-and-spam = 垃圾桶和垃圾郵件
+search-trash-and-spam-tip = 也搜尋垃圾桶和垃圾郵件

@@ -66,6 +66,9 @@ fi
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 cp "$BIN" "$APP/Contents/MacOS/nimbra"
+# The assistants' helper (`src/bin/nimbra-mcp.rs`), built beside the app: assistants start it
+# from inside the app, so it always matches the app it reaches.
+cp "$(dirname "$BIN")/nimbra-mcp" "$APP/Contents/MacOS/nimbra-mcp"
 # The sound mail notifications play (src/notify.rs).
 cp assets/sounds/mail.caf "$APP/Contents/Resources/mail.caf"
 cp assets/sounds/welcome.caf "$APP/Contents/Resources/welcome.caf"

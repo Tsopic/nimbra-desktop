@@ -85,5 +85,6 @@ compose-sent-elsewhere = Ce message a déjà été envoyé depuis un autre appar
 compose-editor-source-placeholder = Collez ou écrivez le HTML de la signature
 compose-editor-signature-tip = Choisir une signature
 compose-editor-signature-add = Ajouter une signature
+compose-editor-signature-edited = Modifiée
 compose-editor-quote-tip = Afficher le message cité
 compose-editor-link-placeholder = Collez ou saisissez un lien, puis appuyez sur Entrée

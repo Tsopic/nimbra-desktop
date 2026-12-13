@@ -49,3 +49,5 @@ search-hint-navigate = 导航
 search-hint-open = 打开
 search-hint-account = 账户
 search-hint-close = 关闭
+search-trash-and-spam = 废纸篓和垃圾邮件
+search-trash-and-spam-tip = 也搜索废纸篓和垃圾邮件

@@ -72,6 +72,24 @@ app-delete-forever-title = { $n ->
     }
 app-delete-forever-body = Fshihen nga serveri përgjithmonë. Ky veprim nuk mund të zhbëhet.
 app-delete-forever = Fshi përgjithmonë
+# An assistant (Claude, Cursor…) connects to Nimbra for the first time. { $name } is the app.
+app-allow-assistant-title = Ta lejoni { $name }?
+app-allow-assistant-body = { $name } dëshiron të përdorë mjetet e asistentit të Nimbra-s. Mund të arrijë vetëm llogaritë që aktivizoni te Preferencat › Asistentët MCP, dhe Nimbra ju pyet para se të dërgohet çdo gjë. Posta që lexon shkon te ofruesi i atij asistenti.
+app-allow-assistant = Lejo
+# An assistant asks to send a draft it wrote. { $name } is the assistant, { $account } the address.
+app-assistant-send-title = Ta dërgoni për { $name }?
+app-assistant-send-body = { $name } e shkroi këtë mesazh nga { $account }. Dërgojeni siç është, ose redaktojeni më parë. Mund ta zhbëni edhe për disa sekonda pas dërgimit.
+app-assistant-send = Dërgo
+app-assistant-edit = Redakto
+app-assistant-send-new = i ri
+app-assistant-send-from = Nga
+app-assistant-send-to = Për
+app-assistant-send-cc = Cc
+app-assistant-send-bcc = Bcc
+app-assistant-send-subject = Subjekti
+app-assistant-send-files = Skedarët
+app-assistant-sending = Po dërgohet për { $name }…
+app-assistant-unsent = Nuk u dërgua. Skica është ende te Skicat.
 app-full-access-title = Edhe një leje
 app-full-access-body = Fshirja përgjithmonë kërkon qasje të plotë të Google në postë, të cilën Nimbra nuk e kërkon derisa të duhet. Google hapet në shfletues për ta lejuar; nuk fshihet asgjë derisa ta lejoni.
 app-full-access-continue = Vazhdo në shfletues

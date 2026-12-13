@@ -12,6 +12,7 @@ settings-tab-reading = 읽기
 settings-tab-composing = 작성
 settings-tab-notifications = 알림
 settings-tab-privacy = 개인정보 보호 및 보안
+settings-tab-assistants = 어시스턴트 MCP
 settings-tab-shortcuts = 단축키
 settings-tab-about = 정보
 settings-tab-diagnostics = 진단
@@ -369,8 +370,28 @@ settings-clear = 이 { -device }에 보관된 메일 지우기
 settings-clear-detail = 메일은 서버에 남아 있으며 필요할 때 다시 다운로드됩니다.
 settings-clear-detail-contacts = 메일은 서버에 남아 있으며 필요할 때 다시 다운로드됩니다. Nimbra가 Apple 연락처에서 보관한 정보도 삭제되며, Apple 연락처 사용이 꺼집니다.
 settings-clear-button = 지우기
+# Privacy's Clear: every account's mail.
+settings-clear-all-button = 모두 지우기
 # The Clear button once clicked, asking for a second click.
 settings-clear-armed = 지우려면 다시 클릭
+# Every account's mail on this device. { $size } is a size such as "4.8 GB".
+settings-used = 이 { -device }에서 사용 중
+# { $messages } is settings-messages; { $accounts } is how many accounts.
+settings-used-detail =
+    { $accounts ->
+       *[other] 계정 { $accounts }개에 { $messages }
+    }
+# How many messages are kept. { $count } is the number, written for the language.
+settings-messages =
+    { $n ->
+       *[other] 메시지 { $count }개
+    }
+# The storage bar's key. { $size }, { $free } and { $total } are sizes such as "4.8 GB".
+settings-storage-nimbra = Nimbra · { $size }
+settings-storage-this-account = 이 계정 · { $size }
+settings-storage-other-accounts = 다른 계정 · { $size }
+settings-storage-other-apps = 다른 앱 · { $size }
+settings-storage-free = 여유 공간 · { $total } 중 { $free }
 settings-usage-counts = 익명 사용 횟수
 settings-usage-counts-detail = 실행할 때마다 앱 및 { -os } 버전과 함께 횟수 하나만 보냅니다. ID, 주소, 메일에 관한 정보는 보내지 않습니다. Nimbra 사용자 수를 파악하는 데 사용됩니다.
 # What Nimbra does to keep mail private, under the settings.
@@ -464,3 +485,80 @@ settings-account-token-detail = Fastmail API 토큰으로 로그인합니다. �
 settings-account-password-detail = 암호 또는 API 키로 로그인합니다.
 settings-account-sign-in-microsoft = 브라우저에서 Microsoft로 로그인합니다.
 settings-account-sign-in-google = 브라우저에서 Google로 로그인합니다.
+# The group title above the account's mail on this device.
+settings-account-storage = 저장 공간
+settings-account-storage-here = 이 { -device }
+# { $messages } is settings-messages; { $date } a month and year, such as "January 2025".
+settings-account-storage-detail = { $messages }, { $date }부터 보관
+settings-account-storage-nothing = 아직 보관된 메일 없음
+settings-account-clear = 이 계정의 메일 지우기
+# { $size } is how much it frees, such as "1.2 GB".
+settings-account-clear-detail = 약 { $size }의 공간이 확보됩니다. 메일은 서버에 남아 있으며 필요할 때 다시 다운로드됩니다. 계정은 로그인된 상태로 유지됩니다.
+
+## Assistants: apps like Claude or Cursor that use Nimbra through MCP.
+
+settings-assistants-loading = 불러오는 중…
+settings-assistants-on = 어시스턴트가 Nimbra를 사용하도록 허용
+settings-assistants-on-detail = Claude, Cursor 등 MCP를 지원하는 앱은 아래에서 허용한 계정에 접근할 수 있습니다. 계정의 수준을 선택하기 전에는 아무것도 공유되지 않습니다.
+settings-assistants-accounts = 계정
+settings-assistants-live = 지금 Nimbra 사용 중
+settings-assistants-off = 끔
+settings-assistants-read = 읽기
+settings-assistants-triage = 정리
+settings-assistants-drafts = 임시 저장
+settings-assistants-send = 보내기
+settings-assistants-off-detail = 어시스턴트가 이 계정을 볼 수 없습니다.
+settings-assistants-read-detail = 어시스턴트가 이 계정의 메일과 첨부 파일을 검색하고 읽을 수 있습니다.
+settings-assistants-triage-detail = 메일을 보관하고, 휴지통으로 옮기고, 별표를 표시하고, 읽음 또는 읽지 않음으로 표시할 수도 있습니다.
+settings-assistants-drafts-detail = 임시 저장 메일도 작성할 수 있습니다. 임시 보관함에만 저장됩니다.
+settings-assistants-send-detail = 임시 저장 메일을 보내도록 요청할 수도 있습니다. Nimbra가 각 메시지를 보여 주며, 사용자가 승인해야만 보내집니다.
+settings-assistants-connect-title = 어시스턴트 연결
+settings-assistants-claude-code = 터미널에서 이 명령을 한 번 실행하면 Claude Code에 Nimbra가 추가됩니다.
+settings-assistants-copy = 복사
+settings-assistants-copied = 복사했습니다. 어시스턴트가 요청하는 곳에 붙여 넣으십시오.
+settings-assistants-connect = 연결
+settings-assistants-disconnect = 연결 해제
+settings-assistants-connected = { $name }에 Nimbra가 연결되어 있습니다.
+settings-assistants-not-connected = { $name } 설정에 Nimbra를 추가합니다.
+settings-assistants-not-installed = 이 컴퓨터에는 아직 { $name } 설정이 없습니다.
+settings-assistants-restart-app = 연결했습니다. 앱을 재시작하면 Nimbra가 표시됩니다.
+settings-assistants-removed = 연결을 해제했습니다.
+settings-assistants-status-connected = 연결됨
+settings-assistants-status-ready = 연결 안 됨
+settings-assistants-status-missing = 설치 안 됨
+settings-assistants-other = 다른 앱
+settings-assistants-other-detail = 로컬 MCP 서버를 실행하는 앱이라면 이 명령을 입력하십시오.
+settings-assistants-clients = 응답한 어시스턴트
+settings-assistants-allowed = 허용됨
+settings-assistants-refused = 허용 안 함
+settings-assistants-forget = 삭제
+settings-assistants-activity = 최근 활동
+settings-assistants-activity-all = 모든 활동
+settings-assistants-clear = 활동 지우기
+settings-assistants-clear-detail = 어시스턴트가 한 작업의 기록을 삭제합니다. 어시스턴트가 한 작업은 실행 취소되지 않습니다.
+settings-assistants-clear-button = 지우기
+settings-assistants-clear-armed = 지우려면 다시 클릭
+# { $name } is the assistant, such as "Claude".
+settings-assistants-did-accounts = { $name }에서 계정을 확인했습니다
+settings-assistants-did-mailboxes = { $name }에서 편지함 목록을 확인했습니다
+settings-assistants-did-list = { $name }에서 스레드 목록을 확인했습니다
+settings-assistants-did-search = { $name }에서 메일을 검색했습니다
+settings-assistants-did-read = { $name }에서 스레드를 읽었습니다
+settings-assistants-did-attachments = { $name }에서 첨부 파일을 확인했습니다
+settings-assistants-did-change = { $name }에서 스레드를 정리했습니다
+settings-assistants-did-draft = { $name }에서 임시 저장 메일을 작성했습니다
+settings-assistants-did-edit-draft = { $name }에서 임시 저장 메일을 편집했습니다
+settings-assistants-did-delete-draft = { $name }에서 임시 저장 메일을 삭제했습니다
+settings-assistants-did-send = { $name }에서 임시 저장 메일 보내기를 요청했습니다
+settings-assistants-no-activity = 아직 없습니다.
+settings-assistants-was-refused = 거부됨
+settings-assistants-failed = 실패
+settings-assistants-facts = 개인정보 보호 및 안전
+settings-assistants-fact-provider-title = 메일이 어시스턴트 제공업체로 전송됩니다
+settings-assistants-fact-provider = 어시스턴트가 읽은 메일은 해당 제공업체의 약관에 따라 처리됩니다. Nimbra는 사용자의 메일로 학습하지 않습니다.
+settings-assistants-fact-send-title = 모든 메시지를 직접 승인합니다
+settings-assistants-fact-send = Nimbra에서 승인하지 않으면 아무것도 보내지지 않으며, 보낸 후에도 몇 초 동안은 실행 취소할 수 있습니다.
+settings-assistants-fact-never-title = 일부 작업은 허용되지 않습니다
+settings-assistants-fact-never = 어시스턴트는 메일을 영구적으로 삭제하거나, 필터나 설정을 변경하거나, 로그인 정보를 볼 수 없습니다.
+settings-assistants-fact-injection-title = 메일에 지시가 담겨 있을 수 있습니다
+settings-assistants-fact-injection = 이메일이 어시스턴트에게 지시를 내리려 할 수 있습니다. 각 계정에는 필요한 수준만 부여하십시오.

@@ -62,6 +62,7 @@ actions-menu-copy = Másolás
 # The composer's signature menu.
 actions-menu-no-signature = Nincs aláírás
 actions-menu-edit-signatures = Aláírások szerkesztése…
+actions-menu-reset-signature = Mentett aláírás visszaállítása
 # A signature saved without a name.
 actions-menu-untitled-signature = Névtelen
 

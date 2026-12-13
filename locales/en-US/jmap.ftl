@@ -1,9 +1,4 @@
 jmap-contacts = Contacts
-accounts-convert-jmap = Convert to JMAP
-accounts-convert-wait = Finish drafts and pending changes first.
-accounts-convert-later = Clear schedules and snoozes first.
-accounts-convert-failed = Couldn’t switch. IMAP is unchanged.
-accounts-convert-save = Switch interrupted. IMAP data kept.
 jmap-calendar = Calendar
 jmap-server = Server settings
 jmap-open = Open

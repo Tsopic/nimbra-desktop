@@ -71,6 +71,7 @@ reading-copy-date = 日付をコピー
 
 reading-quick-look = クイックルック
 reading-show-in-folder = フォルダで表示
+reading-add-to-calendar = カレンダーに追加
 reading-saved = 保存済み
 reading-save-ask = 保存…
 # { $folder } is a folder's name, such as Downloads.
@@ -155,6 +156,8 @@ reading-show-images = 画像を表示
 reading-images-shown = リーダー表示で画像を表示しています。
 reading-hide-images = 画像を非表示
 reading-images-always-from = { $sender } は常に読み込む
+reading-images-unverified = Nimbra はこの送信者を確認できませんでした。
+reading-images-failed = このメールは送信者の確認に合格しなかったため、画像は自動では読み込まれません。
 # An image that is not shown, with its description.
 reading-image-alt = 画像：{ $alt }
 reading-no-content = 内容なし
@@ -201,3 +204,5 @@ reading-too-large = このメッセージは大きすぎるため、ここには
 reading-size-bytes = { $size } B
 reading-size-kb = { $size } KB
 reading-size-mb = { $size } MB
+reading-size-gb = { $size } GB
+reading-size-tb = { $size } TB

@@ -65,6 +65,7 @@
 - **Delad inkorg.** Gmails Primärt, Uppdateringar, Kampanjer och Socialt, var och en med sin egen räknare.
 - **Snooza och påminnelser,** ångra skicka och skicka senare, på alla konton.
 - **Din e-post stannar på din dator,** krypterad, och fungerar offline.
+- **Fungerar med din assistent.** Claude, Cursor eller valfri MCP-app, i de konton du tillåter.
 - **Ljust och mörkt,** med mejl som mörkas för att passa.
 - **Talar ditt språk,** samma som systemets.
 
@@ -114,6 +115,7 @@ Alla tangenter kan ändras i **Inställningar › Kortkommandon**. Hela listan f
 - **Ingen Nimbra-server.** Nimbra pratar direkt med dina e-postservrar.
 - **Krypterad på disk,** med inloggningar och nyckeln i nyckelringen (Autentiseringshanteraren i Windows, inloggningsnyckelringen i Linux).
 - **Låst e-post:** inga skript, inget från nätet utom bilder, och i läsläget bara bilder när du ber om det.
+- **Assistenter bara när du säger till.** Avstängt som standard och bara lokalt; e-post som en assistent läser går till dess leverantör.
 - **Bara anonym användningsstatistik:** hur många datorer som öppnar Nimbra varje dag, med app- och systemversion. Inget om dig eller din e-post. Stäng av den i **Inställningar › Integritet och säkerhet**; [`src/usage.rs`](../../src/usage.rs) är all kod.
 
 Alla detaljer, även telemetrihändelsen, finns i [Integritet och säkerhet](../../docs/privacy.md).
@@ -124,6 +126,7 @@ Alla detaljer, även telemetrihändelsen, finns i [Integritet och säkerhet](../
 - [Kortkommandon](../../docs/keys.md)
 - [Anslut din e-post](../../docs/accounts.md)
 - [Integritet och säkerhet](../../docs/privacy.md)
+- [Assistenter (MCP)](../../docs/assistants.md)
 - [Utveckla Nimbra](../../docs/development.md) och [testa](../../docs/testing.md)
 
 ## Bidra

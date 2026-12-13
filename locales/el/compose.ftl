@@ -85,5 +85,6 @@ compose-sent-elsewhere = Αυτό το μήνυμα έχει ήδη σταλεί
 compose-editor-source-placeholder = Επικολλήστε ή γράψτε τον κώδικα HTML της υπογραφής
 compose-editor-signature-tip = Επιλογή υπογραφής
 compose-editor-signature-add = Προσθήκη υπογραφής
+compose-editor-signature-edited = Επεξεργασμένη
 compose-editor-quote-tip = Εμφάνιση του μηνύματος σε παράθεση
 compose-editor-link-placeholder = Επικολλήστε ή πληκτρολογήστε σύνδεσμο και πατήστε Return

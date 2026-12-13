@@ -616,9 +616,17 @@ impl Nimbra {
         let deadline = std::time::Instant::now() + QUIT_WAIT;
         let leaving = self.leaving(cx);
         let written = crate::store::flush(std::time::Instant::now());
-        if !leaving.is_empty() || !written {
-            // Nothing on screen can answer while this waits.
+        if !leaving.is_empty() || !written || self.changing.any() {
+            // Nothing on screen can answer while this waits: off the screen now, not when
+            // the main thread is free again (`hide_now`).
             cx.hide();
+            crate::quitting::hide_now();
+        }
+        // Changes to threads still out are in the offline queue (`leaving.finish` keeps
+        // them first): a moment for one about to land, then they go at the next launch.
+        let changes_until = std::time::Instant::now() + CHANGES_WAIT;
+        while self.changing.any() && std::time::Instant::now() < changes_until {
+            std::thread::sleep(Duration::from_millis(20));
         }
         if !leaving.is_empty() {
             leaving.finish(deadline);
@@ -1152,6 +1160,218 @@ impl Nimbra {
             self.finish_parked_later(serial, hold, cx);
         }
         cx.notify();
+    }
+}
+
+/// Serials of messages assistants send (`mcp`): far from any composer's, which count up
+/// from 0.
+const ASSISTANT_SERIALS: u64 = u64::MAX / 2;
+
+/// A saved draft as it is sent: what it says, as Nimbra just showed it.
+fn outgoing_of_draft(draft: &mail::Draft) -> mail::Outgoing {
+    let mut body = draft.body.clone();
+    if let Some(quoted) = &draft.quoted {
+        body.push_str("\n\n");
+        body.push_str(quoted);
+    }
+    mail::Outgoing {
+        to: draft.to.clone(),
+        cc: draft.cc.clone(),
+        bcc: draft.bcc.clone(),
+        subject: draft.subject.clone(),
+        body,
+        html: draft.html.clone(),
+        files: Vec::new(),
+        kept: draft.attachments.clone(),
+        reply: draft.reply.clone(),
+        from: draft.from.clone(),
+        reply_to: None,
+    }
+}
+
+/// The bare, lowercase address in "Name <a@b.c>" or "a@b.c".
+fn bare(person: &str) -> String {
+    person
+        .rsplit_once('<')
+        .map_or(person, |(_, rest)| rest.trim_end_matches('>'))
+        .trim()
+        .to_lowercase()
+}
+
+impl Nimbra {
+    /// An assistant asks to send one of its drafts: the whole message is shown, and only a
+    /// yes sends it. One question at a time; and never in the sample mail.
+    pub(super) fn ask_to_send_for_assistant(
+        &mut self,
+        asked: crate::mcp::SendAsked,
+        cx: &mut Context<Self>,
+    ) {
+        if self.is_demo() {
+            let _ = asked.answer.send(Err(
+                "Nimbra is showing sample mail: nothing can be sent".into()
+            ));
+            return;
+        }
+        if self.confirm.is_some() {
+            let _ = asked.answer.send(Err(
+                "Nimbra is asking the user something else: try again in a moment".into(),
+            ));
+            return;
+        }
+        let draft = asked.draft;
+        let mine: Vec<String> = self
+            .settings
+            .accounts
+            .iter()
+            .flat_map(|a| a.addresses())
+            .map(str::to_lowercase)
+            .collect();
+        let books: Vec<_> = self
+            .connection
+            .iter()
+            .chain(self.others.values())
+            .filter_map(|client| client.contacts())
+            .collect();
+        let unknown: Vec<String> = [&draft.to, &draft.cc, &draft.bcc]
+            .iter()
+            .flat_map(|list| list.split(','))
+            .map(bare)
+            .filter(|address| !address.is_empty() && !mine.contains(address))
+            .filter(|address| {
+                !books.iter().any(|book| {
+                    book.suggest(address)
+                        .iter()
+                        .any(|(person, _)| person.address.eq_ignore_ascii_case(address))
+                })
+            })
+            .collect();
+        self.confirm = Some(Ask::SendForAssistant(Arc::new(AssistantSend {
+            client: asked.client,
+            account: asked.account,
+            email: asked.email,
+            draft,
+            unknown,
+            answer: Answer::new(asked.answer),
+        })));
+        // Nimbra may be behind the assistant's window.
+        cx.activate(true);
+        cx.notify();
+    }
+
+    /// The user chose to edit an assistant's message: it opens in the composer from its
+    /// account, and the assistant hears it was not sent (the user sends it, or not).
+    pub(super) fn edit_for_assistant(&mut self, send: Arc<AssistantSend>, cx: &mut Context<Self>) {
+        send.answer.give(Err(
+            "Not sent: the user opened the message in Nimbra's composer to edit it and send it themselves.".into(),
+        ));
+        let d = &send.draft;
+        // `mail::Draft` is not `Clone`: the sheet shares it, so the composer gets a copy.
+        let draft = mail::Draft {
+            id: d.id.clone(),
+            thread_id: d.thread_id.clone(),
+            from: d.from.clone(),
+            to: d.to.clone(),
+            cc: d.cc.clone(),
+            bcc: d.bcc.clone(),
+            attachments: d.attachments.clone(),
+            subject: d.subject.clone(),
+            body: d.body.clone(),
+            quoted: d.quoted.clone(),
+            html: d.html.clone(),
+            reply: d.reply.clone(),
+        };
+        self.edit_draft(draft, Some(send.account.clone()), cx);
+    }
+
+    /// The user said yes to an assistant's message: it goes out as anything written here
+    /// does, after the undo delay (Undo or Z stops it, and it stays in Drafts), and is kept
+    /// on disk until it has gone. Its account need not be the one shown.
+    pub(super) fn send_for_assistant(&mut self, send: Arc<AssistantSend>, cx: &mut Context<Self>) {
+        let answer = |why: String| send.answer.give(Err(why));
+        let Some(client) = self.client_for(Some(&send.account)) else {
+            return answer("that account isn't connected in Nimbra right now".into());
+        };
+        let store = if send.account == self.account_id {
+            self.store.clone()
+        } else {
+            self.other_stores.get(&send.account).cloned()
+        };
+        let outgoing = outgoing_of_draft(&send.draft);
+        if let Err(not_ready) = crate::outbox::ready(&outgoing) {
+            return answer(match not_ready {
+                crate::outbox::NotReady::Recipients(error) => error.to_string(),
+                crate::outbox::NotReady::Empty => "the message is empty".into(),
+                crate::outbox::NotReady::TooLarge => "the message is too large to send".into(),
+            });
+        }
+        let mail = QueuedMail {
+            draft_id: Some(send.draft.id.clone()),
+            outgoing: super::composer::sent_as(&self.settings.accounts, &send.account, outgoing),
+        };
+        self.assistant_serial += 1;
+        let serial = ASSISTANT_SERIALS + self.assistant_serial;
+        let job = match Job::new(send.account.clone(), serial, client, store, mail) {
+            Ok(job) => job,
+            Err(error) => return answer(format!("{error:#}")),
+        };
+        self.sends.push(job.clone());
+        let keeping = job.clone();
+        cx.background_executor()
+            .spawn(async move { keeping.keep_asking() })
+            .detach();
+        let hold = crate::outbox::undo_delay(self.settings.undo_send);
+        send.answer.give(Ok(if hold.is_zero() {
+            "Sent: the user said yes in Nimbra.".to_string()
+        } else {
+            format!(
+                "Queued: the user said yes in Nimbra. It goes out in {} seconds unless they press Undo.",
+                hold.as_secs()
+            )
+        }));
+        if hold.is_zero() {
+            self.send_job(job, cx);
+            return;
+        }
+        self.assistant_held = Some(serial);
+        self.offer_undo_for(
+            t!("app-assistant-sending", name = short(&send.client, 30)),
+            Some(hold),
+            cx,
+        );
+        cx.spawn(async move |this, cx| {
+            cx.background_executor().timer(hold).await;
+            this.update(cx, |this, cx| {
+                if this.assistant_held != Some(serial) {
+                    return; // undone
+                }
+                this.assistant_held = None;
+                this.update_sending_toast(|toast| toast.can_undo = false, cx);
+                this.send_job(job, cx);
+            })
+            .ok();
+        })
+        .detach();
+        cx.notify();
+    }
+
+    /// Undo while an assistant's message waits: it isn't sent, and its draft stays.
+    /// Whether there was one.
+    pub(super) fn undo_assistant_send(&mut self, cx: &mut Context<Self>) -> bool {
+        let Some(serial) = self.assistant_held.take() else {
+            return false;
+        };
+        if let Some(at) = self.sends.iter().position(|j| j.composer == Some(serial)) {
+            self.sends.remove(at).forget();
+        }
+        self.close_undo(cx);
+        self.notice = Some(t!("app-assistant-unsent"));
+        cx.notify();
+        true
+    }
+
+    /// Something an assistant sent can still be undone.
+    pub(super) fn assistant_send_held(&self) -> bool {
+        self.assistant_held.is_some()
     }
 }
 

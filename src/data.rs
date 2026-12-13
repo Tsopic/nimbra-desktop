@@ -239,7 +239,15 @@ fn person(name: &str, address: &str) -> mail::Person {
     }
 }
 
-/// A sample attachment. Opening it needs an account, which sample mail has not.
+/// The sample "Design crit moved" invitation (`invite.ics`), which the sample mail has no
+/// account to download from: Add to Calendar opens this (`NIMBRA_DEMO`, screenshots).
+pub const SAMPLE_INVITE: &str = "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Nimbra//Sample//EN\r\n\
+METHOD:PUBLISH\r\nBEGIN:VEVENT\r\nUID:design-crit-sample@nimbra.me\r\nDTSTAMP:20261212T120000Z\r\n\
+DTSTART:20261217T140000\r\nDTEND:20261217T150000\r\nSUMMARY:Design crit\r\nLOCATION:Studio B\r\n\
+END:VEVENT\r\nEND:VCALENDAR\r\n";
+
+/// A sample attachment. Opening it needs an account, which sample mail has not (but for
+/// `SAMPLE_INVITE`).
 fn attachment(name: &str, mime: &str, size: u64) -> mail::Attachment {
     mail::Attachment {
         message_id: String::new(),
@@ -598,6 +606,7 @@ fn sample_threads() -> Vec<Mail> {
             m.body =
                 paragraphs(&["Design crit is now Thursday 2:00 PM in Studio B. Agenda attached."])
                     .into();
+            m.header.attachments = vec![attachment("invite.ics", "text/calendar", 612)];
             m
         },
         {

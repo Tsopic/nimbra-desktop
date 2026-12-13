@@ -668,21 +668,19 @@ impl Render for MessageWindow {
                 })
                 .flatten();
             if let Some(header) = held {
-                let always =
-                    super::reading::always_offer(&header, false).map(|(address, domain)| {
-                        let sender = header.from.address.clone();
-                        // The window draws again as its owner changes (`observe`).
-                        let owner = self.owner.downgrade();
-                        super::reading::Always {
-                            address,
-                            domain,
-                            choose: std::rc::Rc::new(move |whole, _, cx| {
-                                owner
-                                    .update(cx, |n, cx| n.always_load_images(&sender, whole, cx))
-                                    .ok();
-                            }),
-                        }
-                    });
+                let always = super::reading::always_offer(&header, false).map(|offer| {
+                    let sender = header.from.address.clone();
+                    // The window draws again as its owner changes (`observe`).
+                    let owner = self.owner.downgrade();
+                    super::reading::Trust::of(
+                        offer,
+                        std::rc::Rc::new(move |whole, _, cx| {
+                            owner
+                                .update(cx, |n, cx| n.always_load_images(&sender, whole, cx))
+                                .ok();
+                        }),
+                    )
+                });
                 under.push(
                     super::reading::images_hidden(
                         &t,

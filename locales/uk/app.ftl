@@ -74,6 +74,24 @@ app-delete-forever-title = { $n ->
     }
 app-delete-forever-body = Їх буде остаточно видалено із сервера. Цю дію не можна скасувати.
 app-delete-forever = Видалити назавжди
+# An assistant (Claude, Cursor…) connects to Nimbra for the first time. { $name } is the app.
+app-allow-assistant-title = Дозволити застосунку { $name }?
+app-allow-assistant-body = Застосунок { $name } хоче використовувати інструменти асистента Nimbra. Він матиме доступ лише до облікових записів, які ви ввімкнете в «Параметри › Асистенти MCP», а перед будь-яким надсиланням Nimbra запитає вас. Пошта, яку він прочитає, передається провайдеру цього асистента.
+app-allow-assistant = Дозволити
+# An assistant asks to send a draft it wrote. { $name } is the assistant, { $account } the address.
+app-assistant-send-title = Надіслати лист від асистента { $name }?
+app-assistant-send-body = Асистент { $name } написав цей лист з адреси { $account }. Надішліть його як є або спершу відредагуйте. Ще кілька секунд після надсилання його можна скасувати.
+app-assistant-send = Надіслати
+app-assistant-edit = Редагувати
+app-assistant-send-new = новий
+app-assistant-send-from = Від
+app-assistant-send-to = Кому
+app-assistant-send-cc = Копія
+app-assistant-send-bcc = Прихована копія
+app-assistant-send-subject = Тема
+app-assistant-send-files = Файли
+app-assistant-sending = Надсилання листа від асистента { $name }…
+app-assistant-unsent = Не надіслано. Чернетка залишилася в «Чернетках».
 app-full-access-title = Ще один дозвіл
 app-full-access-body = Для остаточного видалення потрібен повний доступ до пошти Google, який Nimbra не запитує, доки він не знадобиться. Google відкриється у вашому браузері, щоб ви могли його надати; нічого не буде видалено, доки ви цього не зробите.
 app-full-access-continue = Продовжити в браузері

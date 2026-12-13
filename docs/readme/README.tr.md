@@ -65,6 +65,7 @@
 - **Bölünmüş gelen kutusu.** Gmail’in Birincil, Güncellemeler, Promosyonlar ve Sosyal sekmeleri, her biri kendi sayacıyla.
 - **Erteleme ve anımsatıcılar,** göndermeyi geri alma ve daha sonra gönderme, her hesapta.
 - **Postalarınız bilgisayarınızda kalır,** şifrelenmiş olarak, ve çevrimdışı da çalışır.
+- **Asistanınızla çalışır.** Claude, Cursor ya da herhangi bir MCP uygulaması, izin verdiğiniz hesaplarda.
 - **Açık ve koyu,** e-postalar da uyumlu şekilde koyulaşır.
 - **Sizin dilinizi konuşur,** sisteminizin dilini izleyerek.
 
@@ -114,6 +115,7 @@ Her tuş **Ayarlar › Kısayollar** bölümünden değiştirilebilir. Tam liste
 - **Nimbra sunucusu yok.** Nimbra doğrudan posta sunucularınızla konuşur.
 - **Diskte şifreli,** oturum bilgileri ve anahtar Anahtar Zinciri’nde (Windows’ta Kimlik Bilgileri Yöneticisi’nde, Linux’ta oturum açma anahtarlığında).
 - **Kilitli e-postalar:** betik yok, görseller dışında uzaktan hiçbir şey yok ve okuyucuda görseller yalnızca siz istediğinizde.
+- **Asistanlar yalnızca siz istediğinizde.** Varsayılan olarak kapalı ve yalnızca yerel; bir asistanın okuduğu postalar onun sağlayıcısına gider.
 - **Yalnızca anonim kullanım sayıları:** her gün kaç bilgisayarın Nimbra’yı açtığı, uygulama ve sistem sürümüyle birlikte. Sizinle veya postalarınızla ilgili hiçbir şey yok. **Ayarlar › Gizlilik ve Güvenlik** bölümünden kapatabilirsiniz; kodun tamamı [`src/usage.rs`](../../src/usage.rs).
 
 Telemetri olayı dahil her ayrıntı [Gizlilik ve güvenlik](../../docs/privacy.md) sayfasında.
@@ -124,6 +126,7 @@ Telemetri olayı dahil her ayrıntı [Gizlilik ve güvenlik](../../docs/privacy.
 - [Klavye kısayolları](../../docs/keys.md)
 - [Postanızı bağlama](../../docs/accounts.md)
 - [Gizlilik ve güvenlik](../../docs/privacy.md)
+- [Asistanlar (MCP)](../../docs/assistants.md)
 - [Nimbra’yı geliştirme](../../docs/development.md) ve [test etme](../../docs/testing.md)
 
 ## Katkıda bulunma

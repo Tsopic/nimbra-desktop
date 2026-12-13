@@ -85,5 +85,6 @@ compose-sent-elsewhere = Diese Nachricht wurde bereits von einem anderen Gerät 
 compose-editor-source-placeholder = HTML der Signatur einfügen oder schreiben
 compose-editor-signature-tip = Signatur wählen
 compose-editor-signature-add = Signatur hinzufügen
+compose-editor-signature-edited = Bearbeitet
 compose-editor-quote-tip = Zitierte Nachricht zeigen
 compose-editor-link-placeholder = Link einfügen oder eingeben, dann die Eingabetaste drücken

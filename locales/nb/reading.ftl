@@ -71,6 +71,7 @@ reading-copy-date = Kopier dato
 
 reading-quick-look = Hurtigvisning
 reading-show-in-folder = Vis i mappe
+reading-add-to-calendar = Legg til i kalender
 reading-saved = Lagret
 reading-save-ask = Lagre…
 # { $folder } is a folder's name, such as Downloads.
@@ -162,6 +163,8 @@ reading-show-images = Vis bilder
 reading-images-shown = Bilder vises i lesevisning.
 reading-hide-images = Skjul bilder
 reading-images-always-from = Alltid fra { $sender }
+reading-images-unverified = Nimbra kunne ikke bekrefte denne avsenderen.
+reading-images-failed = Denne e-posten besto ikke avsenderens kontroll, så bildene lastes ikke inn automatisk.
 # An image that is not shown, with its description.
 reading-image-alt = Bilde: { $alt }
 reading-no-content = Uten innhold
@@ -210,3 +213,5 @@ reading-too-large = Denne meldingen er for stor til å vises her.
 reading-size-bytes = { $size } B
 reading-size-kb = { $size } kB
 reading-size-mb = { $size } MB
+reading-size-gb = { $size } GB
+reading-size-tb = { $size } TB

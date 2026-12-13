@@ -55,6 +55,8 @@ Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{
 
 [Files]
 Source: "{#SourceDir}\nimbra.exe"; DestDir: "{app}"; Flags: ignoreversion
+; The assistants' helper (src/bin/nimbra-mcp.rs), started by assistants from here.
+Source: "{#SourceDir}\nimbra-mcp.exe"; DestDir: "{app}"; Flags: ignoreversion
 ; Microsoft's WebView2 installer, run only on a PC without WebView2 (a few Windows 10s).
 Source: "{#SourceDir}\MicrosoftEdgeWebview2Setup.exe"; DestDir: "{tmp}"; Flags: deleteafterinstall; Check: NeedsWebView2
 

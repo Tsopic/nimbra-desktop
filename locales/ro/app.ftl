@@ -73,6 +73,24 @@ app-delete-forever-title = { $n ->
     }
 app-delete-forever-body = Sunt șterse definitiv de pe server. Acțiunea nu poate fi anulată.
 app-delete-forever = Șterge definitiv
+# An assistant (Claude, Cursor…) connects to Nimbra for the first time. { $name } is the app.
+app-allow-assistant-title = Permiteți { $name }?
+app-allow-assistant-body = { $name } vrea să folosească instrumentele Nimbra pentru asistenți. Poate accesa doar conturile pe care le activați în Setări › Asistenți MCP, iar Nimbra vă întreabă înainte de a trimite orice. E-mailurile pe care le citește ajung la furnizorul acelui asistent.
+app-allow-assistant = Permite
+# An assistant asks to send a draft it wrote. { $name } is the assistant, { $account } the address.
+app-assistant-send-title = Trimiteți pentru { $name }?
+app-assistant-send-body = { $name } a scris acest mesaj de la { $account }. Trimiteți-l așa cum este sau editați-l mai întâi. După trimitere, îl mai puteți anula câteva secunde.
+app-assistant-send = Trimite
+app-assistant-edit = Editează
+app-assistant-send-new = nou
+app-assistant-send-from = De la
+app-assistant-send-to = Către
+app-assistant-send-cc = Cc
+app-assistant-send-bcc = Bcc
+app-assistant-send-subject = Subiect
+app-assistant-send-files = Fișiere
+app-assistant-sending = Se trimite pentru { $name }…
+app-assistant-unsent = Nu a fost trimis. Ciorna este încă în Ciorne.
 app-full-access-title = Încă o permisiune
 app-full-access-body = Ștergerea definitivă necesită acces complet la e-mail de la Google, pe care Nimbra nu îl cere decât când e nevoie. Google se deschide în browser pentru a-l permite; nu se șterge nimic până nu o faceți.
 app-full-access-continue = Continuă în browser

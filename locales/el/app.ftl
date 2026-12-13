@@ -72,6 +72,24 @@ app-delete-forever-title = { $n ->
     }
 app-delete-forever-body = Διαγράφονται οριστικά από τον διακομιστή. Αυτό δεν αναιρείται.
 app-delete-forever = Οριστική διαγραφή
+# An assistant (Claude, Cursor…) connects to Nimbra for the first time. { $name } is the app.
+app-allow-assistant-title = Να επιτραπεί το { $name };
+app-allow-assistant-body = Το { $name } θέλει να χρησιμοποιήσει τα εργαλεία βοηθών του Nimbra. Έχει πρόσβαση μόνο στους λογαριασμούς που ενεργοποιείτε στις Ρυθμίσεις › Βοηθοί MCP, και το Nimbra σάς ρωτά πριν σταλεί οτιδήποτε. Τα μηνύματα που διαβάζει πηγαίνουν στον πάροχο αυτού του βοηθού.
+app-allow-assistant = Να επιτρέπεται
+# An assistant asks to send a draft it wrote. { $name } is the assistant, { $account } the address.
+app-assistant-send-title = Αποστολή για το { $name };
+app-assistant-send-body = Το { $name } έγραψε αυτό το μήνυμα από τη διεύθυνση { $account }. Στείλτε το όπως είναι ή επεξεργαστείτε το πρώτα. Μπορείτε να το αναιρέσετε για λίγα δευτερόλεπτα μετά την αποστολή.
+app-assistant-send = Αποστολή
+app-assistant-edit = Επεξεργασία
+app-assistant-send-new = νέος
+app-assistant-send-from = Από
+app-assistant-send-to = Προς
+app-assistant-send-cc = Κοιν.
+app-assistant-send-bcc = Κρυφή κοιν.
+app-assistant-send-subject = Θέμα
+app-assistant-send-files = Αρχεία
+app-assistant-sending = Αποστολή για το { $name }…
+app-assistant-unsent = Δεν στάλθηκε. Το πρόχειρο είναι ακόμη στα Πρόχειρα.
 app-full-access-title = Μία ακόμη άδεια
 app-full-access-body = Η οριστική διαγραφή χρειάζεται πλήρη πρόσβαση στην αλληλογραφία Google, την οποία το Nimbra δεν ζητά μέχρι να χρειαστεί. Η Google ανοίγει στο πρόγραμμα περιήγησης για να την επιτρέψετε· τίποτα δεν διαγράφεται μέχρι να το κάνετε.
 app-full-access-continue = Συνέχεια στο πρόγραμμα περιήγησης

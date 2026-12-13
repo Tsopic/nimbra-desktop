@@ -141,6 +141,12 @@ impl Nimbra {
     }
 }
 
+impl AccountSheet {
+    pub(super) fn browser_sign_in(&self) -> bool {
+        self.jmap && !self.fastmail && self.conversion.is_none()
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::{Arc, AtomicBool, Ordering, Waiting};

@@ -12,6 +12,7 @@ settings-tab-reading = Lukeminen
 settings-tab-composing = Kirjoittaminen
 settings-tab-notifications = Ilmoitukset
 settings-tab-privacy = Yksityisyys ja suojaus
+settings-tab-assistants = Avustajat MCP
 settings-tab-shortcuts = Pikanäppäimet
 settings-tab-about = Tietoja
 settings-tab-diagnostics = Diagnostiikka
@@ -376,8 +377,30 @@ settings-clear = Tyhjennä tässä { -device } säilytetyt viestit
 settings-clear-detail = Viestisi pysyvät palvelimella ja ladataan uudelleen tarpeen mukaan.
 settings-clear-detail-contacts = Viestisi pysyvät palvelimella ja ladataan uudelleen tarpeen mukaan. Myös se, mitä Nimbra säilyttää Applen Yhteystiedoista, poistetaan, ja Applen Yhteystiedot laitetaan pois käytöstä.
 settings-clear-button = Tyhjennä
+# Privacy's Clear: every account's mail.
+settings-clear-all-button = Tyhjennä kaikki
 # The Clear button once clicked, asking for a second click.
 settings-clear-armed = Tyhjennä klikkaamalla uudelleen
+# Every account's mail on this device. { $size } is a size such as "4.8 GB".
+settings-used = Käytössä tässä { -device }
+# { $messages } is settings-messages; { $accounts } is how many accounts.
+settings-used-detail =
+    { $accounts ->
+        [one] { $messages } 1 tilillä
+       *[other] { $messages } { $accounts } tilillä
+    }
+# How many messages are kept. { $count } is the number, written for the language.
+settings-messages =
+    { $n ->
+        [one] { $count } viesti
+       *[other] { $count } viestiä
+    }
+# The storage bar's key. { $size }, { $free } and { $total } are sizes such as "4.8 GB".
+settings-storage-nimbra = Nimbra · { $size }
+settings-storage-this-account = Tämä tili · { $size }
+settings-storage-other-accounts = Muut tilit · { $size }
+settings-storage-other-apps = Muut sovellukset · { $size }
+settings-storage-free = Vapaana · { $free }/{ $total }
 settings-usage-counts = Nimettömät käyttömäärät
 settings-usage-counts-detail = Jokainen käynnistys lähettää yhden merkinnän, jossa on sovelluksen ja käyttöjärjestelmän ({ -os }) versiot: ei tunnistetta, ei osoitetta, ei mitään viesteistäsi. Siitä näemme, kuinka moni käyttää Nimbraa.
 # What Nimbra does to keep mail private, under the settings.
@@ -471,3 +494,80 @@ settings-account-token-detail = Kirjautuu Fastmailin API-tunnuksella. Luo uusi, 
 settings-account-password-detail = Kirjautuu salasanallaan tai API-avaimella.
 settings-account-sign-in-microsoft = Kirjautuu Microsoftilla selaimessasi.
 settings-account-sign-in-google = Kirjautuu Googlella selaimessasi.
+# The group title above the account's mail on this device.
+settings-account-storage = Tallennustila
+settings-account-storage-here = Tässä { -device }
+# { $messages } is settings-messages; { $date } a month and year, such as "January 2025".
+settings-account-storage-detail = { $messages }, vanhimmat: { $date }
+settings-account-storage-nothing = Mitään ei ole vielä säilytetty
+settings-account-clear = Tyhjennä tämän tilin viestit
+# { $size } is how much it frees, such as "1.2 GB".
+settings-account-clear-detail = Vapauttaa noin { $size }. Tilin viestit pysyvät palvelimella ja ladataan uudelleen tarpeen mukaan. Tili pysyy kirjautuneena.
+
+## Assistants: apps like Claude or Cursor that use Nimbra through MCP.
+
+settings-assistants-loading = Ladataan…
+settings-assistants-on = Anna avustajien käyttää Nimbraa
+settings-assistants-on-detail = Claude, Cursor ja muut MCP:tä puhuvat sovellukset pääsevät tileille, jotka sallit alla. Mitään ei jaeta, ennen kuin valitset tilille tason.
+settings-assistants-accounts = Tilit
+settings-assistants-live = Käyttää Nimbraa nyt
+settings-assistants-off = Pois
+settings-assistants-read = Luku
+settings-assistants-triage = Järjestely
+settings-assistants-drafts = Luonnokset
+settings-assistants-send = Lähetys
+settings-assistants-off-detail = Avustajat eivät näe tätä tiliä.
+settings-assistants-read-detail = Avustajat voivat hakea ja lukea tilin viestejä ja liitteitä.
+settings-assistants-triage-detail = Lisäksi arkistoida, siirtää roskakoriin, lisätä tähden ja merkitä viestejä luetuiksi tai lukemattomiksi.
+settings-assistants-drafts-detail = Lisäksi kirjoittaa luonnoksia. Ne tallennetaan vain Luonnoksiin.
+settings-assistants-send-detail = Lisäksi pyytää lähettämään luonnoksen. Nimbra näyttää sinulle jokaisen viestin, ja vain sinun kyllä-vastauksesi lähettää sen.
+settings-assistants-connect-title = Yhdistä avustaja
+settings-assistants-claude-code = Suorita tämä kerran päätteessä, niin Nimbra lisätään Claude Codeen.
+settings-assistants-copy = Kopioi
+settings-assistants-copied = Kopioitu. Liitä se sinne, missä avustaja sitä pyytää.
+settings-assistants-connect = Yhdistä
+settings-assistants-disconnect = Katkaise yhteys
+settings-assistants-connected = { $name } on yhdistetty Nimbraan.
+settings-assistants-not-connected = Lisää Nimbran sovelluksen { $name } asetuksiin.
+settings-assistants-not-installed = Sovellusta { $name } ei ole vielä otettu käyttöön tässä tietokoneessa.
+settings-assistants-restart-app = Yhdistetty. Käynnistä sovellus uudelleen, niin Nimbra näkyy siinä.
+settings-assistants-removed = Yhteys katkaistu.
+settings-assistants-status-connected = Yhdistetty
+settings-assistants-status-ready = Ei yhdistetty
+settings-assistants-status-missing = Ei asennettu
+settings-assistants-other = Muu sovellus
+settings-assistants-other-detail = Anna tämä komento mille tahansa sovellukselle, joka käyttää paikallista MCP-palvelinta.
+settings-assistants-clients = Avustajat, joille olet vastannut
+settings-assistants-allowed = Sallittu
+settings-assistants-refused = Ei sallittu
+settings-assistants-forget = Unohda
+settings-assistants-activity = Viimeaikainen toiminta
+settings-assistants-activity-all = Kaikki toiminta
+settings-assistants-clear = Tyhjennä toiminta
+settings-assistants-clear-detail = Poistaa kirjauksen siitä, mitä avustajat tekivät. Se ei kumoa mitään, mitä ne tekivät.
+settings-assistants-clear-button = Tyhjennä
+settings-assistants-clear-armed = Tyhjennä klikkaamalla uudelleen
+# { $name } is the assistant, such as "Claude".
+settings-assistants-did-accounts = { $name } katsoi tilejäsi
+settings-assistants-did-mailboxes = { $name } listasi postilaatikot
+settings-assistants-did-list = { $name } listasi keskusteluja
+settings-assistants-did-search = { $name } haki viesteistäsi
+settings-assistants-did-read = { $name } luki keskustelun
+settings-assistants-did-attachments = { $name } katsoi liitteitä
+settings-assistants-did-change = { $name } järjesti keskusteluja
+settings-assistants-did-draft = { $name } kirjoitti luonnoksen
+settings-assistants-did-edit-draft = { $name } muokkasi luonnosta
+settings-assistants-did-delete-draft = { $name } poisti luonnoksen
+settings-assistants-did-send = { $name } pyysi lähettämään luonnoksen
+settings-assistants-no-activity = Ei vielä mitään.
+settings-assistants-was-refused = Estetty
+settings-assistants-failed = Epäonnistui
+settings-assistants-facts = Yksityisyys ja turvallisuus
+settings-assistants-fact-provider-title = Viestisi menevät avustajan palveluntarjoajalle
+settings-assistants-fact-provider = Avustajan lukemia viestejä käsitellään sen palveluntarjoajan ehtojen mukaan. Nimbra ei koskaan kouluta malleja viesteilläsi.
+settings-assistants-fact-send-title = Hyväksyt jokaisen viestin
+settings-assistants-fact-send = Mitään ei lähetetä ilman hyväksyntääsi Nimbrassa, ja voit vielä kumota lähetyksen muutaman sekunnin ajan sen jälkeen.
+settings-assistants-fact-never-title = Osa asioista on aina kielletty
+settings-assistants-fact-never = Avustajat eivät koskaan voi poistaa viestejä pysyvästi, muuttaa suodattimia tai asetuksia eivätkä nähdä kirjautumistietojasi.
+settings-assistants-fact-injection-title = Viestit voivat sisältää ohjeita
+settings-assistants-fact-injection = Sähköposti voi yrittää antaa avustajalle ohjeita. Anna kullekin tilille vain sen tarvitsema taso.

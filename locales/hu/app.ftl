@@ -72,6 +72,24 @@ app-delete-forever-title = { $n ->
     }
 app-delete-forever-body = Véglegesen törlődnek a szerverről. Ez nem vonható vissza.
 app-delete-forever = Végleges törlés
+# An assistant (Claude, Cursor…) connects to Nimbra for the first time. { $name } is the app.
+app-allow-assistant-title = { $name } engedélyezése?
+app-allow-assistant-body = { $name } használni szeretné a Nimbra asszisztenseszközeit. Csak azokat a fiókokat érheti el, amelyeket a Beállítások › Asszisztensek MCP részben bekapcsol, és a Nimbra minden küldés előtt megkérdezi Önt. Az általa elolvasott levelek az asszisztens szolgáltatójához kerülnek.
+app-allow-assistant = Engedélyezés
+# An assistant asks to send a draft it wrote. { $name } is the assistant, { $account } the address.
+app-assistant-send-title = Küldés { $name } nevében?
+app-assistant-send-body = { $name } írta ezt az üzenetet erről a címről: { $account }. Küldje el úgy, ahogy van, vagy előbb szerkessze. Küldés után még néhány másodpercig visszavonhatja.
+app-assistant-send = Küldés
+app-assistant-edit = Szerkesztés
+app-assistant-send-new = új
+app-assistant-send-from = Feladó
+app-assistant-send-to = Címzett
+app-assistant-send-cc = Másolat
+app-assistant-send-bcc = Titkos másolat
+app-assistant-send-subject = Tárgy
+app-assistant-send-files = Fájlok
+app-assistant-sending = Küldés { $name } nevében…
+app-assistant-unsent = Nincs elküldve. A piszkozat továbbra is a Piszkozatok között van.
 app-full-access-title = Még egy engedély
 app-full-access-body = A végleges törléshez a Google teljes levélhozzáférése kell, amit a Nimbra csak akkor kér, amikor szükség van rá. Az engedélyezéshez a Google megnyílik a böngészőben; amíg nem engedélyezi, semmi sem törlődik.
 app-full-access-continue = Folytatás a böngészőben

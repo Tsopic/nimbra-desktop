@@ -62,6 +62,7 @@ actions-menu-copy = Kopier
 # The composer's signature menu.
 actions-menu-no-signature = Ingen signatur
 actions-menu-edit-signatures = Rediger signaturer…
+actions-menu-reset-signature = Tilbakestill til lagret signatur
 # A signature saved without a name.
 actions-menu-untitled-signature = Uten navn
 

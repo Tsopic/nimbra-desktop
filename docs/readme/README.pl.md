@@ -65,6 +65,7 @@
 - **Podzielona skrzynka.** Główne, Powiadomienia, Oferty i Społeczności z Gmaila, każda z własnym licznikiem.
 - **Odkładanie i przypomnienia,** cofanie wysłania i wysyłanie później, na każdym koncie.
 - **Twoja poczta zostaje na twoim komputerze,** zaszyfrowana, i działa offline.
+- **Działa z twoim asystentem.** Claude, Cursor lub dowolna aplikacja MCP, na kontach, na które pozwolisz.
 - **Jasny i ciemny motyw,** z e-mailami przyciemnionymi do kompletu.
 - **Mówi twoim językiem,** tym samym co twój system.
 
@@ -114,6 +115,7 @@ Każdy klawisz możesz zmienić w **Ustawienia › Skróty**. Pełna lista jest 
 - **Bez serwera Nimbry.** Nimbra łączy się bezpośrednio z twoimi serwerami poczty.
 - **Dane zaszyfrowane na dysku,** a dane logowania i klucz w pęku kluczy (w Menedżerze poświadczeń w Windows, w bazie kluczy logowania w Linuksie).
 - **E-maile pod kluczem:** bez skryptów, nic zdalnego poza obrazami, a w czytniku obrazy tylko wtedy, gdy o nie poprosisz.
+- **Asystenci tylko wtedy, gdy chcesz.** Domyślnie wyłączeni i tylko lokalnie; poczta, którą czyta asystent, trafia do jego dostawcy.
 - **Tylko anonimowe liczniki użycia:** ile komputerów otwiera Nimbrę każdego dnia, z wersją aplikacji i systemu. Nic o tobie ani o twojej poczcie. Wyłączysz to w **Ustawienia › Prywatność i ochrona**; [`src/usage.rs`](../../src/usage.rs) to cały kod.
 
 [Prywatność i bezpieczeństwo](../../docs/privacy.md) zawiera wszystkie szczegóły, łącznie ze zdarzeniem telemetrii.
@@ -124,6 +126,7 @@ Każdy klawisz możesz zmienić w **Ustawienia › Skróty**. Pełna lista jest 
 - [Skróty klawiszowe](../../docs/keys.md)
 - [Podłączanie poczty](../../docs/accounts.md)
 - [Prywatność i bezpieczeństwo](../../docs/privacy.md)
+- [Asystenci (MCP)](../../docs/assistants.md)
 - [Rozwijanie Nimbry](../../docs/development.md) i [testowanie](../../docs/testing.md)
 
 ## Współtworzenie

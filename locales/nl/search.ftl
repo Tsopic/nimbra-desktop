@@ -51,3 +51,5 @@ search-hint-navigate = Navigeer
 search-hint-open = Open
 search-hint-account = Account
 search-hint-close = Sluit
+search-trash-and-spam = Prullenbak en spam
+search-trash-and-spam-tip = Ook in prullenbak en spam zoeken

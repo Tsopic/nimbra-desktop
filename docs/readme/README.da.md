@@ -65,6 +65,7 @@
 - **Opdelt indbakke.** Gmails Primær, Opdateringer, Kampagner og Socialt, hver med sit eget antal.
 - **Udsæt og påmindelser,** fortryd afsendelse og send senere, på alle konti.
 - **Din mail bliver på din computer,** krypteret, og virker offline.
+- **Virker med din assistent.** Claude, Cursor eller enhver MCP-app, i de konti, du giver lov til.
 - **Lys og mørk,** med mails, der bliver gjort mørke, så de passer.
 - **Taler dit sprog,** det samme som dit system.
 
@@ -114,6 +115,7 @@ Alle taster kan ændres under **Indstillinger › Genveje**. Hele listen står i
 - **Ingen Nimbra-server.** Nimbra taler direkte med dine mailservere.
 - **Krypteret på disken,** med logins og nøglen i nøgleringen (Windows Legitimationsstyring på Windows, login-nøgleringen på Linux).
 - **Låst mail:** ingen scripts, intet eksternt ud over billeder, og i læsevisningen kun billeder, når du beder om det.
+- **Assistenter kun, når du siger til.** Slået fra som standard og kun lokalt; mail, som en assistent læser, går til dens udbyder.
 - **Kun anonyme brugstal:** hvor mange computere der åbner Nimbra hver dag, med app- og systemversion. Intet om dig eller din mail. Slå det fra under **Indstillinger › Anonymitet og sikkerhed**; [`src/usage.rs`](../../src/usage.rs) er al koden.
 
 Alle detaljer, også telemetrihændelsen, står i [Privatliv og sikkerhed](../../docs/privacy.md).
@@ -124,6 +126,7 @@ Alle detaljer, også telemetrihændelsen, står i [Privatliv og sikkerhed](../..
 - [Tastaturgenveje](../../docs/keys.md)
 - [Forbind din mail](../../docs/accounts.md)
 - [Privatliv og sikkerhed](../../docs/privacy.md)
+- [Assistenter (MCP)](../../docs/assistants.md)
 - [Udvikling af Nimbra](../../docs/development.md) og [test](../../docs/testing.md)
 
 ## Bidrag

@@ -72,5 +72,20 @@ if [[ "$TARGET" == *.app ]] && [ -d "$TARGET/Contents/PlugIns" ]; then
     codesign --force "${NESTED[@]}" --sign "$IDENTITY" --identifier com.riangle.nimbra.docktile "$PLUGIN"
   done
 fi
+# The assistants' helper, with the hardened runtime and no entitlements, under its own
+# identifier: the app checks it by that and the team before it serves an assistant.
+if [[ "$TARGET" == *.app ]] && [ -f "$TARGET/Contents/MacOS/nimbra-mcp" ]; then
+  HELPER=(--options runtime)
+  case "$IDENTITY" in "Developer ID Application"*) HELPER+=(--timestamp) ;; esac
+  codesign --force "${HELPER[@]}" --sign "$IDENTITY" --identifier com.riangle.nimbra.mcp "$TARGET/Contents/MacOS/nimbra-mcp"
+fi
+# NIMBRA_SIGN_IDENTIFIER: another identifier for a lone binary (the assistants' helper,
+# com.riangle.nimbra.mcp, joined for both Macs by scripts/mcpb.sh), with the hardened runtime.
+if [ -n "${NIMBRA_SIGN_IDENTIFIER:-}" ] && [[ "$TARGET" != *.app ]]; then
+  OPTIONS+=(--options runtime)
+  codesign --force "${OPTIONS[@]}" --sign "$IDENTITY" --identifier "$NIMBRA_SIGN_IDENTIFIER" "$TARGET"
+  echo "Signed $TARGET as: $IDENTITY ($NIMBRA_SIGN_IDENTIFIER)"
+  exit 0
+fi
 codesign --force ${OPTIONS[@]+"${OPTIONS[@]}"} --sign "$IDENTITY" --identifier com.riangle.nimbra "$TARGET"
 echo "Signed $TARGET as: $IDENTITY"

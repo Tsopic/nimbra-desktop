@@ -12,6 +12,7 @@ settings-tab-reading = Leximi
 settings-tab-composing = Shkrimi
 settings-tab-notifications = Njoftimet
 settings-tab-privacy = Privatësia dhe siguria
+settings-tab-assistants = Asistentët MCP
 settings-tab-shortcuts = Shkurtoret
 settings-tab-about = Rreth Nimbra-s
 settings-tab-diagnostics = Diagnostikimi
@@ -379,8 +380,30 @@ settings-clear = Pastro postën e mbajtur në këtë { -device }
 settings-clear-detail = Posta juaj mbetet në server dhe shkarkohet përsëri kur duhet.
 settings-clear-detail-contacts = Posta juaj mbetet në server dhe shkarkohet përsëri kur duhet. Edhe ato që Nimbra mban nga Apple Contacts fshihen, dhe Apple Contacts çaktivizohet.
 settings-clear-button = Pastro
+# Privacy's Clear: every account's mail.
+settings-clear-all-button = Pastroji të gjitha
 # The Clear button once clicked, asking for a second click.
 settings-clear-armed = Klikoni përsëri për të pastruar
+# Every account's mail on this device. { $size } is a size such as "4.8 GB".
+settings-used = E përdorur në këtë { -device }
+# { $messages } is settings-messages; { $accounts } is how many accounts.
+settings-used-detail =
+    { $accounts ->
+        [one] { $messages } në 1 llogari
+       *[other] { $messages } në { $accounts } llogari
+    }
+# How many messages are kept. { $count } is the number, written for the language.
+settings-messages =
+    { $n ->
+        [one] { $count } mesazh
+       *[other] { $count } mesazhe
+    }
+# The storage bar's key. { $size }, { $free } and { $total } are sizes such as "4.8 GB".
+settings-storage-nimbra = Nimbra · { $size }
+settings-storage-this-account = Kjo llogari · { $size }
+settings-storage-other-accounts = Llogaritë e tjera · { $size }
+settings-storage-other-apps = Aplikacionet e tjera · { $size }
+settings-storage-free = E lirë · { $free } nga { $total }
 settings-usage-counts = Numërime anonime përdorimi
 settings-usage-counts-detail = Çdo nisje dërgon një numërim me versionet e aplikacionit dhe të { -os }: asnjë ID, asnjë adresë, asgjë për postën tuaj. Na tregon sa njerëz e përdorin Nimbra-n.
 # What Nimbra does to keep mail private, under the settings.
@@ -474,3 +497,80 @@ settings-account-token-detail = Hyn me një token API nga Fastmail. Krijoni një
 settings-account-password-detail = Hyn me fjalëkalimin e saj ose një çelës API.
 settings-account-sign-in-microsoft = Hyn me Microsoft, në shfletuesin tuaj.
 settings-account-sign-in-google = Hyn me Google, në shfletuesin tuaj.
+# The group title above the account's mail on this device.
+settings-account-storage = Hapësira
+settings-account-storage-here = Në këtë { -device }
+# { $messages } is settings-messages; { $date } a month and year, such as "January 2025".
+settings-account-storage-detail = { $messages }, të mbajtura që nga { $date }
+settings-account-storage-nothing = Ende asgjë e mbajtur
+settings-account-clear = Pastro postën e kësaj llogarie
+# { $size } is how much it frees, such as "1.2 GB".
+settings-account-clear-detail = Liron rreth { $size }. Posta e saj mbetet në server dhe shkarkohet përsëri kur duhet. Llogaria mbetet e lidhur.
+
+## Assistants: apps like Claude or Cursor that use Nimbra through MCP.
+
+settings-assistants-loading = Po ngarkohet…
+settings-assistants-on = Lejoji asistentët të përdorin Nimbra-n
+settings-assistants-on-detail = Claude, Cursor dhe aplikacione të tjera që flasin MCP mund të arrijnë llogaritë që lejoni më poshtë. Asgjë nuk ndahet derisa të zgjidhni nivelin e një llogarie.
+settings-assistants-accounts = Llogaritë
+settings-assistants-live = Po e përdorin Nimbra-n tani
+settings-assistants-off = Joaktiv
+settings-assistants-read = Lexim
+settings-assistants-triage = Renditje
+settings-assistants-drafts = Skica
+settings-assistants-send = Dërgim
+settings-assistants-off-detail = Asistentët nuk e shohin këtë llogari.
+settings-assistants-read-detail = Asistentët mund të kërkojnë dhe të lexojnë postën dhe bashkëngjitjet e saj.
+settings-assistants-triage-detail = Edhe të arkivojnë, të hedhin në kosh, të vendosin yll dhe të shënojnë postën si të lexuar ose të palexuar.
+settings-assistants-drafts-detail = Edhe të shkruajnë skica. Ato ruhen vetëm te Skicat.
+settings-assistants-send-detail = Edhe të kërkojnë të dërgojnë një skicë. Nimbra jua tregon çdo mesazh dhe vetëm “po”-ja juaj e dërgon.
+settings-assistants-connect-title = Lidhni një asistent
+settings-assistants-claude-code = Ekzekutojeni këtë një herë në një terminal për të shtuar Nimbra-n te Claude Code.
+settings-assistants-copy = Kopjo
+settings-assistants-copied = U kopjua. Ngjiteni aty ku e kërkon asistenti.
+settings-assistants-connect = Lidh
+settings-assistants-disconnect = Shkëput
+settings-assistants-connected = { $name } është i lidhur me Nimbra-n.
+settings-assistants-not-connected = Shton Nimbra-n te cilësimet e { $name }.
+settings-assistants-not-installed = { $name } ende nuk është konfiguruar në këtë kompjuter.
+settings-assistants-restart-app = U lidh. Rinisni aplikacionin për ta parë Nimbra-n në të.
+settings-assistants-removed = U shkëput.
+settings-assistants-status-connected = I lidhur
+settings-assistants-status-ready = I palidhur
+settings-assistants-status-missing = I painstaluar
+settings-assistants-other = Një aplikacion tjetër
+settings-assistants-other-detail = Për çdo aplikacion që ekzekuton një server lokal MCP, jepini këtë komandë.
+settings-assistants-clients = Asistentët të cilëve u jeni përgjigjur
+settings-assistants-allowed = I lejuar
+settings-assistants-refused = I palejuar
+settings-assistants-forget = Harro
+settings-assistants-activity = Veprimtaria e fundit
+settings-assistants-activity-all = E gjithë veprimtaria
+settings-assistants-clear = Pastro veprimtarinë
+settings-assistants-clear-detail = Heq regjistrin e asaj që bënë asistentët. Nuk zhbën asgjë nga ato që bënë.
+settings-assistants-clear-button = Pastro
+settings-assistants-clear-armed = Klikoni përsëri për të pastruar
+# { $name } is the assistant, such as "Claude".
+settings-assistants-did-accounts = { $name } pa llogaritë tuaja
+settings-assistants-did-mailboxes = { $name } listoi kutitë postare
+settings-assistants-did-list = { $name } listoi bisedat
+settings-assistants-did-search = { $name } kërkoi në postën tuaj
+settings-assistants-did-read = { $name } lexoi një bisedë
+settings-assistants-did-attachments = { $name } pa bashkëngjitjet
+settings-assistants-did-change = { $name } organizoi bisedat
+settings-assistants-did-draft = { $name } shkroi një skicë
+settings-assistants-did-edit-draft = { $name } redaktoi një skicë
+settings-assistants-did-delete-draft = { $name } fshiu një skicë
+settings-assistants-did-send = { $name } kërkoi të dërgojë një skicë
+settings-assistants-no-activity = Ende asgjë.
+settings-assistants-was-refused = U refuzua
+settings-assistants-failed = Dështoi
+settings-assistants-facts = Privatësia dhe siguria
+settings-assistants-fact-provider-title = Posta juaj shkon te ofruesi i asistentit
+settings-assistants-fact-provider = Posta që lexon një asistent trajtohet sipas kushteve të atij ofruesi. Nimbra nuk trajnon kurrë mbi postën tuaj.
+settings-assistants-fact-send-title = Ju miratoni çdo mesazh
+settings-assistants-fact-send = Asgjë nuk dërgohet pa “po”-në tuaj në Nimbra, dhe mund ta zhbëni edhe për disa sekonda pas dërgimit.
+settings-assistants-fact-never-title = Disa gjëra mbeten të ndaluara
+settings-assistants-fact-never = Asistentët nuk mund të fshijnë kurrë postë përgjithmonë, të ndryshojnë filtrat ose preferencat, apo të shohin kredencialet tuaja të hyrjes.
+settings-assistants-fact-injection-title = Posta mund të mbartë udhëzime
+settings-assistants-fact-injection = Një email mund të përpiqet t’i japë udhëzime një asistenti. Jepini çdo llogarie vetëm nivelin që i duhet.

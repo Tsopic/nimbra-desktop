@@ -23,6 +23,8 @@ mod settings_backup;
 
 #[path = "jmap_settings.rs"]
 mod jmap_settings;
+#[path = "settings_assistants.rs"]
+mod settings_assistants;
 
 /// The app's icon on About, in points.
 const ABOUT_ICON: f32 = 96.;
@@ -54,6 +56,7 @@ const SCREENS: &[(&str, Tab)] = &[
     ("settings-notifications", Tab::Notifications),
     ("settings-appearance", Tab::Appearance),
     ("settings-privacy", Tab::Privacy),
+    ("settings-assistants", Tab::Assistants),
     ("settings-shortcuts", Tab::Shortcuts),
     ("settings-shortcuts-record", Tab::Shortcuts),
     ("settings-shortcuts-replace", Tab::Shortcuts),
@@ -104,13 +107,14 @@ pub(super) enum Tab {
     Composing,
     Notifications,
     Privacy,
+    Assistants,
     Shortcuts,
     About,
     Diagnostics,
 }
 
 impl Tab {
-    const ALL: [Tab; 10] = [
+    const ALL: [Tab; 11] = [
         Tab::General,
         Tab::Accounts,
         Tab::Appearance,
@@ -118,6 +122,7 @@ impl Tab {
         Tab::Composing,
         Tab::Notifications,
         Tab::Privacy,
+        Tab::Assistants,
         Tab::Shortcuts,
         Tab::About,
         Tab::Diagnostics,
@@ -132,6 +137,7 @@ impl Tab {
             Tab::Composing => t!("settings-tab-composing"),
             Tab::Notifications => t!("settings-tab-notifications"),
             Tab::Privacy => t!("settings-tab-privacy"),
+            Tab::Assistants => t!("settings-tab-assistants"),
             Tab::Shortcuts => t!("settings-tab-shortcuts"),
             Tab::About => t!("settings-tab-about"),
             Tab::Diagnostics => t!("settings-tab-diagnostics"),
@@ -147,6 +153,7 @@ impl Tab {
             Tab::Composing => "draft",
             Tab::Notifications => "bell",
             Tab::Privacy => "lock",
+            Tab::Assistants => "link",
             Tab::Shortcuts => "list",
             Tab::About => "sparkles",
             Tab::Diagnostics => "pulse",
@@ -154,10 +161,23 @@ impl Tab {
     }
 }
 
+/// Where Check for JMAP is for an account in Settings › Accounts.
+enum JmapCheck {
+    /// Its server is being asked.
+    Checking,
+    /// The server offers JMAP: the account can switch to it.
+    Found(crate::jmap::Discovered),
+    /// The server answered without JMAP.
+    Missing,
+    /// The server could not be asked (offline, or it did not answer).
+    Failed,
+}
+
 pub(super) struct SettingsWindow {
     owner: Entity<Nimbra>,
     shared: Option<jmap_settings::Listing>,
-    upgrades: std::collections::HashMap<String, Option<crate::jmap::Discovered>>,
+    /// One discovery per domain, shared by the upgrade icon and Protocol row.
+    jmap_checks: std::collections::HashMap<String, JmapCheck>,
     /// The language the window's title is in: picking another in General retitles it.
     titled_in: crate::i18n::Language,
     tab: Tab,
@@ -199,6 +219,9 @@ pub(super) struct SettingsWindow {
     /// What the editor shows (signature id, mode), and the session it was loaded as.
     sig_loaded: Option<(String, SigMode)>,
     sig_session: u64,
+    /// Bold, italic, underline (then bullets, numbers) at the editor's cursor: its toolbar's
+    /// buttons show which are on.
+    sig_format: [bool; 5],
     sig_shown: bool,
     /// GPUI's keyboard focus while typing in the editor (its "Editor" key context), and
     /// whether it had it at the last frame.
@@ -248,6 +271,9 @@ pub(super) struct SettingsWindow {
     send_anchor: std::rc::Rc<std::cell::Cell<(f32, f32, f32)>>,
     /// A first click on a destructive button arms it; a second within 4 s does it.
     armed: Option<(&'static str, Instant)>,
+    /// Settings › Assistants, once read (`settings_assistants`), and whether it is being.
+    assistants: Option<settings_assistants::Assistants>,
+    assistants_loading: bool,
     /// Privacy & Security › Blocked senders: each account's blocked addresses (account id,
     /// address, its senders), read from the account's store when the section shows (and
     /// again whenever this window is brought forward); `None` until read.
@@ -263,6 +289,8 @@ pub(super) struct SettingsWindow {
     usage_asked: u64,
     /// Privacy & Security shows its Blocked senders page (with Back) instead of itself.
     blocked_page: bool,
+    /// Assistants MCP shows every assistant's activity (with Back) instead of itself.
+    activity_page: bool,
     /// Diagnostics: the report as shown, made when the section shows (`read_diagnostics`);
     /// `None` while it is made.
     diagnostics: Option<SharedString>,
@@ -406,6 +434,7 @@ impl SettingsWindow {
         SettingsWindow {
             text_slider: Default::default(),
             owner,
+            jmap_checks: Default::default(),
             // A screenshot state opens on its own section (`SCREENS`); otherwise General.
             tab: screen_tab(&screen).unwrap_or(Tab::General),
             // The screenshot of a key being typed holds the keyboard, as a click would.
@@ -434,6 +463,7 @@ impl SettingsWindow {
             sig_editor_dark: None,
             sig_loaded: None,
             sig_session: 0,
+            sig_format: [false; 5],
             sig_shown: false,
             // A stop in the Tab order: Tab into it puts the keys in the editor.
             sig_editor_focus: cx.focus_handle().tab_stop(true),
@@ -459,9 +489,10 @@ impl SettingsWindow {
             choice_anchors: Default::default(),
             send_anchor: Default::default(),
             armed: None,
+            assistants: None,
+            assistants_loading: false,
             confirm_remove: asking,
             shared: None,
-            upgrades: Default::default(),
             dialog_focus,
             dialog_buttons: [cx.focus_handle(), cx.focus_handle()],
             dialog_return: None,
@@ -518,6 +549,7 @@ impl SettingsWindow {
             backup_note: None,
             confirm_import: None,
             blocked_page: false,
+            activity_page: false,
             _activation: None,
             titled_in: crate::i18n::language(),
             _subscriptions: subscriptions,
@@ -545,6 +577,7 @@ impl SettingsWindow {
         self.blocked = None;
         self.forget_usage();
         self.blocked_page = false;
+        self.activity_page = false;
         if let Some(account) = account {
             if self.alias_account.as_ref() != Some(&account) {
                 self.alias_account = Some(account.clone());
@@ -1213,6 +1246,7 @@ impl Render for SettingsWindow {
             Tab::Composing => self.composing(&t, cx),
             Tab::Notifications => self.notifications(&t, cx),
             Tab::Privacy => self.privacy(&t, cx),
+            Tab::Assistants => self.assistants(&t, cx),
             Tab::Shortcuts => self.shortcuts(&t, window, cx),
             Tab::About => self.about(&t, cx),
             Tab::Diagnostics => self.diagnostics(&t, cx),
@@ -1221,6 +1255,9 @@ impl Render for SettingsWindow {
         // A page under the section: the back link's label and the page's title.
         let subpage = match tab {
             Tab::Privacy if self.blocked_page => Some((tab.label(), t!("settings-blocked"))),
+            Tab::Assistants if self.activity_page => {
+                Some((tab.label(), t!("settings-assistants-activity-all")))
+            }
             Tab::Accounts => self.owner.read(cx).account_settings_title().or_else(|| {
                 let id = self.editing_account.as_ref()?;
                 let n = self.owner.read(cx);
@@ -2326,11 +2363,114 @@ impl SettingsWindow {
         // From the form opened on an account's page, back to that page; from the page, back
         // to the list.
         let editing = !adding && self.editing_account.take().is_some();
-        let on_page = self.blocked_page || adding || editing;
+        let on_page = self.blocked_page || self.activity_page || adding || editing;
         self.blocked_page = false;
+        self.activity_page = false;
         self.owner.update(cx, |n, cx| n.account_settings_back(cx));
         cx.notify();
         on_page
+    }
+
+    /// The Protocol row also allows retrying a failed discovery.
+    fn jmap_row(
+        &mut self,
+        t: &Theme,
+        account: &crate::settings::AccountRef,
+        cx: &mut Context<Self>,
+    ) -> Option<AnyElement> {
+        let domain = super::add_account::upgrade_domain(account)?;
+        let host = account.servers.as_ref()?.imap.host.clone();
+        let owner = self.owner.read(cx);
+        if owner.is_demo() || owner.store_of(&account.id).is_none() {
+            return None;
+        }
+        let selected = account.clone();
+        let check = self.jmap_checks.get(&domain);
+        let detail = match check {
+            Some(JmapCheck::Found(_)) => t!("accounts-jmap-found").to_string(),
+            Some(JmapCheck::Missing) => t!("accounts-jmap-missing").to_string(),
+            Some(JmapCheck::Failed) => t!("accounts-jmap-unreachable").to_string(),
+            Some(JmapCheck::Checking) | None => format!("IMAP · {host}"),
+        };
+        let action = match check {
+            Some(JmapCheck::Checking) => button(
+                t,
+                ButtonKind::Secondary,
+                &t!("accounts-checking-jmap"),
+                None,
+            )
+            .opacity(crate::theme::DISABLED)
+            .cursor_default()
+            .into_any_element(),
+            Some(JmapCheck::Found(found)) => {
+                let found = found.clone();
+                button(t, ButtonKind::Primary, &t!("accounts-convert-jmap"), None)
+                    .id("account-jmap")
+                    .stop(self.stops.get("account-jmap", cx), t)
+                    .on_click(cx.listener(move |this, _, _, cx| {
+                        this.open_jmap_conversion(&selected, found.clone(), cx);
+                    }))
+                    .into_any_element()
+            }
+            Some(JmapCheck::Missing | JmapCheck::Failed) | None => {
+                button(t, ButtonKind::Secondary, &t!("accounts-check-jmap"), None)
+                    .id("account-jmap")
+                    .stop(self.stops.get("account-jmap", cx), t)
+                    .on_click(cx.listener(move |this, _, _, cx| {
+                        this.check_jmap(&selected, cx);
+                    }))
+                    .into_any_element()
+            }
+        };
+        Some(row(t, &t!("accounts-protocol"), &detail, action))
+    }
+
+    fn check_jmap(&mut self, account: &crate::settings::AccountRef, cx: &mut Context<Self>) {
+        let Some(domain) = super::add_account::upgrade_domain(account) else {
+            return;
+        };
+        if matches!(self.jmap_checks.get(&domain), Some(JmapCheck::Checking)) {
+            return;
+        }
+        let retry = self
+            .jmap_checks
+            .insert(domain.clone(), JmapCheck::Checking)
+            .is_some();
+        if retry {
+            cx.notify();
+        }
+        let address = account.email.clone();
+        cx.spawn(async move |this, cx| {
+            let found = cx
+                .background_executor()
+                .spawn(async move { crate::jmap::discover(&address) })
+                .await;
+            this.update(cx, |this, cx| {
+                let check = match found {
+                    Ok(Some(found)) => JmapCheck::Found(found),
+                    Ok(None) => JmapCheck::Missing,
+                    Err(_) => JmapCheck::Failed,
+                };
+                // Found, Switch to JMAP waits on the account's page to be pressed.
+                this.jmap_checks.insert(domain, check);
+                cx.notify();
+            })
+            .ok();
+        })
+        .detach();
+    }
+
+    fn open_jmap_conversion(
+        &mut self,
+        account: &crate::settings::AccountRef,
+        found: crate::jmap::Discovered,
+        cx: &mut Context<Self>,
+    ) {
+        let window = cx.entity_id();
+        self.owner.update(cx, |owner, cx| {
+            owner.open_jmap_conversion(account, found, window, cx)
+        });
+        cx.notify();
     }
 
     fn accounts(&mut self, t: &Theme, cx: &mut Context<Self>) -> Vec<AnyElement> {
@@ -4275,9 +4415,12 @@ impl SettingsWindow {
                     cx.notify();
                 })),
         );
+        // A password IMAP account: Check for JMAP, and Switch to JMAP once found.
+        let mut sign_in = vec![sign_in_row];
+        sign_in.extend(self.jmap_row(t, &account, cx));
         let mut out = vec![
             group(t, None, vec![name_row, color_row]),
-            group(t, Some(&t!("settings-account-sign-in")), vec![sign_in_row]),
+            group(t, Some(&t!("settings-account-sign-in")), sign_in),
         ];
         if account
             .jmap
@@ -5320,7 +5463,12 @@ impl SettingsWindow {
         if mode == SigMode::Preview {
             let this = cx.entity().downgrade();
             crate::signature_images::ensure(sources.clone(), cx, move |cx| {
-                this.update(cx, |_, cx| cx.notify()).ok();
+                this.update(cx, |this, cx| {
+                    // Shown again, with the pictures that came.
+                    this.sig_loaded = None;
+                    cx.notify();
+                })
+                .ok();
             });
         }
         let refresh = (mode == SigMode::Preview && !sources.is_empty()).then(|| {
@@ -5339,12 +5487,17 @@ impl SettingsWindow {
             }))
         });
         let fits = crate::signature::fits_text_editor(&signature.html);
+        let in_view = self.preview_in_view(&signature.html);
         let body = match mode {
             // The editor is a native web view: this element only reserves its space and
-            // tells it where that space is each frame (see `sync_signature_editor`).
-            SigMode::Text | SigMode::Html if mode == SigMode::Html || fits => {
+            // tells it where that space is each frame (see `sync_signature_editor`). The
+            // Preview is drawn there too, as the message shows the signature and as it is
+            // sent.
+            SigMode::Text | SigMode::Html | SigMode::Preview
+                if mode == SigMode::Html || (mode == SigMode::Text && fits) || in_view =>
+            {
                 let editor = self.sig_editor.clone();
-                div()
+                let field = div()
                     .id("sig-editor")
                     .key_context("Editor")
                     .track_focus(&self.sig_editor_focus)
@@ -5371,8 +5524,17 @@ impl SettingsWindow {
                             |_, _, _, _| {},
                         )
                         .size_full(),
-                    )
-                    .into_any_element()
+                    );
+                if mode == SigMode::Text {
+                    div()
+                        .flex()
+                        .flex_col()
+                        .child(self.signature_toolbar(t, cx))
+                        .child(field)
+                        .into_any_element()
+                } else {
+                    field.into_any_element()
+                }
             }
             // Kept whole: what the text editor would drop is never loaded into it.
             SigMode::Text => div()
@@ -5435,8 +5597,89 @@ impl SettingsWindow {
             .into_any_element()
     }
 
-    /// The signature drawn natively, as the reader draws mail. Nothing is fetched: images
-    /// are placeholders with their description.
+    /// The formatting buttons over the signature's text editor, as the composer has them:
+    /// what a signature uses (bold, italic, underline, links, clearing), not lists or quotes.
+    fn signature_toolbar(&self, t: &Theme, cx: &mut Context<Self>) -> impl IntoElement {
+        let f = self.sig_format;
+        let tool = |id: usize,
+                    name: &'static str,
+                    label: &'static str,
+                    key: &'static str,
+                    command: &'static str,
+                    active: bool| {
+            let hover = t.hover;
+            div()
+                .id(("sig-format", id))
+                .press(t)
+                .flex()
+                .flex_none()
+                .items_center()
+                .justify_center()
+                .size(dp(28.))
+                .rounded(dp(7.))
+                .cursor_pointer()
+                .hover(move |s| s.bg(hover))
+                .when(active, |d| d.bg(t.hover).border_1().border_color(t.border))
+                .child(icon(name, 15., if active { t.text } else { t.text2 }))
+                .tooltip(tip(t.dark, crate::i18n::lookup(label, None), key))
+                .on_click(cx.listener(move |this, _, _, cx| {
+                    if let Some(editor) = &this.sig_editor {
+                        editor.exec(command);
+                    }
+                    // The keys go back into the signature, where the button acted.
+                    this.sig_parked = false;
+                    this.pending_focus = Some(this.sig_editor_focus.clone());
+                    cx.notify();
+                }))
+        };
+        let gap = || div().w(dp(1.)).h(dp(16.)).mx(dp(4.)).bg(t.border);
+        div()
+            .flex()
+            .items_center()
+            .gap(dp(2.))
+            .px(dp(8.))
+            .py(dp(5.))
+            .border_b_1()
+            .border_color(t.border)
+            .child(tool(0, "bold", "compose-format-bold", "⌘B", "bold", f[0]))
+            .child(tool(
+                1,
+                "italic",
+                "compose-format-italic",
+                "⌘I",
+                "italic",
+                f[1],
+            ))
+            .child(tool(
+                2,
+                "underline",
+                "compose-format-underline",
+                "⌘U",
+                "underline",
+                f[2],
+            ))
+            .child(gap())
+            .child(tool(3, "link", "compose-format-link", "⌘K", "link", false))
+            .child(gap())
+            .child(tool(
+                4,
+                "clear-format",
+                "compose-format-clear",
+                "",
+                "removeFormat",
+                false,
+            ))
+    }
+
+    /// The Preview is drawn in the editor's web view, as the message shows the signature:
+    /// unless that view can't be made here, or there is nothing to show (the native one
+    /// says so).
+    fn preview_in_view(&self, html: &str) -> bool {
+        !self.sig_editor_failed && !html.trim().is_empty()
+    }
+
+    /// The signature drawn natively, as the reader draws mail (when the web view can't
+    /// show it). Nothing is fetched: images are placeholders with their description.
     fn signature_preview(&self, t: &Theme, html: &str) -> AnyElement {
         let blocks = crate::rich::from_html(html);
         div()
@@ -5464,13 +5707,16 @@ impl SettingsWindow {
         if self.tab != Tab::Composing
             || self.confirm_delete.is_some()
             || self.confirm_remove.is_some()
-            || self.sig_mode == SigMode::Preview
         {
             return None;
         }
         let signature = self.sig_editing(cx)?;
-        (self.sig_mode == SigMode::Html || crate::signature::fits_text_editor(&signature.html))
-            .then_some((signature.id, self.sig_mode))
+        let shown = match self.sig_mode {
+            SigMode::Html => true,
+            SigMode::Text => crate::signature::fits_text_editor(&signature.html),
+            SigMode::Preview => self.preview_in_view(&signature.html),
+        };
+        shown.then_some((signature.id, self.sig_mode))
     }
 
     /// Creates, fills, shows or hides the signature editor to match what is picked.
@@ -5583,7 +5829,8 @@ impl SettingsWindow {
                     };
                     editor.source(self.sig_session, &text);
                 }
-                _ => editor.load(self.sig_session, &html, "", false),
+                SigMode::Preview => editor.preview(&crate::signature::for_display(&html)),
+                SigMode::Text => editor.load(self.sig_session, &html, "", false),
             }
             self.sig_loaded = Some(wanted);
         }
@@ -5662,6 +5909,9 @@ impl SettingsWindow {
             }
             EditorEvent::Up => self.sig_tab = Some(true),
             EditorEvent::Down => self.sig_tab = Some(false),
+            EditorEvent::Format { session, state } if session == self.sig_session => {
+                self.sig_format = state;
+            }
             // The composer's keys (send, save, Escape…) mean nothing here.
             _ => {}
         }

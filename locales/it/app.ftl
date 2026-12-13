@@ -76,6 +76,24 @@ app-delete-forever-title = { $n ->
     }
 app-delete-forever-body = Verranno eliminate dal server per sempre. Non si può annullare.
 app-delete-forever = Elimina definitivamente
+# An assistant (Claude, Cursor…) connects to Nimbra for the first time. { $name } is the app.
+app-allow-assistant-title = Consentire l’accesso a { $name }?
+app-allow-assistant-body = { $name } vuole usare gli strumenti per assistenti di Nimbra. Può raggiungere solo gli account che attivi in Impostazioni › Assistenti MCP, e Nimbra ti chiede conferma prima di inviare qualsiasi cosa. La posta che legge va al fornitore di quell’assistente.
+app-allow-assistant = Consenti
+# An assistant asks to send a draft it wrote. { $name } is the assistant, { $account } the address.
+app-assistant-send-title = Inviare per { $name }?
+app-assistant-send-body = { $name } ha scritto questo messaggio da { $account }. Invialo così com’è o modificalo prima. Dopo l’invio puoi ancora annullare per qualche secondo.
+app-assistant-send = Invia
+app-assistant-edit = Modifica
+app-assistant-send-new = nuovo
+app-assistant-send-from = Da
+app-assistant-send-to = A
+app-assistant-send-cc = Cc
+app-assistant-send-bcc = Ccn
+app-assistant-send-subject = Oggetto
+app-assistant-send-files = File
+app-assistant-sending = Invio per { $name }…
+app-assistant-unsent = Non inviato. La bozza è ancora in Bozze.
 app-full-access-title = Un’altra autorizzazione
 app-full-access-body = Per eliminare definitivamente serve l’accesso completo alla posta di Google, che Nimbra chiede solo quando serve. Google si apre nel browser per consentirlo; non viene eliminato nulla finché non lo fai.
 app-full-access-continue = Continua nel browser

@@ -1,6 +1,8 @@
 [package]
 name = "nimbra"
-version = "0.1.56"
+# `src/bin/nimbra-mcp.rs` is the assistants' helper; `cargo run` runs the app.
+default-run = "nimbra"
+version = "0.1.60"
 edition = "2024"
 # GPUI 0.3 follows the latest stable Rust.
 rust-version = "1.100"
@@ -8,7 +10,7 @@ rust-version = "1.100"
 [dependencies]
 # The mail engine, pinned to the fork's JMAP revision. To build against ../core, run
 # `scripts/local-core.sh on` (a gitignored Cargo patch; see docs/development.md).
-nimbra-core = { git = "https://github.com/Tsopic/nimbra-core", rev = "0e0365fb069f8cb6a8a1476c976333d0219e3dca", features = ["jmap-shared"] }
+nimbra-core = { git = "https://github.com/Tsopic/nimbra-core", rev = "c631634608a271143ebeb9e31cfe64b27bf6dc56", features = ["jmap-shared"] }
 anyhow = "1.0.105"
 base64 = "0.22"
 # With month and day names in each language Nimbra speaks, for dates off macOS (`when.rs`).
@@ -37,6 +39,12 @@ fluent-bundle = "0.16"
 sys-locale = "0.3"
 unic-langid = { version = "0.9", features = ["macros"] }
 raw-window-handle = "0.6"
+# The MCP server assistants reach Nimbra through (`src/mcp/`), on its own thread: the
+# official Rust SDK, pinned to a minor version (it moves fast), with no transport but a byte
+# stream, and the runtime it needs.
+rmcp = { version = "~3.13", default-features = false, features = ["server", "macros", "schemars", "transport-async-rw"] }
+schemars = "1.2"
+tokio = { version = "1.54", features = ["rt-multi-thread", "net", "io-util", "sync", "time", "macros"] }
 scraper = "0.29.0"
 serde = { version = "1.0.229", features = ["derive"] }
 serde_json = "1.0.154"
@@ -46,10 +54,12 @@ ureq = { version = "2", features = ["json"] }
 url = "2.5.9"
 
 [dev-dependencies]
+# An MCP client, to test the assistants' server end to end (`src/mcp/tests.rs`).
+rmcp = { version = "~3.13", default-features = false, features = ["client", "server", "macros", "schemars", "transport-async-rw"] }
 # Reads the translations' syntax, to check every language's messages against English's.
 fluent-syntax = "0.12"
 # The same engine with its test helpers (temporary stores), for the app's own tests.
-nimbra-core = { git = "https://github.com/Tsopic/nimbra-core", rev = "0e0365fb069f8cb6a8a1476c976333d0219e3dca", features = ["test-support"] }
+nimbra-core = { git = "https://github.com/Tsopic/nimbra-core", rev = "c631634608a271143ebeb9e31cfe64b27bf6dc56", features = ["test-support"] }
 
 [target.'cfg(target_os = "macos")'.dependencies]
 # The debug log takes stderr's place (`logging::keep_in_file`).
@@ -62,6 +72,10 @@ objc2 = "0.6.5"
 objc2-app-kit = { version = "0.3.2", default-features = false, features = ["std", "NSWorkspace"] }
 objc2-contacts = { version = "0.3.2", default-features = false, features = ["std", "block2", "CNContact", "CNContactFetchRequest", "CNContactFormatter", "CNContactStore", "CNFetchRequest", "CNLabeledValue"] }
 objc2-foundation = { version = "0.3.2", default-features = false, features = ["std", "block2", "NSArray", "NSBundle", "NSData", "NSError", "NSNotification", "NSObject", "NSOperation", "NSString", "NSThread", "NSURL", "NSValue"] }
+# The assistants' server checks that whoever connects is Nimbra's own helper, by its code
+# signature (`mcp/peer.rs`), at the versions already built for the keychain.
+security-framework = "3.7"
+core-foundation = "0.10"
 # The email views' shared configuration (`webview/macos.rs`), at the version wry uses.
 objc2-web-kit = { version = "0.3.2", default-features = false, features = ["std", "WKWebViewConfiguration"] }
 
@@ -80,12 +94,15 @@ windows = { version = "0.62", features = [
   "Win32_Graphics_Gdi",
   "Win32_Media_Audio",
   "Win32_Security",
+  "Win32_Security_Authorization",
     "Win32_Storage_FileSystem",
   "Win32_System_Com",
   "Win32_System_Com_StructuredStorage",
   "Win32_System_Console",
   "Win32_System_DataExchange",
+  "Win32_System_Diagnostics_ToolHelp",
   "Win32_System_LibraryLoader",
+  "Win32_System_Pipes",
   "Win32_System_Registry",
   "Win32_System_Threading",
   "Win32_UI_HiDpi",

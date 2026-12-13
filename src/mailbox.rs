@@ -2184,6 +2184,10 @@ impl Nimbra {
         }
         let check = self.checks.start(view, &self.query);
         let seen = Asked::now(self.changes_seen());
+        // A search lists what the kept mail has meanwhile.
+        if view.base() == View::Search {
+            self.search_kept_first(check, cx);
+        }
         cx.notify();
         let generation = self.account_gen;
         let counted = self.every_count_ids();
@@ -3066,7 +3070,8 @@ impl Nimbra {
         self.start_step(client, account, id, change, removed, cx);
     }
 
-    /// Makes a change to a thread with its account's connection.
+    /// Makes a change to a thread with its account's connection. While a selection is
+    /// acted on (`gathering`), kept to go out with the others (`start_steps`).
     fn start_step(
         &mut self,
         client: Arc<mail::Client>,
@@ -3076,87 +3081,178 @@ impl Nimbra {
         removed: bool,
         cx: &mut Context<Self>,
     ) {
-        if removed {
-            self.shifted.insert(self.mailbox);
+        if let Some(gathered) = &mut self.gathering {
+            gathered.push(Gathered {
+                client,
+                account,
+                id,
+                change,
+                removed,
+            });
+            return;
         }
-        let step = self.steps.start(account.clone(), id.clone(), change);
-        let working = self.writes.begin();
-        // In line now, behind the changes made before it (`turns.rs`).
-        let turn = self.turns.wait();
-        cx.spawn(async move |this, cx| {
-            let turn = turn.await;
-            let result = cx
-                .background_executor()
-                .spawn(async move {
-                    let _working = working;
-                    step.run(&*client)
+        self.start_steps(
+            vec![Gathered {
+                client,
+                account,
+                id,
+                change,
+                removed,
+            }],
+            None,
+            cx,
+        );
+    }
+
+    /// Acts on a selection: what `f` starts with `start_step` goes out together, a batch
+    /// of each account's threads at a time (`start_steps`), rather than a request each.
+    pub(super) fn gather(
+        &mut self,
+        cx: &mut Context<Self>,
+        f: impl FnOnce(&mut Self, &mut Context<Self>),
+    ) {
+        self.gather_after(None, cx, f);
+    }
+
+    /// `gather`, with the changes going out only once `after` is over (a move: its label
+    /// first). They are in line for their threads at once, so an Undo still follows them.
+    pub(super) fn gather_after(
+        &mut self,
+        after: Option<Over>,
+        cx: &mut Context<Self>,
+        f: impl FnOnce(&mut Self, &mut Context<Self>),
+    ) {
+        let outer = self.gathering.replace(Vec::new());
+        f(self, cx);
+        let gathered = std::mem::replace(&mut self.gathering, outer).unwrap_or_default();
+        match &mut self.gathering {
+            // Inside another gathering: that one starts them.
+            Some(outer) if after.is_none() => outer.extend(gathered),
+            _ => self.start_steps(gathered, after, cx),
+        }
+    }
+
+    /// Makes changes with their accounts' connections: those of one account and one change
+    /// together, `BATCH` at a time, in the order they were made (`Step::run_all`).
+    fn start_steps(
+        &mut self,
+        gathered: Vec<Gathered>,
+        after: Option<Over>,
+        cx: &mut Context<Self>,
+    ) {
+        for batch in batches(gathered) {
+            let first = &batch[0];
+            let (client, account, change) =
+                (first.client.clone(), first.account.clone(), first.change);
+            if batch.iter().any(|g| g.removed) {
+                self.shifted.insert(self.mailbox);
+            }
+            let ids: Vec<(String, bool)> =
+                batch.iter().map(|g| (g.id.clone(), g.removed)).collect();
+            let steps: Vec<_> = batch
+                .into_iter()
+                .map(|g| self.steps.start(g.account, g.id, g.change))
+                .collect();
+            let working = self.changing.begin();
+            // In line now, behind the changes made before it (`turns.rs`), so what is made
+            // after it (an Undo, which waits for it) never takes its place. What it waits
+            // for (`after`) is ahead of it in line.
+            let turn = self.turns.wait();
+            let after = after.clone();
+            cx.spawn(async move |this, cx| {
+                let turn = turn.await;
+                if let Some(after) = after {
+                    after.await.ok();
+                }
+                let results = cx
+                    .background_executor()
+                    .spawn(async move {
+                        let _working = working;
+                        leaving::Step::run_all(&steps, &*client)
+                    })
+                    .await;
+                drop(turn);
+                this.update(cx, |this, cx| {
+                    for ((id, removed), result) in ids.into_iter().zip(results) {
+                        this.step_ended(account.clone(), id, change, removed, result, cx);
+                    }
                 })
-                .await;
-            drop(turn);
-            this.update(cx, |this, cx| {
-                let settled = this.steps.settle(&account, &id);
-                // A count asked for while it was on its way may not have it yet.
-                if !matches!(change, mail::Change::Star | mail::Change::Unstar) {
-                    this.tally.touch(&account);
-                }
-                // Offline: keep the change in its account's queue and send it when the
-                // connection is back. Asked now, not when it was made: the account shown may
-                // have changed.
-                let shown = account == this.account_id;
-                let waiting: Vec<_> = settled
-                    .into_iter()
-                    .filter(|(_, end)| *end == End::Offline)
-                    .map(|(step, _)| (step.id.clone(), step.change))
-                    .collect();
-                // An account with no store has nowhere to keep it: undone, and said.
-                let mut kept = shown || this.other_stores.contains_key(&account);
-                if !waiting.is_empty() {
-                    if shown {
-                        this.outbox.changes.extend(waiting);
-                        this.save_outbox();
-                        this.went_offline(cx);
-                    } else if this.queue_away(&account, waiting) {
-                        this.notice = Some(t!("app-mailbox-account-offline"));
-                        cx.notify();
-                    } else {
-                        kept = false;
-                    }
-                }
-                let Err(error) = result else {
-                    return;
-                };
-                if kept && error.is::<mail::Offline>() {
-                    return;
-                }
-                // Taken out of a list but no longer there at all (deleted elsewhere): it stays
-                // out here too, and out of the lists kept for a return.
-                if removed && mail::is_gone(&error) {
-                    this.forget_kept(&account, &id, cx);
-                    for list in this.cache.values_mut() {
-                        list.retain(|m| {
-                            m.id.as_deref() != Some(id.as_str())
-                                || m.account.as_deref().unwrap_or(&this.account_id) != account
-                        });
-                    }
-                    this.persist(cx);
-                    return;
-                }
-                // Refused: the kept mail goes back as it was.
-                if let Some(undo) = change.inverse() {
-                    this.relabel_kept(&account, &id, undo);
-                }
-                // Put back wherever the thread is by now.
-                if removed && let Some(row) = this.row_of(&id, &account) {
-                    this.done[row] = false;
-                    if let Some(position) = this.history.iter().rposition(|i| *i == row) {
-                        this.forget_cleared(position, cx);
-                    }
-                }
-                this.fail(error, cx);
+                .ok();
             })
-            .ok();
-        })
-        .detach();
+            .detach();
+        }
+    }
+
+    /// A change to a thread came back from the server: settled in order, kept for the
+    /// connection if it could not go out, or undone here if it was refused.
+    fn step_ended(
+        &mut self,
+        account: String,
+        id: String,
+        change: mail::Change,
+        removed: bool,
+        result: anyhow::Result<()>,
+        cx: &mut Context<Self>,
+    ) {
+        let settled = self.steps.settle(&account, &id);
+        // A count asked for while it was on its way may not have it yet.
+        if !matches!(change, mail::Change::Star | mail::Change::Unstar) {
+            self.tally.touch(&account);
+        }
+        // Offline: keep the change in its account's queue and send it when the
+        // connection is back. Asked now, not when it was made: the account shown may
+        // have changed.
+        let shown = account == self.account_id;
+        let waiting: Vec<_> = settled
+            .into_iter()
+            .filter(|(_, end)| *end == End::Offline)
+            .map(|(step, _)| (step.id.clone(), step.change))
+            .collect();
+        // An account with no store has nowhere to keep it: undone, and said.
+        let mut kept = shown || self.other_stores.contains_key(&account);
+        if !waiting.is_empty() {
+            if shown {
+                self.outbox.changes.extend(waiting);
+                self.save_outbox();
+                self.went_offline(cx);
+            } else if self.queue_away(&account, waiting) {
+                self.notice = Some(t!("app-mailbox-account-offline"));
+                cx.notify();
+            } else {
+                kept = false;
+            }
+        }
+        let Err(error) = result else {
+            return;
+        };
+        if kept && error.is::<mail::Offline>() {
+            return;
+        }
+        // Taken out of a list but no longer there at all (deleted elsewhere): it stays
+        // out here too, and out of the lists kept for a return.
+        if removed && mail::is_gone(&error) {
+            self.forget_kept(&account, &id, cx);
+            for list in self.cache.values_mut() {
+                list.retain(|m| {
+                    m.id.as_deref() != Some(id.as_str())
+                        || m.account.as_deref().unwrap_or(&self.account_id) != account
+                });
+            }
+            self.persist(cx);
+            return;
+        }
+        // Refused: the kept mail goes back as it was.
+        if let Some(undo) = change.inverse() {
+            self.relabel_kept(&account, &id, undo);
+        }
+        // Put back wherever the thread is by now.
+        if removed && let Some(row) = self.row_of(&id, &account) {
+            self.done[row] = false;
+            if let Some(position) = self.history.iter().rposition(|i| *i == row) {
+                self.forget_cleared(position, cx);
+            }
+        }
+        self.fail(error, cx);
     }
 
     /// "Load more" at the end of the list: the next page of the mailbox.
@@ -4144,5 +4240,91 @@ mod notification_tests {
             ..wanted.clone()
         };
         assert!(!once.missed());
+    }
+}
+
+/// A change `start_step` was asked for while a selection was acted on (`gather`).
+pub(super) struct Gathered {
+    client: Arc<mail::Client>,
+    account: String,
+    id: String,
+    change: mail::Change,
+    removed: bool,
+}
+
+/// Changes sent together at most: enough that a selection of hundreds takes a few
+/// requests, few enough that each batch answers quickly and the list moves as they land.
+pub(super) const BATCH: usize = 100;
+
+/// The gathered changes in batches for `Step::run_all`, in order: each a run of one
+/// account's same change, a thread at most once, `BATCH` at most.
+fn batches(gathered: Vec<Gathered>) -> Vec<Vec<Gathered>> {
+    let mut batches: Vec<Vec<Gathered>> = Vec::new();
+    for g in gathered {
+        let joins = batches.last().is_some_and(|batch| {
+            batch.len() < BATCH
+                && batch[0].account == g.account
+                && batch[0].change == g.change
+                && !batch.iter().any(|b| b.id == g.id)
+        });
+        match batches.last_mut() {
+            Some(batch) if joins => batch.push(g),
+            _ => batches.push(vec![g]),
+        }
+    }
+    batches
+}
+
+/// Work that other work waits for (`gather_after`): over when its sender is used or dropped.
+pub(super) type Over = futures::future::Shared<futures::channel::oneshot::Receiver<()>>;
+
+#[cfg(test)]
+mod batch_tests {
+    use super::*;
+    use nimbra_core::testing::Fake;
+
+    #[test]
+    fn a_selection_goes_in_batches_of_one_account_and_change_each_thread_once_in_order() {
+        let client: Arc<mail::Client> = Fake::new("me@example.com");
+        let g = |account: &str, id: &str, change| Gathered {
+            client: client.clone(),
+            account: account.to_string(),
+            id: id.to_string(),
+            change,
+            removed: true,
+        };
+        use mail::Change::{Archive, Unarchive};
+        let mut gathered: Vec<Gathered> = (0..BATCH + 3)
+            .map(|n| g("a", &format!("t{n}"), Archive))
+            .collect();
+        gathered.push(g("b", "t0", Archive));
+        gathered.push(g("b", "t0", Unarchive));
+        gathered.push(g("b", "t1", Unarchive));
+        gathered.push(g("b", "t1", Unarchive));
+        let order: Vec<(String, String)> = gathered
+            .iter()
+            .map(|g| (g.account.clone(), g.id.clone()))
+            .collect();
+        let batches = batches(gathered);
+        let shape: Vec<(&str, usize, mail::Change)> = batches
+            .iter()
+            .map(|b| (b[0].account.as_str(), b.len(), b[0].change))
+            .collect();
+        assert_eq!(
+            shape,
+            [
+                ("a", BATCH, Archive),
+                ("a", 3, Archive),
+                ("b", 1, Archive),
+                ("b", 2, Unarchive),
+                ("b", 1, Unarchive)
+            ]
+        );
+        let after: Vec<(String, String)> = batches
+            .iter()
+            .flatten()
+            .map(|g| (g.account.clone(), g.id.clone()))
+            .collect();
+        assert_eq!(after, order, "nothing reordered");
     }
 }

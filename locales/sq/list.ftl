@@ -59,8 +59,6 @@ list-new-message = Mesazh i ri
 ## Empty mailboxes
 
 # { $mailbox } is the mailbox's name, such as Inbox.
-list-empty-unread-title = Asgjë e palexuar te { $mailbox }
-list-empty-unread-line = Ato që keni lexuar janë ende këtu.
 list-empty-search-title = Asnjë rezultat
 # { $query } is what was searched for.
 list-empty-search-line = Asgjë nuk përputhet me “{ $query }”.
@@ -72,7 +70,6 @@ list-empty-snoozed-line = Shtypni H mbi një bisedë për ta lënë mënjanë de
 list-empty-scheduled-line = Mesazhet që i dërgoni më vonë presin këtu deri sa të nisen.
 list-empty-reminders-line = Shtypni H dhe zgjidhni “Më kujto nëse s’ka përgjigje” që të njoftoheni kur nuk përgjigjet askush.
 list-empty-line = Bisedat do të shfaqen këtu.
-list-show-all = Shfaqi të gjitha
 
 ## Inbox Zero
 

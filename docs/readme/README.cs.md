@@ -65,6 +65,7 @@
 - **Rozdělená pošta.** Primární, Aktualizace, Promo akce a Sociální sítě z Gmailu, každá s vlastním počtem.
 - **Odložení a připomenutí,** vrácení odeslání a odeslání později, u každého účtu.
 - **Tvoje pošta zůstává ve tvém počítači,** šifrovaná, a funguje i offline.
+- **Spolupracuje s tvým asistentem.** Claude, Cursor nebo jakákoli aplikace MCP, v účtech, které povolíš.
 - **Světlý i tmavý vzhled,** s e-maily ztmavenými tak, aby ladily.
 - **Mluví tvým jazykem,** podle tvého systému.
 
@@ -114,6 +115,7 @@ Každou klávesu můžeš změnit v **Nastavení › Zkratky**. Celý seznam je 
 - **Žádný server Nimbry.** Nimbra komunikuje přímo s tvými poštovními servery.
 - **Šifrovaná data na disku,** s přihlášeními a klíčem v Klíčence (ve Windows ve Správci pověření, v Linuxu v přihlašovací klíčence).
 - **Uzamčené e-maily:** žádné skripty, nic vzdáleného kromě obrázků a ve čtečce obrázky jen na požádání.
+- **Asistenti jen na tvůj pokyn.** Ve výchozím stavu vypnutí a jen místně; pošta, kterou asistent čte, jde k jeho poskytovateli.
 - **Jen anonymní počty použití:** kolik počítačů denně otevře Nimbru, s verzí aplikace a systému. Nic o tobě ani o tvé poště. Vypneš to v **Nastavení › Soukromí a zabezpečení**; [`src/usage.rs`](../../src/usage.rs) je celý kód.
 
 [Soukromí a zabezpečení](../../docs/privacy.md) obsahuje všechny podrobnosti, včetně telemetrické události.
@@ -124,6 +126,7 @@ Každou klávesu můžeš změnit v **Nastavení › Zkratky**. Celý seznam je 
 - [Klávesové zkratky](../../docs/keys.md)
 - [Připojení pošty](../../docs/accounts.md)
 - [Soukromí a zabezpečení](../../docs/privacy.md)
+- [Asistenti (MCP)](../../docs/assistants.md)
 - [Vývoj Nimbry](../../docs/development.md) a [testování](../../docs/testing.md)
 
 ## Přispívání

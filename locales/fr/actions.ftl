@@ -62,6 +62,7 @@ actions-menu-copy = Copier
 # The composer's signature menu.
 actions-menu-no-signature = Aucune signature
 actions-menu-edit-signatures = Modifier les signatures…
+actions-menu-reset-signature = Rétablir la signature enregistrée
 # A signature saved without a name.
 actions-menu-untitled-signature = Sans titre
 

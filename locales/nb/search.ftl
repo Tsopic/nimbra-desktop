@@ -51,3 +51,5 @@ search-hint-navigate = Naviger
 search-hint-open = Åpne
 search-hint-account = Konto
 search-hint-close = Lukk
+search-trash-and-spam = Papirkurv og søppelpost
+search-trash-and-spam-tip = Søk også i papirkurv og søppelpost

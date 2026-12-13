@@ -65,6 +65,7 @@
 - **Kutia hyrëse e ndarë.** Kryesore, Përditësime, Promovime dhe Sociale të Gmail-it, secila me numëruesin e vet.
 - **Shtyrje dhe kujtesa,** zhbërje e dërgimit dhe dërgim më vonë, në çdo llogari.
 - **Posta juaj mbetet në kompjuterin tuaj,** e enkriptuar, dhe funksionon edhe pa internet.
+- **Punon me asistentin tuaj.** Claude, Cursor ose çdo aplikacion MCP, në llogaritë që lejoni.
 - **E çelët dhe e errët,** me email-et e errësuara për t’u përshtatur.
 - **Flet gjuhën tuaj,** atë të sistemit tuaj.
 
@@ -114,6 +115,7 @@ Nimbra përditësohet vetë në të treja. Është në fazën alfa: prisni disa 
 - **Asnjë server i Nimbra-s.** Nimbra flet drejtpërdrejt me serverët e postës suaj.
 - **E enkriptuar në disk,** me hyrjet dhe çelësin në Keychain (Menaxheri i kredencialeve në Windows, unaza e çelësave të hyrjes në Linux).
 - **Email i mbyllur:** pa skripte, asgjë nga jashtë përveç imazheve, dhe në lexues imazhet vetëm kur i kërkoni.
+- **Asistentë vetëm kur e thoni ju.** Joaktivë si parazgjedhje dhe vetëm lokalë; posta që lexon një asistent shkon te ofruesi i tij.
 - **Vetëm numërime anonime përdorimi:** sa kompjuterë e hapin Nimbra-n çdo ditë, me versionin e aplikacionit dhe të sistemit. Asgjë për ju apo postën tuaj. Çaktivizojeni te **Preferencat › Privatësia dhe siguria**; [`src/usage.rs`](../../src/usage.rs) është i gjithë kodi.
 
 Çdo hollësi, përfshirë ngjarjen e telemetrisë, gjendet te [Privatësia dhe siguria](../../docs/privacy.md).
@@ -124,6 +126,7 @@ Nimbra përditësohet vetë në të treja. Është në fazën alfa: prisni disa 
 - [Shkurtoret e tastierës](../../docs/keys.md)
 - [Lidhja e postës suaj](../../docs/accounts.md)
 - [Privatësia dhe siguria](../../docs/privacy.md)
+- [Asistentët (MCP)](../../docs/assistants.md)
 - [Zhvillimi i Nimbra-s](../../docs/development.md) dhe [testimi](../../docs/testing.md)
 
 ## Kontributi

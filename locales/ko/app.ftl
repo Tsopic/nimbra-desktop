@@ -72,6 +72,24 @@ app-delete-forever-title = { $n ->
     }
 app-delete-forever-body = 서버에서 영구적으로 삭제됩니다. 이 작업은 실행 취소할 수 없습니다.
 app-delete-forever = 영구적으로 삭제
+# An assistant (Claude, Cursor…) connects to Nimbra for the first time. { $name } is the app.
+app-allow-assistant-title = { $name }의 접근을 허용하겠습니까?
+app-allow-assistant-body = { $name }에서 Nimbra의 어시스턴트 도구를 사용하려고 합니다. 설정 › 어시스턴트 MCP에서 켠 계정에만 접근할 수 있으며, 무엇이든 보내기 전에 Nimbra가 먼저 묻습니다. 읽은 메일은 해당 어시스턴트의 제공업체로 전송됩니다.
+app-allow-assistant = 허용
+# An assistant asks to send a draft it wrote. { $name } is the assistant, { $account } the address.
+app-assistant-send-title = { $name } 대신 보내겠습니까?
+app-assistant-send-body = { $name }에서 { $account } 주소로 보낼 이 메시지를 작성했습니다. 그대로 보내거나 먼저 편집하십시오. 보낸 후 몇 초 동안은 실행 취소할 수 있습니다.
+app-assistant-send = 보내기
+app-assistant-edit = 편집
+app-assistant-send-new = 신규
+app-assistant-send-from = 보낸 사람
+app-assistant-send-to = 받는 사람
+app-assistant-send-cc = 참조
+app-assistant-send-bcc = 숨은 참조
+app-assistant-send-subject = 제목
+app-assistant-send-files = 파일
+app-assistant-sending = { $name } 대신 보내는 중…
+app-assistant-unsent = 보내지 않았습니다. 임시 저장 메일은 임시 보관함에 그대로 있습니다.
 app-full-access-title = 권한이 하나 더 필요합니다
 app-full-access-body = 영구적으로 삭제하려면 Google의 전체 메일 접근 권한이 필요하며, Nimbra는 필요할 때까지 이 권한을 요청하지 않습니다. 허용할 수 있도록 브라우저에서 Google이 열리며, 허용하기 전에는 아무것도 삭제되지 않습니다.
 app-full-access-continue = 브라우저에서 계속

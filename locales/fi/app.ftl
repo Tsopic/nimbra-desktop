@@ -72,6 +72,24 @@ app-delete-forever-title = { $n ->
     }
 app-delete-forever-body = Ne poistetaan palvelimelta lopullisesti. Tätä ei voi kumota.
 app-delete-forever = Poista pysyvästi
+# An assistant (Claude, Cursor…) connects to Nimbra for the first time. { $name } is the app.
+app-allow-assistant-title = Sallitaanko { $name }?
+app-allow-assistant-body = { $name } haluaa käyttää Nimbran avustajatyökaluja. Se pääsee vain tileille, jotka otat käyttöön kohdassa Asetukset › Avustajat MCP, ja Nimbra kysyy sinulta ennen kuin mitään lähetetään. Sen lukemat viestit menevät avustajan palveluntarjoajalle.
+app-allow-assistant = Salli
+# An assistant asks to send a draft it wrote. { $name } is the assistant, { $account } the address.
+app-assistant-send-title = Lähetetäänkö { $name } -avustajan viesti?
+app-assistant-send-body = { $name } kirjoitti tämän viestin osoitteesta { $account }. Lähetä se sellaisenaan tai muokkaa sitä ensin. Voit vielä kumota muutaman sekunnin ajan lähettämisen jälkeen.
+app-assistant-send = Lähetä
+app-assistant-edit = Muokkaa
+app-assistant-send-new = uusi
+app-assistant-send-from = Lähettäjä
+app-assistant-send-to = Vastaanottaja
+app-assistant-send-cc = Kopio
+app-assistant-send-bcc = Piilokopio
+app-assistant-send-subject = Aihe
+app-assistant-send-files = Tiedostot
+app-assistant-sending = Lähetetään { $name } -avustajan viestiä…
+app-assistant-unsent = Ei lähetetty. Luonnos on yhä Luonnoksissa.
 app-full-access-title = Vielä yksi lupa
 app-full-access-body = Pysyvä poistaminen vaatii Googlen täyden pääsyn sähköpostiin, jota Nimbra ei pyydä ennen kuin sitä tarvitaan. Google avautuu selaimessa luvan antamista varten. Mitään ei poisteta ennen kuin annat sen.
 app-full-access-continue = Jatka selaimessa

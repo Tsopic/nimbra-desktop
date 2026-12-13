@@ -88,7 +88,10 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: nimbra-windows
-          path: desktop/target/release/nimbra.exe
+          # The app and the assistants' helper (src/bin/nimbra-mcp.rs).
+          path: |
+            desktop/target/release/nimbra.exe
+            desktop/target/release/nimbra-mcp.exe
           if-no-files-found: error
       # The installer (windows/installer.iss): nimbra.exe, plus Microsoft's WebView2 setup
       # for the few PCs without WebView2.
@@ -96,6 +99,7 @@ jobs:
         run: |
           New-Item -ItemType Directory -Force target\installer-input | Out-Null
           Copy-Item target\release\nimbra.exe target\installer-input\
+          Copy-Item target\release\nimbra-mcp.exe target\installer-input\
           $setup = 'target\installer-input\MicrosoftEdgeWebview2Setup.exe'
           Invoke-WebRequest -Uri 'https://go.microsoft.com/fwlink/p/?LinkId=2124703' -OutFile $setup
           # Only Microsoft's own, validly signed file goes into the installer.
@@ -244,7 +248,9 @@ jobs:
           endpoint: ${{ vars.ARTIFACT_SIGNING_ENDPOINT }}
           signing-account-name: ${{ vars.ARTIFACT_SIGNING_ACCOUNT }}
           certificate-profile-name: ${{ vars.ARTIFACT_SIGNING_PROFILE }}
-          files: ${{ github.workspace }}\signed\nimbra.exe
+          files: |
+            ${{ github.workspace }}\signed\nimbra.exe
+            ${{ github.workspace }}\signed\nimbra-mcp.exe
           file-digest: SHA256
           # A timestamp keeps the signature good after the short-lived certificate expires.
           timestamp-rfc3161: http://timestamp.acs.microsoft.com
@@ -263,12 +269,16 @@ jobs:
           exclude-interactive-browser-credential: true
       - name: Check the signature
         run: |
-          $signature = Get-AuthenticodeSignature signed\nimbra.exe
-          $signature | Format-List Status, StatusMessage, SignerCertificate, TimeStamperCertificate
-          if ($signature.Status -ne 'Valid') { throw "nimbra.exe is not validly signed: $($signature.Status)" }
-          if (-not $signature.TimeStamperCertificate) { throw "nimbra.exe has no timestamp" }
+          foreach ($file in 'nimbra.exe', 'nimbra-mcp.exe') {
+            $signature = Get-AuthenticodeSignature "signed\$file"
+            $signature | Format-List Status, StatusMessage, SignerCertificate, TimeStamperCertificate
+            if ($signature.Status -ne 'Valid') { throw "$file is not validly signed: $($signature.Status)" }
+            if (-not $signature.TimeStamperCertificate) { throw "$file has no timestamp" }
+          }
       - uses: actions/upload-artifact@v4
         with:
           name: nimbra-windows-signed
-          path: signed/nimbra.exe
+          path: |
+            signed/nimbra.exe
+            signed/nimbra-mcp.exe
           if-no-files-found: error

@@ -59,8 +59,6 @@ list-new-message = Új üzenet
 ## Empty mailboxes
 
 # { $mailbox } is the mailbox's name, such as Inbox.
-list-empty-unread-title = Nincs olvasatlan itt: { $mailbox }
-list-empty-unread-line = Amit elolvasott, az is itt van még.
 list-empty-search-title = Nincs találat
 # { $query } is what was searched for.
 list-empty-search-line = Semmi sem felel meg ennek: „{ $query }”.
@@ -72,7 +70,6 @@ list-empty-snoozed-line = Nyomja meg a H billentyűt egy szálon, hogy későbbr
 list-empty-scheduled-line = A Küldés később funkcióval küldött üzenetek itt várnak, amíg el nem mennek.
 list-empty-reminders-line = Nyomja meg a H billentyűt, és válassza az „Emlékeztessen, ha nincs válasz” lehetőséget, hogy szóljunk, ha senki sem válaszol.
 list-empty-line = A szálak itt jelennek meg.
-list-show-all = Összes mutatása
 
 ## Inbox Zero
 

@@ -64,6 +64,7 @@ actions-menu-copy = Kopírovat
 # The composer's signature menu.
 actions-menu-no-signature = Bez podpisu
 actions-menu-edit-signatures = Upravit podpisy…
+actions-menu-reset-signature = Obnovit uložený podpis
 # A signature saved without a name.
 actions-menu-untitled-signature = Bez názvu
 

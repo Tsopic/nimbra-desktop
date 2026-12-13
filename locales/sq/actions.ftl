@@ -62,6 +62,7 @@ actions-menu-copy = Kopjo
 # The composer's signature menu.
 actions-menu-no-signature = Pa nënshkrim
 actions-menu-edit-signatures = Redakto nënshkrimet…
+actions-menu-reset-signature = Rikthe nënshkrimin e ruajtur
 # A signature saved without a name.
 actions-menu-untitled-signature = Pa titull
 

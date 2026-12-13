@@ -51,3 +51,5 @@ search-hint-navigate = Navigálás
 search-hint-open = Megnyitás
 search-hint-account = Fiók
 search-hint-close = Bezárás
+search-trash-and-spam = Kuka és spam
+search-trash-and-spam-tip = Keresés a kukában és a spamben is

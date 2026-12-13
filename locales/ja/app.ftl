@@ -71,6 +71,24 @@ app-delete-forever-title = { $n ->
     }
 app-delete-forever-body = サーバーから完全に削除されます。この操作は取り消せません。
 app-delete-forever = 完全に削除
+# An assistant (Claude, Cursor…) connects to Nimbra for the first time. { $name } is the app.
+app-allow-assistant-title = { $name }を許可しますか？
+app-allow-assistant-body = { $name }がNimbraのアシスタントツールを使おうとしています。アクセスできるのは「設定 › アシスタント MCP」でオンにしたアカウントだけで、何かを送信する前には必ずNimbraが確認します。読み取られたメールは、そのアシスタントの提供元に送られます。
+app-allow-assistant = 許可
+# An assistant asks to send a draft it wrote. { $name } is the assistant, { $account } the address.
+app-assistant-send-title = { $name }の代わりに送信しますか？
+app-assistant-send-body = { $name }が{ $account }から送るメッセージを作成しました。そのまま送信するか、先に編集してください。送信後も数秒間は取り消せます。
+app-assistant-send = 送信
+app-assistant-edit = 編集
+app-assistant-send-new = 新規
+app-assistant-send-from = 差出人
+app-assistant-send-to = 宛先
+app-assistant-send-cc = Cc
+app-assistant-send-bcc = Bcc
+app-assistant-send-subject = 件名
+app-assistant-send-files = ファイル
+app-assistant-sending = { $name }の代わりに送信中…
+app-assistant-unsent = 送信されていません。下書きは「下書き」に残っています。
 app-full-access-title = もう1つ許可が必要です
 app-full-access-body = 完全に削除するには、Googleのメールへのフルアクセスが必要です。Nimbraは必要になるまでこの許可を求めません。許可するためにブラウザでGoogleが開きます。許可するまで何も削除されません。
 app-full-access-continue = ブラウザで続ける

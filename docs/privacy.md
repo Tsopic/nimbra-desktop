@@ -3,6 +3,7 @@
 What Nimbra keeps, where it keeps it, what it sends, and to whom.
 
 - [Your mail and your Mac](#your-mail-and-your-mac)
+- [Assistants](#assistants)
 - [Telemetry](#telemetry)
 
 ## Your mail and your Mac
@@ -20,6 +21,14 @@ What Nimbra keeps, where it keeps it, what it sends, and to whom.
 - **TLS everywhere.** IMAP and SMTP use rustls with certificates always checked.
 - **Updates.** Downloaded builds look for a new version at `nimbra.me/releases/latest.json` a minute after opening and every six hours after that; that request carries nothing about you or your mail. A new version is downloaded from GitHub and only kept if its checksum matches, it is signed with Nimbra's Developer ID (Team 62TSR9B3L6) and notarized by Apple, and it is the version it says. Then the sidebar offers **Restart**, and it replaces the old app when Nimbra quits. Turn it off in **Settings › General › Update automatically**; builds you make yourself never update.
 - **Telemetry: two anonymous counts, nothing else.** See [Telemetry](#telemetry) for exactly what is sent and how to turn it off.
+
+## Assistants
+
+Assistants are off until you turn them on, and are covered in full in [Assistants](assistants.md).
+
+- **Mail an assistant reads leaves your Mac.** With assistants on, the mail of the accounts you allow goes to that assistant's provider (Anthropic for Claude, for example), under its terms. Nimbra never trains on your mail and sends nothing to a server of its own.
+- **Only what you allow.** Each account allows nothing until you choose its level in **Settings › Assistants MCP**: Read, Triage, Drafts or Send. Each new assistant is asked about once, and **Recent activity** lists everything assistants did, without the text of any message.
+- **Nothing sent without you.** A message an assistant wants to send opens in Nimbra, whole, and goes only when you press Send there; you can still undo it for a few seconds after.
 
 ## Telemetry
 

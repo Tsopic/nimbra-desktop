@@ -406,6 +406,7 @@ impl Nimbra {
     pub(super) fn toggle_sidebar(&mut self, cx: &mut Context<Self>) {
         self.slide_sidebar(cx);
         self.sidebar_for_keys = false;
+        self.sidebar_narrowed = false;
         if !self.sidebar_open {
             self.pane = Pane::List;
         }
@@ -803,6 +804,16 @@ impl Nimbra {
             .iter()
             .map(|a| unread_of(&a.id))
             .sum();
+        // An account's row: its inbox, and with Badge counts: All folders its own folders
+        // too, as the Dock counts them, so mail filed away in another account shows.
+        let row_unread = |id: &str| -> u32 {
+            let elsewhere = if self.wants_elsewhere() {
+                self.unread_elsewhere.get(id).copied().unwrap_or(0)
+            } else {
+                0
+            };
+            unread_of(id).saturating_add(elsewhere)
+        };
         let accounts_toggle =
             many.then(|| self.section_toggle(t, "accounts", t!("sidebar-section-accounts"), cx));
         let account_rows: Vec<AnyElement> = if many {
@@ -821,7 +832,7 @@ impl Nimbra {
                         .next()
                         .map(|c| c.to_uppercase().to_string())
                         .unwrap_or_default();
-                    let count = Some(unread_of(&account.id))
+                    let count = Some(row_unread(&account.id))
                         .filter(|n| *n > 0)
                         .map(|n| n.to_string());
                     let hover = t.hover;
@@ -1198,7 +1209,7 @@ impl Nimbra {
                             .child(if self.query.is_empty() {
                                 t!("sidebar-search")
                             } else {
-                                short(&self.query, 24)
+                                short(&self.typed_query(), 24)
                             }),
                     )
                     // A search is on: ✕ ends it (back to where it started), in place of /.

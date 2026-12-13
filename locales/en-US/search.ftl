@@ -51,3 +51,5 @@ search-hint-navigate = Navigate
 search-hint-open = Open
 search-hint-account = Account
 search-hint-close = Close
+search-trash-and-spam = Trash and Spam
+search-trash-and-spam-tip = Search Trash and Spam too

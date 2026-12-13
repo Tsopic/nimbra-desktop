@@ -71,6 +71,7 @@ reading-copy-date = Copiază data
 
 reading-quick-look = Privire rapidă
 reading-show-in-folder = Afișează în dosar
+reading-add-to-calendar = Adaugă în calendar
 reading-saved = Salvat
 reading-save-ask = Salvează…
 # { $folder } is a folder's name, such as Downloads.
@@ -169,6 +170,8 @@ reading-show-images = Afișează imaginile
 reading-images-shown = Imaginile sunt afișate în vizualizarea cititor.
 reading-hide-images = Ascunde imaginile
 reading-images-always-from = Mereu de la { $sender }
+reading-images-unverified = Nimbra nu a putut verifica acest expeditor.
+reading-images-failed = Acest e-mail nu a trecut verificarea expeditorului, așa că imaginile sale nu se vor încărca automat.
 # An image that is not shown, with its description.
 reading-image-alt = Imagine: { $alt }
 reading-no-content = Fără conținut
@@ -219,3 +222,5 @@ reading-too-large = Mesajul este prea mare pentru a fi afișat aici.
 reading-size-bytes = { $size } B
 reading-size-kb = { $size } KB
 reading-size-mb = { $size } MB
+reading-size-gb = { $size } GB
+reading-size-tb = { $size } TB

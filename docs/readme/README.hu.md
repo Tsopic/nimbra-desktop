@@ -65,6 +65,7 @@
 - **Felosztott bejövő.** A Gmail Elsődleges, Frissítések, Promóciók és Közösségi lapja, mindegyik saját számlálóval.
 - **Halasztás és emlékeztetők,** küldés visszavonása és küldés később, minden fióknál.
 - **A levelei a számítógépén maradnak,** titkosítva, és offline is elérhetők.
+- **Együttműködik az asszisztensével.** A Claude, a Cursor vagy bármely MCP-alkalmazás, az Ön által engedélyezett fiókokban.
 - **Világos és sötét,** a levelek is ehhez igazodva sötétednek.
 - **Az Ön nyelvén beszél,** a rendszeréhez igazodva.
 
@@ -114,6 +115,7 @@ Minden billentyű módosítható a **Beállítások › Billentyűparancsok** al
 - **Nincs Nimbra-szerver.** A Nimbra közvetlenül az Ön levelezőszervereivel kommunikál.
 - **Titkosított tárolás,** a bejelentkezésekkel és a kulccsal a kulcskarikában (Windowson a Hitelesítőadat-kezelőben, Linuxon a bejelentkezési kulcstartóban).
 - **Lezárt e-mailek:** nincsenek szkriptek, a képeken kívül semmi sem töltődik be távolról, az olvasóban pedig a képek is csak kérésre.
+- **Asszisztensek csak az Ön szavára.** Alapból kikapcsolva, csak helyben; az asszisztens által olvasott levelek a szolgáltatójához kerülnek.
 - **Csak névtelen használati számok:** hány számítógép nyitja meg naponta a Nimbrát, az alkalmazás és a rendszer verziójával. Semmi Önről vagy a leveleiről. Kikapcsolhatja a **Beállítások › Adatvédelem és biztonság** alatt; a [`src/usage.rs`](../../src/usage.rs) a teljes kód.
 
 Minden részletet, a telemetriai eseményt is, az [Adatvédelem és biztonság](../../docs/privacy.md) tartalmaz.
@@ -124,6 +126,7 @@ Minden részletet, a telemetriai eseményt is, az [Adatvédelem és biztonság](
 - [Billentyűparancsok](../../docs/keys.md)
 - [A levelezés csatlakoztatása](../../docs/accounts.md)
 - [Adatvédelem és biztonság](../../docs/privacy.md)
+- [Asszisztensek (MCP)](../../docs/assistants.md)
 - [A Nimbra fejlesztése](../../docs/development.md) és [tesztelése](../../docs/testing.md)
 
 ## Közreműködés

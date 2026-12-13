@@ -1,5 +1,17 @@
 # Accounts: signing in and out, adding and removing them, and their pictures.
 
+accounts-convert-jmap = JMAP'e geç
+accounts-convert-wait = Önce taslakları ve bekleyen değişiklikleri tamamlayın.
+accounts-convert-later = Önce planlanan ve ertelenen iletileri kaldırın.
+accounts-convert-failed = Geçiş yapılamadı. IMAP değişmedi.
+accounts-convert-save = Geçiş yarıda kaldı. IMAP verileri korundu.
+accounts-check-jmap = JMAP’i denetle
+accounts-checking-jmap = JMAP denetleniyor…
+accounts-jmap-missing = Bu sunucu JMAP sunmuyor.
+accounts-jmap-unreachable = JMAP’i denetlemek için sunucuya ulaşılamadı.
+accounts-jmap-found = Bu sunucu JMAP de sunuyor.
+accounts-protocol = Protokol
+
 accounts-no-microsoft = Bu hesap Microsoft ile oturum açıyor, ancak bu { -device } üzerinde Microsoft ayarlı değil (NIMBRA_MICROSOFT_CLIENT_ID).
 accounts-google-not-set-up = Gmail hesabı eklemek için önce Google ile oturum açmanın ayarlanması gerekiyor.
 accounts-sign-in-other = Tarayıcınızda diğer hesapta oturum açın.

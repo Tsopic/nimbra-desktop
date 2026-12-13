@@ -1,0 +1,852 @@
+//! Settings › Assistants: whether assistants (Claude, Cursor… through MCP, `crate::mcp`)
+//! may use Nimbra, what each account allows them, connecting them, the assistants the user
+//! answered for, and what they did lately.
+
+use super::*;
+use crate::mcp::access::{self, Access, Entry, Level, Outcome};
+use crate::mcp::connect::{self, App as ConnectApp};
+
+/// The levels in the order the choice shows them.
+const LEVELS: [Level; 5] = [
+    Level::Off,
+    Level::Read,
+    Level::Triage,
+    Level::Drafts,
+    Level::Send,
+];
+
+/// The choice's ids, one per account (ids are static).
+const LEVEL_IDS: [&str; 16] = [
+    "mcp-level-0",
+    "mcp-level-1",
+    "mcp-level-2",
+    "mcp-level-3",
+    "mcp-level-4",
+    "mcp-level-5",
+    "mcp-level-6",
+    "mcp-level-7",
+    "mcp-level-8",
+    "mcp-level-9",
+    "mcp-level-10",
+    "mcp-level-11",
+    "mcp-level-12",
+    "mcp-level-13",
+    "mcp-level-14",
+    "mcp-level-15",
+];
+
+/// The latest activity on the section itself; the rest is on its page.
+const LATEST_ENTRIES: usize = 3;
+/// The most the activity page shows (the log keeps more).
+const SHOWN_ENTRIES: usize = 200;
+
+/// What the tab shows, read off the main thread when it opens.
+pub(super) struct Assistants {
+    on: bool,
+    access: Access,
+    log: Vec<Entry>,
+    connected: Vec<(ConnectApp, bool, bool)>,
+    /// What the last action said (a copied command, a file that couldn't be changed).
+    said: Option<SharedString>,
+}
+
+impl SettingsWindow {
+    pub(super) fn assistants(&mut self, t: &Theme, cx: &mut Context<Self>) -> Vec<AnyElement> {
+        let Some(state) = &self.assistants else {
+            self.load_assistants(cx);
+            return vec![group(
+                t,
+                None,
+                vec![row(t, &t!("settings-assistants-loading"), "", div())],
+            )];
+        };
+        if self.activity_page {
+            return self.activity_page(t, cx);
+        }
+        let on = state.on;
+        let mut out = vec![group(
+            t,
+            None,
+            vec![row(
+                t,
+                &t!("settings-assistants-on"),
+                &t!("settings-assistants-on-detail"),
+                switch(t, on)
+                    .id("mcp-on")
+                    .stop(self.stops.get("mcp-on", cx).round(10.5), t)
+                    .on_click(cx.listener(|this, _, _, cx| this.turn_assistants(cx))),
+            )],
+        )];
+        if let Some(said) = &state.said {
+            out.push(group(t, None, vec![row(t, said, "", div())]));
+        }
+        if !on {
+            out.push(self.assistant_facts(t));
+            return out;
+        }
+        // Connecting comes first: nothing else matters until an assistant can reach Nimbra.
+        out.push(self.connect_group(t, cx));
+        // Each account's level.
+        let accounts: Vec<(String, String)> = self
+            .owner
+            .read(cx)
+            .settings
+            .accounts
+            .iter()
+            .map(|a| (a.id.clone(), a.email.clone()))
+            .collect();
+        let labels = [
+            t!("settings-assistants-off"),
+            t!("settings-assistants-read"),
+            t!("settings-assistants-triage"),
+            t!("settings-assistants-drafts"),
+            t!("settings-assistants-send"),
+        ];
+        let options: Vec<&str> = labels.iter().map(|l| l.as_ref()).collect();
+        let mut rows = Vec::new();
+        for (index, (id, email)) in accounts.into_iter().enumerate().take(LEVEL_IDS.len()) {
+            let level = state.access.level(&id);
+            let selected = LEVELS.iter().position(|l| *l == level).unwrap_or(0);
+            let choice = self.choice_with(
+                t,
+                LEVEL_IDS[index],
+                "",
+                &options,
+                selected,
+                cx,
+                move |this, i, cx| this.set_level(id.clone(), LEVELS[i], cx),
+            );
+            rows.push(stacked_row(t, &email, &level_detail(level), choice));
+        }
+        let title = t!("settings-assistants-accounts");
+        out.push(group(t, Some(&title), rows));
+        if let Some(clients) = self.clients_group(t, cx) {
+            out.push(clients);
+        }
+        out.push(self.activity_group(t, cx));
+        out.push(self.assistant_facts(t));
+        out
+    }
+
+    fn load_assistants(&mut self, cx: &mut Context<Self>) {
+        if self.assistants_loading {
+            return;
+        }
+        self.assistants_loading = true;
+        // The screenshot state: sample answers, nothing read.
+        if std::env::var("NIMBRA_SCREEN").as_deref() == Ok("settings-assistants") {
+            let accounts: Vec<String> = self
+                .owner
+                .read(cx)
+                .settings
+                .accounts
+                .iter()
+                .map(|a| a.id.clone())
+                .collect();
+            self.assistants = Some(sample(&accounts));
+            return;
+        }
+        cx.spawn(async move |this, cx| {
+            let loaded = cx
+                .background_executor()
+                .spawn(async move { read_assistants() })
+                .await;
+            this.update(cx, |this, cx| {
+                this.assistants_loading = false;
+                this.assistants = Some(loaded);
+                cx.notify();
+            })
+            .ok();
+        })
+        .detach();
+    }
+
+    /// Reads it all again (after a change, or when assistants did something).
+    fn reload_assistants(&mut self, said: Option<SharedString>, cx: &mut Context<Self>) {
+        cx.spawn(async move |this, cx| {
+            let mut loaded = cx
+                .background_executor()
+                .spawn(async move { read_assistants() })
+                .await;
+            loaded.said = said;
+            this.update(cx, |this, cx| {
+                this.assistants = Some(loaded);
+                cx.notify();
+            })
+            .ok();
+        })
+        .detach();
+    }
+
+    fn turn_assistants(&mut self, cx: &mut Context<Self>) {
+        let Some(state) = &mut self.assistants else {
+            return;
+        };
+        let on = !state.on;
+        state.on = on;
+        cx.notify();
+        cx.spawn(async move |this, cx| {
+            let result = cx
+                .background_executor()
+                .spawn(async move {
+                    access::set_turned_on(on)?;
+                    if on {
+                        crate::mcp::start();
+                    } else {
+                        crate::mcp::stop();
+                    }
+                    anyhow::Ok(())
+                })
+                .await;
+            this.update(cx, |this, cx| {
+                let said = result.err().map(|e| SharedString::from(format!("{e:#}")));
+                this.reload_assistants(said, cx);
+            })
+            .ok();
+        })
+        .detach();
+    }
+
+    fn set_level(&mut self, account: String, level: Level, cx: &mut Context<Self>) {
+        if let Some(state) = &mut self.assistants {
+            state.access.levels.insert(account.clone(), level);
+            cx.notify();
+        }
+        cx.spawn(async move |this, cx| {
+            let result = cx
+                .background_executor()
+                .spawn(async move {
+                    access::change(|a| {
+                        if level == Level::Off {
+                            a.levels.remove(&account);
+                        } else {
+                            a.levels.insert(account, level);
+                        }
+                    })
+                })
+                .await;
+            this.update(cx, |this, cx| {
+                let said = result.err().map(|e| SharedString::from(format!("{e:#}")));
+                this.reload_assistants(said, cx);
+            })
+            .ok();
+        })
+        .detach();
+    }
+
+    /// Connect an assistant: Claude Code by its command, Claude Desktop and Cursor by
+    /// adding Nimbra to their settings, any other by the helper's command.
+    fn connect_group(&self, t: &Theme, cx: &mut Context<Self>) -> AnyElement {
+        // Who is using Nimbra right now, each by its own name, wrapping on a narrow window.
+        let mut now: Vec<String> = self
+            .owner
+            .read(cx)
+            .assistants_connected
+            .iter()
+            .map(|client| crate::app::assistant_name(client))
+            .collect();
+        now.sort();
+        now.dedup();
+        let mut rows = Vec::new();
+        if !now.is_empty() {
+            rows.push(
+                div()
+                    .flex()
+                    .flex_wrap()
+                    .items_center()
+                    .gap(dp(8.))
+                    .px(dp(16.))
+                    .py(dp(12.))
+                    .child(
+                        div()
+                            .mr(dp(4.))
+                            .font_weight(FontWeight::MEDIUM)
+                            .child(t!("settings-assistants-live")),
+                    )
+                    .children(now.into_iter().map(|name| {
+                        div()
+                            .flex()
+                            .items_center()
+                            .gap(dp(6.))
+                            .px(dp(10.))
+                            .py(dp(3.))
+                            .rounded_full()
+                            .bg(t.surface)
+                            .border_1()
+                            .border_color(t.border)
+                            .child(div().size(dp(6.)).rounded_full().bg(t.mint))
+                            .child(meta(name, t.text))
+                    }))
+                    .into_any_element(),
+            );
+        }
+        rows.push(command_row(
+            t,
+            "Claude Code",
+            &t!("settings-assistants-claude-code"),
+            connect::claude_code(),
+            "mcp-copy-claude-code",
+            cx.listener(|this, _, _, cx| {
+                if let Some(command) = connect::claude_code() {
+                    cx.write_to_clipboard(gpui::ClipboardItem::new_string(command));
+                    let said = t!("settings-assistants-copied");
+                    this.reload_assistants(Some(said), cx);
+                }
+            }),
+        ));
+        let connected = self
+            .assistants
+            .as_ref()
+            .map(|s| s.connected.clone())
+            .unwrap_or_default();
+        for (app, present, on) in connected {
+            let (name, id) = match app {
+                ConnectApp::ClaudeDesktop => ("Claude Desktop", "mcp-connect-claude"),
+                ConnectApp::Cursor => ("Cursor", "mcp-connect-cursor"),
+            };
+            let (status, tone) = if on {
+                (t!("settings-assistants-status-connected"), t.mint)
+            } else if present {
+                (t!("settings-assistants-status-ready"), t.text3)
+            } else {
+                (t!("settings-assistants-status-missing"), t.text3)
+            };
+            let label = div()
+                .flex()
+                .flex_wrap()
+                .items_center()
+                .gap_x(dp(8.))
+                .gap_y(dp(2.))
+                .child(div().font_weight(FontWeight::MEDIUM).child(name))
+                .child(
+                    div()
+                        .flex()
+                        .items_center()
+                        .gap(dp(5.))
+                        // Filled when connected, a ring otherwise: Mono draws both in grey.
+                        .child(
+                            div()
+                                .size(dp(7.))
+                                .rounded_full()
+                                .when(on, |d| d.bg(tone))
+                                .when(!on, |d| d.border_1().border_color(tone)),
+                        )
+                        .child(meta(status, if on { tone } else { t.text3 })),
+                )
+                .into_any_element();
+            let detail = if on {
+                t!("settings-assistants-connected", name = name)
+            } else if present {
+                t!("settings-assistants-not-connected", name = name)
+            } else {
+                t!("settings-assistants-not-installed", name = name)
+            };
+            let control = if on {
+                button(
+                    t,
+                    ButtonKind::Secondary,
+                    &t!("settings-assistants-disconnect"),
+                    None,
+                )
+            } else {
+                button(
+                    t,
+                    ButtonKind::Primary,
+                    &t!("settings-assistants-connect"),
+                    None,
+                )
+            }
+            .id(id)
+            .press_soft()
+            .on_click(cx.listener(move |this, _, _, cx| this.connect_app(app, !on, cx)));
+            rows.push(row_with(t, label, &detail, control));
+        }
+        rows.push(command_row(
+            t,
+            &t!("settings-assistants-other"),
+            &t!("settings-assistants-other-detail"),
+            connect::command_line(),
+            "mcp-copy-command",
+            cx.listener(|this, _, _, cx| {
+                if let Some(command) = connect::command_line() {
+                    cx.write_to_clipboard(gpui::ClipboardItem::new_string(command));
+                    let said = t!("settings-assistants-copied");
+                    this.reload_assistants(Some(said), cx);
+                }
+            }),
+        ));
+        let title = t!("settings-assistants-connect-title");
+        group(t, Some(&title), rows)
+    }
+
+    fn connect_app(&mut self, app: ConnectApp, connect: bool, cx: &mut Context<Self>) {
+        cx.spawn(async move |this, cx| {
+            let result = cx
+                .background_executor()
+                .spawn(async move {
+                    if connect {
+                        app.connect()
+                    } else {
+                        app.disconnect()
+                    }
+                })
+                .await;
+            this.update(cx, |this, cx| {
+                let said = match result {
+                    Ok(()) if connect => t!("settings-assistants-restart-app"),
+                    Ok(()) => t!("settings-assistants-removed"),
+                    Err(why) => why.into(),
+                };
+                this.reload_assistants(Some(said), cx);
+            })
+            .ok();
+        })
+        .detach();
+    }
+
+    /// The assistants the user allowed or refused, each to be forgotten (asked again).
+    fn clients_group(&self, t: &Theme, cx: &mut Context<Self>) -> Option<AnyElement> {
+        let state = self.assistants.as_ref()?;
+        if state.access.clients.is_empty() {
+            return None;
+        }
+        let rows = state
+            .access
+            .clients
+            .iter()
+            .enumerate()
+            .map(|(i, client)| {
+                let name = crate::app::assistant_name(&client.name);
+                let detail = if client.allowed {
+                    t!("settings-assistants-allowed")
+                } else {
+                    t!("settings-assistants-refused")
+                };
+                row(
+                    t,
+                    &client.name,
+                    &detail,
+                    button(
+                        t,
+                        ButtonKind::Secondary,
+                        &t!("settings-assistants-forget"),
+                        None,
+                    )
+                    .id(("mcp-forget", i))
+                    .press_soft()
+                    .on_click(cx.listener(move |_, _, _, cx| {
+                        let name = name.clone();
+                        cx.spawn(async move |this, cx| {
+                            let _ = cx
+                                .background_executor()
+                                .spawn(async move {
+                                    access::change(|a| a.clients.retain(|c| c.name != name))
+                                })
+                                .await;
+                            this.update(cx, |this, cx| this.reload_assistants(None, cx))
+                                .ok();
+                        })
+                        .detach();
+                    })),
+                )
+            })
+            .collect();
+        let title = t!("settings-assistants-clients");
+        Some(group(t, Some(&title), rows))
+    }
+
+    /// What assistants did lately, newest first.
+    /// The latest few things assistants did, and a row to the page with all of them.
+    fn activity_group(&self, t: &Theme, cx: &mut Context<Self>) -> AnyElement {
+        let log: &[Entry] = self.assistants.as_ref().map_or(&[], |s| &s.log);
+        let title = t!("settings-assistants-activity");
+        if log.is_empty() {
+            return group(
+                t,
+                Some(&title),
+                vec![row(t, &t!("settings-assistants-no-activity"), "", div())],
+            );
+        }
+        let hover = t.hover;
+        let mut rows: Vec<AnyElement> = log
+            .iter()
+            .rev()
+            .take(LATEST_ENTRIES)
+            .map(|entry| activity_row(t, entry, false))
+            .collect();
+        rows.push(
+            div()
+                .id("mcp-activity-all")
+                .stop(self.stops.get("mcp-activity-all", cx), t)
+                .cursor_pointer()
+                .hover(move |s| s.bg(hover))
+                .child(row(
+                    t,
+                    &t!("settings-assistants-activity-all"),
+                    "",
+                    div()
+                        .flex()
+                        .items_center()
+                        .gap(dp(6.))
+                        .text_color(t.text3)
+                        .child(log.len().to_string())
+                        .child(icon("next", 14., t.text3)),
+                ))
+                .on_click(cx.listener(|this, _, _, cx| {
+                    this.activity_page = true;
+                    cx.notify();
+                }))
+                .into_any_element(),
+        );
+        group(t, Some(&title), rows)
+    }
+
+    /// Everything assistants did, newest first, with what each touched; and Clear.
+    fn activity_page(&mut self, t: &Theme, cx: &mut Context<Self>) -> Vec<AnyElement> {
+        let log: Vec<Entry> = self.assistants.as_ref().map_or_else(Vec::new, |s| {
+            s.log.iter().rev().take(SHOWN_ENTRIES).cloned().collect()
+        });
+        let armed = self.is_armed("mcp-clear");
+        let clear = row(
+            t,
+            &t!("settings-assistants-clear"),
+            &t!("settings-assistants-clear-detail"),
+            button(
+                t,
+                ButtonKind::Secondary,
+                &if armed {
+                    t!("settings-assistants-clear-armed")
+                } else {
+                    t!("settings-assistants-clear-button")
+                },
+                None,
+            )
+            .id("mcp-clear")
+            .stop(self.stops.get("mcp-clear", cx), t)
+            .press_soft()
+            .when(armed, |d| d.text_color(t.rose))
+            .when(log.is_empty(), |d| d.opacity(0.4).cursor_default())
+            .on_click(cx.listener(move |this, _, _, cx| {
+                if this.assistants.as_ref().is_none_or(|s| s.log.is_empty()) {
+                    return;
+                }
+                if this.arm("mcp-clear", cx) {
+                    this.clear_activity(cx);
+                }
+            })),
+        );
+        let mut out = vec![group(t, None, vec![clear])];
+        out.push(if log.is_empty() {
+            group(
+                t,
+                None,
+                vec![row(t, &t!("settings-assistants-no-activity"), "", div())],
+            )
+        } else {
+            group(
+                t,
+                None,
+                log.iter()
+                    .map(|entry| activity_row(t, entry, true))
+                    .collect(),
+            )
+        });
+        out
+    }
+
+    fn clear_activity(&mut self, cx: &mut Context<Self>) {
+        cx.spawn(async move |this, cx| {
+            let result = cx
+                .background_executor()
+                .spawn(async move { access::clear_log() })
+                .await;
+            this.update(cx, |this, cx| {
+                let said = result.err().map(|e| SharedString::from(format!("{e:#}")));
+                this.reload_assistants(said, cx);
+            })
+            .ok();
+        })
+        .detach();
+    }
+
+    /// What assistants can and can't do, plainly.
+    fn assistant_facts(&self, t: &Theme) -> AnyElement {
+        // As Privacy & Security draws its facts: an accent icon, a heading, then the fact.
+        let fact = |name: &str, title: SharedString, text: SharedString| {
+            div()
+                .flex()
+                .gap(dp(12.))
+                .px(dp(16.))
+                .py(dp(12.))
+                // Level with the title's 18pt line.
+                .child(div().pt(dp(1.)).child(icon(name, 16., t.violet)))
+                .child(
+                    div()
+                        .flex_1()
+                        .min_w(dp(0.))
+                        .flex()
+                        .flex_col()
+                        .gap(dp(2.))
+                        .child(div().font_weight(FontWeight::MEDIUM).child(title))
+                        .child(meta(text, t.text3)),
+                )
+                .into_any_element()
+        };
+        let title = t!("settings-assistants-facts");
+        group(
+            t,
+            Some(&title),
+            vec![
+                fact(
+                    "lock",
+                    t!("settings-assistants-fact-provider-title"),
+                    t!("settings-assistants-fact-provider"),
+                ),
+                fact(
+                    "send",
+                    t!("settings-assistants-fact-send-title"),
+                    t!("settings-assistants-fact-send"),
+                ),
+                fact(
+                    "ban",
+                    t!("settings-assistants-fact-never-title"),
+                    t!("settings-assistants-fact-never"),
+                ),
+                fact(
+                    "alert",
+                    t!("settings-assistants-fact-injection-title"),
+                    t!("settings-assistants-fact-injection"),
+                ),
+            ],
+        )
+    }
+}
+
+fn level_detail(level: Level) -> String {
+    match level {
+        Level::Off => t!("settings-assistants-off-detail"),
+        Level::Read => t!("settings-assistants-read-detail"),
+        Level::Triage => t!("settings-assistants-triage-detail"),
+        Level::Drafts => t!("settings-assistants-drafts-detail"),
+        Level::Send => t!("settings-assistants-send-detail"),
+    }
+    .to_string()
+}
+
+/// Blocking: the switch, the store (the keychain may ask), the apps' settings files.
+/// A row for an assistant set up with a command: its name and what to do, then the command
+/// itself on one line in a well, with the button that copies it.
+fn command_row(
+    t: &Theme,
+    label: &str,
+    detail: &str,
+    command: Option<String>,
+    id: &'static str,
+    copy: impl Fn(&gpui::ClickEvent, &mut Window, &mut App) + 'static,
+) -> AnyElement {
+    div()
+        .flex()
+        .flex_col()
+        .gap(dp(10.))
+        .px(dp(16.))
+        .py(dp(12.))
+        .child(
+            div()
+                .flex()
+                .flex_col()
+                .gap(dp(2.))
+                .child(
+                    div()
+                        .font_weight(FontWeight::MEDIUM)
+                        .child(label.to_string()),
+                )
+                .child(meta(detail.to_string(), t.text3)),
+        )
+        .child(
+            div()
+                .flex()
+                .items_center()
+                .gap(dp(10.))
+                .pl(dp(12.))
+                .pr(dp(4.))
+                .py(dp(4.))
+                .rounded(dp(10.))
+                .bg(t.surface)
+                .border_1()
+                .border_color(t.border)
+                .child(
+                    div()
+                        .flex_1()
+                        .min_w(dp(0.))
+                        .truncate()
+                        .font_family(crate::theme::MONO)
+                        // Geist Mono's ligatures join " --" and lose the space before it.
+                        .font_features(gpui::FontFeatures(std::sync::Arc::new(
+                            ["calt", "liga", "clig", "dlig"]
+                                .map(|tag| (tag.to_string(), 0))
+                                .to_vec(),
+                        )))
+                        .text_size(dp(12.))
+                        .text_color(t.text2)
+                        .child(command.unwrap_or_default()),
+                )
+                .child(
+                    button(
+                        t,
+                        ButtonKind::Secondary,
+                        &t!("settings-assistants-copy"),
+                        None,
+                    )
+                    .id(id)
+                    .press_soft()
+                    .on_click(copy),
+                ),
+        )
+        .into_any_element()
+}
+
+/// One thing an assistant did, in words: who did what, then the account and when; how it
+/// ended on the right when it didn't go through. `full`: with what it touched (the
+/// activity page).
+fn activity_row(t: &Theme, entry: &Entry, full: bool) -> AnyElement {
+    let name = crate::app::assistant_name(&entry.client);
+    let what = did(&name, &entry.tool);
+    let when = crate::when::millis(entry.at_ms, crate::when::LONG);
+    let mut detail = if entry.account.is_empty() {
+        when
+    } else {
+        format!("{} · {when}", entry.account)
+    };
+    let touched = readable(&entry.detail);
+    if full && !touched.is_empty() {
+        detail = format!("{detail}\n{touched}");
+    }
+    let outcome = match entry.outcome {
+        Outcome::Done => None,
+        Outcome::Refused => Some((t!("settings-assistants-was-refused"), t.text3)),
+        Outcome::Failed => Some((t!("settings-assistants-failed"), t.rose)),
+    };
+    row(
+        t,
+        &what,
+        &detail,
+        div()
+            .flex_none()
+            .children(outcome.map(|(word, color)| meta(word, color))),
+    )
+}
+
+/// What an entry touched, without the ids of threads, messages and drafts (long runs of
+/// letters and digits no one reads): the recipients, a search, a mailbox stay.
+fn readable(detail: &str) -> String {
+    let id = |word: &str| {
+        let word = word.trim_matches([',', ';']);
+        word.len() >= 10
+            && !word.contains(['@', ':', '.'])
+            && word.chars().any(|c| c.is_ascii_digit())
+            && word
+                .chars()
+                .all(|c| c.is_ascii_alphanumeric() || "-_".contains(c))
+    };
+    detail
+        .split_whitespace()
+        .filter(|word| !id(word))
+        .collect::<Vec<_>>()
+        .join(" ")
+}
+
+/// What a tool call did, said of the assistant `name`.
+fn did(name: &str, tool: &str) -> String {
+    let said = match tool {
+        "list_accounts" | "account" => t!("settings-assistants-did-accounts", name = name),
+        "list_mailboxes" => t!("settings-assistants-did-mailboxes", name = name),
+        "list_threads" => t!("settings-assistants-did-list", name = name),
+        "search_threads" => t!("settings-assistants-did-search", name = name),
+        "read_thread" => t!("settings-assistants-did-read", name = name),
+        "list_attachments" | "get_attachment" => {
+            t!("settings-assistants-did-attachments", name = name)
+        }
+        "change_threads" => t!("settings-assistants-did-change", name = name),
+        "create_draft" => t!("settings-assistants-did-draft", name = name),
+        "update_draft" => t!("settings-assistants-did-edit-draft", name = name),
+        "delete_draft" => t!("settings-assistants-did-delete-draft", name = name),
+        "send_draft" => t!("settings-assistants-did-send", name = name),
+        _ => return format!("{name} · {tool}"),
+    };
+    said.to_string()
+}
+
+fn read_assistants() -> Assistants {
+    let on = access::turned_on();
+    let (access, log) = if on {
+        (access::load().unwrap_or_default(), access::entries())
+    } else {
+        (Access::default(), Vec::new())
+    };
+    let connected = [ConnectApp::ClaudeDesktop, ConnectApp::Cursor]
+        .into_iter()
+        .map(|app| (app, app.present(), app.connected()))
+        .collect();
+    Assistants {
+        on,
+        access,
+        log,
+        connected,
+        said: None,
+    }
+}
+
+/// What the screenshot state shows: assistants on, the first accounts at Send and Read,
+/// Claude allowed and connected to Claude Desktop, and a little activity.
+fn sample(accounts: &[String]) -> Assistants {
+    let mut access = Access::default();
+    for (account, level) in accounts.iter().zip([Level::Send, Level::Read]) {
+        access.levels.insert(account.clone(), level);
+    }
+    access.clients.push(access::Client {
+        name: "Claude".into(),
+        allowed: true,
+        answered_ms: 1,
+        seen_ms: 0,
+    });
+    let now = access::now_ms();
+    let entry = |minutes: i64, tool: &str, outcome| Entry {
+        at_ms: now - minutes * 60_000,
+        client: "Claude".into(),
+        tool: tool.into(),
+        account: "luan@example.com".into(),
+        detail: String::new(),
+        outcome,
+    };
+    Assistants {
+        on: true,
+        access,
+        log: vec![
+            entry(42, "search_threads", Outcome::Done),
+            entry(41, "read_thread", Outcome::Done),
+            entry(40, "create_draft", Outcome::Done),
+            entry(39, "send_draft", Outcome::Refused),
+        ],
+        connected: vec![
+            (ConnectApp::ClaudeDesktop, true, true),
+            (ConnectApp::Cursor, true, false),
+        ],
+        said: None,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::readable;
+
+    #[test]
+    fn ids_are_left_out_of_what_an_entry_touched() {
+        assert_eq!(
+            readable("r-977470382351685525 to: ana@example.com"),
+            "to: ana@example.com"
+        );
+        assert_eq!(readable("18c2f0a9b7e4d311, 18c2f0a9b7e4d312"), "");
+        assert_eq!(readable("inbox"), "inbox");
+        assert_eq!(readable("from:bo invoice 2026"), "from:bo invoice 2026");
+    }
+}

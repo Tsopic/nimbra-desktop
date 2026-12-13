@@ -299,11 +299,25 @@ fn text(blocks: &[Block], images: bool) -> String {
             )),
             Kind::Code => out.push_str(&format!("<pre>{}</pre>", esc(&block.text))),
             Kind::Rule => out.push_str("<hr>"),
-            Kind::Image { src, alt } => {
+            Kind::Image {
+                src,
+                alt,
+                width,
+                height,
+            } => {
                 // Remote images only when the page may load them; otherwise their words.
+                // At the size the mail gave them.
                 let fetchable = src.starts_with("data:") || (images && src.starts_with("https:"));
                 if fetchable {
-                    out.push_str(&format!("<img src=\"{}\" alt=\"{}\">", esc(src), esc(alt)));
+                    let size: String = [("width", width), ("height", height)]
+                        .into_iter()
+                        .filter_map(|(name, value)| value.map(|v| format!(" {name}=\"{v}\"")))
+                        .collect();
+                    out.push_str(&format!(
+                        "<img src=\"{}\" alt=\"{}\"{size}>",
+                        esc(src),
+                        esc(alt)
+                    ));
                 } else if !alt.trim().is_empty() {
                     out.push_str(&format!("<p class=\"np-alt\">[{}]</p>", esc(alt)));
                 }
@@ -656,6 +670,8 @@ mod tests {
             kind: Kind::Image {
                 src: "https://example.com/a.png".into(),
                 alt: "Chart".into(),
+                width: None,
+                height: None,
             },
             ..plain("")
         };
@@ -717,6 +733,8 @@ mod tests {
             kind: Kind::Image {
                 src: "cid:logo".into(),
                 alt: "Logo".into(),
+                width: None,
+                height: None,
             },
             ..plain("")
         };

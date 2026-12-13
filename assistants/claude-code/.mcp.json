@@ -1,0 +1,6 @@
+{
+  "nimbra": {
+    "command": "${CLAUDE_PLUGIN_ROOT}/bin/nimbra-mcp",
+    "args": []
+  }
+}

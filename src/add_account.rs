@@ -23,7 +23,7 @@ mod jmap_oauth;
 
 #[path = "add_account/convert.rs"]
 mod convert;
-pub(super) use convert::upgrade_domain;
+pub(super) use convert::{finish_interrupted_switch, upgrade_domain};
 
 fn next_attempt() -> u64 {
     use std::sync::atomic::{AtomicU64, Ordering};

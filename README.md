@@ -62,6 +62,7 @@
 - **Split inbox.** Gmail's Primary, Updates, Promotions and Social, each with its own count.
 - **Snooze and reminders,** undo send and send later, on every account.
 - **Your mail stays on your computer,** encrypted, and works offline.
+- **Works with your assistant.** Claude, Cursor or any MCP app, in the accounts you allow.
 - **Light and dark,** with emails darkened to match.
 - **Speaks your language,** following your system's.
 
@@ -191,6 +192,7 @@ Every key can be changed in **Settings › Shortcuts**. The full list is in [doc
 - **No Nimbra server.** Nimbra talks straight to your mail servers.
 - **Encrypted at rest,** with sign-ins and the key in the Keychain (Credential Manager on Windows, the login keyring on Linux).
 - **Locked-down email:** no scripts, nothing remote but images, and in the reader, images only when you ask.
+- **Assistants only when you say so.** Off by default and local only; mail an assistant reads goes to its provider.
 - **Anonymous usage counts only:** how many computers open Nimbra each day, with the app and system version. Nothing about you or your mail. Turn it off in **Settings › Privacy & Security**; [`src/usage.rs`](src/usage.rs) is all of the code.
 
 [Privacy and security](docs/privacy.md) has every detail, the telemetry event included.
@@ -201,6 +203,7 @@ Every key can be changed in **Settings › Shortcuts**. The full list is in [doc
 - [Keyboard shortcuts](docs/keys.md)
 - [Connecting your mail](docs/accounts.md)
 - [Privacy and security](docs/privacy.md)
+- [Assistants (MCP)](docs/assistants.md)
 - [Developing Nimbra](docs/development.md) and [testing](docs/testing.md)
 
 ## Contributing

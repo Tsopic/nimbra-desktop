@@ -51,3 +51,5 @@ search-hint-navigate = Liiku
 search-hint-open = Avaa
 search-hint-account = Tili
 search-hint-close = Sulje
+search-trash-and-spam = Roskakori ja roskaposti
+search-trash-and-spam-tip = Hae myös roskakorista ja roskapostista

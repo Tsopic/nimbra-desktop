@@ -71,6 +71,7 @@ modules:
       - git apply --allow-empty --whitespace=nowarn patches/gpui.patch
       - cargo --offline build --release
       - install -Dm755 target/release/nimbra /app/bin/nimbra
+      - install -Dm755 target/release/nimbra-mcp /app/bin/nimbra-mcp
       - install -Dm644 linux/com.riangle.nimbra.desktop /app/share/applications/com.riangle.nimbra.desktop
       - install -Dm644 linux/com.riangle.nimbra.metainfo.xml /app/share/metainfo/com.riangle.nimbra.metainfo.xml
       - |
