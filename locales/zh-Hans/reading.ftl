@@ -71,6 +71,7 @@ reading-copy-date = 拷贝日期
 
 reading-quick-look = 快速查看
 reading-show-in-folder = 在文件夹中显示
+reading-add-to-calendar = 添加到日历
 reading-saved = 已存储
 reading-save-ask = 存储…
 # { $folder } is a folder's name, such as Downloads.
@@ -155,6 +156,8 @@ reading-show-images = 显示图片
 reading-images-shown = 阅读器视图中的图片已显示。
 reading-hide-images = 隐藏图片
 reading-images-always-from = 始终载入 { $sender }
+reading-images-unverified = Nimbra 无法验证此发件人。
+reading-images-failed = 此邮件未通过其发件人的验证，因此其图片不会自动加载。
 # An image that is not shown, with its description.
 reading-image-alt = 图片：{ $alt }
 reading-no-content = 无内容
@@ -201,3 +204,5 @@ reading-too-large = 此邮件太大，无法在此显示。
 reading-size-bytes = { $size } B
 reading-size-kb = { $size } KB
 reading-size-mb = { $size } MB
+reading-size-gb = { $size } GB
+reading-size-tb = { $size } TB

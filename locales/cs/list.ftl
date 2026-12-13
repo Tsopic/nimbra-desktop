@@ -63,8 +63,6 @@ list-new-message = Nová zpráva
 ## Empty mailboxes
 
 # { $mailbox } is the mailbox's name, such as Inbox.
-list-empty-unread-title = Ve schránce { $mailbox } není nic nepřečteného
-list-empty-unread-line = Přečtené zprávy tu pořád zůstávají.
 list-empty-search-title = Žádné výsledky
 # { $query } is what was searched for.
 list-empty-search-line = „{ $query }“ nic neodpovídá.
@@ -76,7 +74,6 @@ list-empty-snoozed-line = Stiskni H na vláknu a odlož ho na později.
 list-empty-scheduled-line = Zprávy odeslané později tu čekají, než odejdou.
 list-empty-reminders-line = Stiskni H a vyber „Připomenout, když nikdo neodpoví“ a dostaneš upozornění, když se nikdo neozve.
 list-empty-line = Vlákna se zobrazí tady.
-list-show-all = Zobrazit vše
 
 ## Inbox Zero
 

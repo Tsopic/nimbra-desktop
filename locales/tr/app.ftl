@@ -72,6 +72,24 @@ app-delete-forever-title = { $n ->
     }
 app-delete-forever-body = Sunucudan kalıcı olarak silinirler. Bu işlem geri alınamaz.
 app-delete-forever = Kalıcı olarak sil
+# An assistant (Claude, Cursor…) connects to Nimbra for the first time. { $name } is the app.
+app-allow-assistant-title = { $name } uygulamasına izin verilsin mi?
+app-allow-assistant-body = { $name }, Nimbra’nın asistan araçlarını kullanmak istiyor. Yalnızca Ayarlar › Asistanlar MCP bölümünde açtığınız hesaplara erişebilir ve bir şey gönderilmeden önce Nimbra size sorar. Okuduğu postalar o asistanın sağlayıcısına gider.
+app-allow-assistant = İzin ver
+# An assistant asks to send a draft it wrote. { $name } is the assistant, { $account } the address.
+app-assistant-send-title = { $name } adına gönderilsin mi?
+app-assistant-send-body = { $name } bu iletiyi { $account } adresinden yazdı. Olduğu gibi gönderin ya da önce düzenleyin. Gönderdikten sonra birkaç saniye boyunca yine de geri alabilirsiniz.
+app-assistant-send = Gönder
+app-assistant-edit = Düzenle
+app-assistant-send-new = yeni
+app-assistant-send-from = Kimden
+app-assistant-send-to = Kime
+app-assistant-send-cc = Bilgi
+app-assistant-send-bcc = Gizli
+app-assistant-send-subject = Konu
+app-assistant-send-files = Dosyalar
+app-assistant-sending = { $name } adına gönderiliyor…
+app-assistant-unsent = Gönderilmedi. Taslak hâlâ Taslaklar’da.
 app-full-access-title = Bir izin daha
 app-full-access-body = Kalıcı olarak silmek için Google’ın tam posta erişimi gerekir; Nimbra bunu gerekene kadar istemez. İzin vermeniz için Google tarayıcınızda açılır; siz izin verene kadar hiçbir şey silinmez.
 app-full-access-continue = Tarayıcıda devam et

@@ -51,3 +51,5 @@ search-hint-navigate = Gezin
 search-hint-open = Aç
 search-hint-account = Hesap
 search-hint-close = Kapat
+search-trash-and-spam = Çöp kutusu ve spam
+search-trash-and-spam-tip = Çöp kutusunda ve spamde de ara

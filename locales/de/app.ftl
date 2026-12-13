@@ -72,6 +72,24 @@ app-delete-forever-title = { $n ->
     }
 app-delete-forever-body = Sie werden endgültig vom Server gelöscht. Das kann nicht rückgängig gemacht werden.
 app-delete-forever = Endgültig löschen
+# An assistant (Claude, Cursor…) connects to Nimbra for the first time. { $name } is the app.
+app-allow-assistant-title = { $name } erlauben?
+app-allow-assistant-body = { $name } möchte die Assistenten-Werkzeuge von Nimbra nutzen. Es erreicht nur die Konten, die du in Einstellungen › Assistenten MCP einschaltest, und Nimbra fragt dich, bevor etwas gesendet wird. E-Mails, die es liest, gehen an den Anbieter dieses Assistenten.
+app-allow-assistant = Erlauben
+# An assistant asks to send a draft it wrote. { $name } is the assistant, { $account } the address.
+app-assistant-send-title = Für { $name } senden?
+app-assistant-send-body = { $name } hat diese Nachricht von { $account } aus geschrieben. Sende sie so, wie sie ist, oder bearbeite sie vorher. Nach dem Senden kannst du es noch einige Sekunden lang rückgängig machen.
+app-assistant-send = Senden
+app-assistant-edit = Bearbeiten
+app-assistant-send-new = neu
+app-assistant-send-from = Von
+app-assistant-send-to = An
+app-assistant-send-cc = Cc
+app-assistant-send-bcc = Bcc
+app-assistant-send-subject = Betreff
+app-assistant-send-files = Dateien
+app-assistant-sending = Wird für { $name } gesendet…
+app-assistant-unsent = Nicht gesendet. Der Entwurf bleibt in den Entwürfen.
 app-full-access-title = Noch eine Berechtigung
 app-full-access-body = Endgültiges Löschen braucht den vollen E-Mail-Zugriff bei Google, den Nimbra erst anfragt, wenn er nötig ist. Google öffnet sich in deinem Browser, um ihn zu erlauben; bis dahin wird nichts gelöscht.
 app-full-access-continue = Im Browser fortfahren

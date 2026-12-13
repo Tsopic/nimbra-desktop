@@ -61,6 +61,7 @@ actions-menu-copy = 복사
 # The composer's signature menu.
 actions-menu-no-signature = 서명 없음
 actions-menu-edit-signatures = 서명 편집…
+actions-menu-reset-signature = 저장된 서명으로 되돌리기
 # A signature saved without a name.
 actions-menu-untitled-signature = 제목 없음
 

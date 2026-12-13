@@ -62,6 +62,7 @@ actions-menu-copy = Kopioi
 # The composer's signature menu.
 actions-menu-no-signature = Ei allekirjoitusta
 actions-menu-edit-signatures = Muokkaa allekirjoituksia…
+actions-menu-reset-signature = Palauta tallennettu allekirjoitus
 # A signature saved without a name.
 actions-menu-untitled-signature = Nimetön
 

@@ -65,6 +65,7 @@
 - **Caixa de entrada dividida.** Principal, Atualizações, Promoções e Social do Gmail, cada uma com a sua contagem.
 - **Adiar e lembretes,** anular envio e enviar mais tarde, em todas as contas.
 - **O seu correio fica no seu computador,** encriptado, e funciona offline.
+- **Funciona com o seu assistente.** Claude, Cursor ou qualquer app MCP, nas contas que permitir.
 - **Claro e escuro,** com os e-mails escurecidos a condizer.
 - **Fala a sua língua,** a mesma do seu sistema.
 
@@ -114,6 +115,7 @@ Qualquer tecla pode ser alterada em **Definições › Atalhos**. A lista comple
 - **Nenhum servidor do Nimbra.** O Nimbra fala diretamente com os seus servidores de correio.
 - **Encriptado em repouso,** com as sessões e a chave no Porta-chaves (o Gestor de Credenciais no Windows, o porta-chaves de sessão no Linux).
 - **E-mails blindados:** sem scripts, nada remoto além de imagens e, no leitor, imagens só quando pede.
+- **Assistentes só quando quiser.** Desligados por predefinição e apenas locais; o correio que um assistente lê vai para o fornecedor dele.
 - **Apenas contagens de utilização anónimas:** quantos computadores abrem o Nimbra por dia, com a versão da app e do sistema. Nada sobre si ou o seu correio. Desative em **Definições › Privacidade e segurança**; [`src/usage.rs`](../../src/usage.rs) é todo o código.
 
 [Privacidade e segurança](../../docs/privacy.md) tem todos os pormenores, incluindo o evento de telemetria.
@@ -124,6 +126,7 @@ Qualquer tecla pode ser alterada em **Definições › Atalhos**. A lista comple
 - [Atalhos de teclado](../../docs/keys.md)
 - [Ligar o seu correio](../../docs/accounts.md)
 - [Privacidade e segurança](../../docs/privacy.md)
+- [Assistentes (MCP)](../../docs/assistants.md)
 - [Desenvolver o Nimbra](../../docs/development.md) e [testes](../../docs/testing.md)
 
 ## Contribuir

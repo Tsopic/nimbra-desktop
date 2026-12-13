@@ -35,6 +35,16 @@ menus are translated.
 gpui_platform_linux (X11): a pop-up opened to take the keyboard gets it once it is on screen
 (the window manager leaves pop-ups alone); focus that goes to a child window (an embedded web
 view) leaves the window active, and a click on the window takes the keyboard back.
+Under XWayland with no Xft.dpi, the scale is 1, as GTK's and Qt's, instead of one worked out
+from the first monitor's physical size: XWayland gives that size, not the scale the Wayland
+desktop was set to, so a 2880×1800 laptop panel drew the app 2.5 times too large on an
+external screen at 1 (Hyprland with force_zero_scaling). Xft.dpi and GPUI_X11_SCALE_FACTOR
+still set it.
+A window's place on the screen is the X server's (TranslateCoordinates to the root window)
+when a real ConfigureNotify comes, and taken on a resize too: under a window manager that
+frames its windows, a real one gives the place inside the frame (0,32), and only the window
+manager's own (synthetic) ones the place on the screen, so after maximizing on a monitor to
+the right, menus opened on the leftmost one and window.json kept that place.
 A window whose GPU was lost and could not be recovered tries again after 1 s, then twice as
 long each time up to 30 s, instead of on every frame: each try blocks the main thread
 (`recover` waits 350 ms for the driver), so a window that kept failing took no input and
@@ -385,7 +395,7 @@ index 72f4643735e328de3c14b7de7143b794fe757399..bdfc548d0ffb5501a35a4d7bd225f138
              log::error!(
                  "failed to retrieve next drawable, drawable size: {:?}",
 diff --git a/third_party/gpui/gpui_platform_linux/src/linux/x11/client.rs b/third_party/gpui/gpui_platform_linux/src/linux/x11/client.rs
-index 044fee80d293a600ac0986acb1e26dbc24b7fe9b..3b13c31306d0eb80543477e7cd71a6e8ad84ef09 100644
+index 044fee80d293a600ac0986acb1e26dbc24b7fe9b..5ef9e88060e36bb6582472e37452b9bc52920745 100644
 --- a/third_party/gpui/gpui_platform_linux/src/linux/x11/client.rs
 +++ b/third_party/gpui/gpui_platform_linux/src/linux/x11/client.rs
 @@ -86,6 +86,9 @@ pub(crate) struct WindowRef {
@@ -438,7 +448,46 @@ index 044fee80d293a600ac0986acb1e26dbc24b7fe9b..3b13c31306d0eb80543477e7cd71a6e8
                  }
                  handle_visibility_changed(state, event.window);
              }
-@@ -1069,6 +1089,7 @@ impl X11Client {
+@@ -1042,19 +1062,34 @@ impl X11Client {
+                 }
+             }
+             Event::ConfigureNotify(event) => {
++                let window = self.get_window(event.window)?;
++                // Under a window manager that frames its windows, a real ConfigureNotify gives
++                // the window's place inside its frame (0,32 below the title bar), and only one
++                // the window manager sends (synthetic: the high bit of the response type) its
++                // place on the screen: the real one's place is asked of the X server instead.
++                // Taken as the screen's, a menu opened on the leftmost monitor and the window's
++                // place was saved there.
++                let synthetic = event.response_type & 0x80 != 0;
++                let origin = if synthetic {
++                    Some(Point {
++                        x: event.x.into(),
++                        y: event.y.into(),
++                    })
++                } else {
++                    window.root_origin()
++                };
+                 let bounds = Bounds {
+-                    origin: Point {
++                    origin: origin.unwrap_or(Point {
+                         x: event.x.into(),
+                         y: event.y.into(),
+-                    },
++                    }),
+                     size: Size {
+                         width: event.width.into(),
+                         height: event.height.into(),
+                     },
+                 };
+-                let window = self.get_window(event.window)?;
+                 window
+-                    .set_bounds(bounds)
++                    .set_bounds(bounds, origin.is_some())
+                     .context("X11: Failed to set window bounds")
+                     .log_err();
+             }
+@@ -1069,6 +1104,7 @@ impl X11Client {
                  let window = self.get_window(event.event)?;
                  window.set_active(true);
                  let mut state = self.0.borrow_mut();
@@ -446,7 +495,7 @@ index 044fee80d293a600ac0986acb1e26dbc24b7fe9b..3b13c31306d0eb80543477e7cd71a6e8
                  state.keyboard_focused_window = Some(event.event);
                  if let Some(handler) = state.xim_handler.as_mut() {
                      handler.window = event.event;
-@@ -1078,8 +1099,14 @@ impl X11Client {
+@@ -1078,8 +1114,14 @@ impl X11Client {
              }
              Event::FocusOut(event) => {
                  let window = self.get_window(event.event)?;
@@ -462,7 +511,7 @@ index 044fee80d293a600ac0986acb1e26dbc24b7fe9b..3b13c31306d0eb80543477e7cd71a6e8
                  // Set last scroll values to `None` so that a large delta isn't created if scrolling is done outside the window (the valuator is global)
                  reset_all_pointer_device_scroll_positions(&mut state.pointer_device_states);
                  state.keyboard_focused_window = None;
-@@ -1239,6 +1266,20 @@ impl X11Client {
+@@ -1239,6 +1281,20 @@ impl X11Client {
              Event::XinputButtonPress(event) => {
                  let window = self.get_window(event.event)?;
                  let mut state = self.0.borrow_mut();
@@ -483,7 +532,7 @@ index 044fee80d293a600ac0986acb1e26dbc24b7fe9b..3b13c31306d0eb80543477e7cd71a6e8
  
                  let modifiers = modifiers_from_xinput_info(event.mods);
                  state.modifiers = modifiers;
-@@ -1697,6 +1738,7 @@ impl X11Client {
+@@ -1697,6 +1753,7 @@ impl X11Client {
          handle: AnyWindowHandle,
          params: WindowParams,
      ) -> anyhow::Result<Box<dyn PlatformWindow>> {
@@ -491,7 +540,7 @@ index 044fee80d293a600ac0986acb1e26dbc24b7fe9b..3b13c31306d0eb80543477e7cd71a6e8
          let mut state = self.0.borrow_mut();
          let parent_window = state
              .keyboard_focused_window
-@@ -1755,6 +1797,7 @@ impl X11Client {
+@@ -1755,6 +1812,7 @@ impl X11Client {
              refresh_state: None,
              last_visibility: Visibility::UNOBSCURED,
              is_mapped: false,
@@ -499,8 +548,42 @@ index 044fee80d293a600ac0986acb1e26dbc24b7fe9b..3b13c31306d0eb80543477e7cd71a6e8
          };
  
          state.windows.insert(x_window, window_ref);
+@@ -2689,6 +2747,15 @@ fn get_scale_factor(
+         return scale;
+     }
+ 
++    // XWayland's RandR gives each monitor's physical size, not the scale the Wayland desktop
++    // was set to, and GPUI keeps one scale for every monitor: a laptop panel's density then
++    // drew the app 2.5 times too large on an external screen at 1. GTK and Qt draw at 1
++    // here unless told otherwise, and so does GPUI (Xft.dpi or the variable above set it).
++    if is_xwayland(connection) {
++        log::info!("Using scale factor 1.0 under XWayland (no Xft.dpi)");
++        return 1.0;
++    }
++
+     if let Some(scale) = get_randr_scale_factor(connection, screen_index) {
+         log::info!("Using RandR scale factor: {}", scale);
+         return scale;
+@@ -2698,6 +2765,17 @@ fn get_scale_factor(
+     1.0
+ }
+ 
++/// Whether the X server is XWayland: it has the XWAYLAND extension since Xwayland 23.1, and
++/// before that only the Wayland session's own variable tells.
++fn is_xwayland(connection: &XCBConnection) -> bool {
++    std::env::var_os("WAYLAND_DISPLAY").is_some_and(|display| !display.is_empty())
++        || connection
++            .extension_information("XWAYLAND")
++            .ok()
++            .flatten()
++            .is_some()
++}
++
+ fn get_randr_scale_factor(connection: &XCBConnection, screen_index: usize) -> Option<f32> {
+     let root = connection.setup().roots.get(screen_index)?.root;
+ 
 diff --git a/third_party/gpui/gpui_platform_linux/src/linux/x11/window.rs b/third_party/gpui/gpui_platform_linux/src/linux/x11/window.rs
-index f86d6094cd213bc77a9b78c1454277b3b5632d88..99e40633c8e7933660bfb25f3f917454c74460b9 100644
+index f86d6094cd213bc77a9b78c1454277b3b5632d88..2472b62cc35bddc8899560c9a59aff3fbd0acf10 100644
 --- a/third_party/gpui/gpui_platform_linux/src/linux/x11/window.rs
 +++ b/third_party/gpui/gpui_platform_linux/src/linux/x11/window.rs
 @@ -284,6 +284,10 @@ pub struct X11WindowState {
@@ -522,7 +605,55 @@ index f86d6094cd213bc77a9b78c1454277b3b5632d88..99e40633c8e7933660bfb25f3f917454
                  fullscreen: false,
                  maximized_vertical: false,
                  maximized_horizontal: false,
-@@ -1786,6 +1791,11 @@ impl PlatformWindow for X11Window {
+@@ -1053,6 +1058,22 @@ impl X11Window {
+ }
+ 
+ impl X11WindowStatePtr {
++    /// The window's place on the screen (its top left in the root window), asked of the X
++    /// server. None if it could not say.
++    pub fn root_origin(&self) -> Option<Point<i32>> {
++        let root = self.state.borrow().x_root_window;
++        let reply = self
++            .xcb
++            .translate_coordinates(self.x_window, root, 0, 0)
++            .ok()?
++            .reply()
++            .ok()?;
++        Some(Point {
++            x: reply.dst_x.into(),
++            y: reply.dst_y.into(),
++        })
++    }
++
+     pub fn should_close(&self) -> bool {
+         let mut cb = self.callbacks.borrow_mut();
+         if let Some(mut should_close) = cb.should_close.take() {
+@@ -1311,7 +1332,10 @@ impl X11WindowStatePtr {
+         bounds.map(|b| b.scale(scale_factor))
+     }
+ 
+-    pub fn set_bounds(&self, bounds: Bounds<i32>) -> anyhow::Result<()> {
++    /// The window's new bounds. `origin_known`: their origin is the window's place on the
++    /// screen (from the window manager, or asked of the X server), so it is taken on a resize
++    /// too, as maximizing both moves and resizes the window.
++    pub fn set_bounds(&self, bounds: Bounds<i32>, origin_known: bool) -> anyhow::Result<()> {
+         let (is_resize, content_size, scale_factor) = {
+             let mut state = self.state.borrow_mut();
+             let bounds = bounds.map(|f| px(f as f32 / state.scale_factor));
+@@ -1319,9 +1343,9 @@ impl X11WindowStatePtr {
+             let is_resize = bounds.size.width != state.bounds.size.width
+                 || bounds.size.height != state.bounds.size.height;
+ 
+-            // If it's a resize event (only width/height changed), we ignore `bounds.origin`
+-            // because it contains wrong values.
+-            if is_resize {
++            // A resize whose origin is not known (only width/height changed) keeps the
++            // place it had: the event's own origin is then relative to the frame.
++            if is_resize && !origin_known {
+                 state.bounds.size = bounds.size;
+             } else {
+                 state.bounds = bounds;
+@@ -1786,6 +1810,11 @@ impl PlatformWindow for X11Window {
          };
  
          if renderer.device_lost() {
@@ -534,7 +665,7 @@ index f86d6094cd213bc77a9b78c1454277b3b5632d88..99e40633c8e7933660bfb25f3f917454
              let raw_window = RawWindow {
                  connection: as_raw_xcb_connection::AsRawXcbConnection::as_raw_xcb_connection(
                      &*self.0.xcb,
-@@ -1795,9 +1805,19 @@ impl PlatformWindow for X11Window {
+@@ -1795,9 +1824,19 @@ impl PlatformWindow for X11Window {
                  visual_id: inner.visual_id,
              };
              match renderer.recover(&raw_window) {

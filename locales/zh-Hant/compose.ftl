@@ -85,5 +85,6 @@ compose-sent-elsewhere = 此郵件已從其他裝置寄出。繼續撰寫即可�
 compose-editor-source-placeholder = 貼上或撰寫簽名的 HTML
 compose-editor-signature-tip = 選擇簽名
 compose-editor-signature-add = 加入簽名
+compose-editor-signature-edited = 已編輯
 compose-editor-quote-tip = 顯示引用的郵件
 compose-editor-link-placeholder = 貼上或輸入連結，然後按下 Return 鍵

@@ -38,6 +38,22 @@ pub enum Event {
     Appearance,
     /// Badges were allowed or disallowed in System Settings › Notifications.
     BadgeSetting,
+    /// The assistants' server (`mcp`) asks for the signed-in accounts and their connections.
+    #[cfg_attr(test, allow(dead_code))]
+    McpAccounts(oneshot::Sender<Vec<crate::mcp::Linked>>),
+    /// An assistant connects for the first time: may it? Dropping `answer` is a no for now
+    /// (asked again next time).
+    McpPair {
+        client: String,
+        answer: oneshot::Sender<bool>,
+    },
+    /// An assistant asks to send one of its drafts: Nimbra shows it and asks the user.
+    McpSend(Box<crate::mcp::SendAsked>),
+    /// An assistant connected, or its connection ended.
+    McpConnected {
+        client: String,
+        on: bool,
+    },
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

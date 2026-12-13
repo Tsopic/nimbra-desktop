@@ -62,6 +62,7 @@ actions-menu-copy = Kopieer
 # The composer's signature menu.
 actions-menu-no-signature = Geen handtekening
 actions-menu-edit-signatures = Wijzig handtekeningen…
+actions-menu-reset-signature = Opgeslagen handtekening herstellen
 # A signature saved without a name.
 actions-menu-untitled-signature = Naamloos
 

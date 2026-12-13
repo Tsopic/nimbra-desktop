@@ -71,6 +71,7 @@ reading-copy-date = Αντιγραφή ημερομηνίας
 
 reading-quick-look = Γρήγορη ματιά
 reading-show-in-folder = Εμφάνιση σε φάκελο
+reading-add-to-calendar = Προσθήκη στο ημερολόγιο
 reading-saved = Αποθηκεύτηκε
 reading-save-ask = Αποθήκευση…
 # { $folder } is a folder's name, such as Downloads.
@@ -162,6 +163,8 @@ reading-show-images = Εμφάνιση εικόνων
 reading-images-shown = Οι εικόνες εμφανίζονται στην προβολή ανάγνωσης.
 reading-hide-images = Απόκρυψη εικόνων
 reading-images-always-from = Πάντα από { $sender }
+reading-images-unverified = Το Nimbra δεν μπόρεσε να επαληθεύσει αυτόν τον αποστολέα.
+reading-images-failed = Αυτό το email δεν πέρασε τον έλεγχο του αποστολέα του, οπότε οι εικόνες του δεν φορτώνονται αυτόματα.
 # An image that is not shown, with its description.
 reading-image-alt = Εικόνα: { $alt }
 reading-no-content = Χωρίς περιεχόμενο
@@ -210,3 +213,5 @@ reading-too-large = Αυτό το μήνυμα είναι πολύ μεγάλο 
 reading-size-bytes = { $size } B
 reading-size-kb = { $size } KB
 reading-size-mb = { $size } MB
+reading-size-gb = { $size } GB
+reading-size-tb = { $size } TB

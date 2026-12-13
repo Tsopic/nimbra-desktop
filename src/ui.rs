@@ -30,7 +30,8 @@ pub fn set_zoom(zoom: f32) {
 /// The main window's smallest size, in design points: narrow enough for half of a
 /// 1920-wide screen (tiling, split view), with the sidebar and the list at their widths and
 /// the reading pane taking what is left. In screen points it grows with the zoom, so a large
-/// interface size is offered only where it fits (`sizes_that_fit`).
+/// interface size is offered only where it fits (`sizes_that_fit`). Tiling window managers
+/// on Linux make it smaller still: the panes then give way (`list::Narrow`).
 pub const MIN_WINDOW: (f32, f32) = (900., 720.);
 
 /// Whether the main window at its smallest fits `room` (screen points) at `percent`.

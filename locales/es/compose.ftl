@@ -85,5 +85,6 @@ compose-sent-elsewhere = Este mensaje ya se envió desde otro dispositivo. Sigue
 compose-editor-source-placeholder = Pega o escribe el HTML de la firma
 compose-editor-signature-tip = Elige una firma
 compose-editor-signature-add = Añadir firma
+compose-editor-signature-edited = Editada
 compose-editor-quote-tip = Mostrar el mensaje citado
 compose-editor-link-placeholder = Pega o escribe un enlace y pulsa Intro

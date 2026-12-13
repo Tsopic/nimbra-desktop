@@ -85,5 +85,6 @@ compose-sent-elsewhere = This message was already sent from another device. Keep
 compose-editor-source-placeholder = Paste or write the signature's HTML
 compose-editor-signature-tip = Choose a signature
 compose-editor-signature-add = Add signature
+compose-editor-signature-edited = Edited
 compose-editor-quote-tip = Show the quoted message
 compose-editor-link-placeholder = Paste or type a link, then press Return

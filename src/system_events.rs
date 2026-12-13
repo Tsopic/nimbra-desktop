@@ -49,6 +49,13 @@ pub(super) fn flipped(shown_dark: bool, mac_dark: bool) -> ThemeChoice {
 use nimbra_core::notifying::badge;
 use nimbra_core::settings::{BadgeCount, NotifyAbout};
 
+thread_local! {
+    /// What counting each account's own folders gave last (`log_elsewhere`), so the log says
+    /// only what changed.
+    static ELSEWHERE_LOGGED: std::cell::RefCell<HashMap<String, String>> =
+        std::cell::RefCell::new(HashMap::new());
+}
+
 /// The theme's item in View › Appearance (the same messages the menu is built with).
 pub(super) fn theme_label(choice: ThemeChoice) -> SharedString {
     match choice {
@@ -493,6 +500,42 @@ impl Nimbra {
                 self.update_badge();
                 cx.notify();
             }
+            Event::McpAccounts(answer) => {
+                let linked = crate::mcp::linked(&self.settings, |id| self.client_for(Some(id)));
+                let _ = answer.send(linked);
+            }
+            Event::McpPair { client, answer } => {
+                // One question at a time: while another sheet is up, this one waits its
+                // turn (the assistant waits too, up to its limit).
+                if self.confirm.is_some() {
+                    cx.spawn(async move |_, cx| {
+                        cx.background_executor()
+                            .timer(std::time::Duration::from_secs(1))
+                            .await;
+                        if !answer.is_canceled() {
+                            crate::integration::post(Event::McpPair { client, answer });
+                        }
+                    })
+                    .detach();
+                    return;
+                }
+                self.confirm = Some(Ask::AllowAssistant(client, Answer::new(answer)));
+                // Nimbra may be in the background (the helper starts it that way), or
+                // Settings in front of the window the sheet is in.
+                cx.activate(true);
+                cx.defer(crate::show_main_window);
+                cx.notify();
+            }
+            Event::McpSend(asked) => self.ask_to_send_for_assistant(*asked, cx),
+            Event::McpConnected { client, on } => {
+                if on {
+                    self.assistants_connected.push(client);
+                } else if let Some(at) = self.assistants_connected.iter().position(|c| *c == client)
+                {
+                    self.assistants_connected.remove(at);
+                }
+                cx.notify();
+            }
         }
     }
 
@@ -797,12 +840,14 @@ impl Nimbra {
             cx.spawn(async move |this, cx| {
                 let counted = cx
                     .background_executor()
-                    .spawn(async move { nimbra_core::listing::unread_elsewhere(&*client) })
+                    .spawn(async move { nimbra_core::mail::Provider::unread_elsewhere(&*client) })
                     .await;
-                let Some(unread) = counted else {
-                    return; // offline: the last number stays until the next check
-                };
                 this.update(cx, |this, cx| {
+                    this.log_elsewhere(&id, &counted);
+                    // Offline or refused: the last number stays until the next check.
+                    let Ok(unread) = counted else {
+                        return;
+                    };
                     if this.wants_elsewhere() && this.tally.fresh(&id, stamp) {
                         this.unread_elsewhere.insert(id, unread);
                         cx.notify();
@@ -811,6 +856,31 @@ impl Nimbra {
                 .ok();
             })
             .detach();
+        }
+    }
+
+    /// Says in the log what counting `account`'s own folders gave, when it is not what it
+    /// gave last time: a number, or why there is none. By the account's place in Settings ›
+    /// Accounts, as Diagnostics lists them, never its address.
+    fn log_elsewhere(&self, account: &str, counted: &anyhow::Result<u32>) {
+        let said = match counted {
+            Ok(unread) => format!("{unread} unread"),
+            Err(error) => format!("not counted ({error:#})"),
+        };
+        let changed = ELSEWHERE_LOGGED.with(|logged| {
+            logged
+                .borrow_mut()
+                .insert(account.to_string(), said.clone())
+                != Some(said.clone())
+        });
+        if changed {
+            let place = self
+                .settings
+                .accounts
+                .iter()
+                .position(|a| a.id == account)
+                .map_or_else(|| "?".to_string(), |i| (i + 1).to_string());
+            eprintln!("nimbra: account {place}'s own folders: {said}");
         }
     }
 

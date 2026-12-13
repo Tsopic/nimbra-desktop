@@ -72,6 +72,24 @@ app-delete-forever-title = { $n ->
     }
 app-delete-forever-body = 它們會從伺服器上永久刪除。此動作無法還原。
 app-delete-forever = 永久刪除
+# An assistant (Claude, Cursor…) connects to Nimbra for the first time. { $name } is the app.
+app-allow-assistant-title = 要允許 { $name } 嗎？
+app-allow-assistant-body = { $name } 想要使用 Nimbra 的助理工具。它只能存取你在「設定 › 助理 MCP」中開啟的帳號，而且在寄出任何郵件之前，Nimbra 都會先詢問你。它讀取的郵件會傳送給該助理的供應商。
+app-allow-assistant = 允許
+# An assistant asks to send a draft it wrote. { $name } is the assistant, { $account } the address.
+app-assistant-send-title = 要代替 { $name } 寄出嗎？
+app-assistant-send-body = { $name } 用 { $account } 寫了這封郵件。你可以直接寄出，也可以先編輯。寄出後的幾秒內仍可還原。
+app-assistant-send = 寄出
+app-assistant-edit = 編輯
+app-assistant-send-new = 新
+app-assistant-send-from = 寄件人
+app-assistant-send-to = 收件人
+app-assistant-send-cc = 副本
+app-assistant-send-bcc = 密件副本
+app-assistant-send-subject = 主旨
+app-assistant-send-files = 檔案
+app-assistant-sending = 正在代替 { $name } 寄出…
+app-assistant-unsent = 尚未寄出。草稿仍在「草稿」中。
 app-full-access-title = 還需要一項權限
 app-full-access-body = 永久刪除需要 Google 的完整郵件存取權，Nimbra 在需要之前不會要求此權限。Google 會在你的瀏覽器中打開以進行授權；在你允許之前，不會刪除任何郵件。
 app-full-access-continue = 在瀏覽器中繼續

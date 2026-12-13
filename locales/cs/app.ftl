@@ -82,6 +82,24 @@ app-delete-forever-title = { $n ->
     }
 app-delete-forever-body = Ze serveru se smažou natrvalo. Tuto akci nelze vrátit.
 app-delete-forever = Smazat navždy
+# An assistant (Claude, Cursor…) connects to Nimbra for the first time. { $name } is the app.
+app-allow-assistant-title = Povolit aplikaci { $name }?
+app-allow-assistant-body = Aplikace { $name } chce používat asistentské nástroje Nimbry. Dostane se jen k účtům, které zapneš v Nastavení › Asistenti MCP, a Nimbra se tě zeptá, než se cokoli odešle. Pošta, kterou přečte, putuje k poskytovateli daného asistenta.
+app-allow-assistant = Povolit
+# An assistant asks to send a draft it wrote. { $name } is the assistant, { $account } the address.
+app-assistant-send-title = Odeslat zprávu od asistenta { $name }?
+app-assistant-send-body = Asistent { $name } napsal tuto zprávu z účtu { $account }. Odešli ji tak, jak je, nebo ji nejdřív uprav. Ještě pár sekund po odeslání to můžeš vrátit zpět.
+app-assistant-send = Odeslat
+app-assistant-edit = Upravit
+app-assistant-send-new = nový
+app-assistant-send-from = Od
+app-assistant-send-to = Komu
+app-assistant-send-cc = Kopie
+app-assistant-send-bcc = Skrytá kopie
+app-assistant-send-subject = Předmět
+app-assistant-send-files = Soubory
+app-assistant-sending = Odesílání zprávy od asistenta { $name }…
+app-assistant-unsent = Neodesláno. Koncept zůstává v Konceptech.
 app-full-access-title = Ještě jedno oprávnění
 app-full-access-body = Trvalé mazání vyžaduje plný přístup k poště Google, o který Nimbra nežádá, dokud není potřeba. Google se otevře v prohlížeči, kde ho povolíš; do té doby se nic nesmaže.
 app-full-access-continue = Pokračovat v prohlížeči

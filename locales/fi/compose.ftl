@@ -85,5 +85,6 @@ compose-sent-elsewhere = Tämä viesti lähetettiin jo toisella laitteella. Jatk
 compose-editor-source-placeholder = Liitä tai kirjoita allekirjoituksen HTML
 compose-editor-signature-tip = Valitse allekirjoitus
 compose-editor-signature-add = Lisää allekirjoitus
+compose-editor-signature-edited = Muokattu
 compose-editor-quote-tip = Näytä lainattu viesti
 compose-editor-link-placeholder = Liitä tai kirjoita linkki ja paina rivinvaihtoa

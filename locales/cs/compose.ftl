@@ -89,5 +89,6 @@ compose-sent-elsewhere = Tato zpráva už byla odeslána z jiného zařízení. 
 compose-editor-source-placeholder = Vlož nebo napiš HTML podpisu
 compose-editor-signature-tip = Vybrat podpis
 compose-editor-signature-add = Přidat podpis
+compose-editor-signature-edited = Upraveno
 compose-editor-quote-tip = Zobrazit citovanou zprávu
 compose-editor-link-placeholder = Vlož nebo napiš odkaz a stiskni Enter

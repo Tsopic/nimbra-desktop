@@ -69,6 +69,18 @@
   </requires>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="0.1.60" date="2026-12-13">
+      <url type="details">https://github.com/nimbra-mail/desktop/releases/tag/v0.1.60</url>
+    </release>
+    <release version="0.1.59" date="2026-12-13">
+      <url type="details">https://github.com/nimbra-mail/desktop/releases/tag/v0.1.59</url>
+    </release>
+    <release version="0.1.58" date="2026-12-13">
+      <url type="details">https://github.com/nimbra-mail/desktop/releases/tag/v0.1.58</url>
+    </release>
+    <release version="0.1.57" date="2026-12-12">
+      <url type="details">https://github.com/nimbra-mail/desktop/releases/tag/v0.1.57</url>
+    </release>
     <release version="0.1.56" date="2026-12-12">
       <url type="details">https://github.com/nimbra-mail/desktop/releases/tag/v0.1.56</url>
     </release>

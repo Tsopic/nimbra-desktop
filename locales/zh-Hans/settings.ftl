@@ -12,6 +12,7 @@ settings-tab-reading = 阅读
 settings-tab-composing = 撰写
 settings-tab-notifications = 通知
 settings-tab-privacy = 隐私与安全性
+settings-tab-assistants = 助手 MCP
 settings-tab-shortcuts = 快捷键
 settings-tab-about = 关于
 settings-tab-diagnostics = 诊断
@@ -373,8 +374,28 @@ settings-clear = 清除这台{ -device }上保存的邮件
 settings-clear-detail = 你的邮件仍保留在服务器上，需要时会重新下载。
 settings-clear-detail-contacts = 你的邮件仍保留在服务器上，需要时会重新下载。Nimbra 从 Apple 通讯录中保存的内容也会被删除，并且会关闭 Apple 通讯录。
 settings-clear-button = 清除
+# Privacy's Clear: every account's mail.
+settings-clear-all-button = 全部清除
 # The Clear button once clicked, asking for a second click.
 settings-clear-armed = 再次点按以清除
+# Every account's mail on this device. { $size } is a size such as "4.8 GB".
+settings-used = 这台{ -device }上已使用
+# { $messages } is settings-messages; { $accounts } is how many accounts.
+settings-used-detail =
+    { $accounts ->
+       *[other] { $messages }，分布在 { $accounts } 个账户中
+    }
+# How many messages are kept. { $count } is the number, written for the language.
+settings-messages =
+    { $n ->
+       *[other] { $count } 封邮件
+    }
+# The storage bar's key. { $size }, { $free } and { $total } are sizes such as "4.8 GB".
+settings-storage-nimbra = Nimbra · { $size }
+settings-storage-this-account = 此账户 · { $size }
+settings-storage-other-accounts = 其他账户 · { $size }
+settings-storage-other-apps = 其他 App · { $size }
+settings-storage-free = 可用 · { $free }，共 { $total }
 settings-usage-counts = 匿名使用计数
 settings-usage-counts-detail = 每次启动时发送一次计数，附带 App 和 { -os } 的版本：不含 ID、不含地址、不含任何有关你邮件的信息。这能让我们知道有多少人在使用 Nimbra。
 # What Nimbra does to keep mail private, under the settings.
@@ -468,3 +489,80 @@ settings-account-token-detail = 使用 Fastmail 的 API 令牌登录。旧令牌
 settings-account-password-detail = 使用密码或 API 密钥登录。
 settings-account-sign-in-microsoft = 在浏览器中使用 Microsoft 登录。
 settings-account-sign-in-google = 在浏览器中使用 Google 登录。
+# The group title above the account's mail on this device.
+settings-account-storage = 存储空间
+settings-account-storage-here = 在这台{ -device }上
+# { $messages } is settings-messages; { $date } a month and year, such as "January 2025".
+settings-account-storage-detail = { $messages }，自 { $date } 起保存
+settings-account-storage-nothing = 尚未保存任何邮件
+settings-account-clear = 清除此账户的邮件
+# { $size } is how much it frees, such as "1.2 GB".
+settings-account-clear-detail = 可释放约 { $size }。邮件仍保留在服务器上，并会按需重新下载。账户保持登录状态。
+
+## Assistants: apps like Claude or Cursor that use Nimbra through MCP.
+
+settings-assistants-loading = 正在载入…
+settings-assistants-on = 允许助手使用 Nimbra
+settings-assistants-on-detail = Claude、Cursor 以及其他支持 MCP 的 App 可以访问你在下方允许的账户。在你为账户选择权限级别之前，不会共享任何内容。
+settings-assistants-accounts = 账户
+settings-assistants-live = 正在使用 Nimbra
+settings-assistants-off = 关闭
+settings-assistants-read = 读取
+settings-assistants-triage = 整理
+settings-assistants-drafts = 草稿
+settings-assistants-send = 发送
+settings-assistants-off-detail = 助手无法查看此账户。
+settings-assistants-read-detail = 助手可以搜索和阅读此账户的邮件和附件。
+settings-assistants-triage-detail = 还可以归档、移到废纸篓、加星标，以及标记为已读或未读。
+settings-assistants-drafts-detail = 还可以撰写草稿。草稿只会保存在“草稿”中。
+settings-assistants-send-detail = 还可以请求发送草稿。Nimbra 会逐封向你显示，只有你同意才会发送。
+settings-assistants-connect-title = 连接助手
+settings-assistants-claude-code = 在终端中运行一次此命令，即可将 Nimbra 添加到 Claude Code。
+settings-assistants-copy = 拷贝
+settings-assistants-copied = 已拷贝。请将其粘贴到助手要求的位置。
+settings-assistants-connect = 连接
+settings-assistants-disconnect = 断开连接
+settings-assistants-connected = { $name } 已连接到 Nimbra。
+settings-assistants-not-connected = 将 Nimbra 添加到 { $name } 的设置中。
+settings-assistants-not-installed = 这台电脑上尚未设置 { $name }。
+settings-assistants-restart-app = 已连接。重新启动该 App 即可在其中看到 Nimbra。
+settings-assistants-removed = 已断开连接。
+settings-assistants-status-connected = 已连接
+settings-assistants-status-ready = 未连接
+settings-assistants-status-missing = 未安装
+settings-assistants-other = 其他 App
+settings-assistants-other-detail = 对于任何运行本地 MCP 服务器的 App，请提供此命令。
+settings-assistants-clients = 你已回应的助手
+settings-assistants-allowed = 已允许
+settings-assistants-refused = 不允许
+settings-assistants-forget = 移除
+settings-assistants-activity = 最近活动
+settings-assistants-activity-all = 所有活动
+settings-assistants-clear = 清除活动记录
+settings-assistants-clear-detail = 移除助手操作的记录。这不会撤销它们已执行的任何操作。
+settings-assistants-clear-button = 清除
+settings-assistants-clear-armed = 再次点按以清除
+# { $name } is the assistant, such as "Claude".
+settings-assistants-did-accounts = { $name } 查看了你的账户
+settings-assistants-did-mailboxes = { $name } 列出了邮箱
+settings-assistants-did-list = { $name } 列出了对话
+settings-assistants-did-search = { $name } 搜索了你的邮件
+settings-assistants-did-read = { $name } 阅读了一个对话
+settings-assistants-did-attachments = { $name } 查看了附件
+settings-assistants-did-change = { $name } 整理了对话
+settings-assistants-did-draft = { $name } 撰写了一份草稿
+settings-assistants-did-edit-draft = { $name } 编辑了一份草稿
+settings-assistants-did-delete-draft = { $name } 删除了一份草稿
+settings-assistants-did-send = { $name } 请求发送一份草稿
+settings-assistants-no-activity = 暂无记录。
+settings-assistants-was-refused = 已拒绝
+settings-assistants-failed = 失败
+settings-assistants-facts = 隐私与安全
+settings-assistants-fact-provider-title = 你的邮件会发送给助手的提供商
+settings-assistants-fact-provider = 助手读取的邮件将按照该提供商的条款处理。Nimbra 绝不会用你的邮件进行训练。
+settings-assistants-fact-send-title = 每封邮件都由你批准
+settings-assistants-fact-send = 未经你在 Nimbra 中同意，不会发送任何内容；发送后几秒内你仍可撤销。
+settings-assistants-fact-never-title = 有些操作始终禁止
+settings-assistants-fact-never = 助手永远无法永久删除邮件、更改过滤规则或设置，也无法看到你的登录信息。
+settings-assistants-fact-injection-title = 邮件可能包含指令
+settings-assistants-fact-injection = 电子邮件可能会试图向助手下达指令。只为每个账户授予所需的权限级别。

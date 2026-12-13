@@ -1510,12 +1510,22 @@ impl Nimbra {
                     .iter()
                     .filter_map(|&row| self.mails[row].id.clone())
                     .collect();
-                self.apply_label(label_id.clone(), cx);
+                // A selection: its label goes first, and the threads leave after it, so
+                // none is archived before it is in the label.
+                let after = if self.picked.len() >= 2 {
+                    self.menu = None;
+                    Some(self.label_picked(label_id.clone(), cx))
+                } else {
+                    self.apply_label(label_id.clone(), cx);
+                    None
+                };
                 if leaves {
                     for thread in threads {
                         self.moved.insert(thread, label_id.clone());
                     }
-                    self.remove_selected(mail::Change::Archive, cx);
+                    self.gather_after(after, cx, |this, cx| {
+                        this.remove_selected(mail::Change::Archive, cx)
+                    });
                 }
             }
         }
@@ -1869,6 +1879,10 @@ impl Nimbra {
         {
             self.pending.add(View::Label(position), &account, &now);
         }
+        if let Some(labelling) = &mut self.labelling {
+            labelling.push((client, account, id));
+            return;
+        }
         let working = self.writes.begin();
         let turn = self.turns.wait();
         cx.spawn(async move |this, cx| {
@@ -1955,19 +1969,100 @@ impl Nimbra {
         .detach();
     }
 
+    /// `apply_label` on every picked thread: each shows it at once, and the server is told
+    /// a batch of each account's threads at a time (`relabel_many`), not a request each.
+    /// Over once every batch has its answer.
+    pub(super) fn label_picked(
+        &mut self,
+        label_id: String,
+        cx: &mut Context<Self>,
+    ) -> super::mailbox::Over {
+        let (over, done) = futures::channel::oneshot::channel::<()>();
+        let done = futures::FutureExt::shared(done);
+        let selected = self.selected;
+        let targets = self.targets();
+        let picked = std::mem::take(&mut self.picked);
+        let outer = self.labelling.replace(Vec::new());
+        let mut name = None;
+        for index in targets {
+            self.selected = index;
+            name = name.or_else(|| {
+                self.labels_of(self.account_of(&self.mails[index]))
+                    .iter()
+                    .find(|l| l.id == label_id)
+                    .map(|l| l.name.clone())
+            });
+            if name.is_some() {
+                self.label_row(index, label_id.clone(), None, cx);
+            }
+        }
+        let sends = std::mem::replace(&mut self.labelling, outer).unwrap_or_default();
+        self.selected = selected;
+        self.picked = picked;
+        cx.notify();
+        // Each account's threads, in batches.
+        let mut batches: Vec<(Arc<mail::Client>, String, Vec<String>)> = Vec::new();
+        for (client, account, id) in sends {
+            match batches.last_mut() {
+                Some((_, last, ids)) if *last == account && ids.len() < super::mailbox::BATCH => {
+                    ids.push(id)
+                }
+                _ => batches.push((client, account, vec![id])),
+            }
+        }
+        let waits: Vec<_> = batches
+            .into_iter()
+            .map(|(client, _, ids)| {
+                let working = self.writes.begin();
+                let turn = self.turns.wait();
+                let label_id = label_id.clone();
+                cx.spawn(async move |_, cx| {
+                    let turn = turn.await;
+                    let failed = cx
+                        .background_executor()
+                        .spawn(async move {
+                            let _working = working;
+                            client
+                                .relabel_many(&ids, &[&label_id], &[])
+                                .into_iter()
+                                .find_map(Result::err)
+                        })
+                        .await;
+                    drop(turn);
+                    failed
+                })
+            })
+            .collect();
+        cx.spawn(async move |this, cx| {
+            let mut failed = None;
+            for wait in waits {
+                if let Some(error) = wait.await {
+                    failed.get_or_insert(error);
+                }
+            }
+            this.update(cx, |this, cx| match failed {
+                // Once for the selection, not for each thread.
+                Some(error) => this.fail(error, cx),
+                None => {
+                    if let Some(name) = name {
+                        this.notice = Some(t!("labels-labelled", name = short(&name, 30)));
+                        cx.notify();
+                    }
+                }
+            })
+            .ok();
+            over.send(()).ok();
+        })
+        .detach();
+        done
+    }
+
     /// Adds a label of the open thread's own account to it (to each picked one).
     pub(super) fn apply_label(&mut self, label_id: String, cx: &mut Context<Self>) {
         self.menu = None;
         if self.picked.len() >= 2 {
-            let selected = self.selected;
-            let targets = self.targets();
-            let picked = std::mem::take(&mut self.picked);
-            for index in targets {
-                self.selected = index;
-                self.apply_label(label_id.clone(), cx);
-            }
-            self.selected = selected;
-            self.picked = picked;
+            // Nothing waits for it here: a move (`move_selected`) does.
+            drop(self.label_picked(label_id, cx));
             return;
         }
         let index = self.selected;

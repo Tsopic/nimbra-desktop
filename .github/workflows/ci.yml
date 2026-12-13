@@ -60,6 +60,8 @@ jobs:
           scripts/bundle-macos.sh
           cd target/bundle
           lipo Nimbra.app/Contents/MacOS/nimbra -verify_arch arm64
+          lipo Nimbra.app/Contents/MacOS/nimbra-mcp -verify_arch arm64
+          codesign --force --sign - --identifier com.riangle.nimbra.mcp Nimbra.app/Contents/MacOS/nimbra-mcp
           codesign --force --sign - Nimbra.app/Contents/PlugIns/NimbraDockTile.docktileplugin
           codesign --force --sign - Nimbra.app
           codesign --verify --deep --strict Nimbra.app

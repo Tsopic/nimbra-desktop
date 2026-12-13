@@ -85,5 +85,6 @@ compose-sent-elsewhere = Это письмо уже отправлено с др
 compose-editor-source-placeholder = Вставьте или напишите HTML-код подписи
 compose-editor-signature-tip = Выбрать подпись
 compose-editor-signature-add = Добавить подпись
+compose-editor-signature-edited = Изменена
 compose-editor-quote-tip = Показать цитируемое письмо
 compose-editor-link-placeholder = Вставьте или введите ссылку и нажмите Return

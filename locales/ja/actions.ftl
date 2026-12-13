@@ -61,6 +61,7 @@ actions-menu-copy = コピー
 # The composer's signature menu.
 actions-menu-no-signature = 署名なし
 actions-menu-edit-signatures = 署名を編集…
+actions-menu-reset-signature = 保存した署名に戻す
 # A signature saved without a name.
 actions-menu-untitled-signature = 名称未設定
 

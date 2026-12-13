@@ -63,8 +63,6 @@ list-new-message = Новий лист
 ## Empty mailboxes
 
 # { $mailbox } is the mailbox's name, such as Inbox.
-list-empty-unread-title = Немає непрочитаних у «{ $mailbox }»
-list-empty-unread-line = Прочитане досі тут.
 list-empty-search-title = Немає результатів
 # { $query } is what was searched for.
 list-empty-search-line = Нічого не відповідає запиту «{ $query }».
@@ -76,7 +74,6 @@ list-empty-snoozed-line = Натисніть H на ланцюжку, щоб в�
 list-empty-scheduled-line = Листи, надіслані пізніше, чекають тут, доки не підуть.
 list-empty-reminders-line = Натисніть H і виберіть «Нагадати, якщо немає відповіді», щоб дізнатися, коли ніхто не відповість.
 list-empty-line = Тут з’являтимуться ланцюжки.
-list-show-all = Показати все
 
 ## Inbox Zero
 

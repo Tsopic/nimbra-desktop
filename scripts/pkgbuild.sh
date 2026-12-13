@@ -52,6 +52,7 @@ sha256sums_aarch64=('$aarch64')
 package() {
   cd "nimbra-\${pkgver}-linux-\${CARCH}"
   install -Dm755 bin/nimbra "\$pkgdir/usr/bin/nimbra"
+  install -Dm755 bin/nimbra-mcp "\$pkgdir/usr/bin/nimbra-mcp"
   install -Dm644 share/applications/com.riangle.nimbra.desktop -t "\$pkgdir/usr/share/applications"
   install -Dm644 share/metainfo/com.riangle.nimbra.metainfo.xml -t "\$pkgdir/usr/share/metainfo"
   local icon

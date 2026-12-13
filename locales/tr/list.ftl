@@ -59,8 +59,6 @@ list-new-message = Yeni ileti
 ## Empty mailboxes
 
 # { $mailbox } is the mailbox's name, such as Inbox.
-list-empty-unread-title = { $mailbox } içinde okunmamış bir şey yok
-list-empty-unread-line = Okuduklarınız hâlâ burada.
 list-empty-search-title = Sonuç yok
 # { $query } is what was searched for.
 list-empty-search-line = “{ $query }” ile eşleşen bir şey yok.
@@ -72,7 +70,6 @@ list-empty-snoozed-line = Bir görüşmeyi sonraya bırakmak için üzerindeyken
 list-empty-scheduled-line = Daha sonra gönder ile gönderdiğiniz iletiler gidene kadar burada bekler.
 list-empty-reminders-line = Kimse yanıt vermediğinde haber almak için H tuşuna basıp “Yanıt gelmezse hatırlat”ı seçin.
 list-empty-line = Görüşmeler burada görünecek.
-list-show-all = Tümünü göster
 
 ## Inbox Zero
 

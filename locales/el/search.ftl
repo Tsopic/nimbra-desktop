@@ -51,3 +51,5 @@ search-hint-navigate = Πλοήγηση
 search-hint-open = Άνοιγμα
 search-hint-account = Λογαριασμός
 search-hint-close = Κλείσιμο
+search-trash-and-spam = Κάδος και ανεπιθύμητα
+search-trash-and-spam-tip = Αναζήτηση και στον κάδο και στα ανεπιθύμητα

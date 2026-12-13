@@ -48,6 +48,26 @@ pub(super) const LIST_MAX: f32 = 720.;
 /// toolbar's icons once they drop their words.
 pub(super) const READER_MIN: f32 = 420.;
 
+/// What a window too narrow for every pane goes without (design points). Tiling window
+/// managers on Linux size a window below `ui::MIN_WINDOW`, which macOS and Windows never do,
+/// so the steps sit below it: first the docked sidebar (it still floats in at the left
+/// edge), then the list beside the reading pane, which shows as with No split.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub(super) struct Narrow {
+    pub no_sidebar: bool,
+    pub no_split: bool,
+}
+
+impl Narrow {
+    /// Half a point of slack, for a window at exactly its smallest.
+    pub(super) fn at(width: f32) -> Self {
+        Narrow {
+            no_sidebar: width < crate::ui::MIN_WINDOW.0 - 0.5,
+            no_split: width < LIST_MIN + READER_MIN - 0.5,
+        }
+    }
+}
+
 /// The most Select all picks: more than that is loaded and acted on one by one, which
 /// takes too long to be what was meant.
 pub(super) const SELECT_ALL_MOST: usize = 2000;
@@ -623,9 +643,51 @@ impl Nimbra {
         )
     }
 
+    /// No split: picked in Settings › Appearance, or the window is too narrow for the list
+    /// beside the reading pane (`Narrow`).
+    pub(super) fn no_split(&self) -> bool {
+        self.look.no_split || self.narrow.no_split
+    }
+
+    /// The list shown, at once, as when switching between beside and no split.
+    pub(super) fn reset_list(&mut self) {
+        self.list_open = true;
+        self.list_toggled = None;
+        self.focus_restore = None;
+    }
+
+    /// Fits the panes to `window`'s width each time it crosses one of `Narrow`'s steps. The
+    /// sidebar sent away comes back once there is room, unless it was hidden or shown by
+    /// hand meanwhile; the choice kept for the next launch stays as it was.
+    pub(super) fn fit_panes(&mut self, window: &Window, cx: &mut Context<Self>) {
+        let narrow = Narrow::at(from_screen(window.bounds().size.width));
+        let was = std::mem::replace(&mut self.narrow, narrow);
+        if narrow.no_sidebar != was.no_sidebar {
+            let away = narrow.no_sidebar && self.sidebar_open && !self.sidebar_for_keys;
+            let back = !narrow.no_sidebar
+                && self.sidebar_narrowed
+                && !self.sidebar_open
+                && self.focus_restore.is_none();
+            if away || back {
+                self.slide_sidebar(cx);
+                // The first frame (no frame kept yet): opening narrow, nothing slides.
+                if self.frame.is_none() {
+                    self.sidebar_toggled = None;
+                }
+            }
+            if away && self.pane == Pane::Sidebar {
+                self.pane = Pane::List;
+            }
+            self.sidebar_narrowed = away;
+        }
+        if narrow.no_split != was.no_split && !self.look.no_split {
+            self.reset_list();
+        }
+    }
+
     /// Hides or shows the message list, leaving the reading pane the full width.
     pub(super) fn toggle_list(&mut self, cx: &mut Context<Self>) {
-        if self.look.no_split {
+        if self.no_split() {
             return self.show_list(!self.list_open, cx);
         }
         self.list_open = !self.list_open;
@@ -641,7 +703,7 @@ impl Nimbra {
     /// No split: the list across the window, or the open conversation in its place (at
     /// once: nothing slides). Beside the reading pane it does nothing.
     pub(super) fn show_list(&mut self, open: bool, cx: &mut Context<Self>) {
-        if self.look.no_split && self.list_open != open {
+        if self.no_split() && self.list_open != open {
             self.list_open = open;
             self.list_toggled = None;
             self.focus_restore = None;
@@ -651,7 +713,7 @@ impl Nimbra {
 
     /// No split, and the list is showing: it has the window, and no conversation is open.
     pub(super) fn list_fills(&self) -> bool {
-        self.look.no_split && self.list_open
+        self.no_split() && self.list_open
     }
 
     /// The list's width beside the reading pane: as dragged, but a narrow window takes it
@@ -844,7 +906,7 @@ impl Nimbra {
         let extras = (extras as f32 * 7.4 / text.char_w()).ceil() as usize;
         // On one line, and across the window (no split), the paperclip is before the time,
         // where it is seen at a glance and always has its room.
-        let by_time = text.one_line || self.look.no_split;
+        let by_time = text.one_line || self.no_split();
         let clip = m.has_attachments == Some(true) && by_time;
         let extras = extras + if clip { clip_chars(text.char_w()) } else { 0 };
         // On one line the sender has a column of its own, so subjects line up; the
@@ -1170,19 +1232,53 @@ impl Nimbra {
             )
     }
 
+    /// Unread picked with nothing unread left (read here, elsewhere, or none in the
+    /// mailbox opened): back to All, where the read mail is, once the mailbox is listed.
+    /// `listed_empty`: the Unread list has no row at all, which has no switch of its own
+    /// to leave by, so it goes whatever the count says. Drawing can't switch it, so it is
+    /// switched right after.
+    fn leave_empty_unread(&self, listed_empty: bool, cx: &mut Context<Self>) {
+        if !self.unread_only || (!listed_empty && (self.status != Status::Ready || self.fetching()))
+        {
+            return;
+        }
+        let this = cx.entity().downgrade();
+        cx.defer(move |cx| {
+            this.update(cx, |this, cx| {
+                let none = listed_empty || (this.unread_shown() == 0 && !this.fetching());
+                if this.unread_only && none {
+                    this.set_unread_only(false, cx);
+                }
+            })
+            .ok();
+        });
+    }
+
     fn list(&self, t: &Theme, window: &Window, cx: &mut Context<Self>) -> impl IntoElement {
         let unread = self.unread_shown();
+        if unread == 0 {
+            self.leave_empty_unread(false, cx);
+        }
         let slots = self.list_slots(&self.visible());
 
         // The filters are the toolbar's actions (an icon and a word, 30pt tall): each has a
         // fixed width, so the active look behind them can slide from one to the other (and
         // nothing shifts when it does).
-        let unread_text = unread.to_string();
+        // Nothing unread: the filter has no number, and can't be picked (picked already, it
+        // stays, and All goes back).
+        let unread_text = (unread > 0).then(|| unread.to_string());
+        let unread_off = unread == 0 && !self.unread_only;
         let word = |label: &str| text_width(label, 13.5, crate::theme::SANS, cx);
         let (all_text, unread_word) = (t!("list-filter-all"), t!("list-filter-unread"));
         let widths = [
             9. + 16. + 6. + word(&all_text) + 9.,
-            9. + 16. + 6. + word(&unread_word) + 6. + 7. * unread_text.len() as f32 + 9.,
+            9. + 16.
+                + 6.
+                + word(&unread_word)
+                + unread_text
+                    .as_ref()
+                    .map_or(0., |n| 6. + 7. * n.len() as f32)
+                + 9.,
         ];
         // The filters and the 2pt between them.
         let mut switch_w = widths[0] + widths[1] + 2.;
@@ -1199,26 +1295,36 @@ impl Nimbra {
             offline_w,
         );
         let hover = t.hover;
-        let segment =
-            |name: &str, label: &str, count: Option<(&str, Hsla)>, active: bool, width: f32| {
-                let color = if active { t.text } else { t.text2 };
-                div()
-                    .flex()
-                    .flex_none()
-                    .items_center()
-                    .gap(dp(6.))
-                    .w(dp(width))
-                    .h(dp(30.))
-                    .px(dp(9.))
-                    .rounded(dp(8.))
-                    .text_size(dp(13.5))
-                    .font_weight(FontWeight::MEDIUM)
-                    .text_color(color)
-                    .when(!active, |d| d.hover(move |s| s.bg(hover)))
-                    .child(icon(name, 16., color))
-                    .child(label.to_string())
-                    .children(count.map(|(n, color)| mono(n.to_string(), color)))
+        let segment = |name: &str,
+                       label: &str,
+                       count: Option<(&str, Hsla)>,
+                       active: bool,
+                       off: bool,
+                       width: f32| {
+            let color = if active {
+                t.text
+            } else if off {
+                t.faint
+            } else {
+                t.text2
             };
+            div()
+                .flex()
+                .flex_none()
+                .items_center()
+                .gap(dp(6.))
+                .w(dp(width))
+                .h(dp(30.))
+                .px(dp(9.))
+                .rounded(dp(8.))
+                .text_size(dp(13.5))
+                .font_weight(FontWeight::MEDIUM)
+                .text_color(color)
+                .when(!active && !off, |d| d.hover(move |s| s.bg(hover)))
+                .child(icon(name, 16., color))
+                .child(label.to_string())
+                .children(count.map(|(n, color)| mono(n.to_string(), color)))
+        };
         // The highlight: where it is, and where it was before the last switch.
         let spot = |unread: bool| {
             if unread {
@@ -1321,32 +1427,44 @@ impl Nimbra {
                             .gap(dp(2.))
                             .child(pill)
                             .child(
-                                segment("inbox", &all_text, None, !self.unread_only, widths[0])
-                                    .id("filter-all")
-                                    .cursor_pointer()
-                                    .on_click(cx.listener(|this, _, _, cx| {
-                                        this.set_unread_only(false, cx)
-                                    })),
+                                segment(
+                                    "inbox",
+                                    &all_text,
+                                    None,
+                                    !self.unread_only,
+                                    false,
+                                    widths[0],
+                                )
+                                .id("filter-all")
+                                .cursor_pointer()
+                                .on_click(
+                                    cx.listener(|this, _, _, cx| this.set_unread_only(false, cx)),
+                                ),
                             )
                             .child(
                                 segment(
                                     "mail-dot",
                                     &unread_word,
-                                    Some((&unread_text, t.faint)),
+                                    unread_text.as_deref().map(|n| (n, t.faint)),
                                     self.unread_only,
+                                    unread_off,
                                     widths[1],
                                 )
                                 .id("filter-unread")
-                                .cursor_pointer()
-                                .on_click(
-                                    cx.listener(|this, _, _, cx| this.set_unread_only(true, cx)),
-                                ),
+                                .when(!unread_off, |d| {
+                                    d.cursor_pointer().on_click(
+                                        cx.listener(|this, _, _, cx| {
+                                            this.set_unread_only(true, cx)
+                                        }),
+                                    )
+                                }),
                             )
                             .when(self.is_demo(), |d| {
                                 d.child(segment(
                                     "reply",
                                     &t!("list-filter-needs-reply"),
                                     Some(("2", t.rose)),
+                                    false,
                                     false,
                                     140.,
                                 ))
@@ -1620,7 +1738,7 @@ impl Nimbra {
     /// A thread row's text: the mail text size is the emails' alone, the list keeps its
     /// size (the interface zoom makes it bigger).
     pub(super) fn row_text(&self) -> RowText {
-        self.row_text_at(self.look.no_split)
+        self.row_text_at(self.no_split())
     }
 
     /// As `row_text`, across the window (`wide`, no split) or beside the reading pane.
@@ -1686,23 +1804,27 @@ impl Nimbra {
     }
 
     /// An empty mailbox other than an inbox (which gets the Inbox Zero screen, see `shows_zero`).
-    pub(super) fn empty_mailbox(&self, t: &Theme, cx: &mut Context<Self>) -> impl IntoElement {
+    pub(super) fn empty_mailbox(&self, t: &Theme, cx: &mut Context<Self>) -> AnyElement {
         let search = self.mailbox.base() == View::Search;
         // Not empty at all: filtered, or the rest could not be had.
         let filtered = self.unread_only && !self.all_cleared();
+        if filtered {
+            // Nothing unread listed under Unread: back to All (`leave_empty_unread`), even
+            // if the count still says otherwise (a thread not listed yet, a count behind).
+            self.leave_empty_unread(true, cx);
+            return div().into_any_element();
+        }
         let unlisted = match self.mailbox {
             View::ALL_INBOXES => !self.all_inboxes_whole,
             view => self.next_pages.contains_key(&view),
         };
-        let (title, line) = if filtered {
-            (
-                t!("list-empty-unread-title", mailbox = self.inbox_name()),
-                t!("list-empty-unread-line"),
-            )
-        } else if search {
+        let (title, line) = if search {
             (
                 t!("list-empty-search-title"),
-                t!("list-empty-search-line", query = short(&self.query, 60)),
+                t!(
+                    "list-empty-search-line",
+                    query = short(&self.typed_query(), 60)
+                ),
             )
         } else if unlisted {
             (
@@ -1741,15 +1863,7 @@ impl Nimbra {
                     .text_color(t.text2)
                     .child(line),
             )
-            // The filter's own switch is in the list's header, which is not drawn here.
-            .when(filtered, |d| {
-                d.child(
-                    button(t, ButtonKind::Secondary, &t!("list-show-all"), None)
-                        .id("show-all")
-                        .press_soft()
-                        .on_click(cx.listener(|this, _, _, cx| this.set_unread_only(false, cx))),
-                )
-            })
+            .into_any_element()
     }
 
     /// A star falls now and then while Inbox Zero is in front of you, drawn every frame
@@ -2721,6 +2835,32 @@ impl Nimbra {
 
 #[cfg(test)]
 mod tests {
+
+    #[test]
+    fn a_narrow_window_drops_the_sidebar_then_the_split() {
+        use super::Narrow;
+        let all = Narrow::default();
+        // As small as macOS and Windows let the window be: every pane stays.
+        assert_eq!(Narrow::at(crate::ui::MIN_WINDOW.0), all);
+        assert_eq!(Narrow::at(1480.), all);
+        let no_sidebar = Narrow {
+            no_sidebar: true,
+            no_split: false,
+        };
+        assert_eq!(Narrow::at(crate::ui::MIN_WINDOW.0 - 1.), no_sidebar);
+        // Just room for the list and a readable email.
+        assert_eq!(Narrow::at(super::LIST_MIN + super::READER_MIN), no_sidebar);
+        let neither = Narrow {
+            no_sidebar: true,
+            no_split: true,
+        };
+        assert_eq!(
+            Narrow::at(super::LIST_MIN + super::READER_MIN - 1.),
+            neither
+        );
+        // The window in the report: a tile 560 points wide.
+        assert_eq!(Narrow::at(560.), neither);
+    }
 
     #[test]
     fn the_paperclip_fits_the_narrowest_list_and_gives_way_below_it() {

@@ -132,7 +132,7 @@ mod desk;
 use desk::desk_key_of;
 
 #[path = "reading.rs"]
-mod reading;
+pub(crate) mod reading;
 pub(crate) use reading::file_size;
 use reading::*;
 
@@ -325,6 +325,72 @@ enum Ask {
     /// Delete a label of every account's (under All inboxes) from the accounts picked:
     /// its name, and by account its id and whether it is picked.
     DeleteEveryLabel(String, Vec<(String, String, bool)>),
+    /// Let an assistant (named) use Nimbra (`mcp`): the server waits for the answer. Closing
+    /// the sheet any other way drops it, which the server takes as a no for now.
+    AllowAssistant(String, Answer<bool>),
+    /// Send a draft an assistant wrote (`mcp`), shown whole: only this yes sends it.
+    SendForAssistant(Arc<AssistantSend>),
+}
+
+/// An assistant's name as people know it: MCP clients name themselves in lower case
+/// (`claude-ai`, `cursor`), so the known ones get their product's name and the rest a
+/// capital for each word.
+pub(crate) fn assistant_name(client: &str) -> String {
+    match client.trim().to_ascii_lowercase().as_str() {
+        "claude" | "claude-ai" => "Claude".into(),
+        "claude-code" => "Claude Code".into(),
+        "cursor" | "cursor-vscode" => "Cursor".into(),
+        "vscode" | "visual-studio-code" => "VS Code".into(),
+        _ => client
+            .split(['-', '_', ' '])
+            .filter(|word| !word.is_empty())
+            .map(|word| {
+                let mut chars = word.chars();
+                chars
+                    .next()
+                    .map(|first| first.to_uppercase().chain(chars).collect::<String>())
+                    .unwrap_or_default()
+            })
+            .collect::<Vec<_>>()
+            .join(" "),
+    }
+}
+
+/// A draft an assistant asks to send, as the sheet shows it.
+pub(crate) struct AssistantSend {
+    pub(crate) client: String,
+    pub(crate) account: String,
+    pub(crate) email: String,
+    pub(crate) draft: mail::Draft,
+    /// Recipients the account has never written with: worth a second look.
+    pub(crate) unknown: Vec<String>,
+    pub(crate) answer: Answer<Result<String, String>>,
+}
+
+/// An answer the assistants' server waits for, kept with a sheet that may be copied.
+pub(crate) struct Answer<T>(Arc<std::sync::Mutex<Option<futures::channel::oneshot::Sender<T>>>>);
+
+impl<T> Clone for Answer<T> {
+    fn clone(&self) -> Self {
+        Answer(self.0.clone())
+    }
+}
+
+impl<T> Answer<T> {
+    pub(crate) fn new(sender: futures::channel::oneshot::Sender<T>) -> Self {
+        Answer(Arc::new(std::sync::Mutex::new(Some(sender))))
+    }
+
+    pub(crate) fn give(&self, yes: T) {
+        let sender = self
+            .0
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .take();
+        if let Some(sender) = sender {
+            let _ = sender.send(yes);
+        }
+    }
 }
 
 /// What a permanent deletion waits for once Google has given Nimbra full mail access.
@@ -352,6 +418,9 @@ enum PhotoAnswer {
 const UNDO_DELAY: Duration = Duration::from_secs(6);
 /// The longest quitting waits for what is on its way to Gmail. That is on disk as well.
 const QUIT_WAIT: Duration = Duration::from_secs(30);
+/// How long quitting waits for changes to threads still on their way, which are on disk
+/// already: a moment, so that one about to land isn't made again at the next launch.
+const CHANGES_WAIT: Duration = Duration::from_secs(2);
 const KEYCHAIN_WAIT: Duration = Duration::from_secs(8);
 
 // The same, in the language shown. The consts above stay for callers elsewhere until they
@@ -497,6 +566,115 @@ impl Source {
             thread: mail.id.clone(),
         }
     }
+}
+
+/// The message an assistant wants to send, as the sheet shows it: who it goes to (anyone
+/// the account has never written with marked), the subject, the start of its text and its
+/// files.
+fn assistant_send_details(t: &Theme, send: &AssistantSend) -> impl IntoElement {
+    let draft = &send.draft;
+    let row = |label: SharedString, value: String| {
+        div()
+            .flex()
+            .gap(dp(8.))
+            .py(dp(8.))
+            .border_b_1()
+            .border_color(t.border)
+            .child(
+                div()
+                    .w(dp(56.))
+                    .flex_none()
+                    .text_color(t.text3)
+                    .child(label),
+            )
+            .child(div().flex_1().min_w_0().text_color(t.text).child(value))
+    };
+    let people = |list: &str| -> Vec<AnyElement> {
+        list.split(',')
+            .map(str::trim)
+            .filter(|p| !p.is_empty())
+            .map(|person| {
+                let unknown = send
+                    .unknown
+                    .iter()
+                    .any(|u| person.to_lowercase().contains(&u.to_lowercase()));
+                div()
+                    .flex()
+                    .gap(dp(6.))
+                    .child(person.to_string())
+                    .when(unknown, |d| {
+                        d.child(div().text_color(t.rose).child(t!("app-assistant-send-new")))
+                    })
+                    .into_any_element()
+            })
+            .collect()
+    };
+    let field = |label: SharedString, list: &str| {
+        div()
+            .flex()
+            .gap(dp(8.))
+            .py(dp(8.))
+            .border_b_1()
+            .border_color(t.border)
+            .child(
+                div()
+                    .w(dp(56.))
+                    .flex_none()
+                    .text_color(t.text3)
+                    .child(label),
+            )
+            .child(
+                div()
+                    .flex_1()
+                    .min_w_0()
+                    .flex()
+                    .flex_col()
+                    .children(people(list)),
+            )
+    };
+    let from = draft
+        .from
+        .as_ref()
+        .map(|p| p.address.clone())
+        .unwrap_or_else(|| send.email.clone());
+    let mut text: String = draft.body.chars().take(1200).collect();
+    if draft.body.chars().count() > 1200 {
+        text.push('…');
+    }
+    let files: Vec<String> = draft.attachments.iter().map(|a| a.name.clone()).collect();
+    div()
+        .flex()
+        .flex_col()
+        .px(dp(12.))
+        .pt(dp(4.))
+        .pb(dp(12.))
+        .rounded(dp(10.))
+        .bg(t.surface)
+        .border_1()
+        .border_color(t.border)
+        .text_size(dp(13.))
+        .child(row(t!("app-assistant-send-from"), from))
+        .child(field(t!("app-assistant-send-to"), &draft.to))
+        .when(!draft.cc.trim().is_empty(), |d| {
+            d.child(field(t!("app-assistant-send-cc"), &draft.cc))
+        })
+        .when(!draft.bcc.trim().is_empty(), |d| {
+            d.child(field(t!("app-assistant-send-bcc"), &draft.bcc))
+        })
+        .child(row(t!("app-assistant-send-subject"), draft.subject.clone()))
+        .when(!files.is_empty(), |d| {
+            d.child(row(t!("app-assistant-send-files"), files.join(", ")))
+        })
+        .child(
+            div()
+                .id("assistant-send-text")
+                .max_h(dp(220.))
+                .overflow_y_scroll()
+                .pt(dp(10.))
+                .text_color(t.text)
+                .whitespace_normal()
+                .child(text),
+        )
 }
 
 /// Dragging the top strip moves the window; a double click zooms it, as macOS expects.
@@ -769,6 +947,12 @@ pub struct Nimbra {
     queue: Vec<Arc<Job>>,
     /// Messages between Send and Gmail having them, of every account.
     sends: Vec<Arc<Job>>,
+    /// The serial of a message an assistant sent (`mcp`) while Undo can still stop it, and
+    /// the last serial given to one (from `ASSISTANT_SERIALS`, never a composer's).
+    assistant_held: Option<u64>,
+    assistant_serial: u64,
+    /// The assistants connected now (`mcp`), by name, once per connection.
+    pub(super) assistants_connected: Vec<String>,
     /// Not sent, and neither Drafts nor this Mac has them: quitting would lose them.
     stranded: Vec<Arc<Job>>,
     /// The offline changes of accounts switched away from that had no store to keep them.
@@ -777,6 +961,12 @@ pub struct Nimbra {
     steps: Steps,
     /// Requests about one thread each go out a few at a time (`turns.rs`).
     turns: crate::turns::Turns,
+    /// While an action on a selection is made: the changes it would start one by one,
+    /// started together after (`start_steps`).
+    gathering: Option<Vec<mailbox::Gathered>>,
+    /// While a label is put on a selection: the threads `label_row` would send one by one,
+    /// sent together after (`label_picked`).
+    labelling: Option<Vec<(Arc<mail::Client>, String, String)>>,
     /// The last notice about mail that was or was not kept or sent: a list arriving does
     /// not take it away, as it does a stale error.
     must_show: Option<SharedString>,
@@ -784,6 +974,10 @@ pub struct Nimbra {
     saves: Underway,
     /// Whatever else is changing something in Gmail, for quitting to wait for.
     writes: Underway,
+    /// Changes to threads on their way (`start_steps`). Quitting writes them down before
+    /// it waits (the offline queue sends them at the next launch, and one made twice does
+    /// no harm), so it gives them only `CHANGES_WAIT`, not `QUIT_WAIT`.
+    changing: Underway,
     /// The open thread was just marked unread by the user: it stays unread until another
     /// thread is opened, even if its text is clicked.
     kept_unread: Option<String>,
@@ -863,6 +1057,10 @@ pub struct Nimbra {
     finder_held: Option<finder::Held>,
     /// What the panel's search is for: the text typed, trimmed.
     finder_query: String,
+    /// The search looks in Trash and Spam too (the panel's "Trash and Spam" switch): the
+    /// accounts are asked with `in:anywhere` (`finder::sent_query`). Off again once the
+    /// search is cleared.
+    search_anywhere: bool,
     /// The search has more results than the panel shows: it ends in "See all results".
     finder_more: bool,
     /// How many results the search has, added up from the accounts that said, and whether
@@ -1216,6 +1414,11 @@ pub struct Nimbra {
     sidebar_cursor: usize,
     /// The sidebar was hidden and came in for the keyboard: it goes again when left.
     sidebar_for_keys: bool,
+    /// What the window is too narrow for (`list::Narrow`), as of the last frame.
+    narrow: Narrow,
+    /// The window grew too narrow for the docked sidebar and sent it away: it docks again
+    /// once there is room.
+    sidebar_narrowed: bool,
     /// The far end of a Shift-arrow pick (a thread's index).
     pick_end: Option<usize>,
     /// No split: the list lights the row under the keyboard's cursor (`selected`) only once
@@ -1312,6 +1515,10 @@ impl Nimbra {
         let (print_events, print_incoming) = futures::channel::mpsc::unbounded();
         let (wake_pictures, pictures_noted) = futures::channel::mpsc::unbounded();
         let mut settings = crate::settings::load();
+        // A switch to JMAP that a quit or crash cut short: the account it left behind goes.
+        if !sample {
+            add_account::finish_interrupted_switch(&settings);
+        }
         crate::ui::set_zoom_to_fit(settings.zoom(), cx);
         crate::usage::opened(settings.usage_counts);
         // Screenshots show the sample account with signatures of its own.
@@ -1368,6 +1575,7 @@ impl Nimbra {
             InputEvent::Down | InputEvent::Tab => this.finder_step(1, cx),
             InputEvent::Up => this.finder_step(-1, cx),
             InputEvent::Enter => this.finder_open_selected(cx),
+            InputEvent::AltTab => this.toggle_anywhere(cx),
             _ => {}
         });
         let palette_input = cx.new(|cx| {
@@ -1387,7 +1595,7 @@ impl Nimbra {
                     InputEvent::Up | InputEvent::BackTab => this.palette_step(-1, cx),
                     InputEvent::Enter => this.run_palette(cx),
                     InputEvent::BackspaceAtStart => this.palette_back(cx),
-                    InputEvent::Blur => {}
+                    InputEvent::Blur | InputEvent::AltTab => {}
                 },
             );
         // As it was left. NIMBRA_SIDEBAR=closed or open overrides that (screenshots).
@@ -1439,6 +1647,7 @@ impl Nimbra {
             finder_coming: finder::Coming::default(),
             finder_held: None,
             finder_query: String::new(),
+            search_anywhere: false,
             finder_more: false,
             finder_count: None,
             finder_scope: None,
@@ -1487,13 +1696,19 @@ impl Nimbra {
             catch_up_said: HashMap::new(),
             queue: Vec::new(),
             sends: Vec::new(),
+            assistant_held: None,
+            assistant_serial: 0,
+            assistants_connected: Vec::new(),
             stranded: Vec::new(),
             homeless: HashMap::new(),
             steps: Steps::default(),
             turns: crate::turns::Turns::default(),
+            gathering: None,
+            labelling: None,
             must_show: None,
             saves: Underway::default(),
             writes: Underway::default(),
+            changing: Underway::default(),
             kept_unread: None,
             read_on_load: None,
             attachment_busy: HashMap::new(),
@@ -1801,6 +2016,8 @@ impl Nimbra {
             pane: Pane::List,
             sidebar_cursor: 0,
             sidebar_for_keys: false,
+            narrow: Narrow::default(),
+            sidebar_narrowed: false,
             pick_end: None,
             list_cursor: false,
             reveal_row: Default::default(),
@@ -2340,6 +2557,23 @@ impl Nimbra {
                     t!("app-delete-label")
                 },
             ),
+            Some(Ask::AllowAssistant(client, _)) => (
+                t!("app-allow-assistant-title", name = short(client, 30)),
+                t!("app-allow-assistant-body", name = short(client, 30)),
+                t!("app-allow-assistant"),
+            ),
+            Some(Ask::SendForAssistant(send)) => (
+                t!(
+                    "app-assistant-send-title",
+                    name = short(&assistant_name(&send.client), 30)
+                ),
+                t!(
+                    "app-assistant-send-body",
+                    name = short(&assistant_name(&send.client), 30),
+                    account = send.email.clone()
+                ),
+                t!("app-assistant-send"),
+            ),
             None => (
                 SharedString::default(),
                 SharedString::default(),
@@ -2353,13 +2587,22 @@ impl Nimbra {
         // The accounts to delete a label of every account's from, each picked or not, and
         // what deleting it there does to the mail.
         let picker = match &self.confirm {
-            Some(Ask::DeleteEveryLabel(_, accounts)) => Some(self.label_accounts(t, accounts, cx)),
+            Some(Ask::DeleteEveryLabel(_, accounts)) => {
+                Some(self.label_accounts(t, accounts, cx).into_any_element())
+            }
+            Some(Ask::SendForAssistant(send)) => {
+                Some(assistant_send_details(t, send).into_any_element())
+            }
             _ => None,
         };
         let none_picked = matches!(
             &self.confirm,
             Some(Ask::DeleteEveryLabel(_, accounts)) if !accounts.iter().any(|(_, _, on)| *on)
         );
+        // Sending is not destructive: the accent's button, with Edit beside it to take the
+        // message to the composer (not while one is open: it would open beneath it).
+        let sending = matches!(&self.confirm, Some(Ask::SendForAssistant(_)));
+        let can_edit = sending && self.compose.is_none();
         div()
             .id("confirm-scrim")
             .absolute()
@@ -2413,14 +2656,46 @@ impl Nimbra {
                                         cx.notify();
                                     })),
                             )
-                            .child(
-                                button(t, ButtonKind::Secondary, &yes, None)
-                                    .id("confirm-yes")
+                            .when(can_edit, |d| {
+                                d.child(
+                                    button(
+                                        t,
+                                        ButtonKind::Secondary,
+                                        &t!("app-assistant-edit"),
+                                        None,
+                                    )
+                                    .id("confirm-edit")
                                     .press_soft()
-                                    .text_color(t.rose)
-                                    // Nothing picked: nothing to delete.
-                                    .when(none_picked, |d| d.opacity(0.4).cursor_default())
-                                    .on_click(cx.listener(move |this, _, _, cx| {
+                                    .on_click(cx.listener(
+                                        |this, _, _, cx| {
+                                            if let Some(Ask::SendForAssistant(send)) =
+                                                this.confirm.take()
+                                            {
+                                                this.edit_for_assistant(send, cx);
+                                            }
+                                            cx.notify();
+                                        },
+                                    )),
+                                )
+                            })
+                            .child(
+                                button(
+                                    t,
+                                    if sending {
+                                        ButtonKind::Primary
+                                    } else {
+                                        ButtonKind::Secondary
+                                    },
+                                    &yes,
+                                    None,
+                                )
+                                .id("confirm-yes")
+                                .press_soft()
+                                .when(!sending, |d| d.text_color(t.rose))
+                                // Nothing picked: nothing to delete.
+                                .when(none_picked, |d| d.opacity(0.4).cursor_default())
+                                .on_click(cx.listener(
+                                    move |this, _, _, cx| {
                                         if none_picked {
                                             return;
                                         }
@@ -2444,10 +2719,17 @@ impl Nimbra {
                                                     }
                                                 }
                                             }
+                                            Some(Ask::AllowAssistant(_, answer)) => {
+                                                answer.give(true)
+                                            }
+                                            Some(Ask::SendForAssistant(send)) => {
+                                                this.send_for_assistant(send, cx)
+                                            }
                                             None => {}
                                         }
                                         cx.notify();
-                                    })),
+                                    },
+                                )),
                             ),
                     ),
             )
@@ -2691,9 +2973,7 @@ impl Nimbra {
     /// its rows are. Switching between the two shows the list.
     pub(super) fn set_look(&mut self, look: crate::list_look::ListLook, cx: &mut Context<Self>) {
         if look.no_split != self.look.no_split {
-            self.list_open = true;
-            self.list_toggled = None;
-            self.focus_restore = None;
+            self.reset_list();
         }
         self.look = look;
         cx.background_spawn(async move { crate::list_look::save(look) })
@@ -2988,7 +3268,7 @@ impl Nimbra {
     /// The sample data is searched locally, for this.
     fn demo_query(&self) -> String {
         if self.is_demo() && self.mailbox == View::Search {
-            self.query.to_lowercase()
+            self.typed_query().to_lowercase()
         } else {
             String::new()
         }
@@ -3680,6 +3960,7 @@ impl Nimbra {
         }
         // Every window draws at the interface zoom.
         crate::ui::apply_zoom(window);
+        self.fit_panes(window, cx);
         if self._activation.is_none() {
             self._activation = Some(cx.observe_window_activation(window, |this, window, cx| {
                 if window.is_window_active() {
@@ -4212,7 +4493,7 @@ impl Nimbra {
                     cx.notify();
                 } else if this.compose.is_some() {
                     this.request_close_compose(cx);
-                } else if this.look.no_split && !this.list_open && !this.palette {
+                } else if this.no_split() && !this.list_open && !this.palette {
                     this.show_list(true, cx);
                 } else if this.mailbox.base() == View::Search
                     || !this.search.read(cx).text().is_empty()
@@ -4726,5 +5007,20 @@ mod unread_tests {
         assert_eq!(unread_to_show(5, false, || Some(2)), 5);
         // No count for the mailbox: what is listed.
         assert_eq!(unread_to_show(4, false, || None), 4);
+    }
+}
+
+#[cfg(test)]
+mod assistant_name_tests {
+    use super::assistant_name;
+
+    #[test]
+    fn assistants_go_by_the_names_people_know() {
+        assert_eq!(assistant_name("claude"), "Claude");
+        assert_eq!(assistant_name("claude-ai"), "Claude");
+        assert_eq!(assistant_name("claude-code"), "Claude Code");
+        assert_eq!(assistant_name("cursor-vscode"), "Cursor");
+        assert_eq!(assistant_name("my_mail-helper"), "My Mail Helper");
+        assert_eq!(assistant_name(""), "");
     }
 }

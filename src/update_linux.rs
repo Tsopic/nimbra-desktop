@@ -400,21 +400,28 @@ fn install_reporting(version: &str, reporter: &Reporter) -> Result<()> {
     };
     progress(0);
     let bus = Connection::system().with_context(|| t!("system-update-error-reaching-system"))?;
-    // The package lists, so the new version is known.
-    run(&bus, "RefreshCache", &(false,), |_, _| {}, |_| {})?;
-    // The update for Nimbra: the version asked for, from the package source.
+    // The update for Nimbra, after the package lists are read again: the version asked
+    // for, from the package source. A refresh that isn't forced keeps lists the system
+    // thinks are fresh (dnf, for up to 48 hours), which may not have it yet: forced once
+    // more before it is said not to be there.
     let mut found = None;
-    run(
-        &bus,
-        "GetUpdates",
-        &(FILTER_NONE,),
-        |_, id| {
-            if update_matches(id, version) {
-                found = Some(id.to_string());
-            }
-        },
-        |_| {},
-    )?;
+    for force in [false, true] {
+        run(&bus, "RefreshCache", &(force,), |_, _| {}, |_| {})?;
+        run(
+            &bus,
+            "GetUpdates",
+            &(FILTER_NONE,),
+            |_, id| {
+                if update_matches(id, version) {
+                    found = Some(id.to_string());
+                }
+            },
+            |_| {},
+        )?;
+        if found.is_some() {
+            break;
+        }
+    }
     let Some(id) = found else {
         bail!(
             "{}",

@@ -65,6 +65,7 @@
 - **Posta in arrivo divisa.** Principale, Aggiornamenti, Promozioni e Social di Gmail, ognuna con il proprio conteggio.
 - **Posticipa e promemoria,** annulla invio e invia più tardi, su ogni account.
 - **La tua posta resta sul tuo computer,** cifrata, e funziona offline.
+- **Funziona con il tuo assistente.** Claude, Cursor o qualsiasi app MCP, negli account che autorizzi.
 - **Chiaro e scuro,** con le email scurite di conseguenza.
 - **Parla la tua lingua,** quella del tuo sistema.
 
@@ -114,6 +115,7 @@ Ogni tasto si può cambiare in **Impostazioni › Scorciatoie**. L’elenco comp
 - **Nessun server di Nimbra.** Nimbra parla direttamente con i tuoi server di posta.
 - **Cifrata a riposo,** con gli accessi e la chiave nel Portachiavi (in Gestione credenziali su Windows, nel portachiavi di accesso su Linux).
 - **Email blindate:** niente script, nulla di remoto tranne le immagini e, nel lettore, immagini solo quando lo chiedi.
+- **Assistenti solo quando lo dici tu.** Disattivati di default e solo in locale; la posta che un assistente legge va al suo fornitore.
 - **Solo conteggi d’uso anonimi:** quanti computer aprono Nimbra ogni giorno, con la versione dell’app e del sistema. Niente su di te o sulla tua posta. Disattivali in **Impostazioni › Privacy e sicurezza**; [`src/usage.rs`](../../src/usage.rs) è tutto il codice.
 
 [Privacy e sicurezza](../../docs/privacy.md) ha ogni dettaglio, compreso l’evento di telemetria.
@@ -124,6 +126,7 @@ Ogni tasto si può cambiare in **Impostazioni › Scorciatoie**. L’elenco comp
 - [Scorciatoie da tastiera](../../docs/keys.md)
 - [Collegare la tua posta](../../docs/accounts.md)
 - [Privacy e sicurezza](../../docs/privacy.md)
+- [Assistenti (MCP)](../../docs/assistants.md)
 - [Sviluppare Nimbra](../../docs/development.md) e [test](../../docs/testing.md)
 
 ## Contribuire

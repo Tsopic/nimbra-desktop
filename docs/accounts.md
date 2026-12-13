@@ -55,11 +55,11 @@ Fastmail, and any server with JMAP (Stalwart and others), has its own card. Fast
 
 Such an account's folders are its labels and archiving moves to its Archive folder. New mail arrives at once where the server can say so (IMAP IDLE), and only what changed is asked for (CONDSTORE).
 
+Opening **Settings › Accounts** checks eligible password-based IMAP accounts for JMAP. Select the up arrow beside an available account or use **Sign-in › Protocol** on the account’s page to check again and switch. No credentials are sent during discovery. Finish queued work, scheduled sends and snoozes first. Sign in to switch: the account keeps its place, aliases and signatures, the IMAP sign-in and the mail kept for it are removed from this device, and Nimbra downloads the mail again. If you use Assistants, grant access again for the switched account.
+
 Outlook.com, Hotmail and Microsoft 365 sign in with Microsoft in the browser (the **Microsoft** card in Add account). That needs `NIMBRA_MICROSOFT_CLIENT_ID` (an app registered with Microsoft) in `~/.config/nimbra/oauth.env`; the sign-in is kept in the keychain, and IMAP and SMTP use it (XOAUTH2).
 
 ## JMAP on Stalwart
-
-In **Settings › Accounts**, an up arrow appears next to signed-in IMAP accounts when Nimbra finds JMAP. Select it, check the server and sign in to convert. Nimbra downloads a fresh cache. Finish queued work, scheduled sends and snoozes first.
 
 For browser sign-in, register a public native client on your server with authorization code, S256 PKCE, refresh tokens and a loopback redirect to `http://127.0.0.1:<port>/` that accepts a temporary port. Set `NIMBRA_JMAP_CLIENT_ID` in the environment or `~/.config/nimbra/oauth.env` to its client ID. No client secret is needed. Choose **JMAP**, enter your address, and select **Sign in with your browser**. Passwords and API keys still work without this setup.
 

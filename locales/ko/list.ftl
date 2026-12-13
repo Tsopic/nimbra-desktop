@@ -57,8 +57,6 @@ list-new-message = 새로운 메시지
 ## Empty mailboxes
 
 # { $mailbox } is the mailbox's name, such as Inbox.
-list-empty-unread-title = { $mailbox }에 읽지 않은 메일 없음
-list-empty-unread-line = 읽은 메일은 그대로 여기에 있습니다.
 list-empty-search-title = 결과 없음
 # { $query } is what was searched for.
 list-empty-search-line = “{ $query }”와(과) 일치하는 항목이 없습니다.
@@ -70,7 +68,6 @@ list-empty-snoozed-line = 스레드에서 H를 누르면 나중까지 치워 둘
 list-empty-scheduled-line = 나중에 보내기로 한 메시지는 발송될 때까지 여기에서 대기합니다.
 list-empty-reminders-line = 아무도 답장하지 않을 때 알림을 받으려면 H를 누르고 ‘답장이 없으면 알림’을 선택하십시오.
 list-empty-line = 스레드가 여기에 표시됩니다.
-list-show-all = 모두 보기
 
 ## Inbox Zero
 

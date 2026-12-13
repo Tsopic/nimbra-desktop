@@ -35,18 +35,28 @@ pub fn apply(window: &gpui::Window, radius: i64) {
 #[cfg(not(target_os = "macos"))]
 pub fn apply(_window: &gpui::Window, _radius: i64) {}
 
-/// Removes the outline and shadow macOS draws around a window. Used for the menu pop-up,
-/// which is a transparent window drawing its own panel and shadow: the system's would show
-/// as a second, larger rounded frame around it.
+/// Removes the outline and shadow macOS draws around a window. Used for the pop-ups
+/// (menus, tooltips), transparent windows that draw their own panel and shadow: the
+/// system's would show as a second, larger rounded frame around it.
+///
+/// GPUI makes a window without a titlebar a titled one with its content under the bar, and
+/// macOS 26 draws a light rim along a titled window's top edge even with no shadow: over
+/// the list it showed as a stray line above a tooltip. A pop-up panel is borderless (it
+/// keeps `NonactivatingPanel`; GPUI's panel can still become the key window).
 #[cfg(target_os = "macos")]
 #[allow(unexpected_cfgs)] // emitted by the objc crate's macros
 pub fn no_window_shadow(window: &gpui::Window) {
     use objc::{msg_send, sel, sel_impl};
 
+    /// `NSWindowStyleMaskNonactivatingPanel`; borderless is no bits at all.
+    const NONACTIVATING_PANEL: usize = 1 << 7;
+
     if let Some(ns_window) = crate::appkit::ns_window(window) {
         // SAFETY: a live NSWindow, on the main thread.
         unsafe {
             let _: () = msg_send![ns_window, setHasShadow: false];
+            let mask: usize = msg_send![ns_window, styleMask];
+            let _: () = msg_send![ns_window, setStyleMask: mask & NONACTIVATING_PANEL];
         }
     }
 }

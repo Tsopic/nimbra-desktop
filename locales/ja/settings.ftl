@@ -12,6 +12,7 @@ settings-tab-reading = 閲覧
 settings-tab-composing = 作成
 settings-tab-notifications = 通知
 settings-tab-privacy = プライバシーとセキュリティ
+settings-tab-assistants = アシスタント MCP
 settings-tab-shortcuts = ショートカット
 settings-tab-about = 情報
 settings-tab-diagnostics = 診断
@@ -369,8 +370,28 @@ settings-clear = この{ -device }に保存されたメールを消去
 settings-clear-detail = メールはサーバーに残り、必要に応じて再ダウンロードされます。
 settings-clear-detail-contacts = メールはサーバーに残り、必要に応じて再ダウンロードされます。NimbraがApple連絡先から保存したデータも削除され、Apple連絡先はオフになります。
 settings-clear-button = 消去
+# Privacy's Clear: every account's mail.
+settings-clear-all-button = すべて消去
 # The Clear button once clicked, asking for a second click.
 settings-clear-armed = もう一度クリックして消去
+# Every account's mail on this device. { $size } is a size such as "4.8 GB".
+settings-used = この{ -device }で使用中
+# { $messages } is settings-messages; { $accounts } is how many accounts.
+settings-used-detail =
+    { $accounts ->
+       *[other] { $messages }（{ $accounts }件のアカウント）
+    }
+# How many messages are kept. { $count } is the number, written for the language.
+settings-messages =
+    { $n ->
+       *[other] { $count }件のメッセージ
+    }
+# The storage bar's key. { $size }, { $free } and { $total } are sizes such as "4.8 GB".
+settings-storage-nimbra = Nimbra · { $size }
+settings-storage-this-account = このアカウント · { $size }
+settings-storage-other-accounts = ほかのアカウント · { $size }
+settings-storage-other-apps = ほかのアプリ · { $size }
+settings-storage-free = 空き · { $total }中{ $free }
 settings-usage-counts = 匿名の利用カウント
 settings-usage-counts-detail = 起動ごとに、アプリと{ -os }のバージョンを添えたカウントを1つ送信します。ID、アドレス、メールに関する情報は一切含まれません。Nimbraの利用者数を知るためのものです。
 # What Nimbra does to keep mail private, under the settings.
@@ -464,3 +485,80 @@ settings-account-token-detail = Fastmail の API トークンでサインイン�
 settings-account-password-detail = パスワードまたは API キーでサインインします。
 settings-account-sign-in-microsoft = ブラウザで Microsoft にサインインします。
 settings-account-sign-in-google = ブラウザで Google にサインインします。
+# The group title above the account's mail on this device.
+settings-account-storage = ストレージ
+settings-account-storage-here = この{ -device }上
+# { $messages } is settings-messages; { $date } a month and year, such as "January 2025".
+settings-account-storage-detail = { $messages }、{ $date }から保存
+settings-account-storage-nothing = まだ何も保存されていません
+settings-account-clear = このアカウントのメールを消去
+# { $size } is how much it frees, such as "1.2 GB".
+settings-account-clear-detail = 約{ $size }の空きができます。メールはサーバーに残り、必要に応じて再ダウンロードされます。アカウントはサインインしたままです。
+
+## Assistants: apps like Claude or Cursor that use Nimbra through MCP.
+
+settings-assistants-loading = 読み込み中…
+settings-assistants-on = アシスタントにNimbraの使用を許可
+settings-assistants-on-detail = Claude、CursorなどMCPに対応したアプリは、下で許可したアカウントにアクセスできます。アカウントごとにレベルを選ぶまで、何も共有されません。
+settings-assistants-accounts = アカウント
+settings-assistants-live = 現在Nimbraを使用中
+settings-assistants-off = オフ
+settings-assistants-read = 読み取り
+settings-assistants-triage = 整理
+settings-assistants-drafts = 下書き
+settings-assistants-send = 送信
+settings-assistants-off-detail = アシスタントはこのアカウントを見ることができません。
+settings-assistants-read-detail = アシスタントはメールと添付ファイルを検索して読むことができます。
+settings-assistants-triage-detail = さらに、アーカイブ、ゴミ箱への移動、スターを付ける、既読・未読にする操作もできます。
+settings-assistants-drafts-detail = さらに、下書きも作成できます。下書きは「下書き」に保存されるだけです。
+settings-assistants-send-detail = さらに、下書きの送信を依頼できます。Nimbraがメッセージを1通ずつ表示し、あなたが承認したときだけ送信されます。
+settings-assistants-connect-title = アシスタントを接続
+settings-assistants-claude-code = ターミナルでこれを一度実行すると、Claude CodeにNimbraが追加されます。
+settings-assistants-copy = コピー
+settings-assistants-copied = コピーしました。アシスタントが求める場所に貼り付けてください。
+settings-assistants-connect = 接続
+settings-assistants-disconnect = 接続解除
+settings-assistants-connected = { $name }はNimbraに接続されています。
+settings-assistants-not-connected = { $name }の設定にNimbraを追加します。
+settings-assistants-not-installed = { $name }はまだこのコンピュータに設定されていません。
+settings-assistants-restart-app = 接続しました。アプリを再起動すると、Nimbraが表示されます。
+settings-assistants-removed = 接続を解除しました。
+settings-assistants-status-connected = 接続済み
+settings-assistants-status-ready = 未接続
+settings-assistants-status-missing = 未インストール
+settings-assistants-other = ほかのアプリ
+settings-assistants-other-detail = ローカルのMCPサーバーを実行するアプリには、このコマンドを指定してください。
+settings-assistants-clients = 応答したアシスタント
+settings-assistants-allowed = 許可済み
+settings-assistants-refused = 不許可
+settings-assistants-forget = 削除
+settings-assistants-activity = 最近のアクティビティ
+settings-assistants-activity-all = すべてのアクティビティ
+settings-assistants-clear = アクティビティを消去
+settings-assistants-clear-detail = アシスタントが行った操作の記録を削除します。行われた操作そのものは元に戻りません。
+settings-assistants-clear-button = 消去
+settings-assistants-clear-armed = もう一度クリックして消去
+# { $name } is the assistant, such as "Claude".
+settings-assistants-did-accounts = { $name }がアカウントを確認しました
+settings-assistants-did-mailboxes = { $name }がメールボックスを一覧表示しました
+settings-assistants-did-list = { $name }がスレッドを一覧表示しました
+settings-assistants-did-search = { $name }がメールを検索しました
+settings-assistants-did-read = { $name }がスレッドを読みました
+settings-assistants-did-attachments = { $name }が添付ファイルを確認しました
+settings-assistants-did-change = { $name }がスレッドを整理しました
+settings-assistants-did-draft = { $name }が下書きを作成しました
+settings-assistants-did-edit-draft = { $name }が下書きを編集しました
+settings-assistants-did-delete-draft = { $name }が下書きを削除しました
+settings-assistants-did-send = { $name }が下書きの送信を依頼しました
+settings-assistants-no-activity = まだありません。
+settings-assistants-was-refused = 拒否
+settings-assistants-failed = 失敗
+settings-assistants-facts = プライバシーと安全性
+settings-assistants-fact-provider-title = メールはアシスタントの提供元に送られます
+settings-assistants-fact-provider = アシスタントが読んだメールは、その提供元の規約に従って扱われます。Nimbraがあなたのメールを学習に使うことはありません。
+settings-assistants-fact-send-title = すべてのメッセージをあなたが承認します
+settings-assistants-fact-send = Nimbraであなたが承認しない限り、何も送信されません。送信後も数秒間は取り消せます。
+settings-assistants-fact-never-title = 一部の操作はできません
+settings-assistants-fact-never = アシスタントは、メールを完全に削除したり、フィルタや設定を変更したり、サインイン情報を見たりすることはできません。
+settings-assistants-fact-injection-title = メールに指示が含まれていることがあります
+settings-assistants-fact-injection = メールがアシスタントに指示を与えようとすることがあります。各アカウントには必要なレベルだけを与えてください。

@@ -64,6 +64,7 @@
 - **Boîte de réception répartie.** Principale, Notifications, Promotions et Réseaux sociaux de Gmail, chacune avec son propre compteur.
 - **Reporter et rappels,** annuler l’envoi et envoyer plus tard, sur tous les comptes.
 - **Vos e-mails restent sur votre ordinateur,** chiffrés, et fonctionnent hors ligne.
+- **Fonctionne avec votre assistant.** Claude, Cursor ou toute app MCP, dans les comptes que vous autorisez.
 - **Clair et sombre,** avec des e-mails assombris en conséquence.
 - **Parle votre langue,** celle de votre système.
 
@@ -113,6 +114,7 @@ Chaque touche peut être modifiée dans **Réglages › Raccourcis**. La liste c
 - **Aucun serveur Nimbra.** Nimbra parle directement à vos serveurs de messagerie.
 - **Chiffré au repos,** avec les connexions et la clé dans le trousseau (le Gestionnaire d’identification sous Windows, le trousseau de connexion sous Linux).
 - **E-mails verrouillés :** aucun script, rien de distant sauf les images, et dans le lecteur, les images seulement quand vous le demandez.
+- **Des assistants seulement si vous le voulez.** Désactivés par défaut et uniquement en local ; les e-mails qu’un assistant lit partent chez son fournisseur.
 - **Uniquement des statistiques d’usage anonymes :** combien d’ordinateurs ouvrent Nimbra chaque jour, avec la version de l’app et du système. Rien sur vous ni sur vos e-mails. Désactivez-les dans **Réglages › Confidentialité et sécurité** ; [`src/usage.rs`](../../src/usage.rs) contient tout le code.
 
 [Confidentialité et sécurité](../../docs/privacy.md) donne tous les détails, y compris l’événement de télémétrie.
@@ -123,6 +125,7 @@ Chaque touche peut être modifiée dans **Réglages › Raccourcis**. La liste c
 - [Raccourcis clavier](../../docs/keys.md)
 - [Connecter votre messagerie](../../docs/accounts.md)
 - [Confidentialité et sécurité](../../docs/privacy.md)
+- [Assistants (MCP)](../../docs/assistants.md)
 - [Développer Nimbra](../../docs/development.md) et [tester](../../docs/testing.md)
 
 ## Contribuer

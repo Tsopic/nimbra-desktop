@@ -25,16 +25,36 @@ body { font: 15px/1.6 Geist, -apple-system, BlinkMacSystemFont, sans-serif; -web
 #sighandle svg { width: 10px; height: 10px; }
 #sighandle .label { display: none; }
 #sighandle.empty .label { display: inline; }
-#signature { display: none; overflow-wrap: break-word; color: var(--dim); cursor: pointer; -webkit-user-select: none; user-select: none; }
-/* A preview of what is sent, in the page's colours: its own could be unreadable here. */
-#signature, #signature * { color: var(--dim) !important; background-color: transparent !important; border-color: var(--line) !important; }
-#signature a { color: var(--accent) !important; text-decoration: none; }
+/* The signature's block: on hover an outline, a faint fill and the chip that opens the menu
+   of signatures, so it reads as one thing you can click. Padded out into the margin, so the
+   text stays where it was. */
+#sigbox { display: none; position: relative; margin: 4px -10px 0; padding: 8px 10px; border-radius: 8px; box-shadow: inset 0 0 0 1px transparent; transition: background-color .12s, box-shadow .12s; }
+#sigbox:hover { background: color-mix(in srgb, var(--text) 4%, transparent); box-shadow: inset 0 0 0 1px var(--line); }
+#sigchip { position: absolute; top: 6px; right: 6px; display: flex; align-items: center; gap: 4px; max-width: 60%; padding: 2px 6px 2px 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); color: var(--dim); font: inherit; font-size: 12px; line-height: 16px; cursor: pointer; opacity: 0; transition: opacity .12s, color .12s, border-color .12s; }
+#sigchip .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#sigchip svg { flex: none; width: 10px; height: 10px; }
+#sigbox:hover #sigchip, #sigchip:focus-visible { opacity: 1; }
+#sigchip:hover { color: var(--text); border-color: color-mix(in srgb, var(--text) 28%, transparent); }
+@media (prefers-reduced-motion: reduce) { #sigbox, #sigchip { transition: none; } }
+/* Settings' Preview: the signature alone, as it is sent, nothing to click or edit. */
+#sigbox.preview { margin: 0; padding: 0; background: none !important; box-shadow: none !important; }
+#sigbox.preview #sigchip { display: none; }
+/* Edited for this message only: what is typed here never changes the saved signature. */
+#signature { outline: none; overflow-wrap: break-word; color: var(--text); caret-color: var(--accent); }
+#sigchip .edited { display: none; }
+#sigchip.edited .edited { display: inline; opacity: .75; }
+/* In the page's colours, as the message and Settings' signature editor show it: its own
+   could be unreadable here. Links are the message's: the accent, underlined. */
+#signature, #signature * { color: var(--text) !important; background-color: transparent !important; border-color: var(--line) !important; }
+#signature a { color: var(--accent) !important; }
 #signature table { border-collapse: collapse; }
 #signature img { display: none; }
 /* At the size its width and height give it, as it is sent; its own size without them. */
 #signature img.nimbra-picture { display: inline-block; max-width: 100%; max-height: 160px; object-fit: contain; vertical-align: middle; }
 .nimbra-image { display: inline-block; padding: 0 6px; border: 1px solid var(--line) !important; border-radius: 4px; font-size: 11px; line-height: 16px; white-space: nowrap; }
-#more { display: none; margin-top: 12px; padding: 0 8px; border: 1px solid var(--line); border-radius: 6px; background: transparent; color: var(--dim); font: inherit; line-height: 18px; cursor: pointer; }
+#more { display: none; margin-top: 12px; padding: 0 8px; border: 1px solid var(--line); border-radius: 6px; background: transparent; color: var(--dim); font: inherit; line-height: 18px; cursor: pointer; transition: color .12s, background-color .12s, border-color .12s; }
+#more:hover { color: var(--text); border-color: color-mix(in srgb, var(--text) 28%, transparent); background: color-mix(in srgb, var(--text) 7%, transparent); }
+@media (prefers-reduced-motion: reduce) { #more { transition: none; } }
 #quote { display: none; margin-top: 10px; padding-left: 14px; border-left: 2px solid var(--line); color: var(--dim); font-size: 14px; line-height: 22px; white-space: pre-wrap; overflow-wrap: break-word; }
 #quote.open { display: block; }
 #linkbar { position: fixed; display: none; gap: 6px; align-items: center; padding: 6px; border: 1px solid var(--line); border-radius: 10px; background: var(--bg); box-shadow: 0 14px 36px -6px var(--shadow); }
@@ -47,7 +67,7 @@ body { font: 15px/1.6 Geist, -apple-system, BlinkMacSystemFont, sans-serif; -web
   <div id="editor" contenteditable="true" spellcheck="true" autocorrect="off" writingsuggestions="false" data-placeholder="__BODY_PLACEHOLDER__"></div>
   <div id="source" contenteditable="plaintext-only" spellcheck="false" autocorrect="off" autocapitalize="off" writingsuggestions="false" data-placeholder="__SOURCE_PLACEHOLDER__"></div>
   <button id="sighandle" title="__SIGNATURE_TIP__"><span class="dash"></span><svg viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M2 3.5 5 6.5 8 3.5"/></svg><span class="label">__SIGNATURE_ADD__</span></button>
-  <div id="signature"></div>
+  <div id="sigbox"><div id="signature" contenteditable="true" spellcheck="true" autocorrect="off" writingsuggestions="false"></div><button id="sigchip" title="__SIGNATURE_TIP__"><span class="name"></span><span class="edited">__SIGNATURE_EDITED__</span><svg viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M2 3.5 5 6.5 8 3.5"/></svg></button></div>
   <button id="more" title="__QUOTE_TIP__">•••</button>
   <div id="quote"></div>
 </div>
@@ -58,6 +78,8 @@ body { font: 15px/1.6 Geist, -apple-system, BlinkMacSystemFont, sans-serif; -web
   const source = document.getElementById('source');
   const handle = document.getElementById('sighandle');
   const sig = document.getElementById('signature');
+  const sigbox = document.getElementById('sigbox');
+  const chip = document.getElementById('sigchip');
   const more = document.getElementById('more');
   const quote = document.getElementById('quote');
   const bar = document.getElementById('linkbar');
@@ -67,6 +89,9 @@ body { font: 15px/1.6 Geist, -apple-system, BlinkMacSystemFont, sans-serif; -web
   // control instead of typing a tab.
   let tabLeaves = false;
   let saved = null;
+  // Where the toolbar and the link bar act: the message, or the signature (edited for this
+  // message) when the cursor was last there.
+  let field = null;
 
   const post = (message) => window.ipc.postMessage(JSON.stringify(message));
 
@@ -152,13 +177,30 @@ body { font: 15px/1.6 Geist, -apple-system, BlinkMacSystemFont, sans-serif; -web
     ol: document.queryCommandState('insertOrderedList'),
   });
 
+  // Back from Settings' Preview: the signature can be edited again.
+  function leavePreview() {
+    sig.contentEditable = 'true';
+    sigbox.classList.remove('preview');
+  }
+  // The field the cursor was last in: the signature, or else the message.
+  const target = () => (field === sig && sigbox.style.display !== 'none' ? sig : editor);
+  // Tells the app what changed in `target()`: the signature or the message.
+  const edited = () => {
+    if (target() === sig) {
+      chip.classList.add('edited');
+      post({ t: 'sigedit', s: session, html: signatureHtml() });
+    } else {
+      changed();
+    }
+  };
   // Puts the cursor back where it was before a toolbar button took the focus. A live
-  // selection in the editor is left alone.
+  // selection in that field is left alone.
   function restore() {
+    const into = target();
     const live = window.getSelection();
-    const inside = live.rangeCount && editor.contains(live.anchorNode);
-    editor.focus();
-    if (saved && !inside) {
+    const inside = live.rangeCount && into.contains(live.anchorNode);
+    into.focus();
+    if (saved && !inside && into.contains(saved.startContainer)) {
       const selection = window.getSelection();
       selection.removeAllRanges();
       selection.addRange(saved);
@@ -237,11 +279,14 @@ body { font: 15px/1.6 Geist, -apple-system, BlinkMacSystemFont, sans-serif; -web
     else if (rect.top - room < 0 && window.scrollY > 0) window.scrollBy(0, Math.max(rect.top - room, -window.scrollY));
   }
 
+  // The link the bar was opened on, to change or take off as a whole.
+  let editing = null;
   function openLink() {
     restore();
     const selection = window.getSelection();
     const anchor = selection.anchorNode && (selection.anchorNode.nodeType === 1
       ? selection.anchorNode : selection.anchorNode.parentElement).closest('a');
+    editing = anchor && target().contains(anchor) ? anchor : null;
     url.value = anchor ? anchor.getAttribute('href') || '' : '';
     const rect = caretLine(selection);
     bar.style.left = Math.max(8, Math.min(rect.left, window.innerWidth - 310)) + 'px';
@@ -260,7 +305,18 @@ body { font: 15px/1.6 Geist, -apple-system, BlinkMacSystemFont, sans-serif; -web
       }
       restore();
       const href = safeHref(value);
-      if (!value) {
+      // A link the bar was opened on changes as a whole, however little of it was
+      // selected: its text is selected, then given the new address or none. Through the
+      // editing commands, so Undo takes it back.
+      if (editing && editing.isConnected && (!value || href)) {
+        const whole = document.createRange();
+        whole.selectNodeContents(editing);
+        const selection = window.getSelection();
+        selection.removeAllRanges();
+        selection.addRange(whole);
+        document.execCommand(value ? 'createLink' : 'unlink', false, value ? href : null);
+        selection.collapseToEnd();
+      } else if (!value) {
         document.execCommand('unlink');
       } else if (href) {
         if (window.getSelection().isCollapsed) {
@@ -272,10 +328,11 @@ body { font: 15px/1.6 Geist, -apple-system, BlinkMacSystemFont, sans-serif; -web
           document.execCommand('createLink', false, href);
         }
       }
-      changed();
+      edited();
     } else {
       restore();
     }
+    editing = null;
   }
 
   const COMMANDS = new Set(['bold', 'italic', 'underline', 'insertUnorderedList',
@@ -283,7 +340,7 @@ body { font: 15px/1.6 Geist, -apple-system, BlinkMacSystemFont, sans-serif; -web
 
   // The signature arrives cleaned by the app (`signature::for_display`). It is parsed
   // inertly all the same, and anything that could run or load is taken out again.
-  function showSignature(html) {
+  function showSignature(html, name, edited) {
     const doc = document.implementation.createHTMLDocument('');
     doc.body.innerHTML = html || '';
     // Pictures are the app's own downloaded copies, as data: images; any other image
@@ -303,7 +360,9 @@ body { font: 15px/1.6 Geist, -apple-system, BlinkMacSystemFont, sans-serif; -web
     }
     sig.replaceChildren(...Array.from(doc.body.childNodes).map((node) => document.importNode(node, true)));
     const empty = !sig.textContent.trim() && !sig.querySelector('img');
-    sig.style.display = empty ? 'none' : 'block';
+    sigbox.style.display = empty ? 'none' : 'block';
+    chip.querySelector('.name').textContent = String(name || '');
+    chip.classList.toggle('edited', !!edited);
     handle.classList.toggle('empty', empty);
     // A signature shown is its own handle (a click opens the menu), right under the text.
     handle.style.display = empty ? 'flex' : 'none';
@@ -327,7 +386,32 @@ body { font: 15px/1.6 Geist, -apple-system, BlinkMacSystemFont, sans-serif; -web
     selection.collapseToEnd();
   });
   handle.addEventListener('click', askSignature);
-  sig.addEventListener('click', askSignature);
+  // The signature as the app keeps it: a picture not downloaded yet (a placeholder here)
+  // becomes its image again. Built in a document of its own, which loads nothing.
+  function signatureHtml() {
+    const doc = document.implementation.createHTMLDocument('');
+    doc.body.innerHTML = sig.innerHTML;
+    for (const placeholder of Array.from(doc.body.querySelectorAll('span.nimbra-image[data-src]'))) {
+      const img = doc.createElement('img');
+      img.setAttribute('src', placeholder.dataset.src);
+      img.setAttribute('alt', placeholder.textContent);
+      if (placeholder.dataset.w) img.setAttribute('width', placeholder.dataset.w);
+      if (placeholder.dataset.h) img.setAttribute('height', placeholder.dataset.h);
+      placeholder.replaceWith(img);
+    }
+    return doc.body.innerHTML;
+  }
+  sig.addEventListener('input', () => {
+    chip.classList.add('edited');
+    post({ t: 'sigedit', s: session, html: signatureHtml() });
+  });
+  // Pasted as plain text: a signature takes only what it can send.
+  sig.addEventListener('paste', (event) => {
+    event.preventDefault();
+    document.execCommand('insertText', false, event.clipboardData.getData('text/plain'));
+  });
+  chip.addEventListener('mousedown', (event) => event.preventDefault());
+  chip.addEventListener('click', askSignature);
 
   const sourceChanged = () => post({ t: 'source', s: session, text: source.innerText });
   source.addEventListener('input', sourceChanged);
@@ -361,7 +445,9 @@ body { font: 15px/1.6 Geist, -apple-system, BlinkMacSystemFont, sans-serif; -web
     load(id, html, quoted, focus) {
       session = id;
       saved = null;
+      field = null;
       bar.classList.remove('open');
+      leavePreview();
       source.style.display = 'none';
       editor.style.display = 'block';
       editor.replaceChildren(clean(html));
@@ -384,16 +470,36 @@ body { font: 15px/1.6 Geist, -apple-system, BlinkMacSystemFont, sans-serif; -web
         selection.addRange(range);
       }
     },
-    signature(html) { showSignature(html); },
+    signature(html, name, edited) { showSignature(html, name, edited); },
+    // Settings' Preview: the signature alone, read-only, drawn as the message shows it and
+    // as it is sent (a line that holds only a space included).
+    preview(html) {
+      session += 1;
+      saved = null;
+      field = null;
+      bar.classList.remove('open');
+      editor.style.display = 'none';
+      source.style.display = 'none';
+      more.style.display = 'none';
+      quote.classList.remove('open');
+      showSignature(html, '', false);
+      handle.style.display = 'none';
+      sig.contentEditable = 'false';
+      sigbox.classList.add('preview');
+      window.scrollTo(0, 0);
+      requestAnimationFrame(() => requestAnimationFrame(() => post({ t: 'painted' })));
+    },
     source(id, text) {
+      leavePreview();
       session = id;
       saved = null;
+      field = null;
       bar.classList.remove('open');
       editor.style.display = 'none';
       more.style.display = 'none';
       quote.classList.remove('open');
       handle.style.display = 'none';
-      sig.style.display = 'none';
+      sigbox.style.display = 'none';
       source.style.display = 'block';
       source.textContent = text || '';
       window.scrollTo(0, 0);
@@ -414,6 +520,8 @@ body { font: 15px/1.6 Geist, -apple-system, BlinkMacSystemFont, sans-serif; -web
     },
     exec(command) {
       if (command === 'link') return openLink();
+      // A signature takes inline formatting only: lists and quotes are the message's.
+      if (target() === sig && !['bold', 'italic', 'underline', 'removeFormat'].includes(command)) return;
       if (command === 'blockquote') {
         restore();
         const inQuote = window.getSelection().anchorNode?.parentElement?.closest('blockquote');
@@ -422,7 +530,7 @@ body { font: 15px/1.6 Geist, -apple-system, BlinkMacSystemFont, sans-serif; -web
         restore();
         document.execCommand(command, false, null);
       }
-      changed();
+      edited();
       state();
     },
     focus() {
@@ -433,14 +541,37 @@ body { font: 15px/1.6 Geist, -apple-system, BlinkMacSystemFont, sans-serif; -web
 
   editor.addEventListener('input', () => { changed(); state(); });
   editor.addEventListener('focus', () => post({ t: 'focus', s: session }));
+  // The signature, edited for this message: the app's own shortcuts work while typing in
+  // it, as in the message.
+  sig.addEventListener('focus', () => post({ t: 'focus', s: session }));
+  sig.addEventListener('keydown', (event) => {
+    for (const key of ['send', 'later', 'save', 'attach', 'full']) {
+      if (is(event, key)) { event.preventDefault(); post({ t: 'key', k: key }); return; }
+    }
+    for (const command of ['bold', 'italic', 'underline', 'link']) {
+      if (is(event, command)) { event.preventDefault(); field = sig; window.nimbra.exec(command); return; }
+    }
+    if (event.key === 'Escape') { event.preventDefault(); post({ t: 'key', k: 'esc' }); }
+  });
   document.addEventListener('selectionchange', () => {
     const selection = window.getSelection();
-    if (selection.rangeCount && editor.contains(selection.anchorNode)) {
+    const at = selection.rangeCount && selection.anchorNode;
+    const into = at && (editor.contains(at) ? editor : sig.contains(at) ? sig : null);
+    if (into) {
+      field = into;
       saved = selection.getRangeAt(0).cloneRange();
       state();
     }
   });
   more.addEventListener('click', () => quote.classList.toggle('open'));
+  // Over a button the app shows the pointing hand: on the Mac the app's window sets the
+  // cursor over this view too, so the page's own `cursor: pointer` would not stay.
+  let pointing = false;
+  const point = (on) => {
+    if (on !== pointing) { pointing = on; post({ t: 'pointer', on }); }
+  };
+  document.addEventListener('pointerover', (event) => point(!!event.target.closest('button')));
+  document.documentElement.addEventListener('pointerleave', () => point(false));
 
   editor.addEventListener('input', keepCaret);
   editor.addEventListener('paste', (event) => {

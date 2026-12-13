@@ -72,6 +72,24 @@ app-delete-forever-title = { $n ->
     }
 app-delete-forever-body = De slettes permanent fra serveren. Det kan ikke fortrydes.
 app-delete-forever = Slet permanent
+# An assistant (Claude, Cursor…) connects to Nimbra for the first time. { $name } is the app.
+app-allow-assistant-title = Tillad { $name }?
+app-allow-assistant-body = { $name } vil bruge Nimbras assistentværktøjer. Den kan kun nå de konti, du slår til i Indstillinger › Assistenter MCP, og Nimbra spørger dig, før noget sendes. Mail, den læser, går til assistentens udbyder.
+app-allow-assistant = Tillad
+# An assistant asks to send a draft it wrote. { $name } is the assistant, { $account } the address.
+app-assistant-send-title = Send for { $name }?
+app-assistant-send-body = { $name } skrev denne besked fra { $account }. Send den, som den er, eller rediger den først. Du kan stadig fortryde i nogle sekunder efter afsendelsen.
+app-assistant-send = Send
+app-assistant-edit = Rediger
+app-assistant-send-new = ny
+app-assistant-send-from = Fra
+app-assistant-send-to = Til
+app-assistant-send-cc = Cc
+app-assistant-send-bcc = Bcc
+app-assistant-send-subject = Emne
+app-assistant-send-files = Filer
+app-assistant-sending = Sender for { $name }…
+app-assistant-unsent = Ikke sendt. Kladden ligger stadig i Kladder.
 app-full-access-title = Én tilladelse mere
 app-full-access-body = Permanent sletning kræver fuld adgang til din mail hos Google, og den beder Nimbra først om, når der er brug for den. Google åbner i din browser, så du kan give adgang; intet slettes, før du gør det.
 app-full-access-continue = Fortsæt i browseren

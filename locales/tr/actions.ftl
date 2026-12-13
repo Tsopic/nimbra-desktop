@@ -62,6 +62,7 @@ actions-menu-copy = Kopyala
 # The composer's signature menu.
 actions-menu-no-signature = İmza yok
 actions-menu-edit-signatures = İmzaları düzenle…
+actions-menu-reset-signature = Kayıtlı imzaya geri dön
 # A signature saved without a name.
 actions-menu-untitled-signature = Adsız
 

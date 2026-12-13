@@ -137,8 +137,107 @@ fn copy_lines(log: std::fs::File, terminal: bool) -> bool {
             shown(info);
             std::thread::sleep(std::time::Duration::from_millis(200));
         }));
+        #[cfg(target_os = "linux")]
+        crash::install();
     }
     copied
+}
+
+/// A crash in native code (GTK, WebKit, a graphics driver) is no panic: the process ended
+/// before the thread above copied the last lines printed, so the log never said why. On such
+/// a signal the log gets a line naming it, and a moment to copy what came before; then the
+/// signal goes on to the handler that was there before (the standard library's, which tells a
+/// stack overflow) or ends the app. An X error GDK did not expect ends the app with no signal
+/// (`_exit`), so not here: `gtk_loop` keeps GTK's own work from causing one.
+#[cfg(target_os = "linux")]
+mod crash {
+    use std::sync::OnceLock;
+
+    /// The signals that end the app with no panic, each with its line in the log. `SIGTRAP`
+    /// is GLib's fatal error (`g_error`) when it stops at a breakpoint instead of aborting.
+    const SIGNALS: [(libc::c_int, &[u8]); 6] = [
+        (
+            libc::SIGSEGV,
+            b"\nnimbra: crashed (SIGSEGV: bad memory access)\n",
+        ),
+        (
+            libc::SIGBUS,
+            b"\nnimbra: crashed (SIGBUS: bad memory access)\n",
+        ),
+        (
+            libc::SIGILL,
+            b"\nnimbra: crashed (SIGILL: illegal instruction)\n",
+        ),
+        (
+            libc::SIGFPE,
+            b"\nnimbra: crashed (SIGFPE: arithmetic error)\n",
+        ),
+        (libc::SIGABRT, b"\nnimbra: crashed (SIGABRT: aborted)\n"),
+        (libc::SIGTRAP, b"\nnimbra: crashed (SIGTRAP: fatal error)\n"),
+    ];
+
+    /// What each signal did before: set once, before the handler is, and only read after.
+    static BEFORE: OnceLock<[libc::sigaction; SIGNALS.len()]> = OnceLock::new();
+
+    pub(super) fn install() {
+        // SAFETY: `sigaction` reads the actions into zeroed structs of the right type, then
+        // sets ours; `on_signal` has the signature SA_SIGINFO asks for.
+        unsafe {
+            let mut before: [libc::sigaction; SIGNALS.len()] = std::mem::zeroed();
+            for ((signal, _), old) in SIGNALS.iter().zip(before.iter_mut()) {
+                libc::sigaction(*signal, std::ptr::null(), old);
+            }
+            if BEFORE.set(before).is_err() {
+                return;
+            }
+            let mut action: libc::sigaction = std::mem::zeroed();
+            action.sa_sigaction = on_signal as *const () as usize;
+            // On the alternate stack the standard library sets up, so a stack overflow
+            // still gets here; SA_NODEFER: the signal raised again below is not held back.
+            action.sa_flags = libc::SA_SIGINFO | libc::SA_ONSTACK | libc::SA_NODEFER;
+            libc::sigemptyset(&mut action.sa_mask);
+            for (signal, _) in SIGNALS {
+                libc::sigaction(signal, &action, std::ptr::null_mut());
+            }
+        }
+    }
+
+    /// Only async-signal-safe calls: `write`, `nanosleep`, `sigaction`, `raise`.
+    extern "C" fn on_signal(signal: libc::c_int, info: *mut libc::siginfo_t, _: *mut libc::c_void) {
+        let Some(at) = SIGNALS.iter().position(|(s, _)| *s == signal) else {
+            return;
+        };
+        let line = SIGNALS[at].1;
+        // SAFETY: async-signal-safe calls on stderr (the log's pipe) and a local timespec;
+        // `BEFORE` was set before this handler was, and is only read.
+        unsafe {
+            libc::write(libc::STDERR_FILENO, line.as_ptr().cast(), line.len());
+            // The log's thread copies the pipe meanwhile (as a panic waits, `copy_lines`).
+            let wait = libc::timespec {
+                tv_sec: 0,
+                tv_nsec: 200_000_000,
+            };
+            libc::nanosleep(&wait, std::ptr::null_mut());
+            // A fault (the kernel's own signals have a positive code) comes back when the
+            // instruction runs again, to the handler that was there before, with its own
+            // details: the standard library's tells a stack overflow by its address. One
+            // sent (abort, a breakpoint, `kill`) never comes back: it ends the app now.
+            let fault = matches!(
+                signal,
+                libc::SIGSEGV | libc::SIGBUS | libc::SIGILL | libc::SIGFPE
+            ) && !info.is_null()
+                && (*info).si_code > 0;
+            match BEFORE.get() {
+                Some(before) if fault => {
+                    libc::sigaction(signal, &before[at], std::ptr::null_mut());
+                }
+                _ => {
+                    libc::signal(signal, libc::SIG_DFL);
+                    libc::raise(signal);
+                }
+            }
+        }
+    }
 }
 
 /// `text` with `time` and a space at the start of each line; `line_start` says whether the

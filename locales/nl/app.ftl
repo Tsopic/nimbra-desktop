@@ -72,6 +72,24 @@ app-delete-forever-title = { $n ->
     }
 app-delete-forever-body = Ze worden definitief van de server verwijderd. Dit kan niet ongedaan worden gemaakt.
 app-delete-forever = Verwijder definitief
+# An assistant (Claude, Cursor…) connects to Nimbra for the first time. { $name } is the app.
+app-allow-assistant-title = { $name } toestaan?
+app-allow-assistant-body = { $name } wil de assistenttools van Nimbra gebruiken. Het kan alleen de accounts bereiken die je aanzet in Instellingen › Assistenten MCP, en Nimbra vraagt het je voordat er iets wordt verstuurd. E-mail die het leest, gaat naar de aanbieder van die assistent.
+app-allow-assistant = Sta toe
+# An assistant asks to send a draft it wrote. { $name } is the assistant, { $account } the address.
+app-assistant-send-title = Versturen voor { $name }?
+app-assistant-send-body = { $name } schreef dit bericht vanaf { $account }. Verstuur het zoals het is, of wijzig het eerst. Na het versturen kun je het nog een paar seconden ongedaan maken.
+app-assistant-send = Verstuur
+app-assistant-edit = Wijzig
+app-assistant-send-new = nieuw
+app-assistant-send-from = Van
+app-assistant-send-to = Aan
+app-assistant-send-cc = Cc
+app-assistant-send-bcc = Bcc
+app-assistant-send-subject = Onderwerp
+app-assistant-send-files = Bestanden
+app-assistant-sending = Versturen voor { $name }…
+app-assistant-unsent = Niet verstuurd. Het concept staat nog in Concepten.
 app-full-access-title = Nog één toestemming
 app-full-access-body = Definitief verwijderen vereist volledige e-mailtoegang van Google, en daar vraagt Nimbra pas om als het nodig is. Google opent in je browser om het toe te staan; er wordt niets verwijderd tot je dat doet.
 app-full-access-continue = Ga verder in browser

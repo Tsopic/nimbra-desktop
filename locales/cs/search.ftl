@@ -55,3 +55,5 @@ search-hint-navigate = Pohyb
 search-hint-open = Otevřít
 search-hint-account = Účet
 search-hint-close = Zavřít
+search-trash-and-spam = Koš a spam
+search-trash-and-spam-tip = Hledat i v koši a ve spamu

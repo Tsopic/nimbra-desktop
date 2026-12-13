@@ -59,8 +59,6 @@ list-new-message = Νέο μήνυμα
 ## Empty mailboxes
 
 # { $mailbox } is the mailbox's name, such as Inbox.
-list-empty-unread-title = { $mailbox }: κανένα μη αναγνωσμένο
-list-empty-unread-line = Όσα έχετε διαβάσει βρίσκονται ακόμη εδώ.
 list-empty-search-title = Κανένα αποτέλεσμα
 # { $query } is what was searched for.
 list-empty-search-line = Τίποτα δεν ταιριάζει με «{ $query }».
@@ -72,7 +70,6 @@ list-empty-snoozed-line = Πατήστε H σε μια συζήτηση για �
 list-empty-scheduled-line = Τα μηνύματα με «Αποστολή αργότερα» περιμένουν εδώ μέχρι να σταλούν.
 list-empty-reminders-line = Πατήστε H και επιλέξτε «Υπενθύμιση αν δεν απαντήσουν» για να ενημερωθείτε όταν δεν απαντά κανείς.
 list-empty-line = Οι συζητήσεις θα εμφανίζονται εδώ.
-list-show-all = Εμφάνιση όλων
 
 ## Inbox Zero
 

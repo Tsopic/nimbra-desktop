@@ -85,5 +85,6 @@ compose-sent-elsewhere = 此邮件已从另一台设备发送。继续撰写即�
 compose-editor-source-placeholder = 粘贴或编写签名的 HTML
 compose-editor-signature-tip = 选取签名
 compose-editor-signature-add = 添加签名
+compose-editor-signature-edited = 已编辑
 compose-editor-quote-tip = 显示引用的邮件
 compose-editor-link-placeholder = 粘贴或输入链接，然后按回车键

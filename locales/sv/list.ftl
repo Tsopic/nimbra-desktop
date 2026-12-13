@@ -59,8 +59,6 @@ list-new-message = Nytt meddelande
 ## Empty mailboxes
 
 # { $mailbox } is the mailbox's name, such as Inbox.
-list-empty-unread-title = Inget oläst i { $mailbox }
-list-empty-unread-line = Det du har läst finns kvar här.
 list-empty-search-title = Inga resultat
 # { $query } is what was searched for.
 list-empty-search-line = Inget matchar ”{ $query }”.
@@ -72,7 +70,6 @@ list-empty-snoozed-line = Tryck på H på en tråd för att lägga undan den til
 list-empty-scheduled-line = Meddelanden du skickar senare väntar här tills de går iväg.
 list-empty-reminders-line = Tryck på H och välj ”Påminn mig om inget svar” för att få veta när ingen svarar.
 list-empty-line = Trådar visas här.
-list-show-all = Visa alla
 
 ## Inbox Zero
 

@@ -61,8 +61,6 @@ list-new-message = Mesaj nou
 ## Empty mailboxes
 
 # { $mailbox } is the mailbox's name, such as Inbox.
-list-empty-unread-title = Nimic necitit în { $mailbox }
-list-empty-unread-line = Ce ați citit este tot aici.
 list-empty-search-title = Niciun rezultat
 # { $query } is what was searched for.
 list-empty-search-line = Nimic nu se potrivește cu „{ $query }”.
@@ -74,7 +72,6 @@ list-empty-snoozed-line = Apăsați H pe o conversație pentru a o lăsa deopart
 list-empty-scheduled-line = Mesajele pe care le trimiteți mai târziu așteaptă aici până pleacă.
 list-empty-reminders-line = Apăsați H și alegeți „Amintește-mi dacă nu răspunde” pentru a afla când nu răspunde nimeni.
 list-empty-line = Conversațiile vor apărea aici.
-list-show-all = Afișează tot
 
 ## Inbox Zero
 

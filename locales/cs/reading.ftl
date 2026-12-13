@@ -76,6 +76,7 @@ reading-copy-date = Kopírovat datum
 
 reading-quick-look = Rychlý náhled
 reading-show-in-folder = Zobrazit ve složce
+reading-add-to-calendar = Přidat do kalendáře
 reading-saved = Uloženo
 reading-save-ask = Uložit…
 # { $folder } is a folder's name, such as Downloads.
@@ -181,6 +182,8 @@ reading-show-images = Zobrazit obrázky
 reading-images-shown = Obrázky jsou v zobrazení čtečky zobrazené.
 reading-hide-images = Skrýt obrázky
 reading-images-always-from = Vždy od { $sender }
+reading-images-unverified = Nimbra nemohla ověřit tohoto odesílatele.
+reading-images-failed = Tento e-mail neprošel kontrolou svého odesílatele, takže se jeho obrázky nenačtou automaticky.
 # An image that is not shown, with its description.
 reading-image-alt = Obrázek: { $alt }
 reading-no-content = Žádný obsah
@@ -233,3 +236,5 @@ reading-too-large = Tato zpráva je příliš velká, aby se tu dala zobrazit.
 reading-size-bytes = { $size } B
 reading-size-kb = { $size } kB
 reading-size-mb = { $size } MB
+reading-size-gb = { $size } GB
+reading-size-tb = { $size } TB

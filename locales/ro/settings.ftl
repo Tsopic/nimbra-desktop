@@ -12,6 +12,7 @@ settings-tab-reading = Citire
 settings-tab-composing = Compunere
 settings-tab-notifications = Notificări
 settings-tab-privacy = Confidențialitate și securitate
+settings-tab-assistants = Asistenți MCP
 settings-tab-shortcuts = Scurtături
 settings-tab-about = Despre
 settings-tab-diagnostics = Diagnosticare
@@ -383,8 +384,32 @@ settings-clear = Șterge e-mailurile păstrate pe acest { -device }
 settings-clear-detail = E-mailurile rămân pe server și se descarcă din nou la nevoie.
 settings-clear-detail-contacts = E-mailurile rămân pe server și se descarcă din nou la nevoie. Ce păstrează Nimbra din Contacte Apple se șterge și el, iar Contacte Apple se dezactivează.
 settings-clear-button = Șterge
+# Privacy's Clear: every account's mail.
+settings-clear-all-button = Șterge tot
 # The Clear button once clicked, asking for a second click.
 settings-clear-armed = Clic din nou pentru ștergere
+# Every account's mail on this device. { $size } is a size such as "4.8 GB".
+settings-used = Folosit pe acest { -device }
+# { $messages } is settings-messages; { $accounts } is how many accounts.
+settings-used-detail =
+    { $accounts ->
+        [one] { $messages } într-un cont
+        [few] { $messages } în { $accounts } conturi
+       *[other] { $messages } în { $accounts } de conturi
+    }
+# How many messages are kept. { $count } is the number, written for the language.
+settings-messages =
+    { $n ->
+        [one] { $count } mesaj
+        [few] { $count } mesaje
+       *[other] { $count } de mesaje
+    }
+# The storage bar's key. { $size }, { $free } and { $total } are sizes such as "4.8 GB".
+settings-storage-nimbra = Nimbra · { $size }
+settings-storage-this-account = Acest cont · { $size }
+settings-storage-other-accounts = Alte conturi · { $size }
+settings-storage-other-apps = Alte aplicații · { $size }
+settings-storage-free = Liber · { $free } din { $total }
 settings-usage-counts = Statistici anonime de utilizare
 settings-usage-counts-detail = Fiecare pornire trimite o singură numărare, cu versiunile aplicației și { -os }: fără ID, fără adresă, nimic despre e-mailuri. Ne spune câte persoane folosesc Nimbra.
 # What Nimbra does to keep mail private, under the settings.
@@ -478,3 +503,80 @@ settings-account-token-detail = Se conectează cu un token API de la Fastmail. C
 settings-account-password-detail = Se conectează cu parola sa sau cu o cheie API.
 settings-account-sign-in-microsoft = Se conectează cu Microsoft, în browser.
 settings-account-sign-in-google = Se conectează cu Google, în browser.
+# The group title above the account's mail on this device.
+settings-account-storage = Spațiu de stocare
+settings-account-storage-here = Pe acest { -device }
+# { $messages } is settings-messages; { $date } a month and year, such as "January 2025".
+settings-account-storage-detail = { $messages }, începând din { $date }
+settings-account-storage-nothing = Nimic păstrat încă
+settings-account-clear = Șterge e-mailurile acestui cont
+# { $size } is how much it frees, such as "1.2 GB".
+settings-account-clear-detail = Eliberează aproximativ { $size }. E-mailurile rămân pe server și se descarcă din nou la nevoie. Contul rămâne conectat.
+
+## Assistants: apps like Claude or Cursor that use Nimbra through MCP.
+
+settings-assistants-loading = Se încarcă…
+settings-assistants-on = Permite asistenților să folosească Nimbra
+settings-assistants-on-detail = Claude, Cursor și alte aplicații care vorbesc MCP pot accesa conturile pe care le permiteți mai jos. Nu se partajează nimic până nu alegeți nivelul unui cont.
+settings-assistants-accounts = Conturi
+settings-assistants-live = Folosesc Nimbra acum
+settings-assistants-off = Dezactivat
+settings-assistants-read = Citire
+settings-assistants-triage = Triere
+settings-assistants-drafts = Ciorne
+settings-assistants-send = Trimitere
+settings-assistants-off-detail = Asistenții nu pot vedea acest cont.
+settings-assistants-read-detail = Asistenții pot căuta și citi e-mailurile și atașamentele lui.
+settings-assistants-triage-detail = În plus, pot arhiva, muta la coș, marca cu stea și marca e-mailuri ca citite sau necitite.
+settings-assistants-drafts-detail = În plus, pot scrie ciorne. Acestea sunt doar salvate în Ciorne.
+settings-assistants-send-detail = În plus, pot cere trimiterea unei ciorne. Nimbra vă arată fiecare mesaj, care pleacă doar dacă spuneți da.
+settings-assistants-connect-title = Conectați un asistent
+settings-assistants-claude-code = Rulați o dată această comandă într-un terminal pentru a adăuga Nimbra în Claude Code.
+settings-assistants-copy = Copiază
+settings-assistants-copied = Copiat. Lipiți-l acolo unde vi-l cere asistentul.
+settings-assistants-connect = Conectează
+settings-assistants-disconnect = Deconectează
+settings-assistants-connected = { $name } este conectat la Nimbra.
+settings-assistants-not-connected = Adaugă Nimbra în setările { $name }.
+settings-assistants-not-installed = { $name } nu este încă configurat pe acest computer.
+settings-assistants-restart-app = Conectat. Reporniți aplicația pentru a vedea Nimbra în ea.
+settings-assistants-removed = Deconectat.
+settings-assistants-status-connected = Conectat
+settings-assistants-status-ready = Neconectat
+settings-assistants-status-missing = Neinstalat
+settings-assistants-other = Altă aplicație
+settings-assistants-other-detail = Pentru orice aplicație care rulează un server MCP local, dați-i această comandă.
+settings-assistants-clients = Asistenți cărora le-ați răspuns
+settings-assistants-allowed = Permis
+settings-assistants-refused = Nepermis
+settings-assistants-forget = Uită
+settings-assistants-activity = Activitate recentă
+settings-assistants-activity-all = Toată activitatea
+settings-assistants-clear = Șterge activitatea
+settings-assistants-clear-detail = Șterge evidența a ceea ce au făcut asistenții. Nu anulează nimic din ce au făcut.
+settings-assistants-clear-button = Șterge
+settings-assistants-clear-armed = Clic din nou pentru ștergere
+# { $name } is the assistant, such as "Claude".
+settings-assistants-did-accounts = { $name } a consultat conturile
+settings-assistants-did-mailboxes = { $name } a listat căsuțele
+settings-assistants-did-list = { $name } a listat conversațiile
+settings-assistants-did-search = { $name } a căutat în e-mailuri
+settings-assistants-did-read = { $name } a citit o conversație
+settings-assistants-did-attachments = { $name } a consultat atașamentele
+settings-assistants-did-change = { $name } a organizat conversații
+settings-assistants-did-draft = { $name } a scris o ciornă
+settings-assistants-did-edit-draft = { $name } a editat o ciornă
+settings-assistants-did-delete-draft = { $name } a șters o ciornă
+settings-assistants-did-send = { $name } a cerut trimiterea unei ciorne
+settings-assistants-no-activity = Nimic încă.
+settings-assistants-was-refused = Refuzat
+settings-assistants-failed = Eșuat
+settings-assistants-facts = Confidențialitate și siguranță
+settings-assistants-fact-provider-title = E-mailurile ajung la furnizorul asistentului
+settings-assistants-fact-provider = E-mailurile citite de un asistent sunt tratate conform termenilor acelui furnizor. Nimbra nu folosește niciodată e-mailurile dvs. pentru antrenare.
+settings-assistants-fact-send-title = Aprobați fiecare mesaj
+settings-assistants-fact-send = Nu se trimite nimic fără acordul dvs. în Nimbra, iar după aceea mai puteți anula câteva secunde.
+settings-assistants-fact-never-title = Unele lucruri rămân interzise
+settings-assistants-fact-never = Asistenții nu pot niciodată să șteargă definitiv e-mailuri, să schimbe filtre sau setări ori să vă vadă datele de conectare.
+settings-assistants-fact-injection-title = E-mailurile pot conține instrucțiuni
+settings-assistants-fact-injection = Un e-mail poate încerca să dea instrucțiuni unui asistent. Dați fiecărui cont doar nivelul de care are nevoie.

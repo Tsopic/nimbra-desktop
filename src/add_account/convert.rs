@@ -33,10 +33,6 @@ impl AccountSheet {
             .as_ref()?;
         Some((server.session_url.clone(), server.login.clone()))
     }
-
-    pub(super) fn browser_sign_in(&self) -> bool {
-        self.jmap && !self.fastmail && self.conversion.is_none()
-    }
 }
 
 fn replace_imap(
@@ -154,8 +150,94 @@ fn can_commit(
         })
 }
 
+/// A switch under way, kept in the data folder from before the JMAP account's store and
+/// token exist until the switch has finished or rolled back. A quit or crash in between
+/// leaves it behind, and the next launch removes whichever account the saved settings do
+/// not hold (`finish_interrupted`), so no sign-in or mail outlives the switch.
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+struct Interrupted {
+    /// The IMAP account being replaced.
+    old: String,
+    /// The JMAP account replacing it.
+    new: String,
+}
+
+impl Interrupted {
+    fn path() -> Option<std::path::PathBuf> {
+        crate::folders::data_file("conversion.json")
+    }
+
+    fn read() -> Option<Self> {
+        let bytes = std::fs::read(Self::path()?).ok()?;
+        serde_json::from_slice(&bytes).ok()
+    }
+
+    /// Blocking: call it off the main thread. Written whole or not at all, as the
+    /// window's place is.
+    fn write(&self) -> std::io::Result<()> {
+        let path = Self::path().ok_or_else(|| std::io::Error::other("no data folder"))?;
+        let partial = path.with_extension("json.partial");
+        path.parent()
+            .map_or(Ok(()), std::fs::create_dir_all)
+            .and_then(|()| serde_json::to_vec(self).map_err(std::io::Error::other))
+            .and_then(|json| std::fs::write(&partial, json))
+            .and_then(|()| std::fs::rename(&partial, &path))
+    }
+
+    /// Deletes the record, when it is still this switch's: a later switch may have
+    /// written its own since. Blocking.
+    fn clear(&self) {
+        if Self::read().as_ref() == Some(self)
+            && let Some(path) = Self::path()
+        {
+            std::fs::remove_file(path).ok();
+        }
+    }
+
+    /// The account to remove after an interrupted switch: the one of the two the saved
+    /// settings no longer hold. None when they hold both or neither, so an account in
+    /// use is never removed.
+    fn to_forget<'a>(&'a self, kept: &[&str]) -> Option<&'a str> {
+        let (old, new) = (
+            kept.contains(&self.old.as_str()),
+            kept.contains(&self.new.as_str()),
+        );
+        match (old, new) {
+            _ if self.old == self.new => None,
+            (true, false) => Some(&self.new),
+            (false, true) => Some(&self.old),
+            _ => None,
+        }
+    }
+}
+
+/// Finishes a switch to JMAP that a quit or crash cut short: the account the saved
+/// settings (`accounts`) no longer hold loses its sign-ins, its mail and its previews, and
+/// the record goes. Blocking (Keychain, disk).
+fn finish_interrupted(accounts: &[AccountRef]) {
+    let Some(record) = Interrupted::read() else {
+        return;
+    };
+    let kept: Vec<&str> = accounts.iter().map(|account| account.id.as_str()).collect();
+    if let Some(id) = record.to_forget(&kept) {
+        nimbra_core::accounts::forget_secrets_and_mail(id);
+        forget_previews(id);
+    }
+    record.clear();
+}
+
+/// At launch, before any account connects: finishes a switch to JMAP left half done, off
+/// the main thread. Neither account it may remove is in `settings`, so nothing opens it
+/// meanwhile.
+pub(in crate::app) fn finish_interrupted_switch(settings: &Settings) {
+    let accounts = settings.accounts.clone();
+    std::thread::spawn(move || finish_interrupted(&accounts));
+}
+
 struct Staged {
     id: String,
+    /// The IMAP account it replaces, for the record of the switch.
+    old: String,
     token: String,
     discard: bool,
 }
@@ -163,23 +245,43 @@ struct Staged {
 impl Drop for Staged {
     fn drop(&mut self) {
         if self.discard {
-            let id = std::mem::take(&mut self.id);
+            let record = Interrupted {
+                old: std::mem::take(&mut self.old),
+                new: std::mem::take(&mut self.id),
+            };
+            // The record goes last: a quit while this runs leaves it for the next launch.
             std::thread::spawn(move || {
-                crate::jmap::forget_token(&id);
-                crate::store::wipe(&id);
+                nimbra_core::accounts::forget_secrets_and_mail(&record.new);
+                record.clear();
             });
         }
     }
 }
 
 impl Staged {
-    fn prepare(old: &Store, token: String) -> Result<Self, SharedString> {
+    fn prepare(old: &Store, old_id: String, token: String) -> Result<Self, SharedString> {
         check_store(old)?;
+        // An earlier switch whose settings could not be confirmed: settled against the
+        // settings on disk before its record is replaced.
+        if Interrupted::read().is_some() {
+            if !crate::settings::flush() {
+                return Err(t!("accounts-convert-failed"));
+            }
+            finish_interrupted(&crate::settings::load().accounts);
+        }
         let staged = Self {
             id: mail::new_account_id().map_err(|error| error_text(&error))?,
+            old: old_id,
             token,
             discard: true,
         };
+        // Before anything of the new account exists, so a crash from here on is undone.
+        Interrupted {
+            old: staged.old.clone(),
+            new: staged.id.clone(),
+        }
+        .write()
+        .map_err(|_| t!("accounts-convert-failed"))?;
         let fresh = Store::open(&staged.id).map_err(|_| t!("accounts-convert-failed"))?;
         copy_preferences(old, &fresh).map_err(|_| t!("accounts-convert-failed"))?;
         crate::jmap::store_token(&staged.id, &staged.token)
@@ -327,9 +429,10 @@ impl Nimbra {
         self.account_sheet.as_mut().unwrap().busy = true;
         cx.spawn(async move |this, cx| {
             let original = store.clone();
+            let old_id = source.id.clone();
             let result = cx
                 .background_executor()
-                .spawn(async move { Staged::prepare(&original, token) })
+                .spawn(async move { Staged::prepare(&original, old_id, token) })
                 .await;
             let Ok(Some((mut staged, before, candidate))) = this.update(cx, |this, cx| {
                 if !this.converting(attempt) {
@@ -393,6 +496,9 @@ impl Nimbra {
                         this.conversion_error(t!("accounts-convert-save"), cx);
                     }
                     cx.background_spawn(async move {
+                        // Settings not confirmed on disk: nothing is removed now, and the
+                        // record stays for the next launch (or switch) to settle against
+                        // what was saved.
                         if crate::settings::flush() {
                             let disk = crate::settings::load();
                             staged.discard = disk.accounts.iter().any(|entry| entry.id == old)
@@ -406,15 +512,22 @@ impl Nimbra {
                 this.settings = candidate;
                 let id = std::mem::take(&mut staged.id);
                 let token = std::mem::take(&mut staged.token);
+                let record = Interrupted {
+                    old: old.clone(),
+                    new: id.clone(),
+                };
                 this.detach_account(&old);
                 this.start_first_sync(&id, cx);
                 this.jmap_account_kept(id, email, server, token, cx);
+                // The switch is in force: the IMAP account's sign-in and mail go, whatever
+                // it held, as removing an account does. The record goes last, so a quit
+                // meanwhile finishes this at the next launch.
                 cx.background_spawn(async move {
-                    if check_store(&store).is_ok() {
-                        crate::servers::forget_password(&old);
-                        crate::store::wipe(&old);
-                        forget_previews(&old);
-                    }
+                    // Closed first: Windows cannot delete a file that is open.
+                    drop(store);
+                    nimbra_core::accounts::forget_secrets_and_mail(&record.old);
+                    forget_previews(&record.old);
+                    record.clear();
                 })
                 .detach();
             })
@@ -435,7 +548,7 @@ impl Nimbra {
 #[cfg(test)]
 mod tests {
     use super::{
-        AccountRef, JmapServer, Outbox, Server, Servers, Settings, Store, check_store,
+        AccountRef, Interrupted, JmapServer, Outbox, Server, Servers, Settings, Store, check_store,
         next_attempt, replace_imap, upgrade_domain,
     };
     use crate::servers::Security;
@@ -614,5 +727,28 @@ mod tests {
         nimbra_core::outbox::queue(&store, "imap-id", crate::mail::Change::Archive).unwrap();
         assert!(check_store(&store).is_err());
         assert_eq!(nimbra_core::outbox::load(&store).changes.len(), 1);
+    }
+
+    #[test]
+    fn an_interrupted_switch_removes_only_the_account_settings_dropped() {
+        let record = Interrupted {
+            old: "ab".into(),
+            new: "ef".into(),
+        };
+        // Cut short before the settings were saved: the JMAP account never was.
+        assert_eq!(record.to_forget(&["ab", "cd"]), Some("ef"));
+        // Saved and in force: the IMAP account is the one left over.
+        assert_eq!(record.to_forget(&["cd", "ef"]), Some("ab"));
+        // Both or neither: nothing in doubt is removed.
+        assert_eq!(record.to_forget(&["ab", "ef"]), None);
+        assert_eq!(record.to_forget(&["cd"]), None);
+        assert_eq!(record.to_forget(&[]), None);
+        let same = Interrupted {
+            old: "ab".into(),
+            new: "ab".into(),
+        };
+        assert_eq!(same.to_forget(&[]), None);
+        let read: Interrupted = serde_json::from_str(r#"{ "old": "ab", "new": "ef" }"#).unwrap();
+        assert_eq!(read, record);
     }
 }

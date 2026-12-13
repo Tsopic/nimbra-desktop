@@ -65,6 +65,7 @@
 - **Jaetut saapuneet.** Gmailin Ensisijainen, Päivitykset, Tarjoukset ja Sosiaalinen, kullakin oma laskurinsa.
 - **Torkutus ja muistutukset,** lähetyksen kumoaminen ja myöhemmin lähettäminen, kaikilla tileillä.
 - **Sähköpostisi pysyy tietokoneellasi,** salattuna, ja toimii ilman verkkoa.
+- **Toimii avustajasi kanssa.** Claude, Cursor tai mikä tahansa MCP-sovellus, sallimillasi tileillä.
 - **Vaalea ja tumma,** ja sähköpostit tummennetaan sopimaan.
 - **Puhuu kieltäsi,** samaa kuin järjestelmäsi.
 
@@ -114,6 +115,7 @@ Jokaisen näppäimen voi vaihtaa kohdassa **Asetukset › Pikanäppäimet**. Kok
 - **Ei Nimbran palvelinta.** Nimbra on yhteydessä suoraan sähköpostipalvelimiisi.
 - **Tallennettu salattuna,** ja kirjautumiset ja avain ovat Avainnipussa (Windowsissa Tunnistetietojen hallinnassa, Linuxissa kirjautumisavainnipussa).
 - **Lukittu sähköposti:** ei skriptejä, ei mitään etäsisältöä kuvia lukuun ottamatta, ja lukunäkymässä kuvat vain pyynnöstäsi.
+- **Avustajat vain kun itse haluat.** Oletuksena pois päältä ja vain paikallisesti; avustajan lukema posti menee sen palveluntarjoajalle.
 - **Vain nimettömät käyttömäärät:** kuinka moni tietokone avaa Nimbran päivittäin, sekä sovelluksen ja järjestelmän versio. Ei mitään sinusta tai sähköposteistasi. Poista se käytöstä kohdassa **Asetukset › Yksityisyys ja suojaus**; [`src/usage.rs`](../../src/usage.rs) on koko koodi.
 
 Kaikki yksityiskohdat telemetriatapahtumaa myöten löydät sivulta [Yksityisyys ja suojaus](../../docs/privacy.md).
@@ -124,6 +126,7 @@ Kaikki yksityiskohdat telemetriatapahtumaa myöten löydät sivulta [Yksityisyys
 - [Pikanäppäimet](../../docs/keys.md)
 - [Sähköpostin yhdistäminen](../../docs/accounts.md)
 - [Yksityisyys ja suojaus](../../docs/privacy.md)
+- [Avustajat (MCP)](../../docs/assistants.md)
 - [Nimbran kehittäminen](../../docs/development.md) ja [testaus](../../docs/testing.md)
 
 ## Osallistu

@@ -186,13 +186,25 @@ async fn round(poller: &Poller, fds: &mut Vec<glib::GPollFD>) {
         fd.revents = polled.revents as u16;
     }
     // SAFETY: as above; `fds` holds what the query gave, with the answers filled in.
-    unsafe {
-        let context = glib::g_main_context_default();
-        if glib::g_main_context_check(context, priority, fds.as_mut_ptr(), fds.len() as i32)
-            != glib::GFALSE
-        {
-            glib::g_main_context_dispatch(context);
-        }
+    let ready = unsafe {
+        glib::g_main_context_check(
+            glib::g_main_context_default(),
+            priority,
+            fds.as_mut_ptr(),
+            fds.len() as i32,
+        ) != glib::GFALSE
+    };
+    if ready {
+        // GTK's windows are inside GPUI's, which may be gone, or going, by the time GTK
+        // acts on an event for one: a web view dropped as its composer moves to a window of
+        // its own, say. What GTK runs then may ask X about a window that no longer exists,
+        // such as Ubuntu's event sounds module (libcanberra, loaded into every GTK app
+        // while GNOME's event sounds are on) asking for the properties of the view's
+        // window. GDK ends the app on such an X error: here it is ignored instead.
+        // SAFETY: as above.
+        ignoring_x_errors(|| unsafe {
+            glib::g_main_context_dispatch(glib::g_main_context_default())
+        });
     }
 }
 

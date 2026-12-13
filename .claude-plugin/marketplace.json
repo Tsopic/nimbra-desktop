@@ -1,0 +1,13 @@
+{
+  "name": "nimbra",
+  "owner": { "name": "Nimbra", "url": "https://nimbra.me" },
+  "plugins": [
+    {
+      "name": "nimbra",
+      "source": "./assistants/claude-code",
+      "description": "Search, read and draft email in Nimbra from Claude Code.",
+      "category": "productivity",
+      "tags": ["email", "mail"]
+    }
+  ]
+}

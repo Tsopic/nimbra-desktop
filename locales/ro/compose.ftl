@@ -85,5 +85,6 @@ compose-sent-elsewhere = Mesajul a fost deja trimis de pe alt dispozitiv. Contin
 compose-editor-source-placeholder = Lipiți sau scrieți codul HTML al semnăturii
 compose-editor-signature-tip = Alegeți o semnătură
 compose-editor-signature-add = Adaugă semnătura
+compose-editor-signature-edited = Editată
 compose-editor-quote-tip = Afișează mesajul citat
 compose-editor-link-placeholder = Lipiți sau scrieți un link, apoi apăsați Enter

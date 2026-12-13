@@ -85,5 +85,6 @@ compose-sent-elsewhere = Bu ileti başka bir cihazdan zaten gönderildi. Değiş
 compose-editor-source-placeholder = İmzanın HTML’ini yapıştırın veya yazın
 compose-editor-signature-tip = Bir imza seçin
 compose-editor-signature-add = İmza ekle
+compose-editor-signature-edited = Düzenlendi
 compose-editor-quote-tip = Alıntılanan iletiyi göster
 compose-editor-link-placeholder = Bir bağlantı yapıştırın veya yazın, sonra Return tuşuna basın

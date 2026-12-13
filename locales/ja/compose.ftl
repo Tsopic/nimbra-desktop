@@ -85,6 +85,7 @@ compose-sent-elsewhere = このメッセージはすでに別のデバイスか�
 compose-editor-source-placeholder = 署名のHTMLをペーストまたは入力
 compose-editor-signature-tip = 署名を選択
 compose-editor-signature-add = 署名を追加
+compose-editor-signature-edited = 編集済み
 compose-editor-quote-tip = 引用されたメッセージを表示
 compose-editor-link-placeholder = リンクをペーストまたは入力して、{ $os ->
         [macos] return

@@ -65,6 +65,7 @@
 - **Gesplitste inbox.** Primair, Updates, Reclame en Sociaal van Gmail, elk met een eigen teller.
 - **Uitstellen en herinneringen,** versturen ongedaan maken en later versturen, op elk account.
 - **Je mail blijft op je computer,** versleuteld, en werkt offline.
+- **Werkt met je assistent.** Claude, Cursor of elke MCP-app, in de accounts die je toestaat.
 - **Licht en donker,** met e-mails die mee donker worden.
 - **Spreekt je taal,** dezelfde als je systeem.
 
@@ -114,6 +115,7 @@ Elke toets kun je aanpassen in **Instellingen › Sneltoetsen**. De volledige li
 - **Geen Nimbra-server.** Nimbra praat rechtstreeks met je mailservers.
 - **Versleuteld opgeslagen,** met inloggegevens en de sleutel in de sleutelhanger (Windows Referentiebeheer op Windows, de aanmeldsleutelbos op Linux).
 - **Afgeschermde e-mail:** geen scripts, niets van buitenaf behalve afbeeldingen, en in de lezer alleen afbeeldingen als je erom vraagt.
+- **Assistenten alleen als jij dat wilt.** Standaard uit en alleen lokaal; mail die een assistent leest, gaat naar zijn aanbieder.
 - **Alleen anonieme gebruikstellingen:** hoeveel computers Nimbra elke dag openen, met de versie van de app en het systeem. Niets over jou of je mail. Zet het uit in **Instellingen › Privacy en beveiliging**; [`src/usage.rs`](../../src/usage.rs) is alle code.
 
 In [Privacy en beveiliging](../../docs/privacy.md) staat elk detail, ook de telemetriegebeurtenis.
@@ -124,6 +126,7 @@ In [Privacy en beveiliging](../../docs/privacy.md) staat elk detail, ook de tele
 - [Sneltoetsen](../../docs/keys.md)
 - [Je mail koppelen](../../docs/accounts.md)
 - [Privacy en beveiliging](../../docs/privacy.md)
+- [Assistenten (MCP)](../../docs/assistants.md)
 - [Nimbra ontwikkelen](../../docs/development.md) en [testen](../../docs/testing.md)
 
 ## Bijdragen

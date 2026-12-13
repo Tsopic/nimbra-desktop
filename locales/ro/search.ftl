@@ -53,3 +53,5 @@ search-hint-navigate = Navigare
 search-hint-open = Deschide
 search-hint-account = Cont
 search-hint-close = Închide
+search-trash-and-spam = Coș și spam
+search-trash-and-spam-tip = Caută și în coș și în spam

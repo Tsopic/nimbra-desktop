@@ -72,6 +72,24 @@ app-delete-forever-title = { $n ->
     }
 app-delete-forever-body = De raderas från servern för gott. Det går inte att ångra.
 app-delete-forever = Radera för alltid
+# An assistant (Claude, Cursor…) connects to Nimbra for the first time. { $name } is the app.
+app-allow-assistant-title = Tillåt { $name }?
+app-allow-assistant-body = { $name } vill använda Nimbras assistentverktyg. Den når bara de konton du slår på i Inställningar › Assistenter MCP, och Nimbra frågar dig innan något skickas. E-post som den läser går till assistentens leverantör.
+app-allow-assistant = Tillåt
+# An assistant asks to send a draft it wrote. { $name } is the assistant, { $account } the address.
+app-assistant-send-title = Skicka åt { $name }?
+app-assistant-send-body = { $name } skrev det här meddelandet från { $account }. Skicka det som det är eller redigera det först. Du kan fortfarande ångra i några sekunder efter att det skickats.
+app-assistant-send = Skicka
+app-assistant-edit = Redigera
+app-assistant-send-new = ny
+app-assistant-send-from = Från
+app-assistant-send-to = Till
+app-assistant-send-cc = Kopia
+app-assistant-send-bcc = Dold kopia
+app-assistant-send-subject = Ämne
+app-assistant-send-files = Filer
+app-assistant-sending = Skickar åt { $name }…
+app-assistant-unsent = Inte skickat. Utkastet finns kvar i Utkast.
 app-full-access-title = En behörighet till
 app-full-access-body = Att radera permanent kräver full åtkomst till din e-post hos Google, något Nimbra inte ber om förrän det behövs. Google öppnas i webbläsaren så att du kan tillåta det; inget raderas förrän du gör det.
 app-full-access-continue = Fortsätt i webbläsaren

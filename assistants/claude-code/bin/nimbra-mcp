@@ -1,0 +1,19 @@
+#!/bin/sh
+# Starts the MCP helper of the Nimbra installed on this computer (the plugin holds no server
+# of its own: the app serves the tools). Its messages go to stderr; stdout is MCP's.
+set -eu
+for helper in \
+  "/Applications/Nimbra.app/Contents/MacOS/nimbra-mcp" \
+  "$HOME/Applications/Nimbra.app/Contents/MacOS/nimbra-mcp"; do
+  [ -x "$helper" ] && exec "$helper" "$@"
+done
+if [ "$(uname)" = Darwin ] && command -v mdfind >/dev/null; then
+  app="$(mdfind "kMDItemCFBundleIdentifier == 'com.riangle.nimbra'" | head -1)"
+  [ -n "$app" ] && [ -x "$app/Contents/MacOS/nimbra-mcp" ] && exec "$app/Contents/MacOS/nimbra-mcp" "$@"
+fi
+command -v nimbra-mcp >/dev/null && exec nimbra-mcp "$@"
+[ -x "$HOME/.local/bin/nimbra-mcp" ] && exec "$HOME/.local/bin/nimbra-mcp" "$@"
+command -v flatpak >/dev/null && flatpak info com.riangle.nimbra >/dev/null 2>&1 &&
+  exec flatpak run --command=nimbra-mcp com.riangle.nimbra "$@"
+echo "nimbra-mcp: Nimbra isn't installed (https://nimbra.me/download)" >&2
+exit 1

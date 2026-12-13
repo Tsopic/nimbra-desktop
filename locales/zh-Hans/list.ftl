@@ -57,8 +57,6 @@ list-new-message = 新邮件
 ## Empty mailboxes
 
 # { $mailbox } is the mailbox's name, such as Inbox.
-list-empty-unread-title = { $mailbox }中没有未读邮件
-list-empty-unread-line = 已读的邮件仍在这里。
 list-empty-search-title = 无结果
 # { $query } is what was searched for.
 list-empty-search-line = 没有与“{ $query }”匹配的内容。
@@ -70,7 +68,6 @@ list-empty-snoozed-line = 在对话上按 H 可将其暂时搁置，稍后再处
 list-empty-scheduled-line = 你选择“稍后发送”的邮件会在这里等待发送。
 list-empty-reminders-line = 按 H 并选择“如果无回复则提醒我”，无人回复时你会收到提醒。
 list-empty-line = 对话会显示在这里。
-list-show-all = 显示全部
 
 ## Inbox Zero
 

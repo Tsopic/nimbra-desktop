@@ -94,6 +94,8 @@ pub(super) enum Menu {
 #[derive(Clone, PartialEq)]
 pub(super) enum SignatureChoice {
     Use(String),
+    /// The saved signature again, in place of the one edited for this message.
+    Reset(String),
     None,
     /// Settings › Composing, on the account's signatures.
     Edit,
@@ -1644,6 +1646,11 @@ impl Nimbra {
                     .signatures_of(&from)
                     .map(|s| SignatureChoice::Use(s.id.clone()))
                     .collect();
+                if self.compose_signature_edited()
+                    && let Some(id) = current.clone()
+                {
+                    choices.push(SignatureChoice::Reset(id));
+                }
                 choices.push(SignatureChoice::None);
                 choices.push(SignatureChoice::Edit);
                 let items = choices
@@ -1661,6 +1668,9 @@ impl Nimbra {
                             } else {
                                 ("draft", name, t.text2)
                             }
+                        }
+                        SignatureChoice::Reset(_) => {
+                            ("reload", t!("actions-menu-reset-signature"), t.text2)
                         }
                         SignatureChoice::None if current.is_none() => {
                             ("done", t!("actions-menu-no-signature"), t.text)
@@ -2294,7 +2304,9 @@ impl Nimbra {
                 }
             }
             (Menu::Signature, index) => match self.signature_choices.get(index).cloned() {
-                Some(SignatureChoice::Use(id)) => self.set_compose_signature(Some(id), cx),
+                Some(SignatureChoice::Use(id) | SignatureChoice::Reset(id)) => {
+                    self.set_compose_signature(Some(id), cx)
+                }
                 Some(SignatureChoice::None) => self.set_compose_signature(None, cx),
                 Some(SignatureChoice::Edit) => {
                     let from = self.compose_from().unwrap_or_default();

@@ -57,8 +57,6 @@ list-new-message = 新規メッセージ
 ## Empty mailboxes
 
 # { $mailbox } is the mailbox's name, such as Inbox.
-list-empty-unread-title = { $mailbox }に未読はありません
-list-empty-unread-line = 既読のメールはここに残っています。
 list-empty-search-title = 結果なし
 # { $query } is what was searched for.
 list-empty-search-line = 「{ $query }」に一致するものはありません。
@@ -70,7 +68,6 @@ list-empty-snoozed-line = スレッドでHを押すと、あとまで片付け�
 list-empty-scheduled-line = 「あとで送信」にしたメッセージは、送信されるまでここで待機します。
 list-empty-reminders-line = Hを押して「返信がなければ通知」を選ぶと、誰も返信しないときに知らせます。
 list-empty-line = スレッドはここに表示されます。
-list-show-all = すべてを表示
 
 ## Inbox Zero
 

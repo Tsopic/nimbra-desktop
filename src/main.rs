@@ -34,6 +34,7 @@ mod list_look;
 mod listing;
 mod logging;
 mod mail_views;
+mod mcp;
 mod memory;
 mod notify;
 mod one_instance;
@@ -626,13 +627,48 @@ fn dock_menu() -> Vec<gpui::MenuItem> {
     ]
 }
 
+/// Whether a render node's GPU is virtio's (vendor 0x1af4): only a virtual machine has
+/// one.
+#[cfg(target_os = "linux")]
+fn virtio_gpu() -> bool {
+    let Ok(nodes) = std::fs::read_dir("/sys/class/drm") else {
+        return false;
+    };
+    nodes.flatten().any(|node| {
+        node.file_name().to_string_lossy().starts_with("renderD")
+            && std::fs::read_to_string(node.path().join("device/vendor"))
+                .is_ok_and(|vendor| vendor.trim() == "0x1af4")
+    })
+}
+
 fn main() {
+    // Started by an assistant as its MCP helper (an AppImage's one program): relay, and
+    // nothing of the app.
+    if std::env::args().nth(1).as_deref() == Some("--mcp") {
+        let code = mcp::relay::run();
+        std::process::exit(if code == std::process::ExitCode::SUCCESS {
+            0
+        } else {
+            1
+        });
+    }
     // WebKitGTK's DMABUF renderer draws the reader black on some setups (NVIDIA's driver,
     // an XWayland window). Its older renderer draws everywhere. One set by the user stays.
     #[cfg(target_os = "linux")]
     if std::env::var_os("WEBKIT_DISABLE_DMABUF_RENDERER").is_none() {
         // SAFETY: first thing in main, before any other thread exists.
         unsafe { std::env::set_var("WEBKIT_DISABLE_DMABUF_RENDERER", "1") };
+    }
+    // In a VM with a virtio GPU, Mesa's virgl OpenGL driver passes GPUI's surface check but
+    // never presents a frame: the window stays empty. Software OpenGL (llvmpipe) draws. A
+    // VM's own Vulkan driver (Venus), when there is one, is still taken before OpenGL. One
+    // set by the user stays, 0 too.
+    #[cfg(target_os = "linux")]
+    let software_gl = std::env::var_os("LIBGL_ALWAYS_SOFTWARE").is_none() && virtio_gpu();
+    #[cfg(target_os = "linux")]
+    if software_gl {
+        // SAFETY: first thing in main, before any other thread exists.
+        unsafe { std::env::set_var("LIBGL_ALWAYS_SOFTWARE", "1") };
     }
     logging::install();
     // A second launch brings the running Nimbra forward instead (Windows; a Mac never
@@ -653,10 +689,16 @@ fn main() {
     }
     // What is printed goes to the debug log, where there is no terminal to print to.
     logging::keep_in_file();
+    #[cfg(target_os = "linux")]
+    if software_gl {
+        eprintln!("nimbra: virtio GPU: software OpenGL (LIBGL_ALWAYS_SOFTWARE=1)");
+    }
     // The engine's folders, before it opens anything.
     folders::install();
     // Reads the account's sign-in and mail while the app and its window start.
     app::prefetch();
+    // Assistants, if the user turned them on (`mcp`): their own thread.
+    mcp::start_if_on();
     memory::install();
     // Before any window builds its pipelines.
     erase::install();

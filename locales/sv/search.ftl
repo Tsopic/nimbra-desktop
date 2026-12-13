@@ -51,3 +51,5 @@ search-hint-navigate = Navigera
 search-hint-open = Öppna
 search-hint-account = Konto
 search-hint-close = Stäng
+search-trash-and-spam = Papperskorg och skräppost
+search-trash-and-spam-tip = Sök även i papperskorgen och skräpposten

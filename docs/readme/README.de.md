@@ -64,6 +64,7 @@
 - **Geteilter Posteingang.** Allgemein, Benachrichtigungen, Werbung und Soziale Netzwerke von Gmail, jeweils mit eigener Anzahl.
 - **Zurückstellen und Erinnerungen,** Senden widerrufen und später senden, bei jedem Konto.
 - **Deine E-Mails bleiben auf deinem Computer,** verschlüsselt, und funktionieren offline.
+- **Arbeitet mit deinem Assistenten.** Claude, Cursor oder jede MCP-App, in den Konten, die du freigibst.
 - **Hell und dunkel,** mit passend abgedunkelten E-Mails.
 - **Spricht deine Sprache,** die deines Systems.
 
@@ -113,6 +114,7 @@ Jede Taste lässt sich unter **Einstellungen › Kurzbefehle** ändern. Die voll
 - **Kein Nimbra-Server.** Nimbra spricht direkt mit deinen Mailservern.
 - **Verschlüsselt gespeichert,** mit Anmeldungen und Schlüssel im Schlüsselbund (unter Windows in der Anmeldeinformationsverwaltung, unter Linux im Anmelde-Schlüsselbund).
 - **Abgeschottete E-Mails:** keine Skripte, nichts Externes außer Bildern, und in der Leseansicht Bilder nur, wenn du sie anforderst.
+- **Assistenten nur, wenn du es willst.** Standardmäßig aus und nur lokal; E-Mails, die ein Assistent liest, gehen an seinen Anbieter.
 - **Nur anonyme Nutzungszahlen:** wie viele Computer Nimbra pro Tag öffnen, mit App- und Systemversion. Nichts über dich oder deine E-Mails. Abschalten kannst du das unter **Einstellungen › Datenschutz & Sicherheit**; [`src/usage.rs`](../../src/usage.rs) ist der gesamte Code dafür.
 
 [Datenschutz und Sicherheit](../../docs/privacy.md) enthält alle Details, auch das Telemetrie-Ereignis.
@@ -123,6 +125,7 @@ Jede Taste lässt sich unter **Einstellungen › Kurzbefehle** ändern. Die voll
 - [Tastaturkurzbefehle](../../docs/keys.md)
 - [Deine E-Mails verbinden](../../docs/accounts.md)
 - [Datenschutz und Sicherheit](../../docs/privacy.md)
+- [Assistenten (MCP)](../../docs/assistants.md)
 - [Nimbra entwickeln](../../docs/development.md) und [testen](../../docs/testing.md)
 
 ## Mitwirken

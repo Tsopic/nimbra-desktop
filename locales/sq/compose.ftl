@@ -85,5 +85,6 @@ compose-sent-elsewhere = Ky mesazh është dërguar tashmë nga një pajisje tje
 compose-editor-source-placeholder = Ngjitni ose shkruani HTML-në e nënshkrimit
 compose-editor-signature-tip = Zgjidhni një nënshkrim
 compose-editor-signature-add = Shto nënshkrim
+compose-editor-signature-edited = E ndryshuar
 compose-editor-quote-tip = Shfaq mesazhin e cituar
 compose-editor-link-placeholder = Ngjitni ose shkruani një lidhje, pastaj shtypni Enter

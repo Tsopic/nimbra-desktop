@@ -85,6 +85,7 @@ compose-sent-elsewhere = Ta wiadomość została już wysłana z innego urządze
 compose-editor-source-placeholder = Wklej lub napisz kod HTML podpisu
 compose-editor-signature-tip = Wybierz podpis
 compose-editor-signature-add = Dodaj podpis
+compose-editor-signature-edited = Edytowano
 compose-editor-quote-tip = Pokaż cytowaną wiadomość
 compose-editor-link-placeholder = Wklej lub wpisz link i naciśnij { $os ->
         [macos] Return

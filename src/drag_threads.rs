@@ -232,7 +232,7 @@ impl Nimbra {
             .collect();
         // Across the window (no split) a row is as wide as the window: its card is the row
         // as it is beside the reading pane, so it stays a card under the pointer.
-        let (text, size) = if self.look.no_split {
+        let (text, size) = if self.no_split() {
             let text = self.row_text_at(false);
             let size = gpui::size(
                 crate::ui::to_screen(self.list_width),
@@ -322,12 +322,15 @@ impl Nimbra {
             View::Trash if here != View::Trash => self.trash(cx),
             View::Spam if here != View::Spam => self.remove_selected(mail::Change::Spam, cx),
             View::Starred => {
-                for i in self.targets() {
-                    if !self.mails[i].starred {
-                        self.mails[i].starred = true;
-                        self.sync(i, mail::Change::Star, false, cx);
+                let targets = self.targets();
+                self.gather(cx, |this, cx| {
+                    for i in targets {
+                        if !this.mails[i].starred {
+                            this.mails[i].starred = true;
+                            this.sync(i, mail::Change::Star, false, cx);
+                        }
                     }
-                }
+                });
                 cx.notify();
             }
             View::Snoozed => {

@@ -51,3 +51,5 @@ search-hint-navigate = Lëviz
 search-hint-open = Hap
 search-hint-account = Llogaria
 search-hint-close = Mbyll
+search-trash-and-spam = Koshi dhe spami
+search-trash-and-spam-tip = Kërko edhe te koshi dhe spami

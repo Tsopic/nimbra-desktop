@@ -12,6 +12,7 @@ settings-tab-reading = Lecture
 settings-tab-composing = Rédaction
 settings-tab-notifications = Notifications
 settings-tab-privacy = Confidentialité et sécurité
+settings-tab-assistants = Assistants MCP
 settings-tab-shortcuts = Raccourcis
 settings-tab-about = À propos
 settings-tab-diagnostics = Diagnostic
@@ -376,8 +377,30 @@ settings-clear = Effacer le courrier conservé sur votre { -device }
 settings-clear-detail = Vos messages restent sur le serveur et sont téléchargés à nouveau au besoin.
 settings-clear-detail-contacts = Vos messages restent sur le serveur et sont téléchargés à nouveau au besoin. Ce que Nimbra conserve de Contacts Apple est aussi supprimé, et Contacts Apple est désactivé.
 settings-clear-button = Effacer
+# Privacy's Clear: every account's mail.
+settings-clear-all-button = Tout effacer
 # The Clear button once clicked, asking for a second click.
 settings-clear-armed = Cliquez à nouveau pour effacer
+# Every account's mail on this device. { $size } is a size such as "4.8 GB".
+settings-used = Utilisé sur votre { -device }
+# { $messages } is settings-messages; { $accounts } is how many accounts.
+settings-used-detail =
+    { $accounts ->
+        [one] { $messages } dans 1 compte
+       *[other] { $messages } dans { $accounts } comptes
+    }
+# How many messages are kept. { $count } is the number, written for the language.
+settings-messages =
+    { $n ->
+        [one] { $count } message
+       *[other] { $count } messages
+    }
+# The storage bar's key. { $size }, { $free } and { $total } are sizes such as "4.8 GB".
+settings-storage-nimbra = Nimbra · { $size }
+settings-storage-this-account = Ce compte · { $size }
+settings-storage-other-accounts = Autres comptes · { $size }
+settings-storage-other-apps = Autres apps · { $size }
+settings-storage-free = Libre · { $free } sur { $total }
 settings-usage-counts = Comptage d’utilisation anonyme
 settings-usage-counts-detail = Chaque lancement envoie un comptage avec les versions de l’app et de { -os } : aucun identifiant, aucune adresse, rien sur vos messages. Cela nous indique combien de personnes utilisent Nimbra.
 # What Nimbra does to keep mail private, under the settings.
@@ -471,3 +494,80 @@ settings-account-token-detail = Se connecte avec un jeton d’API de Fastmail. C
 settings-account-password-detail = Se connecte avec son mot de passe ou une clé d’API.
 settings-account-sign-in-microsoft = Se connecte avec Microsoft, dans votre navigateur.
 settings-account-sign-in-google = Se connecte avec Google, dans votre navigateur.
+# The group title above the account's mail on this device.
+settings-account-storage = Stockage
+settings-account-storage-here = Sur votre { -device }
+# { $messages } is settings-messages; { $date } a month and year, such as "January 2025".
+settings-account-storage-detail = { $messages }, depuis { $date }
+settings-account-storage-nothing = Rien de conservé pour l’instant
+settings-account-clear = Effacer le courrier de ce compte
+# { $size } is how much it frees, such as "1.2 GB".
+settings-account-clear-detail = Libère environ { $size }. Son courrier reste sur le serveur et est téléchargé à nouveau au besoin. Le compte reste connecté.
+
+## Assistants: apps like Claude or Cursor that use Nimbra through MCP.
+
+settings-assistants-loading = Chargement…
+settings-assistants-on = Laisser les assistants utiliser Nimbra
+settings-assistants-on-detail = Claude, Cursor et les autres apps compatibles MCP peuvent accéder aux comptes que vous autorisez ci-dessous. Rien n’est partagé tant que vous n’avez pas choisi le niveau d’un compte.
+settings-assistants-accounts = Comptes
+settings-assistants-live = Utilisent Nimbra en ce moment
+settings-assistants-off = Désactivé
+settings-assistants-read = Lecture
+settings-assistants-triage = Tri
+settings-assistants-drafts = Brouillons
+settings-assistants-send = Envoi
+settings-assistants-off-detail = Les assistants ne voient pas ce compte.
+settings-assistants-read-detail = Les assistants peuvent rechercher et lire son courrier et ses pièces jointes.
+settings-assistants-triage-detail = Aussi archiver, mettre à la corbeille, suivre et marquer le courrier comme lu ou non lu.
+settings-assistants-drafts-detail = Aussi rédiger des brouillons. Ils sont seulement enregistrés dans Brouillons.
+settings-assistants-send-detail = Aussi demander l’envoi d’un brouillon. Nimbra vous montre chaque message, et seul votre oui l’envoie.
+settings-assistants-connect-title = Connecter un assistant
+settings-assistants-claude-code = Exécutez ceci une fois dans un terminal pour ajouter Nimbra à Claude Code.
+settings-assistants-copy = Copier
+settings-assistants-copied = Copié. Collez-le là où l’assistant le demande.
+settings-assistants-connect = Connecter
+settings-assistants-disconnect = Déconnecter
+settings-assistants-connected = { $name } est connecté à Nimbra.
+settings-assistants-not-connected = Ajoute Nimbra aux réglages de { $name }.
+settings-assistants-not-installed = { $name } n’est pas encore configuré sur cet ordinateur.
+settings-assistants-restart-app = Connecté. Redémarrez l’app pour y voir Nimbra.
+settings-assistants-removed = Déconnecté.
+settings-assistants-status-connected = Connecté
+settings-assistants-status-ready = Non connecté
+settings-assistants-status-missing = Non installé
+settings-assistants-other = Une autre app
+settings-assistants-other-detail = Pour toute app qui exécute un serveur MCP local, donnez-lui cette commande.
+settings-assistants-clients = Assistants auxquels vous avez répondu
+settings-assistants-allowed = Autorisé
+settings-assistants-refused = Non autorisé
+settings-assistants-forget = Oublier
+settings-assistants-activity = Activité récente
+settings-assistants-activity-all = Toute l’activité
+settings-assistants-clear = Effacer l’activité
+settings-assistants-clear-detail = Supprime l’historique de ce qu’ont fait les assistants. Cela n’annule rien de ce qu’ils ont fait.
+settings-assistants-clear-button = Effacer
+settings-assistants-clear-armed = Cliquez à nouveau pour effacer
+# { $name } is the assistant, such as "Claude".
+settings-assistants-did-accounts = { $name } a consulté vos comptes
+settings-assistants-did-mailboxes = { $name } a listé les boîtes aux lettres
+settings-assistants-did-list = { $name } a listé des conversations
+settings-assistants-did-search = { $name } a cherché dans votre courrier
+settings-assistants-did-read = { $name } a lu une conversation
+settings-assistants-did-attachments = { $name } a consulté des pièces jointes
+settings-assistants-did-change = { $name } a organisé des conversations
+settings-assistants-did-draft = { $name } a rédigé un brouillon
+settings-assistants-did-edit-draft = { $name } a modifié un brouillon
+settings-assistants-did-delete-draft = { $name } a supprimé un brouillon
+settings-assistants-did-send = { $name } a demandé l’envoi d’un brouillon
+settings-assistants-no-activity = Rien pour l’instant.
+settings-assistants-was-refused = Refusé
+settings-assistants-failed = Échec
+settings-assistants-facts = Confidentialité et sécurité
+settings-assistants-fact-provider-title = Votre courrier va au fournisseur de l’assistant
+settings-assistants-fact-provider = Le courrier lu par un assistant est traité selon les conditions de ce fournisseur. Nimbra n’entraîne jamais de modèle sur votre courrier.
+settings-assistants-fact-send-title = Vous approuvez chaque message
+settings-assistants-fact-send = Rien n’est envoyé sans votre oui dans Nimbra, et vous pouvez encore annuler pendant quelques secondes après.
+settings-assistants-fact-never-title = Certaines choses restent interdites
+settings-assistants-fact-never = Les assistants ne peuvent jamais supprimer définitivement du courrier, modifier les filtres ou les réglages, ni voir vos identifiants.
+settings-assistants-fact-injection-title = Un message peut contenir des instructions
+settings-assistants-fact-injection = Un e-mail peut tenter de donner des instructions à un assistant. N’accordez à chaque compte que le niveau dont il a besoin.

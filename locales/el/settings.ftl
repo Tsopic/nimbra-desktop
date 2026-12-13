@@ -12,6 +12,7 @@ settings-tab-reading = Ανάγνωση
 settings-tab-composing = Σύνταξη
 settings-tab-notifications = Γνωστοποιήσεις
 settings-tab-privacy = Απόρρητο και ασφάλεια
+settings-tab-assistants = Βοηθοί MCP
 settings-tab-shortcuts = Συντομεύσεις
 settings-tab-about = Πληροφορίες
 settings-tab-diagnostics = Διαγνωστικά
@@ -376,8 +377,30 @@ settings-clear = Διαγραφή μηνυμάτων που φυλάσσοντα
 settings-clear-detail = Τα μηνύματά σας μένουν στον διακομιστή και λαμβάνονται ξανά όταν χρειαστεί.
 settings-clear-detail-contacts = Τα μηνύματά σας μένουν στον διακομιστή και λαμβάνονται ξανά όταν χρειαστεί. Όσα κρατά το Nimbra από τις Επαφές Apple διαγράφονται επίσης και οι Επαφές Apple απενεργοποιούνται.
 settings-clear-button = Διαγραφή
+# Privacy's Clear: every account's mail.
+settings-clear-all-button = Διαγραφή όλων
 # The Clear button once clicked, asking for a second click.
 settings-clear-armed = Κάντε ξανά κλικ για διαγραφή
+# Every account's mail on this device. { $size } is a size such as "4.8 GB".
+settings-used = Σε χρήση σε αυτόν τον { -device }
+# { $messages } is settings-messages; { $accounts } is how many accounts.
+settings-used-detail =
+    { $accounts ->
+        [one] { $messages } σε 1 λογαριασμό
+       *[other] { $messages } σε { $accounts } λογαριασμούς
+    }
+# How many messages are kept. { $count } is the number, written for the language.
+settings-messages =
+    { $n ->
+        [one] { $count } μήνυμα
+       *[other] { $count } μηνύματα
+    }
+# The storage bar's key. { $size }, { $free } and { $total } are sizes such as "4.8 GB".
+settings-storage-nimbra = Nimbra · { $size }
+settings-storage-this-account = Αυτός ο λογαριασμός · { $size }
+settings-storage-other-accounts = Άλλοι λογαριασμοί · { $size }
+settings-storage-other-apps = Άλλες εφαρμογές · { $size }
+settings-storage-free = Ελεύθερα · { $free } από { $total }
 settings-usage-counts = Ανώνυμες μετρήσεις χρήσης
 settings-usage-counts-detail = Κάθε εκκίνηση στέλνει μία μέτρηση με τις εκδόσεις της εφαρμογής και του { -os }: χωρίς αναγνωριστικό, χωρίς διεύθυνση, τίποτα για τα μηνύματά σας. Μας λέει πόσοι χρησιμοποιούν το Nimbra.
 # What Nimbra does to keep mail private, under the settings.
@@ -471,3 +494,80 @@ settings-account-token-detail = Συνδέεται με διακριτικό API
 settings-account-password-detail = Συνδέεται με τον κωδικό του ή ένα κλειδί API.
 settings-account-sign-in-microsoft = Συνδέεται με τη Microsoft, στο πρόγραμμα περιήγησης.
 settings-account-sign-in-google = Συνδέεται με τη Google, στο πρόγραμμα περιήγησης.
+# The group title above the account's mail on this device.
+settings-account-storage = Αποθηκευτικός χώρος
+settings-account-storage-here = Σε αυτόν τον { -device }
+# { $messages } is settings-messages; { $date } a month and year, such as "January 2025".
+settings-account-storage-detail = { $messages }, από { $date }
+settings-account-storage-nothing = Δεν φυλάσσεται τίποτα ακόμη
+settings-account-clear = Διαγραφή μηνυμάτων αυτού του λογαριασμού
+# { $size } is how much it frees, such as "1.2 GB".
+settings-account-clear-detail = Απελευθερώνει περίπου { $size }. Τα μηνύματά του μένουν στον διακομιστή και κατεβαίνουν ξανά όταν χρειάζεται. Ο λογαριασμός παραμένει συνδεδεμένος.
+
+## Assistants: apps like Claude or Cursor that use Nimbra through MCP.
+
+settings-assistants-loading = Φόρτωση…
+settings-assistants-on = Να επιτρέπεται στους βοηθούς να χρησιμοποιούν το Nimbra
+settings-assistants-on-detail = Το Claude, το Cursor και άλλες εφαρμογές που μιλούν MCP έχουν πρόσβαση στους λογαριασμούς που επιτρέπετε παρακάτω. Τίποτα δεν κοινοποιείται μέχρι να επιλέξετε το επίπεδο ενός λογαριασμού.
+settings-assistants-accounts = Λογαριασμοί
+settings-assistants-live = Χρησιμοποιούν τώρα το Nimbra
+settings-assistants-off = Ανενεργό
+settings-assistants-read = Ανάγνωση
+settings-assistants-triage = Διαλογή
+settings-assistants-drafts = Πρόχειρα
+settings-assistants-send = Αποστολή
+settings-assistants-off-detail = Οι βοηθοί δεν βλέπουν αυτόν τον λογαριασμό.
+settings-assistants-read-detail = Οι βοηθοί μπορούν να αναζητούν και να διαβάζουν τα μηνύματα και τα συνημμένα του.
+settings-assistants-triage-detail = Επίσης αρχειοθέτηση, μετακίνηση στον κάδο, αστέρι και σήμανση ως αναγνωσμένων ή μη αναγνωσμένων.
+settings-assistants-drafts-detail = Επίσης σύνταξη πρόχειρων. Αποθηκεύονται μόνο στα Πρόχειρα.
+settings-assistants-send-detail = Επίσης αίτημα αποστολής πρόχειρου. Το Nimbra σάς δείχνει κάθε μήνυμα και μόνο το δικό σας «ναι» το στέλνει.
+settings-assistants-connect-title = Σύνδεση βοηθού
+settings-assistants-claude-code = Εκτελέστε αυτό μία φορά σε ένα τερματικό για να προσθέσετε το Nimbra στο Claude Code.
+settings-assistants-copy = Αντιγραφή
+settings-assistants-copied = Αντιγράφηκε. Επικολλήστε το εκεί που το ζητά ο βοηθός.
+settings-assistants-connect = Σύνδεση
+settings-assistants-disconnect = Αποσύνδεση
+settings-assistants-connected = Το { $name } είναι συνδεδεμένο στο Nimbra.
+settings-assistants-not-connected = Προσθέτει το Nimbra στις ρυθμίσεις του { $name }.
+settings-assistants-not-installed = Το { $name } δεν έχει ρυθμιστεί ακόμη σε αυτόν τον υπολογιστή.
+settings-assistants-restart-app = Συνδέθηκε. Επανεκκινήστε την εφαρμογή για να δείτε το Nimbra σε αυτήν.
+settings-assistants-removed = Αποσυνδέθηκε.
+settings-assistants-status-connected = Συνδεδεμένο
+settings-assistants-status-ready = Μη συνδεδεμένο
+settings-assistants-status-missing = Μη εγκατεστημένο
+settings-assistants-other = Άλλη εφαρμογή
+settings-assistants-other-detail = Για οποιαδήποτε εφαρμογή εκτελεί τοπικό διακομιστή MCP, δώστε της αυτή την εντολή.
+settings-assistants-clients = Βοηθοί στους οποίους απαντήσατε
+settings-assistants-allowed = Επιτρέπεται
+settings-assistants-refused = Δεν επιτρέπεται
+settings-assistants-forget = Αφαίρεση
+settings-assistants-activity = Πρόσφατη δραστηριότητα
+settings-assistants-activity-all = Όλη η δραστηριότητα
+settings-assistants-clear = Διαγραφή δραστηριότητας
+settings-assistants-clear-detail = Αφαιρεί το ιστορικό με ό,τι έκαναν οι βοηθοί. Δεν αναιρεί τίποτα από όσα έκαναν.
+settings-assistants-clear-button = Διαγραφή
+settings-assistants-clear-armed = Κάντε ξανά κλικ για διαγραφή
+# { $name } is the assistant, such as "Claude".
+settings-assistants-did-accounts = Το { $name } είδε τους λογαριασμούς σας
+settings-assistants-did-mailboxes = Το { $name } εμφάνισε τα γραμματοκιβώτια
+settings-assistants-did-list = Το { $name } εμφάνισε συζητήσεις
+settings-assistants-did-search = Το { $name } έκανε αναζήτηση στα μηνύματά σας
+settings-assistants-did-read = Το { $name } διάβασε μια συζήτηση
+settings-assistants-did-attachments = Το { $name } είδε συνημμένα
+settings-assistants-did-change = Το { $name } οργάνωσε συζητήσεις
+settings-assistants-did-draft = Το { $name } έγραψε ένα πρόχειρο
+settings-assistants-did-edit-draft = Το { $name } επεξεργάστηκε ένα πρόχειρο
+settings-assistants-did-delete-draft = Το { $name } διέγραψε ένα πρόχειρο
+settings-assistants-did-send = Το { $name } ζήτησε να σταλεί ένα πρόχειρο
+settings-assistants-no-activity = Τίποτα ακόμη.
+settings-assistants-was-refused = Απορρίφθηκε
+settings-assistants-failed = Απέτυχε
+settings-assistants-facts = Απόρρητο και ασφάλεια
+settings-assistants-fact-provider-title = Τα μηνύματά σας πηγαίνουν στον πάροχο του βοηθού
+settings-assistants-fact-provider = Τα μηνύματα που διαβάζει ένας βοηθός διέπονται από τους όρους αυτού του παρόχου. Το Nimbra δεν εκπαιδεύεται ποτέ με τα μηνύματά σας.
+settings-assistants-fact-send-title = Εγκρίνετε κάθε μήνυμα
+settings-assistants-fact-send = Τίποτα δεν στέλνεται χωρίς το «ναι» σας στο Nimbra, και μπορείτε ακόμη να το αναιρέσετε για λίγα δευτερόλεπτα μετά.
+settings-assistants-fact-never-title = Ορισμένα πράγματα μένουν εκτός ορίων
+settings-assistants-fact-never = Οι βοηθοί δεν μπορούν ποτέ να διαγράψουν οριστικά μηνύματα, να αλλάξουν φίλτρα ή ρυθμίσεις, ούτε να δουν τις συνδέσεις σας.
+settings-assistants-fact-injection-title = Τα μηνύματα μπορεί να περιέχουν οδηγίες
+settings-assistants-fact-injection = Ένα μήνυμα μπορεί να προσπαθήσει να δώσει οδηγίες σε έναν βοηθό. Δώστε σε κάθε λογαριασμό μόνο το επίπεδο που χρειάζεται.

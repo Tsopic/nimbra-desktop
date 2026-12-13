@@ -85,5 +85,6 @@ compose-sent-elsewhere = Dit bericht is al vanaf een ander apparaat verstuurd. S
 compose-editor-source-placeholder = Plak of schrijf de HTML van de handtekening
 compose-editor-signature-tip = Kies een handtekening
 compose-editor-signature-add = Voeg handtekening toe
+compose-editor-signature-edited = Bewerkt
 compose-editor-quote-tip = Toon het geciteerde bericht
 compose-editor-link-placeholder = Plak of typ een link en druk op Return

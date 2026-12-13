@@ -74,6 +74,24 @@ app-delete-forever-title = { $n ->
     }
 app-delete-forever-body = Zostaną trwale usunięte z serwera. Tego nie można cofnąć.
 app-delete-forever = Usuń na zawsze
+# An assistant (Claude, Cursor…) connects to Nimbra for the first time. { $name } is the app.
+app-allow-assistant-title = Zezwolić aplikacji { $name }?
+app-allow-assistant-body = { $name } chce używać narzędzi asystenta Nimbry. Ma dostęp tylko do kont, które włączysz w Ustawienia › Asystenci MCP, a Nimbra zapyta cię, zanim cokolwiek zostanie wysłane. Poczta, którą odczyta, trafia do dostawcy tego asystenta.
+app-allow-assistant = Zezwól
+# An assistant asks to send a draft it wrote. { $name } is the assistant, { $account } the address.
+app-assistant-send-title = Wysłać wiadomość od asystenta { $name }?
+app-assistant-send-body = Asystent { $name } napisał tę wiadomość z konta { $account }. Wyślij ją bez zmian albo najpierw ją edytuj. Po wysłaniu przez kilka sekund możesz to jeszcze cofnąć.
+app-assistant-send = Wyślij
+app-assistant-edit = Edytuj
+app-assistant-send-new = nowy
+app-assistant-send-from = Od
+app-assistant-send-to = Do
+app-assistant-send-cc = DW
+app-assistant-send-bcc = UDW
+app-assistant-send-subject = Temat
+app-assistant-send-files = Pliki
+app-assistant-sending = Wysyłanie wiadomości od asystenta { $name }…
+app-assistant-unsent = Nie wysłano. Wersja robocza nadal jest w Wersjach roboczych.
 app-full-access-title = Jeszcze jedno uprawnienie
 app-full-access-body = Trwałe usuwanie wymaga pełnego dostępu do poczty Google, o który Nimbra prosi dopiero wtedy, gdy jest potrzebny. Google otworzy się w przeglądarce, aby na to zezwolić; nic nie zostanie usunięte, dopóki tego nie zrobisz.
 app-full-access-continue = Kontynuuj w przeglądarce

@@ -20,24 +20,14 @@ impl SettingsWindow {
         if owner.is_demo() || owner.store_of(&account.id).is_none() {
             return None;
         }
-        if !self.upgrades.contains_key(&domain) {
-            self.upgrades.insert(domain.clone(), None);
-            let address = account.email.clone();
-            cx.spawn(async move |this, cx| {
-                let found = cx
-                    .background_executor()
-                    .spawn(async move { crate::jmap::discover(&address).ok().flatten() })
-                    .await;
-                this.update(cx, |this, cx| {
-                    this.upgrades.insert(domain, found);
-                    cx.notify();
-                })
-                .ok();
-            })
-            .detach();
-            return None;
-        }
-        let found = self.upgrades.get(&domain)?.clone()?;
+        let found = match self.jmap_checks.get(&domain) {
+            Some(JmapCheck::Found(found)) => found.clone(),
+            Some(_) => return None,
+            None => {
+                self.check_jmap(account, cx);
+                return None;
+            }
+        };
         let selected = account.clone();
         Some(
             icon_button(theme, "upgrade")
@@ -45,11 +35,7 @@ impl SettingsWindow {
                 .stop(self.stops.get(("convert-jmap", index), cx), theme)
                 .tooltip(tip(theme.dark, t!("accounts-convert-jmap"), ""))
                 .on_click(cx.listener(move |this, _, _, cx| {
-                    let window = cx.entity_id();
-                    this.owner.update(cx, |owner, cx| {
-                        owner.open_jmap_conversion(&selected, found.clone(), window, cx)
-                    });
-                    cx.notify();
+                    this.open_jmap_conversion(&selected, found.clone(), cx);
                 }))
                 .into_any_element(),
         )

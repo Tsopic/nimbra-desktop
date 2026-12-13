@@ -52,3 +52,5 @@ search-hint-navigate = 選択
 search-hint-open = 開く
 search-hint-account = アカウント
 search-hint-close = 閉じる
+search-trash-and-spam = ゴミ箱と迷惑メール
+search-trash-and-spam-tip = ゴミ箱と迷惑メールも検索

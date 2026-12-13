@@ -85,5 +85,6 @@ compose-sent-elsewhere = Ezt az üzenetet már elküldték egy másik eszközrő
 compose-editor-source-placeholder = Illessze be vagy írja meg az aláírás HTML-kódját
 compose-editor-signature-tip = Aláírás kiválasztása
 compose-editor-signature-add = Aláírás hozzáadása
+compose-editor-signature-edited = Szerkesztve
 compose-editor-quote-tip = Az idézett üzenet mutatása
 compose-editor-link-placeholder = Illesszen be vagy írjon egy hivatkozást, majd nyomja meg az Entert

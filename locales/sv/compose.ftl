@@ -85,5 +85,6 @@ compose-sent-elsewhere = Meddelandet har redan skickats från en annan enhet. Fo
 compose-editor-source-placeholder = Klistra in eller skriv signaturens HTML
 compose-editor-signature-tip = Välj en signatur
 compose-editor-signature-add = Lägg till signatur
+compose-editor-signature-edited = Redigerad
 compose-editor-quote-tip = Visa det citerade meddelandet
 compose-editor-link-placeholder = Klistra in eller skriv en länk och tryck sedan på returtangenten

@@ -49,3 +49,5 @@ search-hint-navigate = 탐색
 search-hint-open = 열기
 search-hint-account = 계정
 search-hint-close = 닫기
+search-trash-and-spam = 휴지통 및 스팸
+search-trash-and-spam-tip = 휴지통과 스팸도 검색

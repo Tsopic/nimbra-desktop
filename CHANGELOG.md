@@ -1,5 +1,66 @@
 # Nimbra changelog
 
+## [Unreleased]
+
+### New
+- **Switch an IMAP account to JMAP.** Open the account in **Settings › Accounts** (its pencil) and press **Check for JMAP**. When your server offers JMAP, press **Switch to JMAP** and sign in again: the account keeps its place, aliases and signatures, and its mail is downloaded again over JMAP. Nimbra asks the server only when you press it. Thanks, [Tsopic](https://github.com/Tsopic).
+
+### Fixed
+- **Drafts in the reading pane look as they were written.** Lines written one under the other no longer show a paragraph's gap between them, and a signature's icons are drawn at their size instead of filling the pane. The same goes for any email read in the reader view (`V`) (nimbra-core 0.1.69). Thanks, [rebdeg](https://github.com/rebdeg), for the report.
+- **Nimbra's notices no longer show over games and other apps on Windows.** "Update ready", the sending pill and Nimbra's other notices stayed on top of every window, even a full-screen game with Do not disturb on. They now belong to Nimbra's window and show only over it. Thanks, [jab098](https://github.com/jab098), for the report.
+
+## [0.1.60] - 2026-12-13
+
+### New
+- **Use your mail from Claude, Cursor and other assistants.** Turn on **Settings › Assistants MCP** and choose what each account allows: read, triage (archive, star, mark read), write drafts, or send. Assistants that speak MCP can then search and read your mail, sort it and write drafts in it. A message an assistant wants to send opens in Nimbra first, whole, and goes only when you say Send, with the usual undo, or Edit takes it to the composer to finish yourself. Connect Claude Desktop or Cursor from the same page, or copy the command for Claude Code, and see what assistants did under All activity, where Clear empties it. Off until you turn it on, and each account shares nothing until you pick its level.
+
+### Changed
+- **Unread goes back to All when nothing is unread.** With Unread picked, reading the last unread conversation (here or elsewhere) shows All again, rather than a "Nothing unread" screen with a button to leave it.
+- **No Unread filter when nothing is unread.** The list's Unread filter no longer shows a 0 and can't be picked while there is nothing unread; it is dimmed until there is.
+
+### Fixed
+- **The Unread count holds still while you scroll, and every conversation is listed once.** On IMAP accounts (Outlook, iCloud and other mail servers), a big mailbox scrolled further could repeat some conversations and never show others, and the Unread number jumped while it loaded; mail moved between folders made it worse. Pages now always go on from the last conversation shown (nimbra-core 0.1.68).
+- **Updating from Nimbra works on Fedora right after a release.** Update said the new version "isn't in the package source yet" for up to two days, because the system kept its old list of Nimbra's packages; Nimbra now reads the list again before saying so, and Fedora looks at it every hour. Thanks, [MovinVinusandha](https://github.com/MovinVinusandha), for the report.
+- **Nimbra opens in Linux virtual machines.** With a virtio GPU (QEMU, UTM and other VMs), the window opened but stayed empty, showing the desktop behind it, because the VM's OpenGL driver never puts a frame on screen; Nimbra now draws with software OpenGL there, or with the VM's Vulkan driver when it has one, and a `LIBGL_ALWAYS_SOFTWARE` you set yourself is kept.
+- **Quitting right after acting on many conversations no longer freezes Nimbra.** Quitting waited up to half a minute for changes still on their way, with the window stuck on screen. The window now goes at once, and what hadn't reached the server yet is kept and sent, in batches, the next time Nimbra opens.
+
+## [0.1.59] - 2026-12-13
+
+### Fixed
+- **Acting on hundreds of conversations no longer freezes Nimbra.** Done, Trash, Spam, read, star, Undo and Move to on a big selection now go to the server in batches of 100, a few requests each, where every conversation was its own: 180 conversations marked done take a second or two instead of minutes, on every kind of account, and a move puts them in the folder before they leave the inbox, so none is left out of both.
+
+## [0.1.58] - 2026-12-13
+
+### New
+- **Search Trash and Spam too.** The search panel has a Trash and Spam switch: on, the search and All results look there as well, on every account. It is off again once the search is cleared.
+- **Add a calendar invitation to your calendar.** A calendar attachment (.ics) now has Add to Calendar in place of Quick Look or Show in Folder: it opens in your calendar app (Calendar on the Mac), which offers to add the event. On the Mac, Quick Look couldn't show these and said "XPC error communicating with calaccessd". Thanks, [rvb38](https://github.com/rvb38), for the suggestion.
+
+### Fixed
+- **Search finds the same mail in the panel and in All results.** The search panel no longer shows mail from Trash and Spam, which All results leaves out, and finds a word where a word starts ("x11" no longer finds "libx11"). All results across accounts shows the matching mail on this Mac at once, while the accounts are asked.
+- **The sidebar's glass stays whole after Mission Control.** Coming back from Mission Control, the top of the sidebar could turn dark with a sharp edge under Starred, until the next visit there: the desktop picture behind the glass was placed where the animation still had the window.
+- **No stray line above tooltips.** A faint line could show a little above a tooltip, over the list: the edge of the see-through window the tooltip is drawn in. Tooltips and menus no longer have one.
+- **Done is your account's own Archive on IMAP.** A folder of yours named "Archive" inside another one (as an account moved from Outlook brings) became Done, so Done filled with mail you never archived, while the server's real archive went unused. Only an Archive at the top of your folders counts now, "Archived" (as Infomaniak names it) is recognised, and a folder your server marks as the archive always wins. Thanks, [rvb38](https://github.com/rvb38), for the report.
+- **Menus open on the monitor Nimbra is on, on Linux.** With several monitors, after maximizing Nimbra on one to the right, right-click menus opened on the leftmost monitor, and Nimbra could reopen there: it took its place inside the window manager's frame for its place on the screen. Thanks, [muzsij](https://github.com/muzsij), for the report and the diagnosis.
+
+## [0.1.57] - 2026-12-12
+
+### New
+- **Edit your signature for one message.** Click in the signature under the message you're writing to change it for that message only, say to leave out your phone number. The signature saved in Settings stays as it is. Pointing at the signature outlines it and shows a button with its name that opens the menu of signatures, which offers Reset to saved signature once you've edited it. Changing From keeps an edited signature, and so does the draft. The "•••" over quoted text and the other buttons in the message now light up and show a pointing hand when you point at them.
+- **Format and link your signature from the toolbar.** In the message you're writing, the toolbar, ⌘B, ⌘I, ⌘U and ⌘K now work in the signature too, and Settings › Composing has the same toolbar over a signature's text. A link can be changed or taken off by clicking anywhere in it and pressing ⌘K: before, that added a second link instead. The signature under a message and the Preview in Settings now show it as it is sent, in the message's colours, with its links underlined and any empty line it has.
+- **New mail arrives at once on more JMAP servers.** A JMAP account whose server offers push over WebSocket, such as Stalwart, now gets new mail as it comes instead of at the next check. Thanks, [Tsopic](https://github.com/Tsopic).
+
+### Changed
+- **A message in its own window starts at From on Windows and Linux.** The window kept an empty strip at the top, room for the Mac's window buttons, which those systems put in their own title bar. From is now the first line, with the composer's buttons on it, level with From and lined up with Cc Bcc below.
+
+### Fixed
+- **An account shows mail filed in its folders.** With Settings › Notifications › Badge counts on All folders, the number beside each account in the sidebar now counts its unread mail in its own folders too, as the Dock does, so new mail filed away in another account shows while you read this one. The log also says what each account's folders counted, to find why a badge stays empty. Thanks, [KSDaemon](https://github.com/KSDaemon), for the report.
+- **A sent draft leaves Drafts at once.** On an IMAP account, a draft you sent or discarded stayed in Nimbra's Drafts, and showed in its conversation beside the sent message, for up to five minutes after your server had removed it. It now goes right away. Thanks, [rvb38](https://github.com/rvb38), for the report.
+- **Opening a new message in its own window no longer closes Nimbra on Ubuntu.** With GNOME's event sounds on, as they are by default on Ubuntu, popping a message you were writing out into a window of its own closed Nimbra at once, with nothing in the log. The sounds module GNOME loads into every app asked about a window Nimbra had just closed, and the system ended the app over it. Nimbra now carries on.
+- **Always load images from senders on any mail account.** "Always from…" over held images only showed for mail Nimbra could verify, so on an IMAP account at a provider it doesn't recognise it never showed. It now shows there too and trusts the sender's address, with a quiet line saying the sender couldn't be verified; the whole-domain choice still needs verified mail. An email that failed its sender's check still gets no "Always" buttons, and the strip now says why. Thanks, [Kageetai](https://github.com/Kageetai), for the report.
+- **A narrow tiled window stays readable on Linux.** Tiling window managers can make the window narrower than Nimbra's smallest size, and the reading pane was squeezed until its text wrapped a letter at a time. Below that size the sidebar now slides away (it still comes in at the left edge), and narrower still the list shows with no split. Thanks, [reazndev](https://github.com/reazndev).
+- **Nimbra's size on an external monitor under XWayland.** On Wayland desktops such as Hyprland with no Xft.dpi set, Nimbra took its size from the first monitor, so a high-resolution laptop panel drew it 2.5 times too large on an external screen. It now draws at 1x there, as GTK and Qt apps do; Xft.dpi (192 is 2x) or GPUI_X11_SCALE_FACTOR still sets it. Thanks, [reazndev](https://github.com/reazndev).
+- **A crash on Linux says why in the diagnostics log.** When Nimbra closed because of a fault in a system library (GTK, WebKit or a graphics driver), the log ended without a word, so a report could not say what happened. It now ends with a line naming the crash, after the last messages from before it.
+
 ## [0.1.56] - 2026-12-12
 
 ### New

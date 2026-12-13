@@ -339,7 +339,16 @@ mod mac {
 
     /// Places the picture where it is on the window's screen, and makes it anew when the
     /// screen's desktop picture is another one. Main thread.
+    ///
+    /// Then follows the window until it is still: these come mid-animation too (back from
+    /// Mission Control, the window server still has the window where the animation has
+    /// it), and a picture placed only then stayed far too low, the glass above it empty.
     fn refresh() {
+        place_now();
+        follow();
+    }
+
+    fn place_now() {
         WALL.with(|wall| {
             let mut wall = wall.borrow_mut();
             let Some(wall) = wall.as_mut() else {
@@ -354,6 +363,8 @@ mod mac {
                 let window_frame =
                     live_frame(wall.window).unwrap_or_else(|| msg_send![wall.window, frame]);
                 place(wall, window_frame);
+                // `follow` places it again on the next change only.
+                wall.last = Some(window_frame);
 
                 let workspace: *mut Object = msg_send![class!(NSWorkspace), sharedWorkspace];
                 let url: *mut Object = msg_send![workspace, desktopImageURLForScreen: screen];

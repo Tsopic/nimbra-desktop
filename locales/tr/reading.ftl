@@ -71,6 +71,7 @@ reading-copy-date = Tarihi kopyala
 
 reading-quick-look = Hızlı Bakış
 reading-show-in-folder = Klasörde Göster
+reading-add-to-calendar = Takvime ekle
 reading-saved = Kaydedildi
 reading-save-ask = Kaydet…
 # { $folder } is a folder's name, such as Downloads.
@@ -162,6 +163,8 @@ reading-show-images = Resimleri göster
 reading-images-shown = Okuyucu görünümünde resimler gösteriliyor.
 reading-hide-images = Resimleri gizle
 reading-images-always-from = Her zaman: { $sender }
+reading-images-unverified = Nimbra bu göndereni doğrulayamadı.
+reading-images-failed = Bu e-posta göndereninin denetiminden geçemedi, bu yüzden görselleri otomatik olarak yüklenmeyecek.
 # An image that is not shown, with its description.
 reading-image-alt = Resim: { $alt }
 reading-no-content = İçerik yok
@@ -210,3 +213,5 @@ reading-too-large = Bu ileti burada gösterilemeyecek kadar büyük.
 reading-size-bytes = { $size } B
 reading-size-kb = { $size } KB
 reading-size-mb = { $size } MB
+reading-size-gb = { $size } GB
+reading-size-tb = { $size } TB

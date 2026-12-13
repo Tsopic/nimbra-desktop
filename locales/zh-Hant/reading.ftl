@@ -71,6 +71,7 @@ reading-copy-date = 拷貝日期
 
 reading-quick-look = 快速查看
 reading-show-in-folder = 在資料夾中顯示
+reading-add-to-calendar = 加入行事曆
 reading-saved = 已儲存
 reading-save-ask = 儲存…
 # { $folder } is a folder's name, such as Downloads.
@@ -155,6 +156,8 @@ reading-show-images = 顯示圖片
 reading-images-shown = 閱讀器檢視中的圖片已顯示。
 reading-hide-images = 隱藏圖片
 reading-images-always-from = 一律載入 { $sender }
+reading-images-unverified = Nimbra 無法驗證此寄件者。
+reading-images-failed = 此郵件未通過其寄件者的驗證，因此其圖片不會自動載入。
 # An image that is not shown, with its description.
 reading-image-alt = 圖片：{ $alt }
 reading-no-content = 沒有內容
@@ -201,3 +204,5 @@ reading-too-large = 此郵件太大，無法在此顯示。
 reading-size-bytes = { $size } B
 reading-size-kb = { $size } KB
 reading-size-mb = { $size } MB
+reading-size-gb = { $size } GB
+reading-size-tb = { $size } TB

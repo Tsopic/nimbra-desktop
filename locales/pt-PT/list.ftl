@@ -63,8 +63,6 @@ list-new-message = Nova mensagem
 ## Empty mailboxes
 
 # { $mailbox } is the mailbox's name, such as Inbox.
-list-empty-unread-title = Nada por ler em { $mailbox }
-list-empty-unread-line = O que já leu continua aqui.
 list-empty-search-title = Sem resultados
 # { $query } is what was searched for.
 list-empty-search-line = Nada corresponde a “{ $query }”.
@@ -76,7 +74,6 @@ list-empty-snoozed-line = Prima H numa conversa para a guardar para mais tarde.
 list-empty-scheduled-line = As mensagens a enviar mais tarde esperam aqui até partirem.
 list-empty-reminders-line = Prima H e escolha “Lembrar se não houver resposta” para receber um aviso quando ninguém responder.
 list-empty-line = As conversas aparecem aqui.
-list-show-all = Mostrar tudo
 
 ## Inbox Zero
 

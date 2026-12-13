@@ -51,3 +51,5 @@ search-hint-navigate = Naviguer
 search-hint-open = Ouvrir
 search-hint-account = Compte
 search-hint-close = Fermer
+search-trash-and-spam = Corbeille et spam
+search-trash-and-spam-tip = Chercher aussi dans la corbeille et les spams

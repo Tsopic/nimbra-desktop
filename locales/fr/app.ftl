@@ -72,6 +72,24 @@ app-delete-forever-title = { $n ->
     }
 app-delete-forever-body = Elles sont supprimées du serveur pour de bon. Cette action est irréversible.
 app-delete-forever = Supprimer définitivement
+# An assistant (Claude, Cursor…) connects to Nimbra for the first time. { $name } is the app.
+app-allow-assistant-title = Autoriser { $name } ?
+app-allow-assistant-body = { $name } souhaite utiliser les outils d’assistant de Nimbra. Il ne peut accéder qu’aux comptes que vous activez dans Réglages › Assistants MCP, et Nimbra vous demande avant tout envoi. Le courrier qu’il lit est transmis au fournisseur de cet assistant.
+app-allow-assistant = Autoriser
+# An assistant asks to send a draft it wrote. { $name } is the assistant, { $account } the address.
+app-assistant-send-title = Envoyer pour { $name } ?
+app-assistant-send-body = { $name } a rédigé ce message depuis { $account }. Envoyez-le tel quel ou modifiez-le d’abord. Vous pouvez encore annuler pendant quelques secondes après l’envoi.
+app-assistant-send = Envoyer
+app-assistant-edit = Modifier
+app-assistant-send-new = nouveau
+app-assistant-send-from = De
+app-assistant-send-to = À
+app-assistant-send-cc = Cc
+app-assistant-send-bcc = Cci
+app-assistant-send-subject = Objet
+app-assistant-send-files = Fichiers
+app-assistant-sending = Envoi pour { $name }…
+app-assistant-unsent = Non envoyé. Le brouillon est toujours dans Brouillons.
 app-full-access-title = Une autorisation de plus
 app-full-access-body = La suppression définitive demande l’accès complet de Google à votre courrier, que Nimbra ne demande qu’en cas de besoin. Google s’ouvre dans votre navigateur pour l’autoriser ; rien n’est supprimé avant votre accord.
 app-full-access-continue = Continuer dans le navigateur
