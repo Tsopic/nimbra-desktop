@@ -10,7 +10,7 @@ rust-version = "1.100"
 [dependencies]
 # The mail engine, pinned to the fork's JMAP revision. To build against ../core, run
 # `scripts/local-core.sh on` (a gitignored Cargo patch; see docs/development.md).
-nimbra-core = { git = "https://github.com/Tsopic/nimbra-core", rev = "76807d6cb6ff0da9915541f7f4142d1b4ad4beff", features = ["jmap-shared"] }
+nimbra-core = { git = "https://github.com/Tsopic/nimbra-core", rev = "881c6bce6b64b4fd291634ca30222b9ad6407fde", features = ["jmap-shared"] }
 anyhow = "1.0.105"
 base64 = "0.22"
 # With month and day names in each language Nimbra speaks, for dates off macOS (`when.rs`).
@@ -59,7 +59,7 @@ rmcp = { version = "~3.13", default-features = false, features = ["client", "ser
 # Reads the translations' syntax, to check every language's messages against English's.
 fluent-syntax = "0.12"
 # The same engine with its test helpers (temporary stores), for the app's own tests.
-nimbra-core = { git = "https://github.com/Tsopic/nimbra-core", rev = "76807d6cb6ff0da9915541f7f4142d1b4ad4beff", features = ["test-support"] }
+nimbra-core = { git = "https://github.com/Tsopic/nimbra-core", rev = "881c6bce6b64b4fd291634ca30222b9ad6407fde", features = ["test-support"] }
 
 [target.'cfg(target_os = "macos")'.dependencies]
 # The debug log takes stderr's place (`logging::keep_in_file`).

@@ -369,6 +369,11 @@ settings-sync-unlimited = All
 settings-history-default = Default ({ $value })
 settings-keep-mail = Keep mail on this { -device } for
 # How far back mail is kept.
+settings-keep-days =
+    { $n ->
+        [one] { $n } day
+       *[other] { $n } days
+    }
 settings-keep-months =
     { $n ->
         [one] { $n } month

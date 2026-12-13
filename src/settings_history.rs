@@ -75,6 +75,9 @@ impl SettingsWindow {
         let keep = Choice::new(
             Window::ALL,
             |window| match window {
+                Window::OneDay => t!("settings-keep-days", n = 1),
+                Window::SevenDays => t!("settings-keep-days", n = 7),
+                Window::ThirtyDays => t!("settings-keep-days", n = 30),
                 Window::ThreeMonths => t!("settings-keep-months", n = 3),
                 Window::SixMonths => t!("settings-keep-months", n = 6),
                 Window::OneYear => t!("settings-keep-years", n = 1),
@@ -137,7 +140,7 @@ impl SettingsWindow {
                 n.change_history(cx, |s| apply(s, account, values[i]));
             });
         };
-        if account.is_some() {
+        if account.is_some() || options.len() > 5 {
             row(
                 t,
                 label,

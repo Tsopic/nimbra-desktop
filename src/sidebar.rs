@@ -746,7 +746,10 @@ impl Nimbra {
         }
         let count = self.filling_count();
         let push = if self.is_demo() && count.is_some() {
-            Some(mail::PushStatus::WebSocket { received: true })
+            Some(mail::PushStatus::Listening {
+                via: mail::PushTransport::WebSocket,
+                last_inbox: Some(std::time::SystemTime::now()),
+            })
         } else {
             self.connection
                 .as_ref()
@@ -2446,19 +2449,32 @@ pub(super) fn fit_by(text: &str, room: f32, width: impl Fn(&str) -> f32) -> Stri
     shown(lo)
 }
 
+fn push_hint(status: mail::PushStatus) -> SharedString {
+    use mail::{PushStatus::*, PushTransport};
+    match status {
+        Polling => t!("sidebar-polling"),
+        Connecting => t!("sidebar-push-connecting"),
+        Retrying => t!("sidebar-push-retrying"),
+        Listening { via, last_inbox } => {
+            let listening = match via {
+                PushTransport::WebSocket => t!("sidebar-ws-listening"),
+                PushTransport::EventSource => t!("sidebar-sse-listening"),
+            };
+            let Some(at) = last_inbox else {
+                return listening;
+            };
+            let millis = chrono::DateTime::<chrono::Utc>::from(at).timestamp_millis();
+            let time = crate::when::sent(millis, chrono::Local::now());
+            let delivery = t!("sidebar-last-inbox-push", time = time);
+            format!("{listening} · {delivery}").into()
+        }
+    }
+}
+
 fn reload_hint(push: Option<mail::PushStatus>, count: Option<u64>) -> SharedString {
-    use mail::PushStatus::*;
     let mut parts = vec![t!("sidebar-check-mail")];
     if let Some(status) = push {
-        parts.push(match status {
-            Polling => t!("sidebar-polling"),
-            Connecting => t!("sidebar-push-connecting"),
-            Retrying => t!("sidebar-push-retrying"),
-            WebSocket { received: false } => t!("sidebar-ws-connected"),
-            WebSocket { received: true } => t!("sidebar-ws-confirmed"),
-            EventSource { received: false } => t!("sidebar-sse-connected"),
-            EventSource { received: true } => t!("sidebar-sse-confirmed"),
-        });
+        parts.push(push_hint(status));
     }
     if let Some(n) = count {
         parts.push(if n == 0 {
@@ -2473,7 +2489,7 @@ fn reload_hint(push: Option<mail::PushStatus>, count: Option<u64>) -> SharedStri
 #[cfg(test)]
 mod tests {
     use super::{fit_by, reload_hint};
-    use crate::mail::PushStatus::*;
+    use crate::mail::{PushStatus::*, PushTransport::*};
 
     #[test]
     fn background_count_is_independent_of_push_delivery() {
@@ -2483,21 +2499,58 @@ mod tests {
             "Check for mail · 1 conversation synced"
         );
         assert_eq!(
-            reload_hint(Some(WebSocket { received: false }), Some(0)).as_ref(),
-            "Check for mail · WebSocket connected · Syncing"
+            reload_hint(
+                Some(Listening {
+                    via: WebSocket,
+                    last_inbox: None
+                }),
+                Some(0)
+            )
+            .as_ref(),
+            "Check for mail · Listening for new mail via WebSocket · Syncing"
         );
         assert_eq!(
-            reload_hint(Some(WebSocket { received: true }), Some(2050)).as_ref(),
-            "Check for mail · WebSocket confirmed · 2,050 conversations synced"
+            reload_hint(
+                Some(Listening {
+                    via: WebSocket,
+                    last_inbox: None
+                }),
+                Some(2050)
+            )
+            .as_ref(),
+            "Check for mail · Listening for new mail via WebSocket · 2,050 conversations synced"
         );
         assert_eq!(
             reload_hint(Some(Polling), None).as_ref(),
             "Check for mail · Polling"
         );
         assert_eq!(
-            reload_hint(Some(EventSource { received: true }), None).as_ref(),
-            "Check for mail · SSE confirmed"
+            reload_hint(
+                Some(Listening {
+                    via: EventSource,
+                    last_inbox: None
+                }),
+                None
+            )
+            .as_ref(),
+            "Check for mail · Listening for new mail via SSE"
         );
+    }
+
+    #[test]
+    fn only_a_matched_inbox_push_adds_the_time() {
+        let last_inbox = Some(std::time::SystemTime::now());
+        for via in [WebSocket, EventSource] {
+            let status = Listening { via, last_inbox };
+            let label = reload_hint(Some(status), None);
+            assert!(label.contains("Listening for new mail via"));
+            assert!(label.contains("Last push with new mail "));
+        }
+        for status in [Polling, Connecting, Retrying] {
+            let label = reload_hint(Some(status), None);
+            assert!(!label.contains("Listening"));
+            assert!(!label.contains("Last push with new mail"));
+        }
     }
 
     /// Every character 1pt wide, the ellipsis too.
