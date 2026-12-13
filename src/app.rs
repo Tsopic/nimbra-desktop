@@ -1034,6 +1034,7 @@ pub struct Nimbra {
     label_moves: bool,
     /// The Add account sheet (an address that is not Gmail), when it is open.
     account_sheet: Option<AccountSheet>,
+    conversion_pending: bool,
     /// Text selected in the reader.
     reader_selection: Option<ReaderSelection>,
     /// The reader's text blocks as last drawn, to find the one under the pointer while
@@ -1665,6 +1666,7 @@ impl Nimbra {
             labels_asked: None,
             send_as_asked: HashMap::new(),
             account_sheet: None,
+            conversion_pending: false,
             reader_selection: None,
             reader_layouts: Default::default(),
             link_peek: None,

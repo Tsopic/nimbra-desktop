@@ -8,6 +8,53 @@ pub(super) struct Listing {
 }
 
 impl SettingsWindow {
+    pub(super) fn jmap_upgrade(
+        &mut self,
+        account: &AccountRef,
+        index: usize,
+        theme: &Theme,
+        cx: &mut Context<Self>,
+    ) -> Option<AnyElement> {
+        let domain = super::super::add_account::upgrade_domain(account)?;
+        let owner = self.owner.read(cx);
+        if owner.is_demo() || owner.store_of(&account.id).is_none() {
+            return None;
+        }
+        if !self.upgrades.contains_key(&domain) {
+            self.upgrades.insert(domain.clone(), None);
+            let address = account.email.clone();
+            cx.spawn(async move |this, cx| {
+                let found = cx
+                    .background_executor()
+                    .spawn(async move { crate::jmap::discover(&address).ok().flatten() })
+                    .await;
+                this.update(cx, |this, cx| {
+                    this.upgrades.insert(domain, found);
+                    cx.notify();
+                })
+                .ok();
+            })
+            .detach();
+            return None;
+        }
+        let found = self.upgrades.get(&domain)?.clone()?;
+        let selected = account.clone();
+        Some(
+            icon_button(theme, "upgrade")
+                .id(("convert-jmap", index))
+                .stop(self.stops.get(("convert-jmap", index), cx), theme)
+                .tooltip(tip(theme.dark, t!("accounts-convert-jmap"), ""))
+                .on_click(cx.listener(move |this, _, _, cx| {
+                    let window = cx.entity_id();
+                    this.owner.update(cx, |owner, cx| {
+                        owner.open_jmap_conversion(&selected, found.clone(), window, cx)
+                    });
+                    cx.notify();
+                }))
+                .into_any_element(),
+        )
+    }
+
     fn load_shared(&mut self, account: AccountRef, cx: &mut Context<Self>) {
         let owner = account.id.clone();
         self.shared = Some(Listing {

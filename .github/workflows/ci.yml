@@ -52,3 +52,21 @@ jobs:
         run: cargo clippy --all-targets
       - name: Test
         run: cargo test
+      - name: Bundle the Apple silicon test build
+        if: github.repository == 'Tsopic/nimbra-desktop'
+        env:
+          NIMBRA_SKIP_SIGN: "1"
+        run: |
+          scripts/bundle-macos.sh
+          cd target/bundle
+          lipo -verify_arch arm64 Nimbra.app/Contents/MacOS/nimbra
+          codesign --force --sign - Nimbra.app/Contents/PlugIns/NimbraDockTile.docktileplugin
+          codesign --force --sign - Nimbra.app
+          codesign --verify --deep --strict Nimbra.app
+          ditto -c -k --keepParent Nimbra.app Nimbra-macos-arm64.zip
+      - uses: actions/upload-artifact@v4
+        if: github.repository == 'Tsopic/nimbra-desktop'
+        with:
+          name: nimbra-macos-arm64
+          path: desktop/target/bundle/Nimbra-macos-arm64.zip
+          if-no-files-found: error
