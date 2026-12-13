@@ -282,7 +282,16 @@ pub(in crate::app) fn finish_interrupted_switch(settings: &Settings) {
         let disk = crate::settings::load();
         let saved: Vec<_> = disk.accounts.iter().map(|a| a.id.as_str()).collect();
         match record.recovery(&kept, &saved) {
-            Recovery::Wait => return,
+            // Settings changed on disk after launch read them (another Nimbra, or a
+            // write still landing): nothing is removed and the record stays for the
+            // next launch, and until then a switch asks for a restart.
+            Recovery::Wait => {
+                log::warn!(
+                    "an interrupted switch to JMAP was left for the next launch: the saved \
+                     settings changed since launch"
+                );
+                return;
+            }
             Recovery::Retire => {}
             Recovery::Forget(id) => {
                 nimbra_core::accounts::forget_secrets_and_mail(id);
@@ -325,8 +334,8 @@ impl Staged {
         check_store(old)?;
         let dir = crate::folders::data().ok_or_else(|| t!("accounts-convert-failed"))?;
         let claim = claim_for_switch(&dir).map_err(|error| match error {
-            JournalError::Busy => t!("accounts-convert-wait"),
-            JournalError::Unresolved => t!("accounts-convert-failed"),
+            JournalError::Busy => t!("accounts-convert-busy"),
+            JournalError::Unresolved => t!("accounts-convert-restart"),
         })?;
         let staged = Self {
             claim,

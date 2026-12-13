@@ -1,5 +1,10 @@
 # Nimbra changelog
 
+## [Unreleased]
+
+### Fixed
+- **Trying Switch to JMAP again no longer disturbs a switch still finishing.** Pressing it again while the last switch was still settling could remove an account that switch might still need. Nimbra now waits for the last switch and says so, and a switch it couldn't settle is finished the next time Nimbra opens, with a note to restart Nimbra if you try again before then. Thanks, [Tsopic](https://github.com/Tsopic).
+
 ## [0.1.61] - 2026-12-13
 
 ### New
