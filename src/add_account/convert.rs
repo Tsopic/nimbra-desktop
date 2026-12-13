@@ -73,6 +73,12 @@ fn replace_imap(
     if let Some(aliases) = settings.alias_signature.remove(old) {
         settings.alias_signature.insert(id.to_owned(), aliases);
     }
+    if let Some(limit) = settings.account_sync.remove(old) {
+        settings.account_sync.insert(id.to_owned(), limit);
+    }
+    if let Some(window) = settings.account_keep_mail.remove(old) {
+        settings.account_keep_mail.insert(id.to_owned(), window);
+    }
     settings.forget_label_colors(old);
     settings.sidebar_order.remove(&format!("labels:{old}"));
     true
@@ -703,7 +709,7 @@ impl Nimbra {
                     composer.account.is_some()
                 });
                 this.detach_account(&old);
-                this.start_first_sync(&id, cx);
+                this.start_first_sync(&id);
                 this.jmap_account_kept(
                     id,
                     email,
@@ -843,6 +849,13 @@ mod tests {
             default_account: Some("ab".into()),
             ..Settings::default()
         };
+        use nimbra_core::mailstore::{SyncLimit, Window};
+        settings
+            .account_sync
+            .insert("ab".into(), SyncLimit::Recent500);
+        settings
+            .account_keep_mail
+            .insert("ab".into(), Window::ThreeMonths);
         let signature = settings.add_signature("ab").unwrap();
         settings.set_default_signature("ab", Some(&signature));
         settings.alias_signature.insert(
@@ -868,6 +881,10 @@ mod tests {
             settings.alias_signature["ef"]["team@example.org"],
             signature
         );
+        assert_eq!(settings.sync_for("ef"), SyncLimit::Recent500);
+        assert_eq!(settings.keep_mail_for("ef"), Window::ThreeMonths);
+        assert!(!settings.account_sync.contains_key("ab"));
+        assert!(!settings.account_keep_mail.contains_key("ab"));
         assert!(!settings.sidebar_order.contains_key("labels:ab"));
     }
 

@@ -6,6 +6,19 @@ sidebar-toggle = Show or hide sidebar
 sidebar-back = Back
 sidebar-forward = Forward
 sidebar-check-mail = Check for mail
+# Refresh tooltip. Confirmed means a change for this account arrived on this stream.
+sidebar-polling = Polling
+sidebar-push-connecting = Connecting
+sidebar-push-retrying = Reconnecting
+sidebar-ws-connected = WebSocket connected
+sidebar-ws-confirmed = WebSocket confirmed
+sidebar-sse-connected = SSE connected
+sidebar-sse-confirmed = SSE confirmed
+sidebar-sync-starting = Syncing
+sidebar-sync-count = { $n ->
+        [one] { $count } conversation synced
+       *[other] { $count } conversations synced
+    }
 
 ## Offline
 

@@ -658,6 +658,13 @@ impl Nimbra {
         cx: &mut Context<Self>,
     ) -> impl IntoElement {
         let hover = t.hover;
+        let owner = cx.weak_entity();
+        let dark = t.dark;
+        let dot = if self.offline {
+            (!list_shown).then_some(t.amber)
+        } else {
+            self.filling_count().map(|_| t.violet)
+        };
         div()
             .absolute()
             .top(dp(25. / crate::ui::zoom() - 14.))
@@ -666,15 +673,15 @@ impl Nimbra {
             .child(
                 div()
                     .id("reload")
-                    .tooltip(tip(
-                        t.dark,
-                        if self.offline {
-                            self.offline_label().into()
-                        } else {
-                            t!("sidebar-check-mail")
-                        },
-                        crate::shortcuts::label("reload"),
-                    ))
+                    // Read a fresh snapshot on hover, even when the window has
+                    // not redrawn since the push connection changed.
+                    .tooltip(move |window, cx| {
+                        let label = owner
+                            .upgrade()
+                            .map(|app| app.read(cx).reload_label())
+                            .unwrap_or_else(|| t!("sidebar-check-mail"));
+                        tip(dark, label, crate::shortcuts::label("reload"))(window, cx)
+                    })
                     .relative()
                     .flex()
                     .flex_none()
@@ -715,19 +722,37 @@ impl Nimbra {
                             )
                             .into_any_element()
                     })
-                    // The list's header has the Offline pill; without a list, a dot here.
-                    .when(self.offline && !list_shown, |d| {
+                    .when_some(dot, |d, color| {
                         d.child(
                             div()
                                 .absolute()
-                                .top(dp(3.))
-                                .right(dp(3.))
+                                .bottom(dp(2.))
+                                .right(dp(2.))
                                 .size(dp(6.))
                                 .rounded_full()
-                                .bg(t.amber),
+                                .bg(color),
                         )
                     }),
             )
+    }
+
+    fn reload_label(&self) -> SharedString {
+        if self.offline {
+            return self.offline_label().into();
+        }
+        // A single stream cannot describe All inboxes.
+        if self.mailbox.is_every() {
+            return t!("sidebar-check-mail");
+        }
+        let count = self.filling_count();
+        let push = if self.is_demo() && count.is_some() {
+            Some(mail::PushStatus::WebSocket { received: true })
+        } else {
+            self.connection
+                .as_ref()
+                .and_then(|client| client.push_status())
+        };
+        reload_hint(push, count)
     }
 
     /// "Offline", and how much is waiting to go out.
@@ -2421,9 +2446,59 @@ pub(super) fn fit_by(text: &str, room: f32, width: impl Fn(&str) -> f32) -> Stri
     shown(lo)
 }
 
+fn reload_hint(push: Option<mail::PushStatus>, count: Option<u64>) -> SharedString {
+    use mail::PushStatus::*;
+    let mut parts = vec![t!("sidebar-check-mail")];
+    if let Some(status) = push {
+        parts.push(match status {
+            Polling => t!("sidebar-polling"),
+            Connecting => t!("sidebar-push-connecting"),
+            Retrying => t!("sidebar-push-retrying"),
+            WebSocket { received: false } => t!("sidebar-ws-connected"),
+            WebSocket { received: true } => t!("sidebar-ws-confirmed"),
+            EventSource { received: false } => t!("sidebar-sse-connected"),
+            EventSource { received: true } => t!("sidebar-sse-confirmed"),
+        });
+    }
+    if let Some(n) = count {
+        parts.push(if n == 0 {
+            t!("sidebar-sync-starting")
+        } else {
+            t!("sidebar-sync-count", n = n, count = crate::i18n::number(n))
+        });
+    }
+    parts.join(" · ").into()
+}
+
 #[cfg(test)]
 mod tests {
-    use super::fit_by;
+    use super::{fit_by, reload_hint};
+    use crate::mail::PushStatus::*;
+
+    #[test]
+    fn background_count_is_independent_of_push_delivery() {
+        assert_eq!(reload_hint(None, None).as_ref(), "Check for mail");
+        assert_eq!(
+            reload_hint(None, Some(1)).as_ref(),
+            "Check for mail · 1 conversation synced"
+        );
+        assert_eq!(
+            reload_hint(Some(WebSocket { received: false }), Some(0)).as_ref(),
+            "Check for mail · WebSocket connected · Syncing"
+        );
+        assert_eq!(
+            reload_hint(Some(WebSocket { received: true }), Some(2050)).as_ref(),
+            "Check for mail · WebSocket confirmed · 2,050 conversations synced"
+        );
+        assert_eq!(
+            reload_hint(Some(Polling), None).as_ref(),
+            "Check for mail · Polling"
+        );
+        assert_eq!(
+            reload_hint(Some(EventSource { received: true }), None).as_ref(),
+            "Check for mail · SSE confirmed"
+        );
+    }
 
     /// Every character 1pt wide, the ellipsis too.
     fn width(s: &str) -> f32 {

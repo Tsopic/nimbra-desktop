@@ -8,9 +8,8 @@
 //! `SLOW_GIVE_UP`; what it did so far is kept, so each try gets further. Only other errors
 //! show "Something went wrong".
 //!
-//! An account just added gets the card at the bottom of the window that an update shows,
-//! with its bar, while its mail comes down for the first time (`first_sync_pill`), until
-//! the background download is done.
+//! Older mail downloads automatically only when requested. The refresh control
+//! shows it, with details read on hover.
 
 use super::*;
 
@@ -23,7 +22,7 @@ const BUSY_NOTE_AFTER: Duration = Duration::from_secs(15);
 const BUSY_FORGOTTEN: Duration = Duration::from_secs(5 * 60);
 /// A server still too slow to answer after this long: the first load says it failed.
 const SLOW_GIVE_UP: Duration = Duration::from_secs(20 * 60);
-/// How often the first-sync card's count is read again.
+/// How often the first sync's progress is read again.
 const FIRST_SYNC_TICK: Duration = Duration::from_secs(2);
 
 /// How long to wait before the `tries`-th quiet try (1-based): 5 s, 10 s, 20 s, 40 s,
@@ -104,6 +103,9 @@ impl Nimbra {
 
     /// The mailbox shown has loaded: a wait for the server that held it is over.
     pub(super) fn loaded(&mut self) {
+        if self.first_sync.as_deref() == Some(&self.account_id) {
+            self.first_sync = None;
+        }
         self.status = Status::Ready;
         self.busy_since = None;
         self.busy_tries = 0;
@@ -121,34 +123,37 @@ impl Nimbra {
         })
     }
 
-    /// An account was just added: its first download gets the sidebar card.
-    pub(super) fn start_first_sync(&mut self, account: &str, cx: &mut Context<Self>) {
+    /// Keep a new inbox on its skeleton until the first listing arrives.
+    pub(super) fn start_first_sync(&mut self, account: &str) {
         if let Some(added) = self.settings.accounts.iter().find(|a| a.id == account) {
-            eprintln!(
-                "nimbra: account added ({}); downloading its mail",
-                diagnostics::kind_of(added)
-            );
+            eprintln!("nimbra: account added ({})", diagnostics::kind_of(added));
         }
         self.first_sync = Some(account.to_string());
-        let account = account.to_string();
+    }
+
+    /// The count is read on hover. Only repaint for Settings or when a job ends.
+    pub(super) fn watch_fills(&mut self, cx: &mut Context<Self>) {
+        if self.watching_fills || self.fills.is_empty() {
+            return;
+        }
+        self.watching_fills = true;
         cx.spawn(async move |this, cx| {
+            let mut last = 0;
             loop {
                 cx.background_executor().timer(FIRST_SYNC_TICK).await;
                 let going = this
                     .update(cx, |this, cx| {
-                        if this.first_sync.as_deref() != Some(account.as_str()) {
-                            return false;
-                        }
-                        let done = this
+                        let running = this
                             .fills
-                            .get(&account)
-                            .is_some_and(|fill| fill.progress().done);
-                        if done {
-                            this.first_sync = None;
-                            eprintln!("nimbra: the new account's first download is done");
+                            .values()
+                            .filter(|fill| fill.progress().running)
+                            .count();
+                        if running == 0 || running != last || this.settings_window.is_some() {
+                            cx.notify();
                         }
-                        cx.notify();
-                        !done
+                        last = running;
+                        this.watching_fills = running > 0;
+                        this.watching_fills
                     })
                     .unwrap_or(false);
                 if !going {
@@ -159,28 +164,15 @@ impl Nimbra {
         .detach();
     }
 
-    /// The card at the bottom of the window while a new account's mail comes down for
-    /// the first time, for the account shown (`menus::UpdatePill`).
-    pub(super) fn first_sync_pill(&self) -> Option<menus::Pill> {
-        let account = self.first_sync.as_deref()?;
-        if account != self.account_id {
+    pub(super) fn filling_count(&self) -> Option<u64> {
+        if self.mailbox.is_every() {
             return None;
         }
-        // Any other account (IMAP, JMAP, Gmail over IMAP) has no name to show: its card
-        // reads "Loading your mail…", a message of its own so each language can phrase it.
-        let service = if self.is_microsoft(account) {
-            Some("Outlook")
-        } else if self.not_gmail(account) {
-            None
-        } else {
-            Some("Gmail")
-        };
-        let threads = self
-            .fills
-            .get(account)
-            .map(|fill| fill.progress().threads)
-            .unwrap_or(0);
-        Some(menus::Pill::FirstSync { service, threads })
+        if self.is_demo() && self.first_sync.is_some() {
+            return Some(2050);
+        }
+        let progress = self.fills.get(&self.account_id)?.progress();
+        (progress.running && !progress.done).then_some(progress.threads)
     }
 }
 
@@ -226,7 +218,7 @@ impl Nimbra {
                 self.opening_to_zero()
                     || (nimbra_core::listing::inbox_like(self.mailbox)
                         && self.store.is_some()
-                        && self.first_sync.is_none())
+                        && self.first_sync.as_deref() != Some(&self.account_id))
             }
             _ => false,
         }

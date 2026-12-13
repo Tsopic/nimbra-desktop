@@ -1017,9 +1017,10 @@ pub struct Nimbra {
     busy_tries: u32,
     busy_since: Option<(std::time::Instant, std::time::Instant)>,
     busy_slow: bool,
-    /// An account just added whose mail is coming down for the first time: the sidebar
-    /// says so until it is done or dismissed.
+    /// A newly added account still waiting for its first listing.
     first_sync: Option<String>,
+    /// One low-frequency observer for all active background downloads.
+    watching_fills: bool,
     /// The open mailbox is empty with more of it unfetched: tries so far, and one waiting.
     unlisted_tries: u32,
     unlisted_waiting: bool,
@@ -1733,6 +1734,7 @@ impl Nimbra {
             busy_since: None,
             busy_slow: false,
             first_sync: None,
+            watching_fills: false,
             unlisted_tries: 0,
             unlisted_waiting: false,
             update_checking: false,
@@ -2216,6 +2218,10 @@ impl Nimbra {
         // NIMBRA_SCREEN=bulk picks three threads (screenshots).
         if screen == "bulk" {
             this.picked = this.visible().into_iter().take(3).collect();
+        }
+        // NIMBRA_SCREEN=first-sync shows a background download on sample mail.
+        if screen == "first-sync" {
+            this.first_sync = Some(this.account_id.clone());
         }
         // NIMBRA_SCREEN=update: a new version is ready, with its card (screenshots).
         if screen == "update" {
@@ -4169,12 +4175,9 @@ impl Nimbra {
         // The update's progress stays on screen while Nimbra is the app in use. Asked of the
         // app, not of its key window: opening or clicking the card itself moves the key
         // window for a moment, and the card would close under the pointer, then reopen.
-        // An update first; else a new account's first sync.
         let shown = self
             .update_progress
             .clone()
-            .map(menus::Pill::Update)
-            .or_else(|| self.first_sync_pill())
             .filter(|_| crate::integration::app_is_active());
         // As big as the notice it turns into once the update is ready, so that notice takes
         // its place exactly.
@@ -4182,11 +4185,7 @@ impl Nimbra {
         // (checking, downloading, ready or up to date) rather than going and coming back.
         let placed = shown.as_ref().map(|p| {
             let room = from_screen(window.bounds().size.width);
-            let ready = match p {
-                menus::Pill::Update(p) => system_events::update_notice(&p.version),
-                // As wide as an update's: the same card in the same place.
-                menus::Pill::FirstSync { .. } => system_events::update_notice("0.0.00"),
-            };
+            let ready = system_events::update_notice(&p.version);
             let ready = Toast::new(&ready, room, window.text_system());
             UpdatePlace {
                 frame: self.popup_frame(window.bounds()),

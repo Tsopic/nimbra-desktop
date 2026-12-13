@@ -45,7 +45,9 @@ impl Nimbra {
         self.set_theme_colors(next.theme_colors, cx);
         self.set_interface_zoom(next.interface_zoom, cx);
         self.set_text_size(next.reader_text, cx);
-        self.set_keep_mail(next.keep_mail, cx);
+        if next.keep_mail != self.settings.keep_mail {
+            self.change_history(cx, |settings| settings.keep_mail = next.keep_mail);
+        }
         self.set_avatar_sources(next.avatar_sources.clone(), cx);
         self.settings = next;
         self.save_settings(cx);

@@ -655,7 +655,7 @@ impl Nimbra {
         let Some(client) = self.others.get(&account).cloned() else {
             return;
         };
-        let window = super::kept::window_of(&self.settings);
+        let window = self.settings.keep_mail_for(&account);
         let existing = self.other_stores.get(&account).cloned();
         cx.spawn(async move |this, cx| {
             let key = account.clone();
@@ -1001,7 +1001,7 @@ impl Nimbra {
                     jmap: None,
                     own: Default::default(),
                 });
-                self.start_first_sync(&id, cx);
+                self.start_first_sync(&id);
             }
         }
         self.settings.active = id;
@@ -1708,6 +1708,8 @@ impl Nimbra {
             forget_previews(&gone);
         });
         self.settings.accounts.retain(|a| a.id != account);
+        self.settings.account_sync.remove(&account);
+        self.settings.account_keep_mail.remove(&account);
         self.forget_db(&account);
         self.login_reads.forget(&account);
         self.others.remove(&account);

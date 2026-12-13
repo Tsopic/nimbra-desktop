@@ -18,6 +18,9 @@ use crate::theme::Colors;
 #[path = "swipe_settings.rs"]
 mod swipe_settings;
 
+#[path = "settings_history.rs"]
+mod settings_history;
+
 #[path = "settings_backup.rs"]
 mod settings_backup;
 
@@ -4501,6 +4504,8 @@ impl SettingsWindow {
         {
             out.push(self.jmap_settings(t, &account, cx));
         }
+        let history = self.history_rows(t, Some(&account.id), cx);
+        out.push(group(t, Some(&t!("settings-mail-here")), history));
         out.extend(self.account_storage(t, &account.id, cx));
         out
     }
@@ -6683,39 +6688,7 @@ impl SettingsWindow {
             cx,
             |n| n.settings.usage_counts = !n.settings.usage_counts,
         );
-        // How far back mail is kept here (and filled in, in the background).
-        let keep_row = {
-            use nimbra_core::mailstore::Window;
-            const WINDOWS: [Window; 6] = Window::ALL;
-            let owner = self.owner.read(cx);
-            let keep = owner.settings.keep_mail;
-            let hint = owner.kept_hint().unwrap_or_default();
-            let keep_options = [
-                t!("settings-keep-months", n = 3),
-                t!("settings-keep-months", n = 6),
-                t!("settings-keep-years", n = 1),
-                t!("settings-keep-years", n = 2),
-                t!("settings-keep-years", n = 5),
-                t!("settings-keep-everything"),
-            ];
-            stacked_row(
-                t,
-                &t!("settings-keep-mail"),
-                &hint,
-                self.choice_with(
-                    t,
-                    "keep-mail",
-                    "",
-                    &keep_options.iter().map(|o| o.as_ref()).collect::<Vec<_>>(),
-                    WINDOWS.iter().position(|w| *w == keep).unwrap_or(2),
-                    cx,
-                    move |this, i, cx| {
-                        this.owner
-                            .update(cx, |n, cx| n.set_keep_mail(WINDOWS[i], cx));
-                    },
-                ),
-            )
-        };
+        let history = self.history_rows(t, None, cx);
         let fact = |name: &'static str, title: &str, text: &str| {
             div()
                 .flex()
@@ -6778,7 +6751,7 @@ impl SettingsWindow {
         let mut out = vec![group(
             t,
             Some(&mail_here),
-            [keep_row]
+            history
                 .into_iter()
                 .chain(used_row)
                 .chain([row(

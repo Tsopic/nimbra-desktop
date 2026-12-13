@@ -9,7 +9,7 @@ mod refresh;
 
 use super::*;
 use nimbra_core::listing;
-use nimbra_core::mailstore::{self, Backfill, MailStore, Pace, Window};
+use nimbra_core::mailstore::{self, Backfill, MailStore, Pace, SyncLimit, Window};
 
 /// How often what is kept is trimmed to the window and the budget while Nimbra runs.
 const UPKEEP_EVERY: Duration = Duration::from_secs(24 * 60 * 60);
@@ -84,11 +84,6 @@ pub(super) fn kept_mail(row: crate::data::Row, account: Option<&str>) -> Mail {
     }
     mail.refresh_time();
     mail
-}
-
-/// The window in effect, from the setting.
-pub(super) fn window_of(settings: &crate::settings::Settings) -> Window {
-    settings.keep_mail
 }
 
 /// The Settings hint under "Keep mail on this Mac for": how far the fill has come.
@@ -214,6 +209,8 @@ impl Nimbra {
         if let Some(client) = self.client_for(Some(&account)) {
             client.keep_listed_in(&db);
         }
+        // The user may have changed the preference while the store opened.
+        db.set_window_soon(self.settings.keep_mail_for(&account));
         self.dbs.insert(account, db);
         self.tend_fills(cx);
     }
@@ -233,7 +230,7 @@ impl Nimbra {
     /// Starts, pauses or resumes each account's background fill. It runs once a mailbox
     /// was checked from the store this session, and waits while a page is loading or a
     /// message is being sent, so it never stands in the way.
-    pub(super) fn tend_fills(&mut self, _cx: &mut Context<Self>) {
+    pub(super) fn tend_fills(&mut self, cx: &mut Context<Self>) {
         if !self.fill_ready {
             return;
         }
@@ -246,27 +243,32 @@ impl Nimbra {
             }
             keep
         });
+        let mut started = false;
         for account in accounts {
+            let limit = self.settings.sync_for(&account);
+            if limit == SyncLimit::OnDemand {
+                self.fills.remove(&account);
+                continue;
+            }
             let Some(client) = self.client_for(Some(&account)) else {
                 continue;
             };
             let Some(db) = self.db_of(&account) else {
                 continue;
             };
-            let start = if self.kind_of(&account) == Some(AccountKind::Jmap) {
-                Backfill::start_adaptive
-            } else {
-                Backfill::start
-            };
-            let fill = self
-                .fills
-                .entry(account)
-                .or_insert_with(|| start(client, db, Pace::default()));
+            let adaptive = self.kind_of(&account) == Some(AccountKind::Jmap);
+            let fill = self.fills.entry(account).or_insert_with(|| {
+                started = true;
+                Backfill::start_limited(client, db, Pace::default(), adaptive, limit)
+            });
             if busy {
                 fill.pause();
             } else {
                 fill.resume();
             }
+        }
+        if started {
+            self.watch_fills(cx);
         }
     }
 
@@ -336,36 +338,37 @@ impl Nimbra {
         }
     }
 
-    /// Settings › Keep mail on this Mac for: the fills start again with the new window,
-    /// and what is older goes.
-    pub(super) fn set_keep_mail(&mut self, window: Window, cx: &mut Context<Self>) {
-        if self.settings.keep_mail == window {
-            return;
-        }
-        self.settings.keep_mail = window;
+    /// Compare effective choices so changing a default leaves overridden accounts
+    /// alone. A count change never prunes mail. Dropping a worker stops it after
+    /// any request already in flight.
+    pub(super) fn change_history(
+        &mut self,
+        cx: &mut Context<Self>,
+        change: impl FnOnce(&mut crate::settings::Settings),
+    ) {
+        let before: Vec<_> = self
+            .dbs
+            .keys()
+            .map(|id| {
+                (
+                    id.clone(),
+                    self.settings.sync_for(id),
+                    self.settings.keep_mail_for(id),
+                )
+            })
+            .collect();
+        change(&mut self.settings);
         self.save_settings(cx);
-        // Each account's database keeps its window (shorter: what is older goes now), then
-        // its fill starts again with it.
-        for (_, fill) in self.fills.drain() {
-            fill.stop();
+        for (id, limit, window) in before {
+            let next = self.settings.keep_mail_for(&id);
+            if next != window || self.settings.sync_for(&id) != limit {
+                self.fills.remove(&id);
+            }
+            if next != window {
+                self.dbs[&id].set_window_soon(next);
+            }
         }
-        let dbs: Vec<Arc<MailStore>> = self.dbs.values().cloned().collect();
-        cx.spawn(async move |this, cx| {
-            cx.background_spawn(async move {
-                for db in dbs {
-                    if db.set_window(window).is_err() {
-                        eprintln!("nimbra: could not change how long mail is kept");
-                    }
-                }
-            })
-            .await;
-            this.update(cx, |this, cx| {
-                this.tend_fills(cx);
-                cx.notify();
-            })
-            .ok();
-        })
-        .detach();
+        self.tend_fills(cx);
         cx.notify();
     }
 
@@ -396,9 +399,8 @@ impl Nimbra {
         .detach();
     }
 
-    /// The fill's progress for Settings: the shown account's.
-    pub(super) fn kept_hint(&self) -> Option<String> {
-        fill_hint(&self.fills.get(&self.account_id)?.progress())
+    pub(super) fn kept_hint(&self, account: &str) -> Option<String> {
+        fill_hint(&self.fills.get(account)?.progress())
     }
 
     /// Quitting: the fills stop and what was handed to each database's writer is written.

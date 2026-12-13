@@ -272,7 +272,7 @@ impl Nimbra {
             own: Default::default(),
             color: None,
         });
-        self.start_first_sync(&id, cx);
+        self.start_first_sync(&id);
         self.switch_account(id, cx);
     }
 }

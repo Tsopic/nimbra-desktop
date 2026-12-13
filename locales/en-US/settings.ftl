@@ -363,6 +363,10 @@ settings-badge-counts = Badge counts
 # Settings › Privacy & Security
 
 settings-mail-here = Mail on this { -device }
+settings-sync-limit = Conversations to sync automatically
+settings-sync-demand = On demand
+settings-sync-unlimited = All
+settings-history-default = Default ({ $value })
 settings-keep-mail = Keep mail on this { -device } for
 # How far back mail is kept.
 settings-keep-months =

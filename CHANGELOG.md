@@ -7,6 +7,8 @@
 - **Choose what the sidebar shows in Settings.** Settings › Appearance › Sidebar lists every mailbox of Split Inbox and Mailbox with a switch, and **Show a row for hidden mailboxes** takes the "4 hidden" row away for good. Right-click that row to show one hidden mailbox again, or all of them. With two accounts or more, Inbox can be hidden too, as each account's row opens its inbox.
 
 ### Changed
+- **Older mail loads on demand.** Set an automatic conversation limit and a retention period in Privacy & Security. Override either in Settings › Accounts.
+- **First sync stays in the background.** Hover over Check for mail to see how many conversations have synced and whether JMAP has received a change over WebSocket or SSE.
 - **JMAP accounts open faster.** Nimbra requests folders and counts together and gives priority to the first page and the conversation you open. It retries busy mailbox reads quietly. Thanks, [Tsopic](https://github.com/Tsopic).
 
 ### Fixed

@@ -920,7 +920,7 @@ impl Nimbra {
             view,
             view_record: self.record_for(view),
             kept_label: self.kept_label(view),
-            window: kept::window_of(&self.settings),
+            window: self.settings.keep_mail_for(&account),
             client: self.connection.clone(),
         };
         let reading = self.read_keychain(cx);
@@ -3989,7 +3989,7 @@ mod filed_mail_tests {
             view: View::Inbox,
             view_record: page,
             kept_label: None,
-            window: kept::window_of(&crate::settings::Settings::default()),
+            window: Default::default(),
             client: Some(client),
         }
         .run(Some(working.begin()), Some(store.clone()))

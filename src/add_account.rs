@@ -988,7 +988,7 @@ impl Nimbra {
                     jmap: None,
                     own: Default::default(),
                 });
-                self.start_first_sync(&id, cx);
+                self.start_first_sync(&id);
             }
         }
         let client = crate::contacts::wrap(
@@ -1137,7 +1137,7 @@ impl Nimbra {
                     own: Default::default(),
                 };
                 self.settings.accounts.push(account.clone());
-                self.start_first_sync(&id, cx);
+                self.start_first_sync(&id);
                 account
             }
         };
