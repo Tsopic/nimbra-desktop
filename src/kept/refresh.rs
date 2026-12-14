@@ -92,7 +92,7 @@ impl Refresh {
         let after = !self.jmap && listing::counts_due(client, &ids);
         let wanted: &[String] = if after { &[] } else { &ids };
         let synced = mailstore::sync(client, db, wanted)?;
-        let page = mailstore::page(client, db, self.view, label, None, self.depth)?;
+        let page = mailstore::summary_page(client, db, self.view, label, None, self.depth)?;
         let counts = match synced.counts {
             Some(counts) => counts,
             None if !after && self.count && (self.need_labels || page.fetched) => {

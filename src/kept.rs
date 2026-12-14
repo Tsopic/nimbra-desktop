@@ -91,6 +91,32 @@ pub(super) fn kept_mail(row: crate::data::Row, account: Option<&str>) -> Mail {
     mail
 }
 
+/// A push for a different folder can leave every visible summary unchanged.
+/// Compare membership and metadata in order, ignoring only locally loaded bodies.
+fn same_page(shown: &[Mail], fresh: &[Mail]) -> bool {
+    shown.len() == fresh.len()
+        && shown.iter().zip(fresh).all(|(a, b)| {
+            a.id.is_some()
+                && a.id == b.id
+                && a.account == b.account
+                && a.timestamp_ms == b.timestamp_ms
+                && a.message_count == b.message_count
+                && a.thread == b.thread
+                && a.sender == b.sender
+                && a.sender_address == b.sender_address
+                && a.subject == b.subject
+                && a.snippet == b.snippet
+                && a.unread == b.unread
+                && a.starred == b.starred
+                && a.labels == b.labels
+                && a.message_labels == b.message_labels
+                && a.listed_in == b.listed_in
+                && a.has_attachments == b.has_attachments
+                && a.authenticity == b.authenticity
+                && a.brand_domain == b.brand_domain
+        })
+}
+
 /// The window in effect for an account, from the setting (`keep_mail_for`: its own,
 /// else every account's).
 pub(super) fn window_of(settings: &crate::settings::Settings, account: &str) -> Window {
@@ -659,7 +685,12 @@ impl Nimbra {
                 .counted
                 .is_none_or(|at| !at.stands(self.changes_seen()));
         let known_ids = listing::count_ids(self.labels.iter().map(|l| l.id.as_str()));
-        let depth = self.listed().len().clamp(listing::PAGE, 500);
+        let depth = self
+            .done
+            .iter()
+            .filter(|done| !**done)
+            .count()
+            .clamp(listing::PAGE, 500);
         let request = refresh::Refresh {
             view,
             label,
@@ -731,6 +762,29 @@ impl Nimbra {
                         );
                         match email {
                             Some(email) => this.show_inbox(email, rows, cx),
+                            None if jmap
+                                && !first
+                                && !need_labels
+                                && this.status == Status::Ready
+                                && this.mailbox == view
+                                && view == View::Inbox
+                                && !this.writes.any()
+                                && this.pending.is_empty()
+                                && this.history.is_empty()
+                                && !this.done.iter().any(|d| *d)
+                                && this.open_when_listed.is_none()
+                                && this.hidden_drafts.is_empty()
+                                && same_page(&this.mails, &rows) =>
+                            {
+                                // Preserve scroll position, selection and the read in flight.
+                                if let Some(start) = this.push_timing.take() {
+                                    performance::record_since(
+                                        performance::Metric::PushRefresh,
+                                        start,
+                                    );
+                                }
+                                cx.notify();
+                            }
                             None => this.install(rows, cx),
                         }
                         this.fill_ready = true;
@@ -773,7 +827,7 @@ impl Nimbra {
         cx.spawn(async move |this, cx| {
             let result = within(cx.background_executor(), async move {
                 let mut page = crate::checking::interactive_if(jmap, || {
-                    mailstore::page(
+                    mailstore::summary_page(
                         &*client,
                         &db,
                         view,
@@ -1134,6 +1188,20 @@ mod tests {
             error_text(&anyhow::Error::new(mail::Busy)),
             t!("errors-busy").to_string()
         );
+    }
+
+    #[test]
+    fn unchanged_page_keeps_loaded_content_but_never_skips_a_changed_row() {
+        let fresh = vec![row("a", "one", 3), row("b", "one", 1)];
+        let mut shown = fresh.clone();
+        shown[0].loaded = true;
+        assert!(same_page(&shown, &fresh));
+        shown[0].unread = true;
+        assert!(!same_page(&shown, &fresh));
+        shown[0].unread = false;
+        shown.swap(0, 1);
+        assert!(!same_page(&shown, &fresh));
+        assert!(!same_page(&fresh[..1], &fresh));
     }
 
     fn row(id: &str, account: &str, timestamp_ms: i64) -> Mail {

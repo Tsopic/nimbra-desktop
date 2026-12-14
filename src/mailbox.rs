@@ -5,6 +5,11 @@ use super::*;
 use futures::StreamExt as _;
 use nimbra_core::listing;
 
+#[path = "mailbox/parallel.rs"]
+mod parallel;
+#[path = "mailbox/progress.rs"]
+pub(super) mod progress;
+
 /// A declined speculative read stays declined until the row or budget changes.
 #[derive(Clone, Debug, Eq, PartialEq, Hash)]
 pub(super) struct PrefetchKey {
@@ -99,7 +104,8 @@ type KeptSource = (Arc<nimbra_core::mailstore::MailStore>, View, Option<String>)
 
 /// What was read of a mailbox on disk: its rows, and where each account's next page starts
 /// (`None`: the account shown's).
-type StoredRead = (Vec<Mail>, Vec<(Option<String>, String)>);
+type StoredRead = (Vec<Mail>, Vec<StoredCursor>);
+type StoredCursor = (Option<String>, String);
 
 /// What to do with what was read for an `Opening`.
 #[derive(Debug, PartialEq)]
@@ -261,6 +267,9 @@ impl Nimbra {
         if self.mailbox == view || matches!(self.status, Status::SignedOut | Status::SigningIn) {
             return;
         }
+        self.leave_read(None, cx);
+        self.list_timing = Some((performance::Metric::FolderSwitch, std::time::Instant::now()));
+        self.push_timing = None;
         if self.is_demo() {
             self.enter_mailbox(view);
             // The sample data only has an inbox; Done shows what was cleared from it.
@@ -446,42 +455,19 @@ impl Nimbra {
             let mails = cx
                 .background_executor()
                 .spawn(async move {
+                    // Each account's list is read on its own (a few at once), then put
+                    // together in `sources`' order, so the merge never depends on which
+                    // read finished first.
+                    let read = parallel::map_ordered(sources, parallel::STORED_READS, |source| {
+                        Self::read_stored(view, source)
+                    });
                     let mut found = false;
                     let mut mails: Vec<Mail> = Vec::new();
                     let mut pages = Vec::new();
-                    for (account, store, record, kept) in sources {
-                        // The kept mail first; a mailbox it has nothing of yet, its record.
-                        let page = kept
-                            .and_then(|(db, view, label)| {
-                                db.page(view, label.as_deref(), None, listing::PAGE).ok()
-                            })
-                            .filter(|page| !page.rows.is_empty() || page.end);
-                        if let Some(mut page) = page {
-                            found = true;
-                            if let Some(next) = kept::next_token(!page.end, page.cursor) {
-                                pages.push((account.clone(), next));
-                            }
-                            screened(Some(&store), view, &mut page.rows);
-                            mails.extend(
-                                page.rows
-                                    .into_iter()
-                                    .map(|row| kept::kept_mail(row, account.as_deref())),
-                            );
-                            continue;
-                        }
-                        let Some(rows) = store.load(&record) else {
-                            continue;
-                        };
+                    for (rows, next) in read.into_iter().flatten() {
                         found = true;
-                        let mut rows = loaded(rows);
-                        screened(Some(&store), view, &mut rows);
-                        for mut mail in rows {
-                            mail.refresh_time();
-                            if account.is_some() {
-                                mail.account = account.clone();
-                            }
-                            mails.push(mail);
-                        }
+                        mails.extend(rows);
+                        pages.extend(next);
                     }
                     listing::sort_newest_first(&mut mails);
                     found.then_some((mails, pages))
@@ -500,6 +486,41 @@ impl Nimbra {
         })
         .detach();
         serial
+    }
+
+    /// One account's stored list for `open_stored`: its kept mail first (a summary page
+    /// that does not wait for the store's writer), and a mailbox that has nothing of it
+    /// yet, its record: its rows, and where its next kept page starts. `None`: neither
+    /// has it (a failed read counts as nothing kept). Blocking (disk).
+    fn read_stored(
+        view: View,
+        (account, store, record, kept): StoredSource,
+    ) -> Option<(Vec<Mail>, Option<StoredCursor>)> {
+        let page = kept
+            .and_then(|(db, view, label)| {
+                db.preview_page(view, label.as_deref(), None, listing::PAGE)
+                    .ok()
+            })
+            .filter(|page| !page.rows.is_empty() || page.end);
+        if let Some(mut page) = page {
+            let next = kept::next_token(!page.end, page.cursor).map(|next| (account.clone(), next));
+            screened(Some(&store), view, &mut page.rows);
+            let mails = page
+                .rows
+                .into_iter()
+                .map(|row| kept::kept_mail(row, account.as_deref()))
+                .collect();
+            return Some((mails, next));
+        }
+        let mut rows = loaded(store.load(&record)?);
+        screened(Some(&store), view, &mut rows);
+        for mail in &mut rows {
+            mail.refresh_time();
+            if account.is_some() {
+                mail.account = account.clone();
+            }
+        }
+        Some((rows, None))
     }
 
     fn opening_now(&self, serial: u64) -> Option<Landing> {
@@ -842,7 +863,7 @@ impl Nimbra {
                 };
                 if bytes != 0 && !self.skipped_prefetch.contains(&key) {
                     keys.push(key);
-                    clients.push(client);
+                    clients.push((client, self.db_of(account), mail.snippet.clone()));
                 }
             }
         }
@@ -864,7 +885,23 @@ impl Nimbra {
                         .zip(results.chunks_mut(chunk))
                     {
                         scope.spawn(move || {
-                            for ((key, client), slot) in keys.iter().zip(clients).zip(out) {
+                            for ((key, (client, db, snippet)), slot) in
+                                keys.iter().zip(clients).zip(out)
+                            {
+                                // A summary-only page does not mean the body is missing.
+                                // Leave committed bodies on disk until opened.
+                                if db
+                                    .as_ref()
+                                    .and_then(|db| db.preview_thread(&key.id).ok().flatten())
+                                    .is_some_and(|row| {
+                                        row.loaded
+                                            && row.timestamp_ms == key.timestamp
+                                            && row.message_count == key.messages
+                                            && row.snippet == *snippet
+                                    })
+                                {
+                                    continue;
+                                }
                                 // Ahead of being asked for: it gives way to the list.
                                 *slot = nimbra_core::quota::background(|| {
                                     client.prefetch_thread(&key.id, key.bytes)
@@ -1592,6 +1629,7 @@ impl Nimbra {
                 // In slices of at most half a minute, so that after a switch of account
                 // it is the new account's server that is listened to, soon.
                 let began = std::time::Instant::now();
+                let mut pushed = None;
                 let start_gen = this.update(cx, |this, _| this.account_gen).ok();
                 loop {
                     let wait = if first || failed {
@@ -1631,6 +1669,7 @@ impl Nimbra {
                         None => false,
                     };
                     if woke {
+                        pushed = Some(std::time::Instant::now());
                         break;
                     }
                     // Cut short when the Mac wakes or the network is back.
@@ -1702,6 +1741,12 @@ impl Nimbra {
                         this.count_elsewhere(Some(&account), cx);
                         let changed = changes.as_ref().is_some_and(|c| !c.threads.is_empty());
                         if changed {
+                            if let Some(at) = pushed
+                                && Some(generation) == start_gen
+                                && this.mailbox.base() != View::Search
+                            {
+                                this.push_timing.get_or_insert(at);
+                            }
                             this.feed_changes += 1;
                             this.sync_owed = true;
                         }
@@ -2943,6 +2988,8 @@ impl Nimbra {
 
     /// Fetches the content of the thread on show, without marking it read.
     pub(super) fn load_selected(&mut self, cx: &mut Context<Self>) {
+        let next = self.mails.get(self.selected).map(|m| self.thread_key(m));
+        self.leave_read(next.as_ref(), cx);
         self.pictures.new_view(std::time::Instant::now());
         // Edit draft waits on one row: another row opened, it waits no more.
         if let Some(((thread, account), _)) = &self.draft_wanted
@@ -3019,6 +3066,20 @@ impl Nimbra {
             .row_of(&id, &account)
             .is_some_and(|row| crate::data::has_draft(&self.mails[row]));
         let jmap = self.kind_of(&account) == Some(AccountKind::Jmap);
+        let selected = self
+            .mails
+            .get(self.selected)
+            .filter(|m| self.thread_key(m) == key);
+        let progressive = jmap && !draft && selected.is_some_and(|m| m.message_count > 8);
+        let bin = selected.and_then(|m| m.listed_in);
+        let stamp = selected.map(|m| m.timestamp_ms);
+        let ordered = draft || self.writes.any() || stamp.is_none();
+        if progressive && self.reading.as_ref().is_some_and(|r| r.same(&key, stamp)) {
+            return;
+        }
+        let progress = progressive.then(|| self.start_read(key.clone(), stamp, cx));
+        let active = progress.as_ref().map(|(active, _)| active.clone());
+        let timer = performance::Timer::start(performance::Metric::ThreadLoad);
         cx.spawn(async move |this, cx| {
             let thread_id = id.clone();
             let result = within(cx.background_executor(), async move {
@@ -3026,13 +3087,46 @@ impl Nimbra {
                     let (Some(db), Some((snippet, count))) = (&db, &listed) else {
                         return None;
                     };
-                    db.thread(&thread_id)
-                        .ok()
-                        .flatten()
-                        .filter(|row| row.loaded && row.snippet == *snippet && row.thread == *count)
+                    if ordered {
+                        db.thread(&thread_id)
+                    } else {
+                        db.preview_thread(&thread_id)
+                    }
+                    .ok()
+                    .flatten()
+                    .filter(|row| {
+                        row.loaded
+                            && (ordered || Some(row.timestamp_ms) == stamp)
+                            && row.snippet == *snippet
+                            && row.thread == *count
+                    })
                 };
                 if !draft && let Some(row) = kept() {
+                    performance::cache(true);
                     return Ok(Opened::Kept(Box::new(row)));
+                }
+                if !draft && db.is_some() && listed.is_some() {
+                    performance::cache(false);
+                }
+                if let Some((active, send)) = progress {
+                    use std::ops::ControlFlow;
+                    use std::sync::atomic::Ordering;
+                    if !active.load(Ordering::Acquire) {
+                        return Ok(Opened::Cancelled);
+                    }
+                    let mut send = Some(send);
+                    let complete = crate::checking::interactive_if(true, || {
+                        client.thread_progressive(&thread_id, 4, &mut |batch| {
+                            if !active.load(Ordering::Acquire) {
+                                return ControlFlow::Break(());
+                            }
+                            if let Some(sender) = send.take() {
+                                let _ = sender.send(progress::excerpt(batch, bin));
+                            }
+                            ControlFlow::Continue(())
+                        })
+                    })?;
+                    return Ok(complete.map_or(Opened::Cancelled, Opened::Fetched));
                 }
                 // A draft just saved has a new message: asked for once more if not found.
                 let read = || crate::checking::interactive_if(jmap, || client.thread(&thread_id));
@@ -3054,9 +3148,28 @@ impl Nimbra {
             })
             .await;
             this.update(cx, |this, cx| {
-                // A different account was opened meanwhile: this answer is not for it.
-                if this.account_gen != generation {
+                if let Some(token) = &active
+                    && this.reading.as_ref().is_some_and(|r| r.matches(token))
+                {
+                    this.reading = None;
+                }
+                if this.account_gen != generation
+                    || (active.is_some()
+                        && this
+                            .row_of(&id, &account)
+                            .is_some_and(|i| Some(this.mails[i].timestamp_ms) != stamp))
+                    || active
+                        .as_ref()
+                        .is_some_and(|t| !t.load(std::sync::atomic::Ordering::Acquire))
+                    || matches!(result, Ok(Opened::Cancelled))
+                {
+                    timer.cancel();
                     return;
+                }
+                if result.is_ok() {
+                    timer.finish();
+                } else {
+                    timer.cancel();
                 }
                 // Unless marked unread meanwhile.
                 if this.read_on_load.take_if(|k| *k == opened).is_some()
@@ -3066,6 +3179,7 @@ impl Nimbra {
                     this.set_unread(row, false, cx);
                 }
                 let result = match result {
+                    Ok(Opened::Cancelled) => return,
                     Ok(Opened::Kept(row)) => {
                         let mut row = *row;
                         if let Some(at) = this.row_of(&id, &account) {
@@ -3844,6 +3958,7 @@ impl Nimbra {
 
 /// A thread's messages, as `load_body` found them.
 enum Opened {
+    Cancelled,
     /// Kept on this Mac, still current.
     Kept(Box<crate::data::Row>),
     /// From the server.
@@ -3919,7 +4034,7 @@ fn every_kept(
 ) -> anyhow::Result<EveryPart> {
     let view = view.base();
     nimbra_core::mailstore::sync(client, db, &[])?;
-    let page = nimbra_core::mailstore::page(client, db, view, label_id, None, count)?;
+    let page = nimbra_core::mailstore::summary_page(client, db, view, label_id, None, count)?;
     let unread = listing::mailbox_count(client, view, label_id);
     let rows = page
         .rows
@@ -3947,7 +4062,8 @@ fn more_of_account(
     if let (Some(db), Some(cursor)) = (db, kept)
         && nimbra_core::mailstore::stored_name(view, label_id).is_some()
     {
-        let mut page = nimbra_core::mailstore::page(client, db, view, label_id, cursor, count)?;
+        let mut page =
+            nimbra_core::mailstore::summary_page(client, db, view, label_id, cursor, count)?;
         screened(store, view, &mut page.rows);
         let rows = page
             .rows
@@ -4145,7 +4261,9 @@ impl StoreRead {
         // database, or a mailbox it does not keep) its record.
         let db = Nimbra::open_db(&store, window);
         let kept = match (&db, &kept_label) {
-            (Some(db), Some(label)) => db.page(view, label.as_deref(), None, listing::PAGE).ok(),
+            (Some(db), Some(label)) => db
+                .preview_page(view, label.as_deref(), None, listing::PAGE)
+                .ok(),
             _ => None,
         }
         .filter(|page| !page.rows.is_empty() || page.end);

@@ -30,6 +30,10 @@ pub struct Pending {
 }
 
 impl Pending {
+    pub fn is_empty(&self) -> bool {
+        self.entries.is_empty()
+    }
+
     /// `mail` (of `account`) is now in `view`.
     pub fn add(&mut self, view: View, account: &str, mail: &Mail) {
         let Some(thread) = mail.id.clone() else {

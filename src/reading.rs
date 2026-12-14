@@ -2990,6 +2990,17 @@ impl Nimbra {
             .justify_center()
             .gap(dp(12.));
         // On its way, the line under the toolbar says so (`reader_loading`).
+        if let Some(text) = self.read_excerpt(mail) {
+            return div().flex().flex_col().flex_1().min_h(dp(0.)).child(
+                div()
+                    .id("conversation-preview")
+                    .flex_1()
+                    .overflow_y_scroll()
+                    .p(dp(24.))
+                    .text_color(t.text)
+                    .child(text),
+            );
+        }
         if self.body_failed.contains(&self.thread_key(mail)) {
             return pane.child(self.loading_line(t, mail, owner));
         }
@@ -3026,7 +3037,13 @@ impl Nimbra {
         let key = self.thread_key(mail);
         // Still on its way: the line under the toolbar says so.
         if !self.body_failed.contains(&key) {
-            return line;
+            return if let Some(text) = self.read_excerpt(mail) {
+                line.w_full()
+                    .overflow_hidden()
+                    .child(div().text_color(t.text).child(text))
+            } else {
+                line
+            };
         }
         line.child(t!("reading-load-failed")).child(
             button(t, ButtonKind::Secondary, &t!("reading-try-again"), None)

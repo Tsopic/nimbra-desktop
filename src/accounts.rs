@@ -412,6 +412,10 @@ impl Nimbra {
         let connected = self.others.remove(&id);
         let store = self.other_stores.remove(&id);
         self.reset_account(id, cx);
+        self.list_timing = Some((
+            performance::Metric::AccountSwitch,
+            std::time::Instant::now(),
+        ));
         if let Some(client) = connected {
             self.connection = Some(client);
             if store.is_none() && crate::store::Store::unreadable(&self.account_id) {
@@ -908,6 +912,8 @@ impl Nimbra {
         // What was on its way is for the other account, and its answer is dropped.
         self.prefetching = false;
         self.loading_more = false;
+        self.leave_read(None, cx);
+        self.push_timing = None;
         self.body_failed.clear();
         self.mailbox = View::Inbox;
         self.mails.clear();
@@ -1451,6 +1457,9 @@ impl Nimbra {
             self.notice = None;
         }
         self.loaded();
+        if let Some(start) = self.push_timing.take() {
+            performance::record_since(performance::Metric::PushRefresh, start);
+        }
         self.cache.insert(self.mailbox, self.listed_light());
         self.count_listed();
         self.persist(cx);

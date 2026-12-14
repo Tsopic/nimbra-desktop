@@ -314,6 +314,8 @@ pub(super) struct SettingsWindow {
     usage_asked: u64,
     /// Privacy & Security shows its Blocked senders page (with Back) instead of itself.
     blocked_page: bool,
+    /// Data & Storage › Performance shows its times and counts (`performance_group`).
+    performance_open: bool,
     /// Assistants MCP shows every assistant's activity (with Back) instead of itself.
     activity_page: bool,
     /// Diagnostics: the report as shown, made when the section shows (`read_diagnostics`);
@@ -577,6 +579,7 @@ impl SettingsWindow {
             backup_note: None,
             confirm_import: None,
             blocked_page: false,
+            performance_open: false,
             activity_page: false,
             _activation: None,
             titled_in: crate::i18n::language(),
@@ -957,6 +960,109 @@ impl SettingsWindow {
                 .into_any_element(),
         );
         out
+    }
+
+    /// Data & Storage › Performance: a row that opens to this run's times and counts
+    /// (`performance`), read when drawn. Read only: nothing here changes how Nimbra works.
+    fn performance_group(&mut self, t: &Theme, cx: &mut Context<Self>) -> AnyElement {
+        use super::performance::{self, Metric, Shown};
+        let open = self.performance_open;
+        let hover = t.hover;
+        let header = div()
+            .id("performance")
+            .stop(self.stops.get("performance", cx), t)
+            .rounded(dp(14.))
+            .cursor_pointer()
+            .hover(move |s| s.bg(hover))
+            .child(row(
+                t,
+                &t!("settings-performance"),
+                &t!("settings-performance-detail"),
+                icon(if open { "down" } else { "next" }, 14., t.text3),
+            ))
+            .on_click(cx.listener(|this, _, _, cx| {
+                this.performance_open = !this.performance_open;
+                cx.notify();
+            }))
+            .into_any_element();
+        if !open {
+            return group(t, None, vec![header]);
+        }
+        let shown = |duration: Option<std::time::Duration>| -> String {
+            match duration.map(Shown::of) {
+                None => "-".to_string(),
+                Some(Shown::Under) => t!("settings-performance-under-ms").to_string(),
+                Some(Shown::Millis(ms)) => {
+                    t!("settings-performance-ms", ms = crate::i18n::number(ms)).to_string()
+                }
+                Some(Shown::Seconds(s)) => {
+                    t!("settings-performance-seconds", s = crate::i18n::number(s)).to_string()
+                }
+            }
+        };
+        let value = |text: String| meta(text, t.text2).flex_none();
+        let snapshot = performance::snapshot();
+        let mut rows = vec![header];
+        for (metric, timing) in snapshot.timings {
+            let label = match metric {
+                Metric::Startup => t!("settings-performance-startup"),
+                Metric::AccountSwitch => t!("settings-performance-account-switch"),
+                Metric::FolderSwitch => t!("settings-performance-folder-switch"),
+                Metric::ThreadLoad => t!("settings-performance-thread-load"),
+                Metric::PushRefresh => t!("settings-performance-push-refresh"),
+            };
+            let (detail, control) = if timing.count == 0 {
+                (String::new(), t!("settings-performance-none").to_string())
+            } else {
+                let times = t!(
+                    "settings-performance-times",
+                    n = timing.count,
+                    count = crate::i18n::number(timing.count)
+                );
+                (
+                    t!(
+                        "settings-performance-slowest",
+                        count = times,
+                        max = shown(timing.max)
+                    )
+                    .to_string(),
+                    t!(
+                        "settings-performance-percentiles",
+                        p50 = shown(timing.p50),
+                        p95 = shown(timing.p95)
+                    )
+                    .to_string(),
+                )
+            };
+            rows.push(row(t, &label, &detail, value(control)));
+        }
+        let cache = snapshot.cache;
+        rows.push(row(
+            t,
+            &t!("settings-performance-cache"),
+            &t!(
+                "settings-performance-cache-detail",
+                hits = crate::i18n::number(cache.hits),
+                lookups = crate::i18n::number(cache.lookups())
+            ),
+            value(match cache.hit_percent() {
+                Some(percent) => t!("settings-performance-percent", percent = percent).to_string(),
+                None => t!("settings-performance-none").to_string(),
+            }),
+        ));
+        let jmap = snapshot.jmap;
+        rows.push(row(
+            t,
+            &t!("settings-performance-jmap"),
+            &t!(
+                "settings-performance-jmap-detail",
+                http = crate::i18n::number(jmap.http),
+                websocket = crate::i18n::number(jmap.websocket),
+                blobs = crate::i18n::number(jmap.blobs)
+            ),
+            value(crate::i18n::number(jmap.total())),
+        ));
+        group(t, None, rows)
     }
 
     /// Privacy & Security's row that opens Blocked senders: how many there are, and a
@@ -6861,6 +6967,7 @@ impl SettingsWindow {
                 )])
                 .collect(),
         )];
+        out.push(self.performance_group(t, cx));
         out.extend(contacts);
         out.push(self.blocked_row(t, cx));
         out.push(self.picture_privacy(t, cx));

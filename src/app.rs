@@ -58,6 +58,8 @@ mod jmap_subscriptions;
 mod settings_keys;
 pub(crate) use settings_keys::bindings as settings_key_bindings;
 
+#[path = "performance.rs"]
+mod performance;
 #[path = "settings_window.rs"]
 mod settings_window;
 use settings_window::SettingsWindow;
@@ -1172,6 +1174,9 @@ pub struct Nimbra {
     away_queued: u64,
     /// A mailbox clicked whose stored list is still being read (`mailbox::Opening`).
     opening: Option<mailbox::Opening>,
+    reading: Option<mailbox::progress::Reading>,
+    list_timing: Option<(performance::Metric, std::time::Instant)>,
+    push_timing: Option<std::time::Instant>,
     /// Snoozed threads being brought back right now, by (thread id, account).
     waking: HashSet<ThreadKey>,
     /// Snoozes whose wake failed (offline, the server refusing): how often, and when to
@@ -1539,6 +1544,7 @@ pub struct Nimbra {
 
 impl Nimbra {
     pub fn new(cx: &mut Context<Self>) -> Self {
+        let started = std::time::Instant::now();
         // NIMBRA_SCREEN=palette|zero and NIMBRA_THEME=light open the sample data in a given
         // state, which is handy for screenshots. NIMBRA_DEMO=1 forces the sample data.
         let screen = std::env::var("NIMBRA_SCREEN").unwrap_or_default();
@@ -1813,6 +1819,9 @@ impl Nimbra {
             outbox_pending: None,
             away_queued: 0,
             opening: None,
+            reading: None,
+            list_timing: Some((performance::Metric::Startup, started)),
+            push_timing: None,
             waking: HashSet::new(),
             wake_failures: HashMap::new(),
             undo_in_place: None,
@@ -4010,6 +4019,12 @@ impl Render for Nimbra {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         // The main window's own composer (`desk.rs`), whichever window has the keyboard.
         let main = self.on_desk(None, cx, |this, cx| this.render_main(window, cx));
+        if self.status == Status::Ready
+            && self.opening.is_none()
+            && let Some((metric, start)) = self.list_timing.take()
+        {
+            performance::record_since(metric, start);
+        }
         // A dragged card lands or flies back over everything once let go (`glide.rs`).
         div()
             .size_full()
