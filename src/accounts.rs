@@ -1708,6 +1708,8 @@ impl Nimbra {
             forget_previews(&gone);
         });
         self.settings.accounts.retain(|a| a.id != account);
+        self.settings.account_budget.remove(&account);
+        self.settings.background_push.remove(&account);
         self.settings.account_sync.remove(&account);
         self.settings.account_keep_mail.remove(&account);
         self.forget_db(&account);

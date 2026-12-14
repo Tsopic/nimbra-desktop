@@ -4182,7 +4182,7 @@ dependencies = [
 [[package]]
 name = "nimbra-core"
 version = "0.1.69"
-source = "git+https://github.com/Tsopic/nimbra-core?rev=881c6bce6b64b4fd291634ca30222b9ad6407fde#881c6bce6b64b4fd291634ca30222b9ad6407fde"
+source = "git+https://github.com/Tsopic/nimbra-core?rev=eeefdba3a8186e66308d6e6fedce612881a0c434#eeefdba3a8186e66308d6e6fedce612881a0c434"
 dependencies = [
  "anyhow",
  "base64 0.22.1",
@@ -4196,6 +4196,7 @@ dependencies = [
  "imap-proto",
  "keyring",
  "mail-parser",
+ "polling",
  "psl",
  "resvg 0.50.0",
  "roxmltree 0.21.2",

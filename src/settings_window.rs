@@ -179,6 +179,8 @@ enum JmapCheck {
 pub(super) struct SettingsWindow {
     owner: Entity<Nimbra>,
     shared: Option<jmap_settings::Listing>,
+    /// The shown JMAP account's server features and storage, as last asked.
+    jmap_probe: Option<jmap_settings::Probe>,
     /// One discovery per domain, shared by the upgrade icon and Protocol row.
     jmap_checks: std::collections::HashMap<String, JmapCheck>,
     /// The language the window's title is in: picking another in General retitles it.
@@ -496,6 +498,7 @@ impl SettingsWindow {
             assistants_loading: false,
             confirm_remove: asking,
             shared: None,
+            jmap_probe: None,
             dialog_focus,
             dialog_buttons: [cx.focus_handle(), cx.focus_handle()],
             dialog_return: None,
@@ -4504,20 +4507,21 @@ impl SettingsWindow {
         {
             out.push(self.jmap_settings(t, &account, cx));
         }
-        let history = self.history_rows(t, Some(&account.id), cx);
+        let mut history = self.history_rows(t, Some(&account.id), cx);
+        if let Some(storage) = self.account_storage(t, &account.id, cx) {
+            history.extend(storage);
+        }
         out.push(group(t, Some(&t!("settings-mail-here")), history));
-        out.extend(self.account_storage(t, &account.id, cx));
         out
     }
 
-    /// An account's page › Storage: its mail on this device against the drive, and Clear
-    /// for it alone. Nothing until measured.
+    /// Local usage and cleanup follow the same account's download preferences.
     fn account_storage(
         &mut self,
         t: &Theme,
         account: &str,
         cx: &mut Context<Self>,
-    ) -> Option<AnyElement> {
+    ) -> Option<[AnyElement; 2]> {
         let usage = self.usage(cx)?;
         let mine = usage.of(account).copied().unwrap_or_default();
         let size = crate::storage::size(mine.bytes);
@@ -4542,47 +4546,22 @@ impl SettingsWindow {
             None => String::new(),
         };
         let here = t!("settings-account-storage-here");
-        let used_row = match usage.drive {
-            Some(drive) => {
-                let others = usage.bytes().saturating_sub(mine.bytes);
-                storage_row(
-                    t,
-                    &here,
-                    &detail,
-                    &size,
-                    storage_parts(
-                        t,
-                        (
-                            mine.bytes,
-                            t!("settings-storage-this-account", size = size.as_str()).to_string(),
-                        ),
-                        (usage.accounts.len() > 1).then(|| {
-                            (
-                                others,
-                                t!(
-                                    "settings-storage-other-accounts",
-                                    size = crate::storage::size(others)
-                                )
-                                .to_string(),
-                            )
-                        }),
-                        drive,
-                    ),
-                )
-            }
-            None => row(
-                t,
-                &here,
-                &detail,
-                div().font_weight(FontWeight::MEDIUM).child(size.clone()),
-            ),
-        };
+        let used_row = row(
+            t,
+            &here,
+            &detail,
+            div().font_weight(FontWeight::MEDIUM).child(size.clone()),
+        );
         let armed = self.is_armed("clear-account");
         let id = account.to_string();
         let clear_row = row(
             t,
             &t!("settings-account-clear"),
-            &t!("settings-account-clear-detail", size = size.as_str()),
+            &if armed {
+                t!("settings-account-clear-detail", size = size.as_str())
+            } else {
+                SharedString::default()
+            },
             button(
                 t,
                 ButtonKind::Secondary,
@@ -4605,11 +4584,7 @@ impl SettingsWindow {
                 }
             })),
         );
-        Some(group(
-            t,
-            Some(&t!("settings-account-storage")),
-            vec![used_row, clear_row],
-        ))
+        Some([used_row, clear_row])
     }
 
     /// The name field holds the shown account's name.

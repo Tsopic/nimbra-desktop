@@ -50,6 +50,10 @@ pub(crate) use add_account::link_bindings as account_link_bindings;
 mod jmap_people;
 #[path = "jmap_rules.rs"]
 mod jmap_rules;
+#[path = "jmap_sharing.rs"]
+mod jmap_sharing;
+#[path = "jmap_subscriptions.rs"]
+mod jmap_subscriptions;
 #[path = "settings_keys.rs"]
 mod settings_keys;
 pub(crate) use settings_keys::bindings as settings_key_bindings;
@@ -1197,6 +1201,7 @@ pub struct Nimbra {
     search_opened: Option<Mail>,
     /// A background fetch of thread contents is running.
     prefetching: bool,
+    skipped_prefetch: HashSet<mailbox::PrefetchKey>,
     /// The encrypted on-disk mail store, once opened (real mail only).
     store: Option<Arc<crate::store::Store>>,
     /// Where the new-mail check reads Gmail's change feed from; `None` until its first
@@ -1691,6 +1696,7 @@ impl Nimbra {
             },
             cache: HashMap::new(),
             prefetching: false,
+            skipped_prefetch: HashSet::new(),
             open_when_listed: None,
             search_opened: None,
             account_id: String::new(),

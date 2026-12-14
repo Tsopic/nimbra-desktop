@@ -5,6 +5,26 @@ use super::*;
 use futures::StreamExt as _;
 use nimbra_core::listing;
 
+/// A declined speculative read stays declined until the row or budget changes.
+#[derive(Clone, Debug, Eq, PartialEq, Hash)]
+pub(super) struct PrefetchKey {
+    account: String,
+    id: String,
+    timestamp: i64,
+    messages: usize,
+    bytes: u64,
+}
+
+/// Push wakes us immediately. Keep a slower safety check while the stream
+/// is healthy, and resume the selected cadence as soon as it drops.
+fn reconciliation(interval: Duration, status: Option<mail::PushStatus>) -> Duration {
+    if matches!(status, Some(mail::PushStatus::Listening { .. })) {
+        interval.max(Duration::from_secs(300))
+    } else {
+        interval
+    }
+}
+
 /// A thread to open as soon as the list has it (`Nimbra::open_when_listed`): one a
 /// notification or a search result asked for.
 #[derive(Clone, Debug, PartialEq)]
@@ -773,8 +793,7 @@ impl Nimbra {
             return;
         }
         // Each thread with its own account's connection (All inboxes mixes accounts).
-        let mut ids = Vec::new();
-        let mut accounts = Vec::new();
+        let mut keys = Vec::new();
         let mut clients = Vec::new();
         // The top few only, not the next few that are missing: each check would fetch more.
         for i in self.visible().into_iter().take(AHEAD) {
@@ -784,12 +803,26 @@ impl Nimbra {
             if let Some(mail) = self.mails.get(i).filter(|mail| !mail.loaded)
                 && let (Some(id), Some(client)) = (mail.id.clone(), self.client_at(i))
             {
-                ids.push(id);
-                accounts.push(self.account_of(mail).to_string());
-                clients.push(client);
+                let account = self.account_of(mail);
+                let bytes = if self.kind_of(account) == Some(AccountKind::Jmap) {
+                    self.settings.automatic_read_bytes(account)
+                } else {
+                    u64::MAX
+                };
+                let key = PrefetchKey {
+                    account: account.to_string(),
+                    id,
+                    timestamp: mail.timestamp_ms,
+                    messages: mail.message_count,
+                    bytes,
+                };
+                if bytes != 0 && !self.skipped_prefetch.contains(&key) {
+                    keys.push(key);
+                    clients.push(client);
+                }
             }
         }
-        if ids.is_empty() {
+        if keys.is_empty() {
             return;
         }
         self.prefetching = true;
@@ -798,27 +831,26 @@ impl Nimbra {
         cx.spawn(async move |this, cx| {
             let fetched = within(cx.background_executor(), async move {
                 let mut results: Vec<Option<anyhow::Result<Vec<mail::Message>>>> =
-                    (0..ids.len()).map(|_| None).collect();
-                let chunk = ids.len().div_ceil(WORKERS).max(1);
+                    (0..keys.len()).map(|_| None).collect();
+                let chunk = keys.len().div_ceil(WORKERS).max(1);
                 std::thread::scope(|scope| {
-                    for ((ids, clients), out) in ids
+                    for ((keys, clients), out) in keys
                         .chunks(chunk)
                         .zip(clients.chunks(chunk))
                         .zip(results.chunks_mut(chunk))
                     {
                         scope.spawn(move || {
-                            for ((id, client), slot) in ids.iter().zip(clients).zip(out) {
+                            for ((key, client), slot) in keys.iter().zip(clients).zip(out) {
                                 // Ahead of being asked for: it gives way to the list.
-                                *slot = Some(nimbra_core::quota::background(|| client.thread(id)));
+                                *slot = nimbra_core::quota::background(|| {
+                                    client.prefetch_thread(&key.id, key.bytes)
+                                })
+                                .transpose();
                             }
                         });
                     }
                 });
-                Ok(ids
-                    .into_iter()
-                    .zip(accounts)
-                    .zip(results.into_iter().flatten())
-                    .collect::<Vec<_>>())
+                Ok(keys.into_iter().zip(results).collect::<Vec<_>>())
             })
             .await
             .unwrap_or_default();
@@ -829,7 +861,15 @@ impl Nimbra {
                 }
                 this.prefetching = false;
                 let mut filled = 0;
-                for ((id, account), result) in fetched {
+                for (key, result) in fetched {
+                    let Some(result) = result else {
+                        if this.skipped_prefetch.len() >= 128 {
+                            this.skipped_prefetch.clear();
+                        }
+                        this.skipped_prefetch.insert(key);
+                        continue;
+                    };
+                    let PrefetchKey { id, account, .. } = key;
                     match result {
                         Ok(messages) => {
                             if let Some(row) = this.row_of(&id, &account)
@@ -1504,7 +1544,7 @@ impl Nimbra {
                 let ready = this
                     .update(cx, |this, _| this.connection.is_some())
                     .unwrap_or(false);
-                let wait = if first && !ready {
+                let interval = if first && !ready {
                     Duration::from_secs(3)
                 } else if first && failed {
                     // Without a pause a first look that fails is made again and again.
@@ -1524,6 +1564,19 @@ impl Nimbra {
                 let began = std::time::Instant::now();
                 let start_gen = this.update(cx, |this, _| this.account_gen).ok();
                 loop {
+                    let wait = if first || failed {
+                        interval
+                    } else {
+                        this.update(cx, |this, _| {
+                            reconciliation(
+                                interval,
+                                this.connection
+                                    .as_ref()
+                                    .and_then(|client| client.push_status()),
+                            )
+                        })
+                        .unwrap_or(interval)
+                    };
                     let left = wait.saturating_sub(began.elapsed());
                     if left.is_zero() {
                         break;
@@ -1713,6 +1766,9 @@ impl Nimbra {
         cx.spawn(async move |this, cx| {
             // Where each account's feed was last read, by account id.
             let mut feeds: HashMap<String, String> = HashMap::new();
+            // A push for one account must never reset other accounts' timers.
+            let mut last_round = std::time::Instant::now();
+            let mut started = HashSet::new();
             loop {
                 let wait = this
                     .update(cx, |this, _| {
@@ -1727,7 +1783,72 @@ impl Nimbra {
                         }
                     })
                     .unwrap_or(EVERY);
-                crate::integration::pause(cx.background_executor().timer(wait)).await;
+                let Ok(live) = this.update(cx, |this, _| {
+                    this.others
+                        .iter()
+                        .filter(|(id, _)| {
+                            this.settings.background_push.contains(*id)
+                                && this.kind_of(id) == Some(AccountKind::Jmap)
+                        })
+                        .map(|(id, client)| (id.clone(), client.clone()))
+                        .collect::<Vec<_>>()
+                }) else {
+                    break;
+                };
+                let remaining = wait.saturating_sub(last_round.elapsed());
+                let slice = if live.is_empty() {
+                    remaining
+                } else {
+                    remaining.min(Duration::from_secs(2))
+                };
+                let resumed =
+                    crate::integration::pause(cx.background_executor().timer(slice)).await;
+                let regular = resumed || last_round.elapsed() >= wait;
+                let mut signalled = HashSet::new();
+                if regular {
+                    last_round = std::time::Instant::now();
+                } else {
+                    // A zero wait starts the account stream once and checks a
+                    // local counter. No HTTP request per tick.
+                    let Some(live) = this
+                        .update(cx, |this, _| {
+                            live.into_iter()
+                                .filter(|(id, c)| {
+                                    this.settings.background_push.contains(id)
+                                        && this
+                                            .others
+                                            .get(id)
+                                            .is_some_and(|current| Arc::ptr_eq(current, c))
+                                })
+                                .collect::<Vec<_>>()
+                        })
+                        .ok()
+                    else {
+                        break;
+                    };
+                    // Try a baseline once. Failures wait for a normal round,
+                    // even if the server never advertises a push transport.
+                    started.retain(|id| live.iter().any(|(key, _)| key == id));
+                    for (id, _) in &live {
+                        if started.insert(id.clone()) && !feeds.contains_key(id) {
+                            signalled.insert(id.clone());
+                        }
+                    }
+                    let ready = cx
+                        .background_executor()
+                        .spawn(async move {
+                            live.into_iter()
+                                .filter_map(|(id, client)| {
+                                    client.wait_for_change(Duration::ZERO).then_some(id)
+                                })
+                                .collect::<HashSet<_>>()
+                        })
+                        .await;
+                    signalled.extend(ready);
+                    if signalled.is_empty() {
+                        continue;
+                    }
+                }
                 let Ok((others, connected, writes)) = this.update(cx, |this, _| {
                     let others = this
                         .others
@@ -1745,6 +1866,9 @@ impl Nimbra {
                 };
                 feeds.retain(|id, _| others.iter().any(|(other, _)| other == id));
                 for (id, client) in others {
+                    if !regular && !signalled.contains(&id) {
+                        continue;
+                    }
                     // First, so that reading the account does not bring back what was cleared.
                     Self::catch_up_away(&this, cx, &id, &client).await;
                     let from = feeds.get(&id).cloned();
@@ -4386,5 +4510,33 @@ mod batch_tests {
             .map(|g| (g.account.clone(), g.id.clone()))
             .collect();
         assert_eq!(after, order, "nothing reordered");
+    }
+}
+
+#[cfg(test)]
+mod reconciliation_tests {
+    use super::{Duration, reconciliation};
+    use crate::mail::{PushStatus, PushTransport};
+
+    #[test]
+    fn only_a_listening_stream_slows_periodic_checks() {
+        let normal = Duration::from_secs(30);
+        for state in [
+            None,
+            Some(PushStatus::Polling),
+            Some(PushStatus::Connecting),
+            Some(PushStatus::Retrying),
+        ] {
+            assert_eq!(reconciliation(normal, state), normal);
+        }
+        let live = Some(PushStatus::Listening {
+            via: PushTransport::WebSocket,
+            last_inbox: None,
+        });
+        assert_eq!(reconciliation(normal, live), Duration::from_secs(300));
+        assert_eq!(
+            reconciliation(Duration::from_secs(600), live),
+            Duration::from_secs(600)
+        );
     }
 }

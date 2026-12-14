@@ -3,11 +3,14 @@
 ## [Unreleased]
 
 ### New
+- **Send later with Nimbra closed.** Supported JMAP servers can hold a message until its send time. Check Delivery status in Scheduled to see where it is waiting.
+- **Create mail rules.** Choose conditions and actions in Server settings on supported accounts. Existing scripts stay in the source editor.
+- **JMAP account tools.** Check live updates and server storage, manage mailbox permissions and connect an optional notification bridge. Open Contacts and Calendar windows pick up server changes after you finish editing.
 - **Switch an IMAP account to JMAP.** Open the account in **Settings › Accounts** (its pencil) and press **Check for JMAP**. When your server offers JMAP, press **Switch to JMAP** and sign in again: the account keeps its place, aliases and signatures, and its mail is downloaded again over JMAP. An up arrow appears next to eligible accounts when Nimbra discovers JMAP. Thanks, [Tsopic](https://github.com/Tsopic).
 - **Choose what the sidebar shows in Settings.** Settings › Appearance › Sidebar lists every mailbox of Split Inbox and Mailbox with a switch, and **Show a row for hidden mailboxes** takes the "4 hidden" row away for good. Right-click that row to show one hidden mailbox again, or all of them. With two accounts or more, Inbox can be hidden too, as each account's row opens its inbox.
 
 ### Changed
-- **Older mail loads on demand.** Set an automatic conversation limit and a retention period in Privacy & Security. Override either in Settings › Accounts. Choose 1, 7 or 30 days to recycle local copies sooner.
+- **Data & Storage.** Mail loads on demand. New installations keep 30 days of local copies with a 500 MB target per account. Change downloads, retention and storage in Privacy & Security or override them for one account in Settings › Accounts.
 - **First sync stays in the background.** Hover over Check for mail to see the background sync count, how JMAP is listening for mail and when a push last matched new unread inbox mail.
 - **JMAP accounts open faster.** Nimbra requests folders and counts together and gives priority to the first page and the conversation you open. It retries busy mailbox reads quietly. Thanks, [Tsopic](https://github.com/Tsopic).
 

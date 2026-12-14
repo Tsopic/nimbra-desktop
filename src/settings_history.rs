@@ -3,7 +3,7 @@
 
 use super::*;
 use crate::settings::Settings;
-use nimbra_core::mailstore::{SyncLimit, Window};
+use nimbra_core::mailstore::{CacheBudget, SyncLimit, Window};
 use std::collections::BTreeMap;
 
 struct Choice<T> {
@@ -89,6 +89,16 @@ impl SettingsWindow {
             &s.account_keep_mail,
             account,
         );
+        let budget = Choice::new(
+            CacheBudget::ALL,
+            |limit| match limit.bytes() {
+                Some(bytes) => crate::storage::size(bytes).into(),
+                None => t!("settings-cache-unlimited"),
+            },
+            s.cache_budget,
+            &s.account_budget,
+            account,
+        );
         let hint = account
             .and_then(|id| owner.kept_hint(id))
             .unwrap_or_default();
@@ -112,6 +122,20 @@ impl SettingsWindow {
                 keep,
                 cx,
                 |s, id, v| save(id, v, &mut s.keep_mail, &mut s.account_keep_mail),
+            ),
+            self.history_row(
+                t,
+                "cache-budget",
+                &if account.is_some() {
+                    t!("settings-local-limit")
+                } else {
+                    t!("settings-cache-budget")
+                },
+                "",
+                account,
+                budget,
+                cx,
+                |s, id, v| save(id, v, &mut s.cache_budget, &mut s.account_budget),
             ),
         ]
     }
