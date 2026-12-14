@@ -1,3 +1,5 @@
+**Tsopic fork** · [Windows x64 and Apple silicon downloads](https://github.com/Tsopic/nimbra-desktop/releases/latest) · [Installation and release notes](docs/fork-releases.md)
+
 <div align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset=".github/assets/icon-dark.png" />

@@ -1,30 +1,5 @@
-name: Linux
-
-# A Linux build of the app, on Ubuntu 24.04 for x86_64 and arm64: built, tested, and packed
-# by scripts/bundle-linux.sh into a .deb, an .rpm and a tarball (with install.sh, for
-# ~/.local), uploaded as nimbra-linux-<arch>. The `appimage` job builds it again on Ubuntu
-# 22.04 (for glibc 2.35) and packs it by scripts/appimage.sh into an AppImage (WebKitGTK
-# inside), uploaded as nimbra-linux-appimage-<arch>. `check-rpm` installs the .rpm on
-# Fedora, `check-appimage` runs the AppImage on distributions without WebKitGTK.
-#
-# On a release tag (vX.Y.Z), the `publish` job signs the .rpm packages, attaches the packages
-# for both architectures to that GitHub Release, adds them to its SHA256SUMS.txt, and attaches
-# Arch's PKGBUILD (scripts/pkgbuild.sh) and three signed package sources, which the website
-# serves from the newest release: the APT repository's index (scripts/apt-index.sh,
-# nimbra.me/apt), the DNF repository's (scripts/rpm-repo.sh, nimbra.me/rpm) and the pacman
-# repository (scripts/arch-repo.sh, nimbra.me/arch). The .deb and the .rpm add their source,
-# so the system's updates bring new versions; on Arch, people add it once. Last, the
-# tarball's and the AppImage's signed update feeds (latest-linux-<machine>.json,
-# latest-appimage-<machine>.json): both update themselves. The packages' signing key
-# (NIMBRA_APT_SIGNING_KEY) and the update key (NIMBRA_WINDOWS_UPDATE_KEY) are secrets of the
-# `linux-release` environment only, which only v* tags can use and which waits for the
-# maintainer's approval; the build jobs never see them. See docs/releasing.md.
-# See docs/platforms.md.
+name: Linux packages
 on:
-  push:
-    branches: [feat/linux]
-    tags: ["v*"]
-  pull_request:
   workflow_dispatch:
 
 permissions:
@@ -36,6 +11,10 @@ concurrency:
 
 jobs:
   build:
+    if: >-
+      github.repository == 'Tsopic/nimbra-desktop' && github.repository_id == '1493811637' &&
+      github.ref == 'refs/heads/main' && github.actor == github.repository_owner &&
+      github.triggering_actor == github.repository_owner
     name: Build and test on Linux (${{ matrix.arch }})
     strategy:
       fail-fast: false
@@ -50,8 +29,9 @@ jobs:
       run:
         working-directory: desktop
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
+          persist-credentials: false
           path: desktop
       # GPUI (X11, Vulkan, fonts), WebKitGTK 4.1 and GTK 3 for the web views, D-Bus, and
       # OpenSSL for the encrypted store's SQLCipher. clang and cmake for the crates that
@@ -70,10 +50,11 @@ jobs:
       # plus patches/gpui.patch.
       - name: Make the patched GPUI
         run: scripts/gpui-patch.sh sync
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
         with:
+          toolchain: stable
           components: rustfmt, clippy
-      - uses: Swatinem/rust-cache@v2
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
         with:
           workspaces: desktop
           key: ${{ matrix.arch }}
@@ -86,17 +67,6 @@ jobs:
         run: cargo test
       - name: Build
         run: cargo build --release
-        env:
-          # As in the Mac and Windows releases: the Google and Microsoft sign-in clients, so
-          # accounts can be added, and the anonymous usage counts' write-only key
-          # (src/usage.rs). Repository secrets; only this step sees them, never the lint and
-          # test steps. The update feed is the Mac's, read for the newest version only: the
-          # system installs it from the APT repository (src/update_linux.rs).
-          NIMBRA_UPDATE_FEED: https://nimbra.me/releases/latest.json
-          NIMBRA_BUILTIN_GOOGLE_CLIENT_ID: ${{ secrets.NIMBRA_GOOGLE_CLIENT_ID }}
-          NIMBRA_BUILTIN_GOOGLE_CLIENT_SECRET: ${{ secrets.NIMBRA_GOOGLE_CLIENT_SECRET }}
-          NIMBRA_BUILTIN_MICROSOFT_CLIENT_ID: ${{ secrets.NIMBRA_MICROSOFT_CLIENT_ID }}
-          NIMBRA_POSTHOG_KEY: ${{ secrets.NIMBRA_POSTHOG_KEY }}
       # The binary from the step above, packed as is (no second build, no secrets here).
       - name: Pack the .deb, the .rpm and the tarball
         run: scripts/bundle-linux.sh
@@ -114,7 +84,7 @@ jobs:
           sudo apt-get install -y ./dist/nimbra_*.deb
           test -x /usr/bin/nimbra
           sudo apt-get remove -y nimbra
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
           name: nimbra-linux-${{ matrix.arch }}
           path: |
@@ -127,6 +97,10 @@ jobs:
   # so it runs on Debian 12, Ubuntu 22.04 and the distributions made from them too. Ubuntu
   # still updates 22.04's WebKitGTK, which goes inside with GTK.
   appimage:
+    if: >-
+      github.repository == 'Tsopic/nimbra-desktop' && github.repository_id == '1493811637' &&
+      github.ref == 'refs/heads/main' && github.actor == github.repository_owner &&
+      github.triggering_actor == github.repository_owner
     name: Build the AppImage (${{ matrix.arch }})
     strategy:
       fail-fast: false
@@ -157,37 +131,38 @@ jobs:
             libwebkit2gtk-4.1-dev libgtk-3-dev libsoup-3.0-dev libjavascriptcoregtk-4.1-dev \
             libdbus-1-dev libzstd-dev \
             patchelf dpkg-dev librsvg2-common glib-networking
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
+          persist-credentials: false
           path: desktop
       - name: Make the patched GPUI
         run: scripts/gpui-patch.sh sync
-      - uses: dtolnay/rust-toolchain@stable
-      - uses: Swatinem/rust-cache@v2
+      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
+        with:
+          toolchain: stable
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
         with:
           workspaces: desktop
           key: appimage-${{ matrix.arch }}
       # Formatted, linted and tested in `build`; built here as there.
       - name: Build
         run: cargo build --release
-        env:
-          NIMBRA_UPDATE_FEED: https://nimbra.me/releases/latest.json
-          NIMBRA_BUILTIN_GOOGLE_CLIENT_ID: ${{ secrets.NIMBRA_GOOGLE_CLIENT_ID }}
-          NIMBRA_BUILTIN_GOOGLE_CLIENT_SECRET: ${{ secrets.NIMBRA_GOOGLE_CLIENT_SECRET }}
-          NIMBRA_BUILTIN_MICROSOFT_CLIENT_ID: ${{ secrets.NIMBRA_MICROSOFT_CLIENT_ID }}
-          NIMBRA_POSTHOG_KEY: ${{ secrets.NIMBRA_POSTHOG_KEY }}
       # The binary from the step above, with WebKitGTK and GTK from this Ubuntu inside.
       - name: Pack the AppImage
         run: scripts/appimage.sh
         env:
           NIMBRA_BINARY: target/release/nimbra
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
           name: nimbra-linux-appimage-${{ matrix.arch }}
           path: desktop/dist/nimbra-*.AppImage
           if-no-files-found: error
 
   check-rpm:
+    if: >-
+      github.repository == 'Tsopic/nimbra-desktop' && github.repository_id == '1493811637' &&
+      github.ref == 'refs/heads/main' && github.actor == github.repository_owner &&
+      github.triggering_actor == github.repository_owner
     name: Install the .rpm on Fedora (${{ matrix.arch }})
     needs: build
     strategy:
@@ -201,7 +176,7 @@ jobs:
     runs-on: ${{ matrix.runner }}
     container: fedora:latest
     steps:
-      - uses: actions/download-artifact@v5
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
         with:
           name: nimbra-linux-${{ matrix.arch }}
           path: packages
@@ -217,6 +192,10 @@ jobs:
   # The AppImage carries WebKitGTK and GTK: on distributions without them, with only a
   # desktop's graphics libraries, every library resolves and Nimbra starts.
   check-appimage:
+    if: >-
+      github.repository == 'Tsopic/nimbra-desktop' && github.repository_id == '1493811637' &&
+      github.ref == 'refs/heads/main' && github.actor == github.repository_owner &&
+      github.triggering_actor == github.repository_owner
     name: Run the AppImage on ${{ matrix.image }} (${{ matrix.arch }})
     needs: appimage
     strategy:
@@ -235,11 +214,12 @@ jobs:
     runs-on: ${{ matrix.runner }}
     container: ${{ matrix.image }}
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
+          persist-credentials: false
           sparse-checkout: scripts/check-appimage.sh
           sparse-checkout-cone-mode: false
-      - uses: actions/download-artifact@v5
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
         with:
           name: nimbra-linux-appimage-${{ matrix.arch }}
           path: packages
@@ -250,180 +230,3 @@ jobs:
           set -euo pipefail
           chmod +x packages/nimbra-*.AppImage
           bash scripts/check-appimage.sh ${{ matrix.distro }} packages/nimbra-*.AppImage
-
-  release:
-    name: Wait for the macOS release
-    if: startsWith(github.ref, 'refs/tags/v')
-    runs-on: ubuntu-latest
-    # The macOS release workflow makes the release once its disk images are notarized, after
-    # the maintainer approves it: wait for it here (up to 4 hours), outside the publish job's
-    # queue. A publish job that waited inside it held the queue, and the Mac's publish, queued
-    # behind it, was cancelled when the other system's joined: GitHub keeps one job waiting.
-    timeout-minutes: 250
-    steps:
-      - env:
-          GH_TOKEN: ${{ github.token }}
-          TAG: ${{ github.ref_name }}
-        run: |
-          set -euo pipefail
-          for _ in $(seq 1 240); do
-            gh release view "$TAG" -R "$GITHUB_REPOSITORY" > /dev/null 2>&1 && exit 0
-            sleep 60
-          done
-          echo "::error::No release for $TAG"
-          exit 1
-
-  publish:
-    name: Publish the Linux release
-    needs: [build, appimage, check-rpm, check-appimage, release]
-    if: startsWith(github.ref, 'refs/tags/v')
-    runs-on: ubuntu-latest
-    # The signing keys are secrets of this environment only: v* tags, the maintainer's approval.
-    environment: linux-release
-    permissions:
-      contents: write
-      id-token: write
-      attestations: write
-    # The Windows workflow's publish job edits the same SHA256SUMS.txt: one at a time.
-    concurrency:
-      group: release-checksums-${{ github.ref }}
-      cancel-in-progress: false
-    steps:
-      - uses: actions/checkout@v5
-        with:
-          path: desktop
-      - uses: actions/download-artifact@v5
-        with:
-          pattern: nimbra-linux-*
-          merge-multiple: true
-          path: packages
-      # Signed before they are uploaded (and their checksums taken), so dnf and zypper check
-      # them; the DNF repository's index is uploaded last, below.
-      - name: Sign the .rpm packages and build the DNF repository index
-        env:
-          NIMBRA_APT_SIGNING_KEY: ${{ secrets.NIMBRA_APT_SIGNING_KEY }}
-        run: |
-          set -euo pipefail
-          docker run --rm -v "$PWD:/w" -w /w -e NIMBRA_APT_SIGNING_KEY fedora:latest bash -c \
-            'dnf install -y -q rpm-sign createrepo_c gnupg2 >/dev/null && desktop/scripts/rpm-repo.sh packages rpm'
-      # Where they were built, for the packages as they are uploaded (the .rpm ones signed):
-      # `gh attestation verify <file> --repo nimbra-mail/desktop`.
-      - uses: actions/attest-build-provenance@v4
-        with:
-          subject-path: |
-            packages/*.tar.gz
-            packages/*.deb
-            packages/*.rpm
-            packages/*.AppImage
-      - name: Attach to the release
-        env:
-          GH_TOKEN: ${{ github.token }}
-          TAG: ${{ github.ref_name }}
-        run: |
-          set -euo pipefail
-          gh release view "$TAG" -R "$GITHUB_REPOSITORY" > /dev/null || { echo "::error::No release for $TAG"; exit 1; }
-          version="${TAG#v}"
-          # Built from Cargo.toml's version: it must be the tag's.
-          files=(
-            "nimbra-$version-linux-x86_64.tar.gz"
-            "nimbra-$version-linux-aarch64.tar.gz"
-            "nimbra_${version}_amd64.deb"
-            "nimbra_${version}_arm64.deb"
-            "nimbra-${version}-1.x86_64.rpm"
-            "nimbra-${version}-1.aarch64.rpm"
-            "nimbra-$version-linux-x86_64.AppImage"
-            "nimbra-$version-linux-aarch64.AppImage"
-          )
-          for file in "${files[@]}"; do
-            test -f "packages/$file" || { echo "No $file"; ls packages; exit 1; }
-          done
-          # The release's checksums: the DMGs' from scripts/release and the Windows
-          # installers', then the Linux packages'.
-          gh release download "$TAG" -R "$GITHUB_REPOSITORY" -p SHA256SUMS.txt -D sums
-          # Lines from an earlier run of this job go first, so a re-run doesn't repeat them.
-          awk '!/  nimbra[-_]/' sums/SHA256SUMS.txt > sums/kept.txt
-          (cd packages && sha256sum "${files[@]}") >> sums/kept.txt
-          mv sums/kept.txt sums/SHA256SUMS.txt
-          (cd packages && gh release upload "$TAG" "${files[@]}" ../sums/SHA256SUMS.txt \
-            -R "$GITHUB_REPOSITORY" --clobber)
-          # Arch's PKGBUILD (nimbra-bin), checking the tarballs by their SHA-256s: on Arch,
-          # `makepkg -si` with it installs this version.
-          desktop/scripts/pkgbuild.sh "$version" packages > PKGBUILD
-          gh release upload "$TAG" PKGBUILD -R "$GITHUB_REPOSITORY" --clobber
-      # Last, once the packages are there: the website serves the newest release that has
-      # the index, so it never points at a .deb not yet uploaded.
-      - name: Sign and attach the APT repository index
-        env:
-          GH_TOKEN: ${{ github.token }}
-          TAG: ${{ github.ref_name }}
-          NIMBRA_APT_SIGNING_KEY: ${{ secrets.NIMBRA_APT_SIGNING_KEY }}
-        run: |
-          set -euo pipefail
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends apt-utils
-          desktop/scripts/apt-index.sh packages apt
-          gh release upload "$TAG" apt/apt-* -R "$GITHUB_REPOSITORY" --clobber
-      # Likewise: the .rpm packages are uploaded, so the index that names them goes up.
-      - name: Attach the DNF repository index
-        env:
-          GH_TOKEN: ${{ github.token }}
-          TAG: ${{ github.ref_name }}
-        run: gh release upload "$TAG" rpm/rpm-* -R "$GITHUB_REPOSITORY" --clobber
-      # The pacman repository: the package (built from the x86_64 tarball as the PKGBUILD
-      # makes it) and its signature, then the database that names them.
-      - name: Build, sign and attach the pacman repository
-        env:
-          GH_TOKEN: ${{ github.token }}
-          TAG: ${{ github.ref_name }}
-          NIMBRA_APT_SIGNING_KEY: ${{ secrets.NIMBRA_APT_SIGNING_KEY }}
-        run: |
-          set -euo pipefail
-          docker run --rm -v "$PWD:/w" -w /w -e NIMBRA_APT_SIGNING_KEY archlinux:latest \
-            desktop/scripts/arch-repo.sh packages arch
-          gh release upload "$TAG" arch/nimbra-bin-* -R "$GITHUB_REPOSITORY" --clobber
-          gh release upload "$TAG" arch/arch-* -R "$GITHUB_REPOSITORY" --clobber
-      # Last of all: the tarball's and the AppImage's update feeds for each machine
-      # (latest-linux-<machine>.json, latest-appimage-<machine>.json), so they only see a
-      # version once all of it is up. Signed with the Windows update key, over texts of
-      # their own (signed_text and appimage_signed_text in src/update_linux.rs): one can't
-      # pass for the other, nor for Windows'.
-      - name: Sign and attach the tarball's and the AppImage's update feeds
-        env:
-          GH_TOKEN: ${{ github.token }}
-          TAG: ${{ github.ref_name }}
-          KEY: ${{ secrets.NIMBRA_WINDOWS_UPDATE_KEY }}
-        run: |
-          set -euo pipefail
-          version="${TAG#v}"
-          base=https://github.com/nimbra-mail/desktop/releases
-          umask 077
-          key="$RUNNER_TEMP/update-key.pem"
-          printf '%s\n' "$KEY" > "$key"
-          # feed <file> <suffix> <kind line>: signs the version and checksum of each machine's
-          # nimbra-<version>-linux-<machine><suffix> into <file>-<machine>.json.
-          feed() {
-            local file=$1 suffix=$2 kind=$3 machine name sha
-            for machine in x86_64 aarch64; do
-              name="nimbra-$version-linux-$machine$suffix"
-              sha="$(sha256sum "packages/$name" | cut -d' ' -f1)"
-              printf 'nimbra-linux-update\n%bmachine=%s\nversion=%s\nsha256=%s\n' \
-                "$kind" "$machine" "$version" "$sha" > signed.txt
-              openssl pkeyutl -sign -rawin -inkey "$key" -in signed.txt -out signature.bin
-              jq -n \
-                --arg version "$version" \
-                --arg url "$base/download/$TAG/$name" \
-                --arg sha256 "$sha" \
-                --arg notes "$base/tag/$TAG" \
-                --arg signature "$(base64 -w0 signature.bin)" \
-                '{version: $version, url: $url, sha256: $sha256, notes: $notes, signature: $signature}' \
-                > "$file-$machine.json"
-              cat "$file-$machine.json"
-            done
-          }
-          feed latest-linux .tar.gz ''
-          feed latest-appimage .AppImage 'kind=appimage\n'
-          rm -f "$key"
-          umask 022
-          gh release upload "$TAG" latest-linux-x86_64.json latest-linux-aarch64.json \
-            latest-appimage-x86_64.json latest-appimage-aarch64.json \
-            -R "$GITHUB_REPOSITORY" --clobber

@@ -1,66 +1,98 @@
-name: CI
+name: Desktop release
 
 on:
   push:
-    branches: [main, "codex/roll-*"]
-  pull_request:
+    branches: [main]
+  workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  group: desktop-release-${{ github.ref }}
+  cancel-in-progress: false
 
 jobs:
-  check:
-    name: Format, lint and test
+  source:
+    name: Verify the source and pinned engine
+    if: >-
+      github.repository == 'Tsopic/nimbra-desktop' && github.repository_id == '1493811637' &&
+      github.ref == 'refs/heads/main' && github.actor == github.repository_owner &&
+      github.triggering_actor == github.repository_owner
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.manifest.outputs.version }}
+      engine: ${{ steps.manifest.outputs.engine }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            Cargo.toml
+            Cargo.lock
+          sparse-checkout-cone-mode: false
+      - id: manifest
+        run: |
+          set -euo pipefail
+          python3 - <<'PYTHON'
+          import os, re, tomllib
+          from pathlib import Path
+          manifest = tomllib.loads(Path("Cargo.toml").read_text())
+          lock = tomllib.loads(Path("Cargo.lock").read_text())
+          version = manifest["package"]["version"]
+          assert re.fullmatch(r"[0-9]+[.][0-9]+[.][0-9]+", version)
+          repo = "https://github.com/Tsopic/nimbra-core"
+          rev = manifest["dependencies"]["nimbra-core"]["rev"]
+          assert re.fullmatch(r"[a-f0-9]{40}", rev)
+          for section in ("dependencies", "dev-dependencies"):
+              dep = manifest[section]["nimbra-core"]
+              assert dep["git"] == repo and dep["rev"] == rev
+          sources = [p.get("source") for p in lock["package"] if p["name"] == "nimbra-core"]
+          assert sources == [f"git+{repo}?rev={rev}#{rev}"]
+          with open(os.environ["GITHUB_OUTPUT"], "a") as out:
+              print(f"version={version}", file=out)
+              print(f"engine={rev}", file=out)
+          PYTHON
+
+  mac:
+    name: Apple silicon
+    needs: source
+    timeout-minutes: 120
     runs-on: macos-latest
     defaults:
       run:
         working-directory: desktop
     steps:
       # The mail engine (nimbra-core) comes from git at the revision in Cargo.toml.
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
+          persist-credentials: false
           path: desktop
-      # A Cargo.lock made with scripts/local-core.sh on points nimbra-core at ../core;
-      # it must name the pinned engine commit instead.
-      - name: Check the mail engine's source
-        run: |
-          source=$(awk '/^name = "nimbra-core"$/ { found = 1; next }
-                        found && /^source = / { print; exit }
-                        found && /^$/ { exit }' Cargo.lock)
-          rev=$(sed -n 's/^nimbra-core = .*rev = "\([0-9a-f]\{40\}\)".*/\1/p' Cargo.toml | head -n 1)
-          if [[ -z "$rev" || "$source" != "source = \"git+https://github.com/Tsopic/nimbra-core?rev=$rev#$rev\"" ]]; then
-            echo "::error file=Cargo.lock::Expected the pinned Tsopic/nimbra-core revision. Run scripts/local-core.sh off and commit Cargo.lock again."
-            exit 1
-          fi
       # Cargo builds GPUI's patched crates from third_party/gpui: GPUI 0.3.0 from crates.io
       # plus patches/gpui.patch.
       - name: Make the patched GPUI
         run: scripts/gpui-patch.sh sync
       # llvm-tools: llvm-profdata for the test build's profile-guided optimization, at the
       # same LLVM as rustc.
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
         with:
+          toolchain: stable
           components: rustfmt, clippy, llvm-tools
-      - uses: Swatinem/rust-cache@v2
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
         with:
           workspaces: desktop
       - name: Format
         run: cargo fmt --check
       - name: Lint
-        run: cargo clippy --all-targets
+        run: cargo clippy --locked --all-targets
       - name: Test
-        run: cargo test
+        run: cargo test --locked
       # Profile-guided optimization of the app and nimbra-core (scripts/pgo-macos.sh): an
       # instrumented build, synthetic training (made-up mail and the sample-mail demo, no
       # account or network), the bundle rebuilt with the profile, then native benchmarks of
       # the normal and the PGO build. Any PGO failure falls back to the normal bundle; the
       # log's "PGO TRAINING:" and "PGO USE:" lines say which was shipped.
-      - name: Bundle the Apple silicon test build
-        if: github.repository == 'Tsopic/nimbra-desktop'
+      - name: Bundle and verify the Apple silicon build
         env:
           NIMBRA_SKIP_SIGN: "1"
           # Raw and merged profiles stay on the runner; only perf/ (numbers) is uploaded.
@@ -78,15 +110,169 @@ jobs:
           # arm64, macOS 12 minimum (runs on M1 and newer), no profiling instrumentation.
           ../../scripts/pgo-macos.sh verify Nimbra.app
           ditto -c -k --keepParent Nimbra.app Nimbra-macos-arm64.zip
-      - uses: actions/upload-artifact@v4
-        if: github.repository == 'Tsopic/nimbra-desktop'
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
           name: nimbra-macos-arm64
           path: desktop/target/bundle/Nimbra-macos-arm64.zip
           if-no-files-found: error
-      - uses: actions/upload-artifact@v4
-        if: ${{ !cancelled() && github.repository == 'Tsopic/nimbra-desktop' }}
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        if: '!cancelled()'
         with:
           name: nimbra-macos-arm64-perf
           path: desktop/target/bundle/perf/
           if-no-files-found: warn
+
+  windows:
+    name: Windows x64
+    needs: source
+    timeout-minutes: 120
+    runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: desktop
+        # PowerShell: in Git Bash, Git's own /usr/bin/link comes before MSVC's link.exe.
+        shell: pwsh
+    steps:
+      # The files as they are in the repo (LF): patches/gpui.patch applies to the crate's
+      # LF sources, and would not with the runner's default CRLF checkout.
+      - name: Keep line endings
+        run: git config --global core.autocrlf false
+        working-directory: .
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+          path: desktop
+      # Cargo builds GPUI's patched crates from third_party/gpui: GPUI 0.3.0 from crates.io
+      # plus patches/gpui.patch.
+      - name: Make the patched GPUI
+        run: scripts/gpui-patch.sh sync
+        shell: bash
+      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
+        with:
+          toolchain: stable
+          components: clippy
+      # OpenSSL for the encrypted store's SQLCipher is built from source (vendored-openssl):
+      # it takes the MSVC tools and NASM, and the runner's Perl.
+      - uses: ilammy/msvc-dev-cmd@0b201ec74fa43914dc39ae48a89fd1d8cb592756 # v1
+      - uses: ilammy/setup-nasm@72793074d3c8cdda771dba85f6deafe00623038b # v1
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        with:
+          workspaces: desktop
+      - name: Lint
+        run: cargo clippy --locked --all-targets --features vendored-openssl
+      - name: Test
+        run: cargo test --locked --features vendored-openssl
+      - name: Build
+        run: cargo build --release --locked --bin nimbra --bin nimbra-mcp --features vendored-openssl
+        env:
+          # The C runtime built in, so nimbra.exe needs no Visual C++ Redistributable.
+          RUSTFLAGS: -C target-feature=+crt-static
+      # The installer (windows/installer.iss): nimbra.exe, plus Microsoft's WebView2 setup
+      # for the few PCs without WebView2.
+      - name: Get the WebView2 setup
+        run: |
+          New-Item -ItemType Directory -Force target\installer-input | Out-Null
+          Copy-Item target\release\nimbra.exe target\installer-input\
+          Copy-Item target\release\nimbra-mcp.exe target\installer-input\
+          $setup = 'target\installer-input\MicrosoftEdgeWebview2Setup.exe'
+          Invoke-WebRequest -Uri 'https://go.microsoft.com/fwlink/p/?LinkId=2124703' -OutFile $setup
+          # Only Microsoft's own, validly signed file goes into the installer.
+          $signature = Get-AuthenticodeSignature $setup
+          if ($signature.Status -ne 'Valid' -or $signature.SignerCertificate.Subject -notmatch 'O=Microsoft Corporation') {
+            throw "The WebView2 setup is not signed by Microsoft: $($signature.Status) $($signature.SignerCertificate.Subject)"
+          }
+      - name: Build the installer
+        run: |
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) {
+            choco install innosetup --no-progress -y
+          }
+          $version = (Select-String -Path Cargo.toml -Pattern '^version = "(.+)"' | Select-Object -First 1).Matches[0].Groups[1].Value
+          & $iscc "/DAppVersion=$version" "/DSourceDir=$PWD\target\installer-input" windows\installer.iss
+          if ($LASTEXITCODE -ne 0) { throw "ISCC failed: $LASTEXITCODE" }
+      - name: Install and verify both Windows executables
+        run: |
+          $setup = (Get-Item target\installer\Nimbra-Setup-*.exe).FullName
+          $dest = Join-Path $env:RUNNER_TEMP 'Nimbra install test'
+          $argsList = @('/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', ('/DIR="' + $dest + '"'))
+          $result = Start-Process -FilePath $setup -Wait -PassThru -ArgumentList $argsList
+          if ($result.ExitCode -ne 0) { throw "Setup failed: $($result.ExitCode)" }
+          foreach ($exe in 'nimbra.exe', 'nimbra-mcp.exe') {
+            $installed = Join-Path $dest $exe
+            if ((Get-FileHash $installed).Hash -ne (Get-FileHash "target\release\$exe").Hash) {
+              throw "Installed $exe does not match the release binary"
+            }
+            $bytes = [IO.File]::ReadAllBytes($installed)
+            $pe = [BitConverter]::ToInt32($bytes, 60)
+            if ([BitConverter]::ToUInt32($bytes, $pe) -ne 0x4550 -or
+                [BitConverter]::ToUInt16($bytes, $pe + 4) -ne 0x8664) {
+              throw "$exe is not an x64 executable"
+            }
+            Get-FileHash $installed
+          }
+          $remove = Start-Process -FilePath "$dest\unins000.exe" -Wait -PassThru -ArgumentList '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART'
+          if ($remove.ExitCode -ne 0 -or (Test-Path "$dest\nimbra.exe") -or (Test-Path "$dest\nimbra-mcp.exe")) {
+            throw 'Uninstall failed'
+          }
+          Copy-Item $setup target\Nimbra-Setup.exe
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: nimbra-windows-setup
+          path: desktop/target/Nimbra-Setup.exe
+          if-no-files-found: error
+
+  publish:
+    name: Publish verified packages
+    needs: [source, mac, windows]
+    if: >-
+      github.repository == 'Tsopic/nimbra-desktop' && github.repository_id == '1493811637' &&
+      github.ref == 'refs/heads/main' && github.actor == github.repository_owner &&
+      github.triggering_actor == github.repository_owner
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      # Only artifacts from the two required jobs in this run. No checkout or execution.
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          name: nimbra-windows-setup
+          path: packages
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
+        with:
+          name: nimbra-macos-arm64
+          path: packages
+      - name: Publish both packages and checksums for the current main commit
+        working-directory: packages
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.source.outputs.version }}
+          ENGINE: ${{ needs.source.outputs.engine }}
+        run: |
+          set -euo pipefail
+          export GH_REPO="$GITHUB_REPOSITORY"
+          tag="fork-${GITHUB_SHA:0:12}"
+          tip=$(gh api "repos/$GH_REPO/git/ref/heads/main" --jq .object.sha)
+          if [[ "$tip" != "$GITHUB_SHA" ]]; then
+            echo "A newer commit is on main. Skipping publication."
+            exit 0
+          fi
+          if gh release view "$tag" --json isDraft --jq .isDraft > draft; then
+            [[ $(cat draft) == false ]] || { echo "Existing draft requires inspection"; exit 1; }
+            [[ $(gh api "repos/$GH_REPO/commits/$tag" --jq .sha) == "$GITHUB_SHA" ]]
+            echo "Already published $tag"
+            exit 0
+          fi
+          test -s Nimbra-Setup.exe
+          unzip -tq Nimbra-macos-arm64.zip
+          sha256sum Nimbra-Setup.exe Nimbra-macos-arm64.zip > SHA256SUMS.txt
+          cat > notes.md <<EOF
+          Independent Nimbra $VERSION build from [desktop ${GITHUB_SHA:0:12}]($GITHUB_SERVER_URL/$GH_REPO/commit/$GITHUB_SHA) and [core ${ENGINE:0:12}]($GITHUB_SERVER_URL/Tsopic/nimbra-core/commit/$ENGINE).
+
+          - **Windows x64** · Nimbra-Setup.exe installs the app and helper for the current user. Windows may warn because the installer is unsigned. It uses the same installation and mail data locations as upstream Nimbra.
+          - **Apple silicon** · Nimbra-macos-arm64.zip contains an ad hoc signed app without Apple notarization.
+          - **SHA256SUMS.txt** contains both download checksums.
+
+          Automatic in-app updates and bundled Google and Microsoft OAuth credentials are disabled in this fork build.
+          EOF
+          gh release create "$tag" --target "$GITHUB_SHA" --latest --title "Nimbra $VERSION · ${GITHUB_SHA:0:12}" \
+            --notes-file notes.md Nimbra-Setup.exe Nimbra-macos-arm64.zip SHA256SUMS.txt
