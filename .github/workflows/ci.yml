@@ -12,10 +12,12 @@ concurrency:
   group: desktop-release-${{ github.ref }}
   cancel-in-progress: false
 
+# Keep all jobs on standard GitHub-hosted runners in this public fork.
 jobs:
   source:
     name: Verify the source and pinned engine
     if: >-
+      github.event.repository.visibility == 'public' &&
       github.repository == 'Tsopic/nimbra-desktop' && github.repository_id == '1493811637' &&
       github.ref == 'refs/heads/main' && github.actor == github.repository_owner &&
       github.triggering_actor == github.repository_owner
@@ -57,6 +59,7 @@ jobs:
   mac:
     name: Apple silicon
     needs: source
+    if: github.event.repository.visibility == 'public'
     timeout-minutes: 120
     runs-on: macos-latest
     defaults:
@@ -113,6 +116,7 @@ jobs:
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
           name: nimbra-macos-arm64
+          retention-days: 1
           path: desktop/target/bundle/Nimbra-macos-arm64.zip
           if-no-files-found: error
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
@@ -125,6 +129,7 @@ jobs:
   windows:
     name: Windows x64
     needs: source
+    if: github.event.repository.visibility == 'public'
     timeout-minutes: 120
     runs-on: windows-latest
     defaults:
@@ -218,6 +223,7 @@ jobs:
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
           name: nimbra-windows-setup
+          retention-days: 1
           path: desktop/target/Nimbra-Setup.exe
           if-no-files-found: error
 
@@ -225,6 +231,7 @@ jobs:
     name: Publish verified packages
     needs: [source, mac, windows]
     if: >-
+      github.event.repository.visibility == 'public' &&
       github.repository == 'Tsopic/nimbra-desktop' && github.repository_id == '1493811637' &&
       github.ref == 'refs/heads/main' && github.actor == github.repository_owner &&
       github.triggering_actor == github.repository_owner

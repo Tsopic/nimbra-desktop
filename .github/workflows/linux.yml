@@ -9,9 +9,11 @@ concurrency:
   group: linux-${{ github.ref }}
   cancel-in-progress: true
 
+# Keep all jobs on standard GitHub-hosted runners in this public fork.
 jobs:
   build:
     if: >-
+      github.event.repository.visibility == 'public' &&
       github.repository == 'Tsopic/nimbra-desktop' && github.repository_id == '1493811637' &&
       github.ref == 'refs/heads/main' && github.actor == github.repository_owner &&
       github.triggering_actor == github.repository_owner
@@ -98,6 +100,7 @@ jobs:
   # still updates 22.04's WebKitGTK, which goes inside with GTK.
   appimage:
     if: >-
+      github.event.repository.visibility == 'public' &&
       github.repository == 'Tsopic/nimbra-desktop' && github.repository_id == '1493811637' &&
       github.ref == 'refs/heads/main' && github.actor == github.repository_owner &&
       github.triggering_actor == github.repository_owner
@@ -160,6 +163,7 @@ jobs:
 
   check-rpm:
     if: >-
+      github.event.repository.visibility == 'public' &&
       github.repository == 'Tsopic/nimbra-desktop' && github.repository_id == '1493811637' &&
       github.ref == 'refs/heads/main' && github.actor == github.repository_owner &&
       github.triggering_actor == github.repository_owner
@@ -193,6 +197,7 @@ jobs:
   # desktop's graphics libraries, every library resolves and Nimbra starts.
   check-appimage:
     if: >-
+      github.event.repository.visibility == 'public' &&
       github.repository == 'Tsopic/nimbra-desktop' && github.repository_id == '1493811637' &&
       github.ref == 'refs/heads/main' && github.actor == github.repository_owner &&
       github.triggering_actor == github.repository_owner
