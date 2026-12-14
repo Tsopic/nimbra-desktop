@@ -62,6 +62,17 @@ list-new-message = Uusi viesti
 list-empty-search-title = Ei tuloksia
 # { $query } is what was searched for.
 list-empty-search-line = Mikään ei vastaa hakua ”{ $query }”.
+list-search-for = Tulokset haulle “{ $query }”
+list-search-count =
+    { $n ->
+        [one] { $count } tulos
+       *[other] { $count } tulosta
+    }
+list-search-about =
+    { $n ->
+        [one] Noin { $count } tulos
+       *[other] Noin { $count } tulosta
+    }
 list-empty-unlisted-title = Kaikki eivät ole vielä täällä
 list-empty-unlisted-line = Loppuja ei voitu tarkistaa. Lataa uudelleen yrittääksesi taas.
 # { $mailbox } is the mailbox's name, such as Snoozed.

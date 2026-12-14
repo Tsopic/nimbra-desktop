@@ -11,7 +11,7 @@ rust-version = "1.100"
 # Integration preview of the matching core changes. Return to the official
 # release tag once those APIs land. For a local checkout in ../core, see
 # docs/development.md and set the Cargo patch source to the same URL.
-nimbra-core = { git = "https://github.com/Tsopic/nimbra-core", rev = "494bc2a0edb45ad96dd74002b51e086a68b4aa3d", features = ["jmap-shared"] }
+nimbra-core = { git = "https://github.com/Tsopic/nimbra-core", rev = "bf88f011fc13ab3e3c4e9c387762697e0e191eb8", features = ["jmap-shared"] }
 anyhow = "1.0.105"
 base64 = "0.22"
 # With month and day names in each language Nimbra speaks, for dates off macOS (`when.rs`).
@@ -51,7 +51,7 @@ schemars = "1.2"
 tokio = { version = "1.54", features = ["rt-multi-thread", "net", "io-util", "sync", "time", "macros"] }
 scraper = "0.29.0"
 serde = { version = "1.0.229", features = ["derive"] }
-serde_json = "1.0.154"
+serde_json = "1.0.157"
 sha2 = "0.11.2"
 unicode-segmentation = "1.13.3"
 ureq = { version = "2", features = ["json"] }
@@ -63,7 +63,7 @@ rmcp = { version = "~3.13", default-features = false, features = ["client", "ser
 # Reads the translations' syntax, to check every language's messages against English's.
 fluent-syntax = "0.12"
 # The same engine with its test helpers (temporary stores), for the app's own tests.
-nimbra-core = { git = "https://github.com/Tsopic/nimbra-core", rev = "494bc2a0edb45ad96dd74002b51e086a68b4aa3d", features = ["test-support"] }
+nimbra-core = { git = "https://github.com/Tsopic/nimbra-core", rev = "bf88f011fc13ab3e3c4e9c387762697e0e191eb8", features = ["test-support"] }
 
 [target.'cfg(target_os = "macos")'.dependencies]
 # The debug log takes stderr's place (`logging::keep_in_file`).
@@ -89,7 +89,7 @@ objc2-web-kit = { version = "0.3.2", default-features = false, features = ["std"
 gpui_platform_windows = "0.3.0"
 webview2-com = "0.39"
 # Checks that an update is Nimbra's (src/update_windows.rs): verifying only.
-ed25519-dalek = { version = "2", default-features = false, features = ["std"] }
+ed25519-dalek = { version = "3", default-features = false }
 windows = { version = "0.62", features = [
   "Data_Xml_Dom",
   "Foundation",
@@ -127,7 +127,7 @@ libsqlite3-sys = { version = "0.40", optional = true }
 [target.'cfg(target_os = "linux")'.dependencies]
 cairo-rs = { version = "0.22", features = ["png"] }
 # Checks that the tarball's update is Nimbra's (src/update_linux.rs): verifying only.
-ed25519-dalek = { version = "2", default-features = false, features = ["std"] }
+ed25519-dalek = { version = "3", default-features = false }
 gdkx11 = "0.19"
 gtk = "0.19"
 libc = "0.2"

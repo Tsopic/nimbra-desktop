@@ -5,6 +5,7 @@ search-recent = SENASTE
 search-tips = SÖKTIPS
 search-people = PERSONER
 search-conversations = KONVERSATIONER
+search-places = MAPPAR OCH ETIKETTER
 
 # Empties the list of recent searches.
 search-clear-recent = Rensa alla
@@ -13,11 +14,12 @@ search-forget-recent = Ta bort från senaste
 # What each search tip finds. The operator before it (from:, has:attachment) is typed
 # as is and stays in English.
 search-tip-from = Från någon
-search-tip-cc = Kopia till någon
-search-tip-bcc = Dold kopia till någon
+search-tip-subject = I ämnet
+search-tip-in = I en mapp eller etikett
 search-tip-attachment = Med bilagor
 search-tip-unread = Bara olästa
-search-tip-week = Från den senaste veckan
+search-tip-after = Från ett datum: 2026, 2026-03-15, mars 2026
+search-tip-combine = Uteslut ett ord, eller hitta något av dem
 
 # The first row once something is typed. { $query } is what was typed.
 search-all-results = Alla resultat för ”{ $query }”
@@ -40,10 +42,12 @@ search-see-about =
     }
 search-see-all = Visa alla resultat för ”{ $query }”
 
-search-nothing-yet = Inget här än. Tryck på returtangenten för att söka i hela Gmail.
+search-nothing-yet = Inget här än. Tryck på returtangenten för att se alla resultat.
 # The accounts searched: all of them, or one (an address).
 search-all-accounts = Alla konton
-search-searching = Söker i Gmail
+# The ✕ on the chip of the folder or label searched: search everywhere instead.
+search-everywhere = Sök i all e-post
+search-searching = Söker i e-post
 search-clear = Rensa
 
 # The footer's key hints: what the keys shown beside them do.

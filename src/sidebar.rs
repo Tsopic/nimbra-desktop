@@ -810,6 +810,7 @@ impl Nimbra {
                     .and_then(|a| a.color.as_deref()),
             )
         };
+        let tinted = tinted.in_sidebar();
         let t = &tinted;
         let cursor = (self.pane == Pane::Sidebar)
             .then(|| {
@@ -2125,6 +2126,8 @@ impl Nimbra {
                 t.border
             })
             .when(!floating, |d| d.bg(t.sidebar))
+            // Its own text colour (custom colours can give the sidebar one).
+            .text_color(t.text)
             // Space for the native traffic lights; dragging here moves the window.
             .child(
                 div()

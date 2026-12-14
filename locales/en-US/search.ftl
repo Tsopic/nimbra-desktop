@@ -5,6 +5,7 @@ search-recent = RECENT
 search-tips = SEARCH TIPS
 search-people = PEOPLE
 search-conversations = CONVERSATIONS
+search-places = FOLDERS AND LABELS
 
 # Empties the list of recent searches.
 search-clear-recent = Clear all
@@ -13,11 +14,12 @@ search-forget-recent = Remove from recent
 # What each search tip finds. The operator before it (from:, has:attachment) is typed
 # as is and stays in English.
 search-tip-from = From someone
-search-tip-cc = Copied to someone
-search-tip-bcc = Sent to someone unseen
+search-tip-subject = In the subject
+search-tip-in = In a folder or label
 search-tip-attachment = With attachments
 search-tip-unread = Unread only
-search-tip-week = From the last week
+search-tip-after = On or after a date: 2026, 2026-03-15, March 2026
+search-tip-combine = Leave a word out, or find either
 
 # The first row once something is typed. { $query } is what was typed.
 search-all-results = All results for “{ $query }”
@@ -40,10 +42,12 @@ search-see-about =
     }
 search-see-all = See all results for “{ $query }”
 
-search-nothing-yet = Nothing here yet. Press Return to search all of Gmail.
+search-nothing-yet = Nothing here yet. Press Return to see all results.
 # The accounts searched: all of them, or one (an address).
 search-all-accounts = All accounts
-search-searching = Searching Gmail
+# The ✕ on the chip of the folder or label searched: search everywhere instead.
+search-everywhere = Search all mail
+search-searching = Searching mail
 search-clear = Clear
 
 # The footer's key hints: what the keys shown beside them do.

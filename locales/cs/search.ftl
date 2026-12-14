@@ -5,6 +5,7 @@ search-recent = NEDÁVNÉ
 search-tips = TIPY K HLEDÁNÍ
 search-people = LIDÉ
 search-conversations = KONVERZACE
+search-places = SLOŽKY A ŠTÍTKY
 
 # Empties the list of recent searches.
 search-clear-recent = Vymazat vše
@@ -13,11 +14,12 @@ search-forget-recent = Odebrat z nedávných
 # What each search tip finds. The operator before it (from:, has:attachment) is typed
 # as is and stays in English.
 search-tip-from = Od určité osoby
-search-tip-cc = V kopii určité osobě
-search-tip-bcc = Skrytě odesláno určité osobě
+search-tip-subject = V předmětu
+search-tip-in = Ve složce nebo štítku
 search-tip-attachment = S přílohami
 search-tip-unread = Jen nepřečtené
-search-tip-week = Za poslední týden
+search-tip-after = Od data: 2026, 2026-03-15, březen 2026
+search-tip-combine = Vynechat slovo, nebo najít jedno z nich
 
 # The first row once something is typed. { $query } is what was typed.
 search-all-results = Všechny výsledky pro „{ $query }“
@@ -44,10 +46,12 @@ search-see-about =
     }
 search-see-all = Zobrazit všechny výsledky pro „{ $query }“
 
-search-nothing-yet = Zatím tu nic není. Stiskni Enter a prohledej celý Gmail.
+search-nothing-yet = Zatím tu nic není. Stiskni Enter a zobraz všechny výsledky.
 # The accounts searched: all of them, or one (an address).
 search-all-accounts = Všechny účty
-search-searching = Prohledávání Gmailu
+# The ✕ on the chip of the folder or label searched: search everywhere instead.
+search-everywhere = Prohledat všechnu poštu
+search-searching = Prohledávání pošty
 search-clear = Vymazat
 
 # The footer's key hints: what the keys shown beside them do.

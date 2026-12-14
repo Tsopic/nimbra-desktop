@@ -70,20 +70,12 @@ impl Nimbra {
         let name = bin_name(bin);
         // Shown: out of the list now, as nothing in it stays.
         if mail::Bin::of_view(self.mailbox) == Some(bin) {
-            let emptied = |this: &Self, index: usize| {
-                let account = this.account_of(&this.mails[index]);
-                accounts.iter().any(|a| a == account)
-            };
-            for index in 0..self.mails.len() {
-                if emptied(self, index) {
-                    self.done[index] = true;
-                }
+            for index in rows_of_accounts(&self.mails, &accounts, &self.account_id) {
+                self.done[index] = true;
             }
             self.picked.clear();
             let visible = self.visible();
-            if !visible.contains(&self.selected) {
-                self.selected = visible.first().copied().unwrap_or(0);
-            }
+            select_listed(&mut self.selected, &visible);
             self.load_selected(cx);
         }
         self.notice = Some(t!("actions-emptying", name = &name));
@@ -94,14 +86,7 @@ impl Nimbra {
                 .background_executor()
                 .spawn(async move {
                     let _working = working;
-                    let mut deleted = 0;
-                    for (account, client) in &clients {
-                        match client.empty_bin(bin) {
-                            Ok(count) => deleted += count,
-                            Err(error) => return Err((deleted, account.clone(), error)),
-                        }
-                    }
-                    Ok(deleted)
+                    empty_each(&clients, |client| client.empty_bin(bin))
                 })
                 .await;
             this.update(cx, |this, cx| {
@@ -152,47 +137,23 @@ impl Nimbra {
     /// account's Trash mixes them). If the account shown's sign-in cannot do that yet, asks
     /// to give Nimbra that permission first; another account's is opened to do that.
     pub(super) fn delete_forever(&mut self, ids: Vec<(String, String)>, cx: &mut Context<Self>) {
-        let mut by_account: Vec<(String, Arc<mail::Client>, Vec<String>)> = Vec::new();
-        for (id, account) in &ids {
-            match by_account.iter_mut().find(|(a, _, _)| a == account) {
-                Some((_, _, list)) => list.push(id.clone()),
-                None => {
-                    let Some(client) = self.client_for(Some(account)) else {
-                        continue; // not connected: left as it is
-                    };
-                    by_account.push((account.clone(), client, vec![id.clone()]));
-                }
-            }
-        }
+        let by_account = group_by_account(&ids, |account| self.client_for(Some(account)));
         if by_account.is_empty() {
             return;
         }
+        let ids = grouped(ids, &by_account);
         // Out of the list now; there is no undo for this. Kept out of it (`pending`) until
         // a listing no longer has them: one made while the server deletes them still does.
-        for index in 0..self.mails.len() {
-            let mail = &self.mails[index];
-            let account = self.account_of(mail);
-            if mail
-                .id
-                .as_ref()
-                .is_some_and(|id| ids.iter().any(|(i, a)| i == id && a == account))
-            {
-                self.done[index] = true;
-            }
+        for index in rows_listing(&self.mails, &ids, &self.account_id) {
+            self.done[index] = true;
         }
         let view = self.mailbox;
         for (id, account) in &ids {
             self.pending.remove(view, account, id);
         }
         // Asked from a message window, it need not be what is picked or shown here.
-        self.picked.retain(|i| !self.done[*i]);
-        if self.picked.len() < 2 {
-            self.picked.clear();
-        }
         let visible = self.visible();
-        if !visible.contains(&self.selected) {
-            self.selected = visible.first().copied().unwrap_or(0);
-        }
+        settle_after_done(&self.done, &mut self.picked, &mut self.selected, &visible);
         self.load_selected(cx);
         cx.notify();
         let working = self.writes.begin();
@@ -201,20 +162,7 @@ impl Nimbra {
                 .background_executor()
                 .spawn(async move {
                     let _working = working;
-                    let mut deleted = 0;
-                    for (account, client, list) in &by_account {
-                        for id in list {
-                            match client.delete_thread(id) {
-                                // Already gone from the server: deleted all the same.
-                                Err(error) if !mail::is_gone(&error) => {
-                                    return Err((deleted, account.clone(), error));
-                                }
-                                _ => {}
-                            }
-                            deleted += 1;
-                        }
-                    }
-                    Ok(deleted)
+                    delete_each(&by_account, |client, id| client.delete_thread(id))
                 })
                 .await;
             this.update(cx, |this, cx| {
@@ -799,22 +747,15 @@ impl Nimbra {
         if self.connection.is_none() {
             return;
         }
-        let now = chrono::Utc::now().timestamp_millis();
         let keeper = self.account_id.clone();
-        let due: Vec<Snooze> = self
-            .snoozed
-            .iter()
-            .filter(|s| s.until_ms <= now)
-            .filter(|s| {
-                let key = (s.thread_id.clone(), owner_of(s, &keeper).to_string());
-                !self.waking.contains(&key)
-                    && self
-                        .wake_failures
-                        .get(&key)
-                        .is_none_or(|(_, again)| *again <= std::time::Instant::now())
-            })
-            .cloned()
-            .collect();
+        let due = due_to_wake(
+            &self.snoozed,
+            &keeper,
+            chrono::Utc::now().timestamp_millis(),
+            &self.waking,
+            &self.wake_failures,
+            std::time::Instant::now(),
+        );
         for item in due {
             let whose = owner_of(&item, &keeper).to_string();
             // Woken in its own account (a snooze set from All inboxes may be another one's).
@@ -839,10 +780,7 @@ impl Nimbra {
                             && let Some(store) = &store
                             && store
                                 .update(nimbra_core::snooze::LIST, |list: &mut Vec<Snooze>| {
-                                    list.retain(|s| {
-                                        !is_snooze_of(s, &kept_by, &account, &kept.thread_id)
-                                            || s.until_ms != kept.until_ms
-                                    })
+                                    drop_woken(list, &kept_by, &account, &kept)
                                 })
                                 .is_err()
                         {
@@ -893,15 +831,10 @@ impl Nimbra {
                     if done {
                         this.wake_failures.remove(&key);
                         if this.account_id == keeper {
-                            this.snoozed.retain(|s| {
-                                !is_snooze_of(s, &keeper, &whose, &item.thread_id)
-                                    || s.until_ms != item.until_ms
-                            });
+                            drop_woken(&mut this.snoozed, &keeper, &whose, &item);
                         }
                     } else {
-                        let failures = this.wake_failures.get(&key).map_or(0, |(n, _)| *n) + 1;
-                        let again = std::time::Instant::now() + wake_backoff(failures);
-                        this.wake_failures.insert(key, (failures, again));
+                        note_wake_failure(&mut this.wake_failures, key, std::time::Instant::now());
                     }
                     cx.notify();
                 })
@@ -1823,6 +1756,168 @@ pub(super) fn wake_backoff(failures: u32) -> std::time::Duration {
     std::time::Duration::from_secs(doubled.min(MOST))
 }
 
+/// Threads to delete for good, by (thread id, account), put together by account in the
+/// order first met, each with its account's client. An account with none (not connected)
+/// is left out, its threads left as they are.
+pub(super) fn group_by_account<C>(
+    ids: &[(String, String)],
+    mut client_for: impl FnMut(&str) -> Option<C>,
+) -> Vec<(String, C, Vec<String>)> {
+    let mut groups: Vec<(String, C, Vec<String>)> = Vec::new();
+    for (id, account) in ids {
+        match groups.iter_mut().find(|(a, _, _)| a == account) {
+            Some((_, _, list)) => list.push(id.clone()),
+            None => {
+                let Some(client) = client_for(account) else {
+                    continue;
+                };
+                groups.push((account.clone(), client, vec![id.clone()]));
+            }
+        }
+    }
+    groups
+}
+
+/// Of these threads, those of an account `group_by_account` kept: one left out is not
+/// deleted, so it stays listed and kept on this computer.
+pub(super) fn grouped<C>(
+    ids: Vec<(String, String)>,
+    groups: &[(String, C, Vec<String>)],
+) -> Vec<(String, String)> {
+    ids.into_iter()
+        .filter(|(_, account)| groups.iter().any(|(a, _, _)| a == account))
+        .collect()
+}
+
+/// The rows listing any of these threads, by (thread id, account): the same id in another
+/// account is another thread. A row with no account is `shown`'s, as `account_of` has it.
+pub(super) fn rows_listing(mails: &[Mail], ids: &[(String, String)], shown: &str) -> Vec<usize> {
+    (0..mails.len())
+        .filter(|&index| {
+            let mail = &mails[index];
+            let account = mail.account.as_deref().unwrap_or(shown);
+            mail.id
+                .as_ref()
+                .is_some_and(|id| ids.iter().any(|(i, a)| i == id && a == account))
+        })
+        .collect()
+}
+
+/// Deletes each group's threads through its client, in order, until one fails. One the
+/// server no longer has is deleted all the same. How many were deleted, or how many before
+/// the failure, with its account and why.
+pub(super) fn delete_each<C>(
+    groups: &[(String, C, Vec<String>)],
+    mut delete: impl FnMut(&C, &str) -> anyhow::Result<()>,
+) -> Result<usize, (usize, String, anyhow::Error)> {
+    let mut deleted = 0;
+    for (account, client, list) in groups {
+        for id in list {
+            match delete(client, id) {
+                Err(error) if !mail::is_gone(&error) => {
+                    return Err((deleted, account.clone(), error));
+                }
+                _ => {}
+            }
+            deleted += 1;
+        }
+    }
+    Ok(deleted)
+}
+
+/// The snoozes in `keeper`'s list due at `now_ms` that may be woken now: not being woken
+/// already, and not waiting after a failed try (`wake_backoff`). Each by its own account's
+/// key, as one set from All inboxes may be another account's.
+pub(super) fn due_to_wake(
+    snoozed: &[Snooze],
+    keeper: &str,
+    now_ms: i64,
+    waking: &HashSet<ThreadKey>,
+    failures: &HashMap<ThreadKey, (u32, std::time::Instant)>,
+    now: std::time::Instant,
+) -> Vec<Snooze> {
+    snoozed
+        .iter()
+        .filter(|s| s.until_ms <= now_ms)
+        .filter(|s| {
+            let key = (s.thread_id.clone(), owner_of(s, keeper).to_string());
+            !waking.contains(&key) && failures.get(&key).is_none_or(|(_, again)| *again <= now)
+        })
+        .cloned()
+        .collect()
+}
+
+/// Takes a woken snooze out of `keeper`'s list: only that thread of `account`, and only at
+/// the time it was woken for (snoozed again since, it stays).
+pub(super) fn drop_woken(list: &mut Vec<Snooze>, keeper: &str, account: &str, woken: &Snooze) {
+    list.retain(|s| {
+        !is_snooze_of(s, keeper, account, &woken.thread_id) || s.until_ms != woken.until_ms
+    });
+}
+
+/// Counts one more failed wake of `key`, and waits longer before the next (`wake_backoff`).
+pub(super) fn note_wake_failure(
+    failures: &mut HashMap<ThreadKey, (u32, std::time::Instant)>,
+    key: ThreadKey,
+    now: std::time::Instant,
+) {
+    let tries = failures.get(&key).map_or(0, |(n, _)| *n) + 1;
+    failures.insert(key, (tries, now + wake_backoff(tries)));
+}
+
+/// After rows are marked `done`: they leave what is picked (one row left picked is no pick,
+/// as when ⌘-click leaves one), and a selection no longer `visible` moves to the first row
+/// that is, or 0 with none. Whether the selection moved.
+pub(super) fn settle_after_done(
+    done: &[bool],
+    picked: &mut std::collections::BTreeSet<usize>,
+    selected: &mut usize,
+    visible: &[usize],
+) -> bool {
+    picked.retain(|i| !done[*i]);
+    if picked.len() < 2 {
+        picked.clear();
+    }
+    select_listed(selected, visible)
+}
+
+/// A selection no longer `visible` moves to the first row that is, or 0 with none. Whether
+/// it moved.
+pub(super) fn select_listed(selected: &mut usize, visible: &[usize]) -> bool {
+    if visible.contains(selected) {
+        return false;
+    }
+    *selected = visible.first().copied().unwrap_or(0);
+    true
+}
+
+/// The rows listing a thread of one of these accounts. A row with no account is `shown`'s,
+/// as `account_of` has it.
+pub(super) fn rows_of_accounts(mails: &[Mail], accounts: &[String], shown: &str) -> Vec<usize> {
+    (0..mails.len())
+        .filter(|&index| {
+            let account = mails[index].account.as_deref().unwrap_or(shown);
+            accounts.iter().any(|a| a == account)
+        })
+        .collect()
+}
+
+/// Empties each account's bin through its client, in order, until one fails. How many
+/// messages went in all, or how many before the failure, with its account and why.
+pub(super) fn empty_each<C>(
+    clients: &[(String, C)],
+    mut empty: impl FnMut(&C) -> anyhow::Result<usize>,
+) -> Result<usize, (usize, String, anyhow::Error)> {
+    let mut deleted = 0;
+    for (account, client) in clients {
+        match empty(client) {
+            Ok(count) => deleted += count,
+            Err(error) => return Err((deleted, account.clone(), error)),
+        }
+    }
+    Ok(deleted)
+}
+
 /// Trash or Spam, as the sidebar names it.
 pub(super) fn bin_name(bin: mail::Bin) -> SharedString {
     match bin {
@@ -1889,6 +1984,256 @@ mod tests {
             .collect();
         assert_eq!(moved, [("b", "t3")]);
         assert!(misfiled(&list, "a", |_| false).is_empty());
+    }
+
+    fn ids(list: &[Snooze]) -> Vec<(&str, i64)> {
+        list.iter()
+            .map(|s| (s.thread_id.as_str(), s.until_ms))
+            .collect()
+    }
+
+    fn keys(pairs: &[(&str, &str)]) -> Vec<(String, String)> {
+        pairs
+            .iter()
+            .map(|(id, account)| (id.to_string(), account.to_string()))
+            .collect()
+    }
+
+    fn row(id: &str, account: Option<&str>) -> Mail {
+        Mail::from(crate::data::Row {
+            id: Some(id.into()),
+            account: account.map(Into::into),
+            ..Default::default()
+        })
+    }
+
+    #[test]
+    fn threads_to_delete_go_by_account_and_an_unconnected_one_is_left_out() {
+        let ids = keys(&[("t1", "A"), ("t2", "B"), ("t3", "A"), ("t4", "off")]);
+        let groups = group_by_account(&ids, |account| (account != "off").then_some(account.len()));
+        let names: Vec<_> = groups
+            .iter()
+            .map(|(a, _, list)| (a.as_str(), list.clone()))
+            .collect();
+        assert_eq!(
+            names,
+            [
+                ("A", vec!["t1".into(), "t3".into()]),
+                ("B", vec!["t2".into()])
+            ]
+        );
+    }
+
+    #[test]
+    fn an_unconnected_accounts_threads_are_not_taken_out_as_deleted() {
+        let ids = keys(&[("t1", "A"), ("t2", "off"), ("t3", "A")]);
+        let groups = group_by_account(&ids, |account| (account != "off").then_some(()));
+        assert_eq!(grouped(ids, &groups), keys(&[("t1", "A"), ("t3", "A")]));
+    }
+
+    #[test]
+    fn the_rows_deleted_are_those_threads_in_their_own_accounts() {
+        // Shown: A. Row 0 is A's (no account named), row 1 B's with the same id.
+        let mails = [
+            row("t", None),
+            row("t", Some("B")),
+            row("u", Some("A")),
+            row("v", None),
+        ];
+        assert_eq!(rows_listing(&mails, &keys(&[("t", "A")]), "A"), [0]);
+        assert_eq!(
+            rows_listing(&mails, &keys(&[("t", "B"), ("u", "A")]), "A"),
+            [1, 2]
+        );
+        assert!(rows_listing(&mails, &keys(&[("v", "B")]), "A").is_empty());
+    }
+
+    #[test]
+    fn emptying_takes_out_the_rows_of_the_accounts_emptied_only() {
+        // Shown: A. Row 0 is A's (no account named).
+        let mails = [row("t", None), row("u", Some("B")), row("v", Some("C"))];
+        let accounts = ["A".to_string(), "C".to_string()];
+        assert_eq!(rows_of_accounts(&mails, &accounts, "A"), [0, 2]);
+        assert_eq!(rows_of_accounts(&mails, &accounts, "B"), [2]);
+    }
+
+    #[test]
+    fn emptying_counts_every_accounts_messages() {
+        let clients = [
+            ("A".to_string(), 3),
+            ("B".to_string(), 0),
+            ("C".to_string(), 4),
+        ];
+        assert_eq!(empty_each(&clients, |n| Ok(*n)).ok(), Some(7));
+    }
+
+    #[test]
+    fn emptying_stops_at_the_first_failure_and_says_whose_and_how_many_went() {
+        let clients = [
+            ("A".to_string(), 3),
+            ("B".to_string(), 0),
+            ("C".to_string(), 4),
+        ];
+        let mut asked = Vec::new();
+        let result = empty_each(&clients, |n| {
+            asked.push(*n);
+            match n {
+                0 => Err(anyhow::anyhow!("offline")),
+                _ => Ok(*n),
+            }
+        });
+        let (deleted, account, error) = result.expect_err("the failure");
+        assert_eq!((deleted, account.as_str()), (3, "B"));
+        assert_eq!(error.to_string(), "offline");
+        assert_eq!(asked, [3, 0]);
+    }
+
+    #[test]
+    fn a_thread_already_gone_from_the_server_counts_as_deleted() {
+        let groups = [(
+            "A".to_string(),
+            (),
+            vec!["t1".into(), "gone".into(), "t3".into()],
+        )];
+        let mut asked = Vec::new();
+        let result = delete_each(&groups, |_, id| {
+            asked.push(id.to_string());
+            match id {
+                "gone" => Err(anyhow::Error::new(mail::DraftGone)),
+                _ => Ok(()),
+            }
+        });
+        assert_eq!(result.ok(), Some(3));
+        assert_eq!(asked, ["t1", "gone", "t3"]);
+    }
+
+    #[test]
+    fn deleting_stops_at_the_first_failure_and_says_whose_and_how_many_went() {
+        let groups = [
+            ("A".to_string(), (), vec!["t1".into()]),
+            (
+                "B".to_string(),
+                (),
+                vec!["t2".into(), "bad".into(), "t4".into()],
+            ),
+        ];
+        let mut asked = Vec::new();
+        let result = delete_each(&groups, |_, id| {
+            asked.push(id.to_string());
+            match id {
+                "bad" => Err(anyhow::anyhow!("offline")),
+                _ => Ok(()),
+            }
+        });
+        let (deleted, account, error) = result.expect_err("the failure");
+        assert_eq!((deleted, account.as_str()), (2, "B"));
+        assert_eq!(error.to_string(), "offline");
+        assert_eq!(asked, ["t1", "t2", "bad"]);
+    }
+
+    #[test]
+    fn a_snooze_wakes_once_its_time_has_come() {
+        let list = [snoozed("t1", None, 100), snoozed("t2", None, 101)];
+        let now = std::time::Instant::now();
+        let due = due_to_wake(&list, "A", 100, &HashSet::new(), &HashMap::new(), now);
+        assert_eq!(ids(&due), [("t1", 100)]);
+    }
+
+    #[test]
+    fn a_snooze_being_woken_or_waiting_after_a_failure_is_left_for_now() {
+        let list = [
+            snoozed("waking", None, 1),
+            snoozed("failed", None, 1),
+            snoozed("failed-long-ago", None, 1),
+        ];
+        let now = std::time::Instant::now();
+        let later = now + std::time::Duration::from_secs(20);
+        let key = |id: &str| (id.to_string(), "A".to_string());
+        let waking = [key("waking")].into();
+        let failures = [
+            (key("failed"), (1, later)),
+            (key("failed-long-ago"), (3, now)),
+        ]
+        .into();
+        let due = due_to_wake(&list, "A", 5, &waking, &failures, now);
+        assert_eq!(ids(&due), [("failed-long-ago", 1)]);
+    }
+
+    #[test]
+    fn another_accounts_thread_with_the_same_id_wakes_on_its_own() {
+        // Kept by A: B's thread "t" is being woken, A's own "t" is not.
+        let list = [snoozed("t", None, 1), snoozed("t", Some("B"), 1)];
+        let waking = [("t".to_string(), "B".to_string())].into();
+        let now = std::time::Instant::now();
+        let due = due_to_wake(&list, "A", 5, &waking, &HashMap::new(), now);
+        assert_eq!(due.len(), 1);
+        assert_eq!(due[0].mail.account, None);
+    }
+
+    #[test]
+    fn a_woken_snooze_leaves_only_itself_and_not_one_set_again_since() {
+        let woken = snoozed("t", None, 100);
+        let mut list = vec![
+            woken.clone(),
+            snoozed("t", None, 900),      // snoozed again, to later
+            snoozed("t", Some("B"), 100), // B's thread with the same id
+            snoozed("u", None, 100),
+        ];
+        drop_woken(&mut list, "A", "A", &woken);
+        assert_eq!(ids(&list), [("t", 900), ("t", 100), ("u", 100)]);
+        assert_eq!(list[1].mail.account.as_deref(), Some("B"));
+    }
+
+    #[test]
+    fn each_failed_wake_counts_and_waits_longer() {
+        let key = ("t".to_string(), "A".to_string());
+        let now = std::time::Instant::now();
+        let mut failures = HashMap::new();
+        note_wake_failure(&mut failures, key.clone(), now);
+        assert_eq!(failures[&key], (1, now + wake_backoff(1)));
+        note_wake_failure(&mut failures, key.clone(), now);
+        assert_eq!(failures[&key], (2, now + wake_backoff(2)));
+        assert!(wake_backoff(2) > wake_backoff(1));
+    }
+
+    #[test]
+    fn rows_done_leave_the_picked_and_the_rest_stay_picked() {
+        let done = [false, true, false, false];
+        let mut picked = [0, 1, 2].into();
+        let mut selected = 0;
+        let moved = settle_after_done(&done, &mut picked, &mut selected, &[0, 2, 3]);
+        assert_eq!(picked, [0, 2].into());
+        assert_eq!((selected, moved), (0, false));
+    }
+
+    #[test]
+    fn one_row_left_picked_is_no_pick() {
+        let done = [true, false, true];
+        let mut picked = [0, 1, 2].into();
+        let mut selected = 1;
+        settle_after_done(&done, &mut picked, &mut selected, &[1]);
+        assert!(picked.is_empty());
+        assert_eq!(selected, 1);
+    }
+
+    #[test]
+    fn a_selection_no_longer_listed_moves_to_the_first_listed() {
+        let done = [false, false, true, false];
+        let mut picked = Default::default();
+        let mut selected = 2;
+        let moved = settle_after_done(&done, &mut picked, &mut selected, &[3, 0, 1]);
+        // The list's order, not the rows': starred first.
+        assert_eq!((selected, moved), (3, true));
+    }
+
+    #[test]
+    fn with_nothing_listed_the_selection_is_the_first_row() {
+        let done = [true, true];
+        let mut picked = [0, 1].into();
+        let mut selected = 1;
+        let moved = settle_after_done(&done, &mut picked, &mut selected, &[]);
+        assert!(picked.is_empty());
+        assert_eq!((selected, moved), (0, true));
     }
 
     #[test]

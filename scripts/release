@@ -268,14 +268,14 @@ if [ -z "$STAGE" ]; then
     sed -i '' -E \
       -e "s/^  version \"[^\"]*\"/  version \"$VERSION\"/" \
       -e "s/^  sha256 \"[^\"]*\"/  sha256 \"$SHA\"/" \
-      -e "s/^  depends_on macos: .*/  depends_on macos: \">= :$MACOS\"/" \
+      -e "s/^  depends_on macos: .*/  depends_on macos: :$MACOS/" \
       "$CASK" || return 1
     # Every line must now say this release, or the cask's layout changed: nothing is pushed.
     local cask
     cask="$(cat "$CASK")"
     [[ "$cask" == *$'\n  version "'"$VERSION"$'"\n'* &&
       "$cask" == *$'\n  sha256 "'"$SHA"$'"\n'* &&
-      "$cask" == *$'\n  depends_on macos: ">= :'"$MACOS"$'"\n'* ]] || return 1
+      "$cask" == *$'\n  depends_on macos: :'"$MACOS"$'\n'* ]] || return 1
     git -C "$TAP" commit --quiet -am "chore: nimbra $VERSION" || return 1
     git -C "$TAP" push --quiet origin HEAD
   }
@@ -285,7 +285,7 @@ if [ -z "$STAGE" ]; then
     echo "The Homebrew cask was not updated. In nimbra-mail/homebrew-tap's Casks/nimbra.rb, set" >&2
     echo "  version \"$VERSION\"" >&2
     echo "  sha256 \"$SHA\"" >&2
-    echo "  depends_on macos: \">= :$MACOS\"" >&2
+    echo "  depends_on macos: :$MACOS" >&2
   fi
   rm -rf "$TAP"
 fi

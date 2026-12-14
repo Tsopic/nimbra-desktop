@@ -62,6 +62,17 @@ list-new-message = Nuevo mensaje
 list-empty-search-title = Sin resultados
 # { $query } is what was searched for.
 list-empty-search-line = Nada coincide con «{ $query }».
+list-search-for = Resultados para “{ $query }”
+list-search-count =
+    { $n ->
+        [one] { $count } resultado
+       *[other] { $count } resultados
+    }
+list-search-about =
+    { $n ->
+        [one] Unos { $count } resultado
+       *[other] Unos { $count } resultados
+    }
 list-empty-unlisted-title = Aún no está todo
 list-empty-unlisted-line = No se pudo comprobar el resto. Vuelve a cargar para intentarlo de nuevo.
 # { $mailbox } is the mailbox's name, such as Snoozed.

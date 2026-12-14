@@ -5,6 +5,7 @@ search-recent = VIIMEISIMMÄT
 search-tips = HAKUVINKIT
 search-people = HENKILÖT
 search-conversations = KESKUSTELUT
+search-places = KANSIOT JA TUNNISTEET
 
 # Empties the list of recent searches.
 search-clear-recent = Tyhjennä kaikki
@@ -13,11 +14,12 @@ search-forget-recent = Poista viimeisimmistä
 # What each search tip finds. The operator before it (from:, has:attachment) is typed
 # as is and stays in English.
 search-tip-from = Lähettäjältä
-search-tip-cc = Kopio henkilölle
-search-tip-bcc = Piilokopio henkilölle
+search-tip-subject = Aiheessa
+search-tip-in = Kansiossa tai tunnisteessa
 search-tip-attachment = Liitteelliset
 search-tip-unread = Vain lukemattomat
-search-tip-week = Viimeiseltä viikolta
+search-tip-after = Päivästä alkaen: 2026, 2026-03-15, maaliskuu 2026
+search-tip-combine = Jätä sana pois tai etsi jompaakumpaa
 
 # The first row once something is typed. { $query } is what was typed.
 search-all-results = Kaikki tulokset haulle ”{ $query }”
@@ -40,10 +42,12 @@ search-see-about =
     }
 search-see-all = Näytä kaikki tulokset haulle ”{ $query }”
 
-search-nothing-yet = Täällä ei ole vielä mitään. Hae koko Gmailista painamalla rivinvaihtoa.
+search-nothing-yet = Täällä ei ole vielä mitään. Näet kaikki tulokset painamalla rivinvaihtoa.
 # The accounts searched: all of them, or one (an address).
 search-all-accounts = Kaikki tilit
-search-searching = Haetaan Gmailista
+# The ✕ on the chip of the folder or label searched: search everywhere instead.
+search-everywhere = Hae kaikesta postista
+search-searching = Haetaan postista
 search-clear = Tyhjennä
 
 # The footer's key hints: what the keys shown beside them do.

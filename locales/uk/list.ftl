@@ -66,6 +66,21 @@ list-new-message = Новий лист
 list-empty-search-title = Немає результатів
 # { $query } is what was searched for.
 list-empty-search-line = Нічого не відповідає запиту «{ $query }».
+list-search-for = Результати за запитом «{ $query }»
+list-search-count =
+    { $n ->
+        [one] { $count } результат
+        [few] { $count } результати
+        [many] { $count } результатів
+       *[other] { $count } результату
+    }
+list-search-about =
+    { $n ->
+        [one] Приблизно { $count } результат
+        [few] Приблизно { $count } результати
+        [many] Приблизно { $count } результатів
+       *[other] Приблизно { $count } результату
+    }
 list-empty-unlisted-title = Тут ще не все
 list-empty-unlisted-line = Решту не вдалося перевірити. Оновіть, щоб спробувати ще раз.
 # { $mailbox } is the mailbox's name, such as Snoozed.

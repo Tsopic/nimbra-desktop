@@ -160,8 +160,20 @@ pub fn full_timestamp(ms: i64) -> String {
         .unwrap_or_default()
 }
 
+/// How search dates are read in the language shown (`query::DateWords`): its month names,
+/// full and short, beside English's, and whether a day comes before its month (3/4/2026 is
+/// the 3rd of April everywhere but in English).
+pub fn date_words() -> nimbra_core::query::DateWords {
+    let locale = chrono_locale();
+    let names = (1..=12).flat_map(|month| {
+        let day = NaiveDate::from_ymd_opt(2026, month, 1).unwrap_or_default();
+        ["%B", "%b"].map(|f| (day.format_localized(f, locale).to_string(), month))
+    });
+    let english = crate::i18n::language() == crate::i18n::Language::English;
+    nimbra_core::query::DateWords::new(names, !english)
+}
+
 /// chrono's names of months and days in the language shown.
-#[cfg(not(target_os = "macos"))]
 fn chrono_locale() -> chrono::Locale {
     use crate::i18n::Language;
     match crate::i18n::language() {

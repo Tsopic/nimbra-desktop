@@ -62,6 +62,17 @@ list-new-message = Nytt meddelande
 list-empty-search-title = Inga resultat
 # { $query } is what was searched for.
 list-empty-search-line = Inget matchar ”{ $query }”.
+list-search-for = Resultat för “{ $query }”
+list-search-count =
+    { $n ->
+        [one] { $count } resultat
+       *[other] { $count } resultat
+    }
+list-search-about =
+    { $n ->
+        [one] Cirka { $count } resultat
+       *[other] Cirka { $count } resultat
+    }
 list-empty-unlisted-title = Allt är inte här än
 list-empty-unlisted-line = Resten kunde inte kontrolleras. Läs in igen för att försöka på nytt.
 # { $mailbox } is the mailbox's name, such as Snoozed.

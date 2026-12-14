@@ -1,5 +1,18 @@
 # Nimbra changelog
 
+## [Unreleased]
+
+### New
+- **Search with Gmail's search words, on every account.** `from:`, `to:`, `subject:`, `in:`, `is:unread`, `has:attachment`, `before:` and `after:`, "exact phrases", `OR` and `-` to leave a word out now work on every account, and in the mail kept on your computer. The words found are lit in the results, and opening one goes to the message that matched. Thanks, [kwinchester531](https://github.com/kwinchester531).
+- **Custom theme colors.** Settings › Appearance › Colors has a Custom choice: pick your own background, text, sidebar, accent and other colors for light and dark, starting from any preset, with a live preview and a warning when text would be hard to read. Thanks, [kwinchester531](https://github.com/kwinchester531).
+
+### Fixed
+- **Delete Forever leaves alone what it can't delete.** In All inboxes, conversations of an account that wasn't connected went from the list and from this computer as if deleted, though they stayed on the server and came back with the next check. They now stay where they are, and only what is deleted goes. Thanks, [pincetgore](https://github.com/pincetgore).
+- **Security fixes from two libraries Nimbra uses.** Nimbra now uses the fixed versions of the library that reads what assistants send it and of the one that checks that an update for Windows or Linux is really Nimbra's, both of which had published security flaws. Thanks, [pincetgore](https://github.com/pincetgore).
+- **Notifications on Linux work when Nimbra starts before the desktop is ready.** If Nimbra opened at login before the notification service, notifications stayed off until it was restarted. It now looks again the next time it has something to show. Thanks, [Tsopic](https://github.com/Tsopic).
+- **Turning off Nimbra's notifications in Windows also silences its sound.** Nimbra checks the setting each time new mail arrives, so turning notifications off while it is open stops the chime at once. Thanks, [Tsopic](https://github.com/Tsopic).
+- **Notification problems on macOS are easier to find.** The test notification waits for your answer to the permission prompt and is sent once, and a notification macOS refuses leaves its error code in the log. Thanks, [Tsopic](https://github.com/Tsopic).
+
 ## [0.1.62] - 2026-12-13
 
 ### New

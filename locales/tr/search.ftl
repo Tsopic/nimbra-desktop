@@ -5,6 +5,7 @@ search-recent = SON ARAMALAR
 search-tips = ARAMA İPUÇLARI
 search-people = KİŞİLER
 search-conversations = GÖRÜŞMELER
+search-places = KLASÖRLER VE ETİKETLER
 
 # Empties the list of recent searches.
 search-clear-recent = Tümünü temizle
@@ -13,11 +14,12 @@ search-forget-recent = Son aramalardan kaldır
 # What each search tip finds. The operator before it (from:, has:attachment) is typed
 # as is and stays in English.
 search-tip-from = Birinden gelen
-search-tip-cc = Birine bilgi olarak gönderilen
-search-tip-bcc = Birine gizli olarak gönderilen
+search-tip-subject = Konuda
+search-tip-in = Bir klasör ya da etikette
 search-tip-attachment = Ekli olanlar
 search-tip-unread = Yalnızca okunmamışlar
-search-tip-week = Son bir haftadan
+search-tip-after = Bir tarihten itibaren: 2026, 2026-03-15, Mart 2026
+search-tip-combine = Bir kelimeyi hariç tut ya da ikisinden birini bul
 
 # The first row once something is typed. { $query } is what was typed.
 search-all-results = “{ $query }” için tüm sonuçlar
@@ -40,10 +42,12 @@ search-see-about =
     }
 search-see-all = “{ $query }” için tüm sonuçları gör
 
-search-nothing-yet = Burada henüz bir şey yok. Gmail’in tamamında aramak için Return tuşuna basın.
+search-nothing-yet = Burada henüz bir şey yok. Tüm sonuçları görmek için Return tuşuna basın.
 # The accounts searched: all of them, or one (an address).
 search-all-accounts = Tüm hesaplar
-search-searching = Gmail’de aranıyor
+# The ✕ on the chip of the folder or label searched: search everywhere instead.
+search-everywhere = Tüm postalarda ara
+search-searching = E-postalarda aranıyor
 search-clear = Temizle
 
 # The footer's key hints: what the keys shown beside them do.

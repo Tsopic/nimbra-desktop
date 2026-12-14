@@ -835,7 +835,7 @@ impl Nimbra {
         if device.power_constrained || device.network_constrained || self.connection.is_none() {
             return;
         }
-        if self.prefetching || self.mailbox.base() == View::Search || self.status != Status::Ready {
+        if self.prefetching || self.status != Status::Ready {
             return;
         }
         // Each thread with its own account's connection (All inboxes mixes accounts).
@@ -2194,6 +2194,9 @@ impl Nimbra {
             self.show_scheduled(cx);
             return;
         }
+        if self.mailbox.base() == View::Search && self.search_kept_only(cx) {
+            return;
+        }
         if self.mailbox.is_every() {
             self.fetch_every(cx);
             return;
@@ -3071,10 +3074,16 @@ impl Nimbra {
             return;
         };
         // The one left opens as it first showed, next time.
-        if self.opened.as_ref() != Some(&thread)
-            && let Some(left) = self.opened.replace(thread)
-        {
-            self.first_look(&left);
+        if self.opened.as_ref() != Some(&thread) {
+            // Shown in its own formatting for a search's sake only (`open_found`): no more.
+            if self.original_for_found.take_if(|k| *k != thread).is_some() {
+                self.original = false;
+            }
+            if let Some(left) = self.opened.replace(thread) {
+                self.first_look(&left);
+            }
+            // Already here (kept): opened where the search found its words.
+            self.open_found(self.selected);
         }
         let mail = &self.mails[self.selected];
         let (false, Some(id)) = (mail.loaded, mail.id.clone()) else {
@@ -3082,6 +3091,48 @@ impl Nimbra {
         };
         let account = self.account_of(mail).to_string();
         self.load_body(id, account, cx);
+    }
+
+    /// A conversation opened from a search opens the message the search found (the latest
+    /// is open anyway), its quoted history too when only that has the words, and scrolls
+    /// to them (`found_scroll`).
+    fn open_found(&mut self, row: usize) {
+        let found = (self.mailbox.base() == View::Search)
+            .then(|| super::finder::found_place(&self.mails[row], &self.search_words))
+            .flatten();
+        self.found_scroll.set(found.is_some());
+        let Some((k, quoted)) = found else {
+            return;
+        };
+        if let Some(e) = k.checked_sub(1) {
+            self.mails[row].earlier[e].expanded = true;
+        }
+        // Only its quoted history has them: shown, as its "•••" would.
+        if quoted {
+            let mail = &self.mails[row];
+            let header = if k == 0 {
+                &mail.header
+            } else {
+                &mail.earlier[k - 1].header
+            };
+            let key =
+                crate::mail_views::message_key(&self.original_thread(mail), &header.message_id, k);
+            self.history_shown.insert(key);
+            // Gmail-style history is only in its HTML (the native reader leaves it out):
+            // this conversation shows in its own formatting, until another is opened.
+            let blocks = if k == 0 {
+                &mail.body
+            } else {
+                &mail.earlier[k - 1].blocks
+            };
+            let in_blocks = blocks
+                .iter()
+                .any(|b| !super::finder::found_ranges(&b.text, &self.search_words).is_empty());
+            if !in_blocks && !self.original {
+                self.original = true;
+                self.original_for_found = Some(self.thread_key(mail));
+            }
+        }
     }
 
     /// Fetches a thread's content.
@@ -3248,6 +3299,7 @@ impl Nimbra {
                             if let Some(merged) = crate::data::merge(&[kept], vec![now]).pop() {
                                 this.mails[at] = merged;
                             }
+                            this.open_found(at);
                             cx.notify();
                         }
                         return;
@@ -3260,6 +3312,7 @@ impl Nimbra {
                         // The inbox may have been reloaded meanwhile, so look the thread up again.
                         if let Some(row) = this.row_of(&id, &account) {
                             this.mails[row].fill(messages);
+                            this.open_found(row);
                             this.keep_loaded(&account, this.mails[row].row.clone());
                             this.persist(cx);
                         } else if let Some(mail) = this.cache.values_mut().flatten().find(|m| {

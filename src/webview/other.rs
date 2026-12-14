@@ -34,7 +34,7 @@ impl HtmlView {
         None
     }
     pub fn place(&self, _full: (f32, f32, f32, f32), _clip: (f32, f32, f32, f32)) {}
-    pub fn measure(&self, _answer: impl Fn(f32) + Send + 'static) {}
+    pub fn measure(&self, _answer: impl Fn(f32, Option<f32>) + Send + 'static) {}
     /// Clear or as it is: only the Mac's web view can be drawn clear while it paints, to
     /// show the picture under it (`mail_views`). Here it always shows.
     pub fn set_opaque(&self, _opaque: bool) {}
