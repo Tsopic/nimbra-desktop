@@ -776,7 +776,16 @@ impl Nimbra {
                                 && this.hidden_drafts.is_empty()
                                 && same_page(&this.mails, &rows) =>
                             {
-                                // Preserve scroll position, selection and the read in flight.
+                                // Preserve scroll and selection, but still recover from an
+                                // offline open when the same inbox comes back online.
+                                if this.notice != this.must_show {
+                                    this.notice = None;
+                                }
+                                if this.mails.get(this.selected).is_some_and(|mail| {
+                                    this.body_failed.contains(&this.thread_key(mail))
+                                }) {
+                                    this.load_selected(cx);
+                                }
                                 if let Some(start) = this.push_timing.take() {
                                     performance::record_since(
                                         performance::Metric::PushRefresh,

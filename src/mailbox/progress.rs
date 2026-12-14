@@ -112,6 +112,37 @@ pub(super) fn excerpt(messages: &[mail::Message], bin: Option<mail::Bin>) -> Str
 mod tests {
     use super::*;
     #[test]
+    fn excerpts_keep_spam_and_deleted_messages_out_of_the_inbox() {
+        use nimbra_core::{mail::Provider, testing::Fake};
+        let fake = Fake::new("reader@example.org");
+        let mut batch = Vec::new();
+        for (i, (id, label)) in [
+            ("first", "INBOX"),
+            ("second", "INBOX"),
+            ("junk", "SPAM"),
+            ("deleted", "TRASH"),
+        ]
+        .into_iter()
+        .enumerate()
+        {
+            fake.add(Fake::thread(id, &[label], i as i64));
+            batch.extend(fake.thread(id).unwrap());
+        }
+        let inbox = excerpt(&batch, None);
+        assert!(inbox.starts_with("Sender second"));
+        assert!(inbox.contains("Body of first"));
+        assert!(!inbox.contains("junk") && !inbox.contains("deleted"));
+        assert_eq!(
+            excerpt(&batch, Some(mail::Bin::Trash)),
+            "Sender deleted\nBody of deleted"
+        );
+        assert_eq!(
+            excerpt(&batch, Some(mail::Bin::Spam)),
+            "Sender junk\nBody of junk"
+        );
+    }
+
+    #[test]
     fn old_read_cannot_replace_a_new_open_of_the_same_thread() {
         let key = ("t".into(), "a".into());
         let first = Reading::new(key.clone(), Some(1));

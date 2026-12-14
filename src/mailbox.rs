@@ -489,7 +489,7 @@ impl Nimbra {
     }
 
     /// One account's stored list for `open_stored`: its kept mail first (a summary page
-    /// that does not wait for the store's writer), and a mailbox that has nothing of it
+    /// that waits only through the last local edit), and a mailbox that has nothing of it
     /// yet, its record: its rows, and where its next kept page starts. `None`: neither
     /// has it (a failed read counts as nothing kept). Blocking (disk).
     fn read_stored(
