@@ -999,11 +999,11 @@ impl SettingsWindow {
 
     /// Asks macOS which app opens email links, off the main thread.
     fn read_mail_app(&mut self, cx: &mut Context<Self>) {
+        // A Windows toast permission can change even without a default mail app picker.
+        crate::notify::refresh_settings();
         if !bundled() {
             return;
         }
-        // Badges may have been turned on or off in System Settings meanwhile too.
-        crate::notify::refresh_settings();
         cx.spawn(async move |this, cx| {
             let app = cx
                 .background_spawn(async { crate::integration::default_mail_app() })
