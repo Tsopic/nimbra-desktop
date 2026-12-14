@@ -15,6 +15,126 @@ pub(super) fn scheduled_row(id: &str) -> bool {
 }
 
 impl Nimbra {
+    /// Puts a message in the send-later list, then hands it to its account's server when
+    /// that can hold it until its time (JMAP FUTURERELEASE). The list is written first, so
+    /// a crash at any point leaves it shown; the core keeps whatever the server may hold
+    /// from ever being sent from here. A refusal takes it off again, rather than quietly
+    /// sending it from this device instead.
+    pub(super) fn add_scheduled(&mut self, item: Scheduled, cx: &mut Context<Self>) {
+        let account = item
+            .account
+            .clone()
+            .unwrap_or_else(|| self.account_id.clone());
+        let (Some(client), Some(store)) = (self.client_for(Some(&account)), self.store.clone())
+        else {
+            self.add_scheduled_local(item, cx);
+            return;
+        };
+        if self.is_demo() {
+            self.add_scheduled_local(item, cx);
+            return;
+        }
+        let owner = self.account_id.clone();
+        let (at, subject) = (item.at_ms, short(&item.subject, 40));
+        let working = self.writes.begin();
+        cx.spawn(async move |this, cx| {
+            let handed = cx
+                .background_executor()
+                .spawn(async move {
+                    let _working = working;
+                    scheduled::add(&store, item.clone())?;
+                    let handoff = Handoff::of(client.schedule_saved_draft(&item.draft_id, at));
+                    if matches!(handoff, Handoff::Refused(_)) {
+                        scheduled::remove(&store, &item.draft_id)?;
+                    }
+                    anyhow::Ok(handoff)
+                })
+                .await;
+            this.update(cx, |this, cx| {
+                match handed {
+                    Err(_) => this.scheduled_added(&owner, at, &subject, false, false, cx),
+                    Ok(handoff) => this.handed_off(&owner, at, &subject, handoff, cx),
+                }
+                this.reread_scheduled(cx);
+                cx.notify();
+            })
+            .ok();
+        })
+        .detach();
+    }
+
+    /// Says what became of handing a schedule to the server.
+    fn handed_off(
+        &mut self,
+        owner: &str,
+        at: i64,
+        subject: &str,
+        handoff: Handoff,
+        cx: &mut Context<Self>,
+    ) {
+        if !matches!(handoff, Handoff::Refused(_)) {
+            let on_server = matches!(handoff, Handoff::Server);
+            self.scheduled_added(owner, at, subject, true, on_server, cx);
+        }
+        self.tell_handoff(&handoff, subject);
+    }
+
+    /// The open message's server state and each recipient's delivery, or that it waits on
+    /// this device.
+    pub(super) fn show_submission_status(&mut self, cx: &mut Context<Self>) {
+        let Some(w) = self.open_waiting() else {
+            return;
+        };
+        let Some(client) = self.client_for(Some(&w.account)) else {
+            self.tell(t!("scheduling-not-connected"));
+            return;
+        };
+        let store = self.store_of(&w.keeper);
+        cx.spawn(async move |this, cx| {
+            let id = w.item.draft_id.clone();
+            let (result, uncertain) = cx
+                .background_executor()
+                .spawn(async move {
+                    let uncertain = store.is_some_and(|store| scheduled::uncertain(&store, &id));
+                    (client.scheduled_delivery(&id), uncertain)
+                })
+                .await;
+            this.update(cx, |this, cx| {
+                match result {
+                    Ok(Some(status)) => {
+                        let mut lines = vec![
+                            t!("jmap-submission-state", state = status.undo_status).to_string(),
+                        ];
+                        for (recipient, report) in status.delivery_status {
+                            let line = t!(
+                                "jmap-submission-recipient",
+                                recipient = recipient,
+                                delivered = report.delivered
+                            );
+                            lines.push(if report.smtp_reply.is_empty() {
+                                line.to_string()
+                            } else {
+                                t!(
+                                    "jmap-submission-reply",
+                                    line = line,
+                                    reply = report.smtp_reply
+                                )
+                                .to_string()
+                            });
+                        }
+                        this.tell(lines.join(" · "));
+                    }
+                    Ok(None) if uncertain => this.tell(t!("jmap-submission-uncertain")),
+                    Ok(None) => this.tell(t!("jmap-submission-local")),
+                    Err(error) => this.tell(t!("jmap-submission-error", error = error.to_string())),
+                }
+                cx.notify();
+            })
+            .ok();
+        })
+        .detach();
+    }
+
     /// Every message waiting to be sent, for the account shown or (`every`) for all of them,
     /// soonest first.
     pub(super) fn waiting(&self, every: bool) -> Vec<Waiting> {
@@ -382,11 +502,33 @@ impl Nimbra {
             cx.notify();
             return;
         }
-        let record = Self::record_of(&w, w.item.at_ms);
-        self.drop_schedule(&w, cx);
-        self.offer_undo(t!("scheduling-cancelled"), cx);
-        // After the pill: offering it forgets what Z did before.
-        self.undo_unscheduled = Some((w.keeper.clone(), record));
+        let Some(client) = self.client_for(Some(&w.account)) else {
+            self.tell(t!("scheduling-not-connected"));
+            return;
+        };
+        self.sending_scheduled.insert(w.item.draft_id.clone());
+        cx.spawn(async move |this, cx| {
+            let id = w.item.draft_id.clone();
+            let canceled = cx
+                .background_executor()
+                .spawn(async move { client.cancel_scheduled_draft(&id) })
+                .await;
+            this.update(cx, |this, cx| {
+                this.sending_scheduled.remove(&w.item.draft_id);
+                match canceled {
+                    Ok(_) => {
+                        let record = Self::record_of(&w, w.item.at_ms);
+                        this.drop_schedule(&w, cx);
+                        this.offer_undo(t!("scheduling-cancelled"), cx);
+                        this.undo_unscheduled = Some((w.keeper.clone(), record));
+                    }
+                    Err(error) => this.tell(t!("jmap-submission-error", error = error.to_string())),
+                }
+                cx.notify();
+            })
+            .ok();
+        })
+        .detach();
         cx.notify();
     }
 
@@ -475,12 +617,42 @@ impl Nimbra {
         }
     }
 
-    /// Z after Cancel schedule: scheduled again, for the time it had.
+    /// Z after Cancel schedule: scheduled again, for the time it had (on the server again
+    /// when it can hold it).
     pub(super) fn undo_cancel_schedule(&mut self, cx: &mut Context<Self>) -> bool {
         let Some((keeper, item)) = self.undo_unscheduled.take() else {
             return false;
         };
-        self.put_waiting(keeper, item, cx);
+        let account = item.account.clone().unwrap_or_else(|| keeper.clone());
+        let client = self.client_for(Some(&account)).filter(|_| !self.is_demo());
+        let Some(client) = client else {
+            self.put_waiting(keeper, item, cx);
+            return true;
+        };
+        cx.spawn(async move |this, cx| {
+            let (id, at) = (item.draft_id.clone(), item.at_ms);
+            let handoff = cx
+                .background_executor()
+                .spawn(async move { Handoff::of(client.schedule_saved_draft(&id, at)) })
+                .await;
+            this.update(cx, |this, cx| {
+                let subject = short(&item.subject, 40);
+                match handoff {
+                    Handoff::Refused(error) => this.tell(t!(
+                        "jmap-submission-refused",
+                        subject = subject,
+                        error = error
+                    )),
+                    handoff => {
+                        this.put_waiting(keeper, item, cx);
+                        this.tell_handoff(&handoff, &subject);
+                    }
+                }
+                cx.notify();
+            })
+            .ok();
+        })
+        .detach();
         true
     }
 
@@ -514,16 +686,23 @@ impl Nimbra {
                 .background_executor()
                 .spawn(async move {
                     let _working = working;
-                    scheduled::send(&store, &*client, &id)
+                    // Cancels a server schedule first, only as far as the server confirms.
+                    let outcome = scheduled::send_now(&store, &*client, &id);
+                    let uncertain = outcome.is_none() && scheduled::uncertain(&store, &id);
+                    (outcome, uncertain)
                 })
                 .await;
+            let (outcome, uncertain) = outcome;
             this.update(cx, |this, cx| {
                 this.sending_scheduled.remove(&w.item.draft_id);
-                match outcome {
+                match &outcome {
                     Some(Outcome::Sent) => {
                         this.notice = Some(t!("scheduling-sent-now", subject = &subject))
                     }
-                    Some(Outcome::Gone) => this.tell(t!("scheduling-gone", subject = &subject)),
+                    Some(other) => this.tell_outcome(other, &subject),
+                    None if uncertain => {
+                        this.tell(t!("jmap-submission-may-have-sent", subject = &subject))
+                    }
                     None => this.tell(t!("scheduling-not-sent", subject = &subject)),
                 }
                 this.reread_scheduled(cx);
@@ -560,8 +739,70 @@ impl Nimbra {
             return;
         }
         let record = Self::record_of(&w, at);
-        self.put_waiting(w.keeper.clone(), record, cx);
-        self.notice = Some(t!("scheduling-rescheduled", when = long_date(at)));
+        if self.is_demo() {
+            self.put_waiting(w.keeper.clone(), record, cx);
+            self.notice = Some(t!("scheduling-rescheduled", when = long_date(at)));
+            cx.notify();
+            return;
+        }
+        let Some(client) = self.client_for(Some(&w.account)) else {
+            self.tell(t!("scheduling-not-connected"));
+            return;
+        };
+        let Some(store) = self.store_of(&w.keeper) else {
+            self.tell(crate::app::store_unavailable());
+            return;
+        };
+        self.sending_scheduled.insert(w.item.draft_id.clone());
+        let saved = record.clone();
+        let working = self.writes.begin();
+        cx.spawn(async move |this, cx| {
+            let id = w.item.draft_id.clone();
+            let result = cx
+                .background_executor()
+                .spawn(async move {
+                    let _working = working;
+                    // Tried from here and may have gone: never handed on again.
+                    if scheduled::uncertain(&store, &id) {
+                        return Ok(None);
+                    }
+                    // The old time is only given up once the server confirms it.
+                    client.cancel_scheduled_draft(&id)?;
+                    scheduled::add(&store, saved)?;
+                    let handoff = Handoff::of(client.schedule_saved_draft(&id, at));
+                    if matches!(handoff, Handoff::Refused(_)) {
+                        scheduled::remove(&store, &id)?;
+                    }
+                    anyhow::Ok(Some(handoff))
+                })
+                .await;
+            this.update(cx, |this, cx| {
+                this.sending_scheduled.remove(&w.item.draft_id);
+                let subject = short(&w.item.subject, 40);
+                match result {
+                    Ok(None) => this.tell(t!("jmap-submission-may-have-sent", subject = subject)),
+                    Ok(Some(Handoff::Refused(error))) => {
+                        this.take_waiting(&w.keeper, &w.item.draft_id);
+                        this.scheduled_changed(cx);
+                        this.tell(t!(
+                            "jmap-submission-refused",
+                            subject = subject,
+                            error = error
+                        ));
+                    }
+                    Ok(Some(handoff)) => {
+                        this.put_waiting(w.keeper.clone(), record, cx);
+                        this.notice = Some(t!("scheduling-rescheduled", when = long_date(at)));
+                        this.tell_handoff(&handoff, &subject);
+                    }
+                    Err(error) => this.tell(t!("jmap-submission-error", error = error.to_string())),
+                }
+                this.reread_scheduled(cx);
+                cx.notify();
+            })
+            .ok();
+        })
+        .detach();
         cx.notify();
     }
 
@@ -652,6 +893,12 @@ impl Nimbra {
                     }))
                     .on_click(cx.listener(|this, _, _, cx| this.cancel_schedule(cx))),
             )
+            .child(
+                action_button(t, "refresh", &t!("jmap-submission-status"), !narrow)
+                    .id("submission-status")
+                    .press(t)
+                    .on_click(cx.listener(|this, _, _, cx| this.show_submission_status(cx))),
+            )
             .child(div().flex_1())
             .when(!narrow, |d| {
                 d.child(div().flex_none().pr(dp(7.)).child(mono(when, t.text3)))
@@ -724,3 +971,67 @@ fn people(field: &str) -> Vec<mail::Person> {
 
 /// The label the sample data keeps Scheduled's rows apart by (`shows`).
 pub(super) const SCHEDULED_LABEL: &str = "NIMBRA_SCHEDULED";
+
+/// What became of handing a schedule to the account's server.
+pub(super) enum Handoff {
+    /// The server holds it until its time.
+    Server,
+    /// The server cannot hold it (that long), or this account has no server schedule:
+    /// it sends from this device.
+    Device,
+    /// The server could not be asked, and nothing was sent: it sends from this device.
+    DeviceAfter(String),
+    /// The server's answer did not come: never sent from here until it is known.
+    Unknown,
+    /// The server said no. Nothing was sent, and it is not sent some other way.
+    Refused(String),
+}
+
+impl Handoff {
+    pub(super) fn of(result: anyhow::Result<bool>) -> Self {
+        match result {
+            Ok(true) => Handoff::Server,
+            Ok(false) => Handoff::Device,
+            Err(error) if error.is::<mail::MayHaveArrived>() => Handoff::Unknown,
+            Err(error) if error.is::<nimbra_core::jmap::send::Refused>() => {
+                Handoff::Refused(error.root_cause().to_string())
+            }
+            Err(error) => Handoff::DeviceAfter(error.to_string()),
+        }
+    }
+}
+
+impl Nimbra {
+    /// Adds to a notice what a handoff to the server changed, when it did not go as asked.
+    fn tell_handoff(&mut self, handoff: &Handoff, subject: &str) {
+        match handoff {
+            Handoff::DeviceAfter(error) => self.tell(t!(
+                "jmap-submission-device",
+                subject = subject,
+                error = error.as_str()
+            )),
+            Handoff::Unknown => self.tell(t!("jmap-submission-unknown", subject = subject)),
+            Handoff::Refused(error) => self.tell(t!(
+                "jmap-submission-refused",
+                subject = subject,
+                error = error.as_str()
+            )),
+            Handoff::Server | Handoff::Device => (),
+        }
+    }
+
+    /// Says what came of a scheduled send.
+    pub(super) fn tell_outcome(&mut self, outcome: &Outcome, subject: &str) {
+        match outcome {
+            Outcome::Sent => self.notice = Some(t!("scheduling-sent", subject = subject)),
+            Outcome::Gone => self.tell(t!("scheduling-gone", subject = subject)),
+            Outcome::Undelivered(recipients) => self.tell(t!(
+                "jmap-submission-undelivered",
+                subject = subject,
+                recipients = recipients.join(", ")
+            )),
+            Outcome::Kept => self.tell(t!("jmap-submission-kept", subject = subject)),
+            Outcome::Unavailable => self.tell(t!("jmap-submission-unavailable", subject = subject)),
+        }
+    }
+}
