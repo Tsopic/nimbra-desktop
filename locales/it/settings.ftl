@@ -375,6 +375,42 @@ settings-notifications-blocked = Disattivate per Nimbra { $os ->
         [linux] nelle impostazioni di notifica del desktop
        *[other] in { -notification-settings }
     }.
+# Setup in the macOS Notifications pane. Allow Notifications is the system switch.
+settings-notification-send-test = Invia test
+settings-notification-testing = In attesa del sistema…
+settings-notification-failed = Impossibile inviare una notifica. Controlla le impostazioni di sistema.
+settings-guide-setup = Configura gli avvisi
+settings-guide-back = Torna a Nimbra
+settings-guide-close = Chiudi la guida alle notifiche
+settings-guide-switch = Attiva «Consenti notifiche»
+settings-guide-banners = Scegli «Banner» o «Avvisi»
+settings-guide-location = Notifiche › Nimbra
+settings-guide-ask = Consenti gli avvisi per la nuova posta
+settings-guide-ask-detail = Il tuo { -device } chiederà se Nimbra può inviarti notifiche.
+settings-guide-allow = Richiedi il permesso
+settings-guide-prompt = In attesa del permesso
+settings-guide-prompt-detail = Scegli «Consenti» nella richiesta di { -os }.
+settings-guide-checking = Controllo delle impostazioni di notifica…
+settings-guide-bundle = Apri Nimbra.app per configurare le notifiche.
+settings-guide-unavailable = Impossibile accedere alle impostazioni di notifica
+settings-guide-manual = Apri Impostazioni di Sistema › Notifiche › Nimbra, poi torna qui.
+settings-guide-blocked = Le notifiche di Nimbra sono disattivate su questo { -device }
+settings-guide-still-blocked = Le notifiche sono ancora disattivate in Impostazioni di Sistema
+settings-guide-still-quiet = I banner sono ancora disattivati in Impostazioni di Sistema
+settings-guide-allow-detail = In Impostazioni di Sistema › Notifiche › Nimbra, attiva «Consenti notifiche». Torna qui per provare.
+settings-guide-quiet = I banner sono disattivati
+settings-guide-banner-detail = In Impostazioni di Sistema › Notifiche › Nimbra, scegli «Banner» o «Avvisi». Torna qui per provare.
+settings-guide-open = Apri Impostazioni di Sistema
+settings-guide-check = Controlla di nuovo
+settings-guide-ready = Le notifiche sono consentite
+settings-guide-sample = Questa è una notifica di prova di Nimbra.
+settings-guide-test-detail = Invia un banner di prova senza usare la tua posta.
+settings-guide-confirm = Hai visto il banner di prova?
+settings-guide-seen = Sì, l’ho visto
+settings-guide-not-seen = No
+settings-guide-done = Le notifiche funzionano
+settings-guide-missing = Controlla Full immersion e i banner
+settings-guide-focus = Nel Centro di Controllo, controlla se una modalità Full immersion silenzia Nimbra. In Impostazioni di Sistema › Notifiche › Nimbra, scegli «Banner» o «Avvisi». Poi riprova.
 settings-notify-about = Notifica per
 settings-notify-inbox = Posta in arrivo
 settings-notify-all-folders = Tutte le cartelle
