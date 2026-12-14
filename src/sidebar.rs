@@ -1950,7 +1950,40 @@ impl Nimbra {
             .border_color(t.border_strong)
             .children(update)
             .children(updated)
-            .children(downloading)
+            .children(downloading);
+        #[cfg(target_os = "macos")]
+        let footer = footer.when(
+            self.status == Status::Ready
+                && !self.is_demo()
+                && self.settings.notifications
+                && crate::notify::access().needs_setup(),
+            |footer| {
+                let hover = t.hover;
+                footer.child(
+                    div()
+                        .id("setup-notifications")
+                        .flex()
+                        .items_center()
+                        .gap(dp(8.))
+                        .px(dp(6.))
+                        .py(dp(8.))
+                        .rounded(dp(8.))
+                        .cursor_pointer()
+                        .hover(move |s| s.bg(hover))
+                        .press(t)
+                        .child(icon("bell", 15., t.violet))
+                        .child(meta(t!("settings-guide-setup"), t.violet))
+                        .on_click(cx.listener(|this, _, _, cx| {
+                            this.open_settings_on(
+                                Some(settings_window::Tab::Notifications),
+                                None,
+                                cx,
+                            )
+                        })),
+                )
+            },
+        );
+        let footer = footer
             // The whole row opens Settings: the profile, its name and the gear. Light and
             // dark live in Settings › Appearance (and ⌘⇧L), not here.
             .child({

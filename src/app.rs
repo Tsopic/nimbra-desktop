@@ -4082,6 +4082,8 @@ impl Nimbra {
                     if crate::when::precision::refresh() {
                         this.refresh_timestamps(cx);
                     }
+                    #[cfg(target_os = "macos")]
+                    crate::notify::refresh_settings();
                     this.apple_contacts_activated(cx);
                     // Back from another device or Gmail on the web: a draft open here may
                     // have been sent or deleted there.

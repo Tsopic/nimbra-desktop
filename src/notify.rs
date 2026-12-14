@@ -16,6 +16,20 @@
     allow(dead_code)
 )]
 
+#[cfg(any(target_os = "macos", test))]
+mod access;
+#[cfg(any(target_os = "macos", test))]
+pub use access::Access;
+
+#[cfg(target_os = "macos")]
+static PERMISSION: std::sync::Mutex<access::Snapshot> =
+    std::sync::Mutex::new(access::Snapshot::new());
+
+#[cfg(target_os = "macos")]
+pub fn access() -> Access {
+    PERMISSION.lock().unwrap().access
+}
+
 use crate::integration::NoteAction;
 use gpui::SharedString;
 use nimbra_core::settings::NotificationAction;
@@ -190,9 +204,11 @@ pub fn badges_allowed() -> bool {
     BADGES.load(std::sync::atomic::Ordering::Relaxed)
 }
 
-/// Whether macOS lets Nimbra show notifications, as last read; like `BADGES`.
+/// On macOS, the guide reads the full permission state instead.
+#[cfg(not(target_os = "macos"))]
 static ALERTS: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(true);
 
+#[cfg(not(target_os = "macos"))]
 pub fn alerts_allowed() -> bool {
     ALERTS.load(std::sync::atomic::Ordering::Relaxed)
 }
@@ -210,57 +226,85 @@ pub fn refresh_settings() {
 }
 
 #[cfg(target_os = "macos")]
-#[allow(unexpected_cfgs)]
 fn read_settings(log: bool) {
-    query_settings(log, None);
+    drop(query_settings(log));
 }
 
+/// Called on the main thread. The completion may run on any queue.
 #[cfg(target_os = "macos")]
 #[allow(unexpected_cfgs)]
-fn query_settings(log: bool, result: Option<futures::channel::oneshot::Sender<bool>>) {
-    use objc::runtime::Object;
+pub fn query_settings(log: bool) -> futures::channel::oneshot::Receiver<Access> {
+    use objc::runtime::{BOOL, Object, YES};
     use objc::{msg_send, sel, sel_impl};
-    if !available() {
-        if log {
-            eprintln!("nimbra: notifications unavailable (not running from Nimbra.app)");
+    use std::sync::atomic::Ordering::Relaxed;
+
+    let revision = PERMISSION.lock().unwrap().begin();
+    let (done, answer) = futures::channel::oneshot::channel();
+    let done = std::cell::Cell::new(Some(done));
+    let finish = move |access: Access, badge: Option<bool>| {
+        let mut state = PERMISSION.lock().unwrap();
+        let previous = state.access;
+        if state.accept(revision, access) {
+            let changed = badge.is_some_and(|value| BADGES.swap(value, Relaxed) != value);
+            if previous != access || changed {
+                crate::integration::post(crate::integration::Event::BadgeSetting);
+            }
         }
-        return;
+        let current = state.access;
+        drop(state);
+        if let Some(done) = done.take() {
+            done.send(current).ok();
+        }
+    };
+    if !available() {
+        finish(Access::Unbundled, None);
+        return answer;
     }
-    let result = std::cell::Cell::new(result);
     let handler = block::ConcreteBlock::new(move |settings: *mut Object| {
         if settings.is_null() {
+            finish(Access::Failed, None);
             return;
         }
-        // Status: 0 not decided, 1 denied, 2 allowed, 3 provisional, 4 ephemeral.
-        // A setting: 0 not supported, 1 disabled, 2 enabled.
-        // SAFETY: the framework passes a live UNNotificationSettings.
-        let (status, alert, badge): (isize, isize, isize) = unsafe {
+        // SAFETY: Notification Center supplies a live UNNotificationSettings.
+        let (status, alert, badge, style): (isize, isize, isize, Option<isize>) = unsafe {
+            let has_style: BOOL = msg_send![settings, respondsToSelector: sel!(alertStyle)];
             (
                 msg_send![settings, authorizationStatus],
                 msg_send![settings, alertSetting],
                 msg_send![settings, badgeSetting],
+                (has_style == YES).then(|| msg_send![settings, alertStyle]),
             )
         };
         if log {
-            eprintln!("nimbra: notification permission status={status} alerts={alert}");
+            eprintln!(
+                "nimbra: notification permission status={status} alerts={alert} style={style:?}"
+            );
         }
-        let allowed = status != 1 && badge != 1;
-        let alerts = status != 1 && alert != 1;
-        if let Some(result) = result.take() {
-            result.send(alerts).ok();
-        }
-        let badges_changed = BADGES.swap(allowed, std::sync::atomic::Ordering::Relaxed) != allowed;
-        let alerts_changed = ALERTS.swap(alerts, std::sync::atomic::Ordering::Relaxed) != alerts;
-        if badges_changed || alerts_changed {
-            crate::integration::post(crate::integration::Event::BadgeSetting);
-        }
+        finish(
+            Access::from_settings(status, alert, style),
+            Some(status != 1 && badge != 1),
+        );
     })
     .copy();
-    // SAFETY: main thread, inside an app bundle; the block is heap-copied and called on a
-    // background queue, where it only reads numbers and posts an event.
+    // SAFETY: an app bundle is present and the system retains the copied block.
     unsafe {
         let _: () = msg_send![center(), getNotificationSettingsWithCompletionHandler: &*handler];
     }
+    answer
+}
+
+#[cfg(target_os = "macos")]
+pub fn open_notification_settings() -> bool {
+    use objc2_app_kit::NSWorkspace;
+    use objc2_foundation::{NSString, NSURL};
+
+    let workspace = NSWorkspace::sharedWorkspace();
+    [
+        "x-apple.systempreferences:com.apple.Notifications-Settings.extension?id=com.riangle.nimbra",
+        "x-apple.systempreferences:com.apple.preference.notifications?id=com.riangle.nimbra",
+        "x-apple.systempreferences:com.apple.preference.notifications",
+    ].iter().any(|link| NSURL::URLWithString(&NSString::from_str(link))
+        .is_some_and(|url| workspace.openURL(&url)))
 }
 
 #[cfg(not(any(target_os = "macos", target_os = "windows")))]
@@ -424,8 +468,11 @@ pub fn set_buttons() {
 pub async fn authorize() -> Option<bool> {
     use objc::runtime::{BOOL, Object, YES};
     use objc::{msg_send, sel, sel_impl};
-    if !available() {
-        return None;
+    match query_settings(false).await.ok()? {
+        Access::Ready => return Some(true),
+        Access::NotAsked => {}
+        Access::Denied | Access::Quiet => return Some(false),
+        _ => return None,
     }
     const OPTIONS: usize = (1 << 2) | (1 << 1) | 1;
     let (done, answer) = futures::channel::oneshot::channel();
@@ -451,10 +498,9 @@ pub async fn authorize() -> Option<bool> {
                                                      completionHandler: &*handler];
         }
     }
-    let granted = answer.await.ok().flatten()?;
-    let (done, settings) = futures::channel::oneshot::channel();
-    query_settings(true, Some(done));
-    Some(granted && settings.await.ok()?)
+    let granted = answer.await.ok().flatten();
+    let current = query_settings(true).await.ok()?;
+    Some(granted? && current == Access::Ready)
 }
 
 /// Log only the system domain and numeric code. NSError's description and user
@@ -479,6 +525,13 @@ pub async fn authorize() -> Option<bool> {
 }
 
 pub async fn start_notifications(test: bool) {
+    // Normal startup only reads permission. The user starts the prompt from
+    // Settings. An explicit diagnostic launch can still exercise the prompt.
+    #[cfg(target_os = "macos")]
+    if !test {
+        read_settings(true);
+        return;
+    }
     let allowed = authorize().await;
     if should_test(test, allowed) {
         show("test", "Nimbra", &t!("app-mailbox-notify-test"), true);
@@ -608,7 +661,18 @@ pub enum TestStatus {
 }
 
 pub async fn send_test(sound: bool) -> TestStatus {
+    #[cfg(not(target_os = "macos"))]
     let body = t!("app-mailbox-notify-test");
+    #[cfg(target_os = "macos")]
+    let body = t!("settings-guide-sample");
+    // A test never requests permission behind the setup guide.
+    #[cfg(target_os = "macos")]
+    match query_settings(false).await {
+        Ok(Access::Ready) => {}
+        Ok(Access::Denied | Access::Quiet | Access::NotAsked) => return TestStatus::Blocked,
+        _ => return TestStatus::Failed,
+    }
+    #[cfg(not(target_os = "macos"))]
     match authorize().await {
         Some(true) => {}
         Some(false) => return TestStatus::Blocked,

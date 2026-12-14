@@ -18,6 +18,10 @@ use crate::theme::Colors;
 #[path = "swipe_settings.rs"]
 mod swipe_settings;
 
+#[cfg(any(target_os = "macos", test))]
+#[path = "notification_setup.rs"]
+mod notification_setup;
+
 #[path = "settings_history.rs"]
 mod settings_history;
 
@@ -325,6 +329,9 @@ pub(super) struct SettingsWindow {
     diagnostics_note: Option<SharedString>,
     /// Backup: what Export or Import did last, or why it could not.
     backup_note: Option<SharedString>,
+    #[cfg(target_os = "macos")]
+    guide: notification_setup::Guide,
+    #[cfg(not(target_os = "macos"))]
     notification_test: Option<crate::notify::TestStatus>,
     /// Backup: a file read and checked, waiting for the dialog's Replace.
     confirm_import: Option<settings_backup::Import>,
@@ -578,6 +585,9 @@ impl SettingsWindow {
             diagnostics: None,
             diagnostics_note: None,
             backup_note: None,
+            #[cfg(target_os = "macos")]
+            guide: Default::default(),
+            #[cfg(not(target_os = "macos"))]
             notification_test: None,
             confirm_import: None,
             blocked_page: false,
@@ -603,6 +613,10 @@ impl SettingsWindow {
             self.editing_account = None;
         }
         self.tab = tab;
+        #[cfg(target_os = "macos")]
+        if tab == Tab::Notifications {
+            crate::notify::refresh_settings();
+        }
         self.listing = false;
         if tab == Tab::Diagnostics {
             self.read_diagnostics(cx);
@@ -1350,6 +1364,7 @@ impl Render for SettingsWindow {
             self._activation = Some(cx.observe_window_activation(window, |this, window, cx| {
                 if window.is_window_active() {
                     this.read_mail_app(cx);
+                    #[cfg(not(target_os = "macos"))]
                     if this.notification_test != Some(crate::notify::TestStatus::Sending) {
                         this.notification_test = None;
                     }
@@ -6653,19 +6668,29 @@ impl SettingsWindow {
         let shown = n.settings.notification_actions.clone();
         // The system can block alerts even when the app has them on.
         let blocked = t!("settings-notifications-blocked");
+        #[cfg(target_os = "macos")]
+        let detail = "";
+        #[cfg(not(target_os = "macos"))]
+        let detail = if crate::notify::alerts_allowed() {
+            ""
+        } else {
+            &blocked
+        };
         let notify_row = row(
             t,
             &t!("settings-notify"),
-            if crate::notify::alerts_allowed() {
-                ""
-            } else {
-                &blocked
-            },
+            detail,
             switch(t, on)
                 .id("notify")
                 .stop(self.stops.get("notify", cx).round(10.5), t)
                 .on_click(cx.listener(|this, _, _, cx| {
                     this.set(cx, |n| n.settings.notifications = !n.settings.notifications);
+                    #[cfg(target_os = "macos")]
+                    {
+                        this.guide.reset();
+                        crate::notify::refresh_settings();
+                    }
+                    #[cfg(not(target_os = "macos"))]
                     if this.owner.read(cx).settings.notifications {
                         cx.spawn(async move |_, _| {
                             crate::notify::authorize().await;
@@ -6674,61 +6699,10 @@ impl SettingsWindow {
                     }
                 })),
         );
-        use crate::notify::TestStatus;
-        let result = match self.notification_test {
-            None => SharedString::default(),
-            Some(TestStatus::Sending) => t!("settings-notification-testing"),
-            Some(TestStatus::Blocked) => blocked.clone(),
-            Some(TestStatus::Failed) => t!("settings-notification-failed"),
-            Some(TestStatus::Accepted) => t!("settings-notification-accepted"),
-        };
-        let testing = self.notification_test == Some(TestStatus::Sending);
-        let test_button = button(
-            t,
-            ButtonKind::Secondary,
-            &t!("settings-notification-send-test"),
-            None,
-        )
-        .id("test-notifications")
-        .stop(self.stops.get("test-notifications", cx), t)
-        .when(testing, |b| {
-            b.opacity(crate::theme::DISABLED).cursor_default()
-        })
-        .on_click(cx.listener(move |this, _, _, cx| {
-            if this.notification_test == Some(TestStatus::Sending) {
-                return;
-            }
-            this.notification_test = Some(TestStatus::Sending);
-            cx.notify();
-            cx.spawn(async move |this, cx| {
-                let outcome = crate::notify::send_test(sound).await;
-                this.update(cx, |this, cx| {
-                    this.notification_test = Some(outcome);
-                    cx.notify();
-                })
-                .ok();
-            })
-            .detach();
-        }));
-        let controls = div().flex().gap(dp(8.)).items_center();
-        #[cfg(any(target_os = "macos", target_os = "windows"))]
-        let controls = controls.when(!crate::notify::alerts_allowed() || self.notification_test == Some(TestStatus::Blocked), |controls| {
-            controls.child(button(t, ButtonKind::Secondary, &t!("settings-notification-open"), None)
-                .id("open-notifications")
-                .stop(self.stops.get("open-notifications", cx), t)
-                .on_click(|_, _, cx| {
-                    #[cfg(target_os = "macos")]
-                    cx.open_url("x-apple.systempreferences:com.apple.Notifications-Settings.extension?id=com.riangle.nimbra");
-                    #[cfg(target_os = "windows")]
-                    cx.open_url("ms-settings:notifications");
-                }))
-        });
-        let test_row = row(
-            t,
-            &t!("settings-notification-test"),
-            &result,
-            controls.child(test_button),
-        );
+        #[cfg(target_os = "macos")]
+        let test_row = on.then(|| self.notification_setup(t, cx));
+        #[cfg(not(target_os = "macos"))]
+        let test_row = Some(self.notification_test_row(t, sound, &blocked, cx));
         // Which new mail notifies: mail a filter files away is in a folder, not the inbox.
         // Like the sound, inert while there are no notifications.
         let (inbox, all_folders) = (
@@ -6935,22 +6909,85 @@ impl SettingsWindow {
                 }
             })
             .collect();
+        let mut rows = vec![notify_row];
+        rows.extend(test_row);
+        rows.extend([about_row, sound_row, pictures_row, badge_row, counts_row]);
         vec![
-            group(
-                t,
-                None,
-                vec![
-                    notify_row,
-                    test_row,
-                    about_row,
-                    sound_row,
-                    pictures_row,
-                    badge_row,
-                    counts_row,
-                ],
-            ),
+            group(t, None, rows),
             group(t, Some(&t!("settings-notification-buttons")), buttons),
         ]
+    }
+
+    #[cfg(not(target_os = "macos"))]
+    fn notification_test_row(
+        &self,
+        t: &Theme,
+        sound: bool,
+        blocked: &SharedString,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        use crate::notify::TestStatus;
+        let result = match self.notification_test {
+            None => SharedString::default(),
+            Some(TestStatus::Sending) => t!("settings-notification-testing"),
+            Some(TestStatus::Blocked) => blocked.clone(),
+            Some(TestStatus::Failed) => t!("settings-notification-failed"),
+            Some(TestStatus::Accepted) => t!("settings-notification-accepted"),
+        };
+        let testing = self.notification_test == Some(TestStatus::Sending);
+        let test_button = button(
+            t,
+            ButtonKind::Secondary,
+            &t!("settings-notification-send-test"),
+            None,
+        )
+        .id("test-notifications")
+        .stop(self.stops.get("test-notifications", cx), t)
+        .when(testing, |b| {
+            b.opacity(crate::theme::DISABLED).cursor_default()
+        })
+        .on_click(cx.listener(move |this, _, _, cx| {
+            if this.notification_test == Some(TestStatus::Sending) {
+                return;
+            }
+            this.notification_test = Some(TestStatus::Sending);
+            cx.notify();
+            cx.spawn(async move |this, cx| {
+                let outcome = crate::notify::send_test(sound).await;
+                this.update(cx, |this, cx| {
+                    this.notification_test = Some(outcome);
+                    cx.notify();
+                })
+                .ok();
+            })
+            .detach();
+        }));
+        let controls = div().flex().gap(dp(8.)).items_center();
+        #[cfg(target_os = "windows")]
+        let controls = controls.when(
+            !crate::notify::alerts_allowed() || self.notification_test == Some(TestStatus::Blocked),
+            |controls| {
+                controls.child(
+                    button(
+                        t,
+                        ButtonKind::Secondary,
+                        &t!("settings-notification-open"),
+                        None,
+                    )
+                    .id("open-notifications")
+                    .stop(self.stops.get("open-notifications", cx), t)
+                    .on_click(|_, _, cx| {
+                        cx.open_url("ms-settings:notifications");
+                    }),
+                )
+            },
+        );
+        row(
+            t,
+            &t!("settings-notification-test"),
+            &result,
+            controls.child(test_button),
+        )
     }
 
     fn privacy(&mut self, t: &Theme, cx: &mut Context<Self>) -> Vec<AnyElement> {

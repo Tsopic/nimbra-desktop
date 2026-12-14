@@ -974,9 +974,9 @@ impl Nimbra {
         store: Option<Arc<crate::store::Store>>,
         cx: &mut Context<Self>,
     ) {
-        // Ask once for permission to notify about new mail (macOS remembers the answer).
-        static ASKED: std::sync::Once = std::sync::Once::new();
-        ASKED.call_once(|| {
+        // Start notifications once. On macOS, Settings guides the permission request.
+        static STARTED: std::sync::Once = std::sync::Once::new();
+        STARTED.call_once(|| {
             crate::notify::show_while_active();
             let test = std::env::var_os("NIMBRA_NOTIFY_TEST").is_some();
             cx.spawn(async move |_, _| crate::notify::start_notifications(test).await)
