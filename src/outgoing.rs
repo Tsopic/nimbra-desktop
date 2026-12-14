@@ -342,7 +342,10 @@ impl Nimbra {
             let sender = job.clone();
             let result = cx
                 .background_executor()
-                .spawn(async move { sender.send() })
+                .spawn(async move {
+                    let _busy = nimbra_core::mailstore::foreground();
+                    sender.send()
+                })
                 .await;
             let Some(result) = result else {
                 return;

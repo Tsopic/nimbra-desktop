@@ -1232,6 +1232,8 @@ pub struct Nimbra {
     /// Where the new-mail check reads Gmail's change feed from; `None` until its first
     /// look, which only takes stock and notifies about nothing.
     notify_from: Option<String>,
+    observed: Option<nimbra_core::mailstore::Observed>,
+    startup: accounts::startup::Startup,
     /// Per mailbox (by store record name): the change-feed point its listing is current
     /// to, so a refresh only fetches what changed since.
     synced_to: HashMap<String, String>,
@@ -1922,6 +1924,8 @@ impl Nimbra {
             pending: Default::default(),
             store: None,
             notify_from: None,
+            observed: None,
+            startup: Default::default(),
             synced_to: HashMap::new(),
             counts: HashMap::new(),
             labels: Vec::new(),
@@ -4028,12 +4032,21 @@ impl Render for Nimbra {
         // A dragged card lands or flies back over everything once let go (`glide.rs`).
         div()
             .size_full()
+            .capture_key_down(cx.listener(|this, _, _, _| this.note_mail_activity()))
+            .capture_any_mouse_down(cx.listener(|this, _, _, _| this.note_mail_activity()))
+            .on_scroll(cx.listener(|this, _, _, _| this.note_mail_activity()))
             .child(main)
             .child(crate::glide::layer(window))
     }
 }
 
 impl Nimbra {
+    fn note_mail_activity(&self) {
+        for fill in self.fills.values() {
+            fill.user_active();
+        }
+    }
+
     fn render_main(
         &mut self,
         window: &mut Window,

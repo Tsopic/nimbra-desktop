@@ -41,6 +41,7 @@ mod memory;
 mod notify;
 mod one_instance;
 mod pending;
+mod perf_training;
 mod place;
 mod popup;
 mod print;
@@ -863,6 +864,7 @@ fn main() {
             )
             .expect("window should open");
         MAIN_WINDOW.with(|main| main.set(Some(main_window.into())));
+        perf_training::install(main_window, cx);
         // Quit with the main window. A menu pop-up closing must not end the app.
         cx.on_window_closed(|cx, _| {
             if cx.windows().is_empty() {

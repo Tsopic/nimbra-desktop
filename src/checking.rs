@@ -78,6 +78,7 @@ pub fn searching<R>(view: View, work: impl FnOnce() -> R) -> R {
 /// Reserve priority for the user's current action, leaving prefetch at its own priority.
 pub fn interactive_if<R>(waiting: bool, work: impl FnOnce() -> R) -> R {
     if waiting {
+        let _busy = nimbra_core::mailstore::foreground();
         nimbra_core::quota::interactive(work)
     } else {
         work()

@@ -210,6 +210,7 @@ impl Nimbra {
             } else {
                 // Left for another window or app: what it let go goes back to the system,
                 // and the open email is kept as it looks, for the next launch.
+                this.keep_selected();
                 this.keep_first_look();
                 crate::memory::settle();
             }

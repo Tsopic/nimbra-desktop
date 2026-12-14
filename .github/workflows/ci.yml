@@ -40,9 +40,11 @@ jobs:
       # plus patches/gpui.patch.
       - name: Make the patched GPUI
         run: scripts/gpui-patch.sh sync
+      # llvm-tools: llvm-profdata for the test build's profile-guided optimization, at the
+      # same LLVM as rustc.
       - uses: dtolnay/rust-toolchain@stable
         with:
-          components: rustfmt, clippy
+          components: rustfmt, clippy, llvm-tools
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: desktop
@@ -52,12 +54,20 @@ jobs:
         run: cargo clippy --all-targets
       - name: Test
         run: cargo test
+      # Profile-guided optimization of the app and nimbra-core (scripts/pgo-macos.sh): an
+      # instrumented build, synthetic training (made-up mail and the sample-mail demo, no
+      # account or network), the bundle rebuilt with the profile, then native benchmarks of
+      # the normal and the PGO build. Any PGO failure falls back to the normal bundle; the
+      # log's "PGO TRAINING:" and "PGO USE:" lines say which was shipped.
       - name: Bundle the Apple silicon test build
         if: github.repository == 'Tsopic/nimbra-desktop'
         env:
           NIMBRA_SKIP_SIGN: "1"
+          # Raw and merged profiles stay on the runner; only perf/ (numbers) is uploaded.
+          NIMBRA_PGO_DIR: ${{ runner.temp }}/nimbra-pgo
+          NIMBRA_PERF_OUT: ${{ github.workspace }}/desktop/target/bundle/perf
         run: |
-          scripts/bundle-macos.sh
+          scripts/pgo-macos.sh
           cd target/bundle
           lipo Nimbra.app/Contents/MacOS/nimbra -verify_arch arm64
           lipo Nimbra.app/Contents/MacOS/nimbra-mcp -verify_arch arm64
@@ -65,6 +75,8 @@ jobs:
           codesign --force --sign - Nimbra.app/Contents/PlugIns/NimbraDockTile.docktileplugin
           codesign --force --sign - Nimbra.app
           codesign --verify --deep --strict Nimbra.app
+          # arm64, macOS 12 minimum (runs on M1 and newer), no profiling instrumentation.
+          ../../scripts/pgo-macos.sh verify Nimbra.app
           ditto -c -k --keepParent Nimbra.app Nimbra-macos-arm64.zip
       - uses: actions/upload-artifact@v4
         if: github.repository == 'Tsopic/nimbra-desktop'
@@ -72,3 +84,9 @@ jobs:
           name: nimbra-macos-arm64
           path: desktop/target/bundle/Nimbra-macos-arm64.zip
           if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() && github.repository == 'Tsopic/nimbra-desktop' }}
+        with:
+          name: nimbra-macos-arm64-perf
+          path: desktop/target/bundle/perf/
+          if-no-files-found: warn

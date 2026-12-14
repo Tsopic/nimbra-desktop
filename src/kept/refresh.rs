@@ -10,6 +10,7 @@ use nimbra_core::mailstore::{self, MailStore, Page};
 /// What a check of the open mailbox, kept in the account's store, asks for: taken on the
 /// main thread, loaded off it (`load`).
 pub(super) struct Refresh {
+    pub observed: Option<mailstore::Observed>,
     /// The mailbox shown, and its label's id for a label.
     pub view: View,
     pub label: Option<String>,
@@ -91,7 +92,7 @@ impl Refresh {
         // the page, and its counts are one request, so JMAP counts with the change feed.
         let after = !self.jmap && listing::counts_due(client, &ids);
         let wanted: &[String] = if after { &[] } else { &ids };
-        let synced = mailstore::sync(client, db, wanted)?;
+        let synced = mailstore::sync_observed(client, db, wanted, self.observed)?;
         let page = mailstore::summary_page(client, db, self.view, label, None, self.depth)?;
         let counts = match synced.counts {
             Some(counts) => counts,
@@ -120,6 +121,7 @@ mod tests {
 
     fn refresh(first: bool, need_labels: bool, count: bool) -> Refresh {
         Refresh {
+            observed: None,
             view: View::Inbox,
             label: None,
             depth: listing::PAGE,

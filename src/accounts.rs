@@ -10,6 +10,10 @@ use crate::settings::AccountRef;
 // How an account with its own servers signs in, from the keychain: the engine's.
 use nimbra_core::accounts::stored_credential;
 
+// Opening an account fast: the conversation that was open, and what waits for the list.
+#[path = "startup.rs"]
+pub(super) mod startup;
+
 /// Shown for a Microsoft account when Microsoft's sign-in is not set up on this Mac.
 fn no_microsoft() -> SharedString {
     t!("accounts-no-microsoft")
@@ -820,6 +824,10 @@ impl Nimbra {
 
     /// Clears everything that belongs to the account shown, and makes `id` the account shown.
     pub(super) fn reset_account(&mut self, id: String, cx: &mut Context<Self>) {
+        // The conversation open in the account left, for a return to it (its store is
+        // still the one shown; one signed out or removed is no longer listed, and skipped).
+        self.keep_selected();
+        super::reading::forget_display_cache();
         self.close_menu_window(cx);
         self.close_undo(cx);
         // What is being written is saved to its account's Drafts.
@@ -955,6 +963,7 @@ impl Nimbra {
         self.removed_by.clear();
         self.moved.clear();
         self.notify_from = None;
+        self.observed = None;
         self.details = None;
         self.open_when_listed = None;
         self.undo_in_place = None;
@@ -1498,6 +1507,8 @@ impl Nimbra {
         // What listing it took is let go.
         crate::memory::settle();
         self.load_selected(cx);
+        // A first listing on screen: what opening the store held back can start.
+        self.startup_list_shown(cx);
         cx.notify();
     }
 
@@ -1611,6 +1622,8 @@ impl Nimbra {
     /// written back after the clear, in the writer's order (as
     /// `accounts::clear_kept_mail` does).
     fn clear_kept_of(&mut self, account: &str) {
+        self.startup.forget_kept(account);
+        super::reading::forget_display_cache();
         if let Some(store) = self.store_of(account) {
             let chosen = store.load::<serde_json::Value>(nimbra_core::accounts::CHOSEN_PHOTO);
             store.clear_soon();
@@ -1631,6 +1644,7 @@ impl Nimbra {
         self.cache.clear();
         self.synced_to.clear();
         self.notify_from = None;
+        self.observed = None;
         self.forget_checked();
         self.notice = Some(t!("accounts-cleared"));
         self.fetch_inbox(cx);
@@ -1691,6 +1705,8 @@ impl Nimbra {
     }
 
     pub(super) fn detach_account(&mut self, account: &str) {
+        self.startup.forget(account);
+        super::reading::forget_display_cache();
         self.forget_db(account);
         self.login_reads.forget(account);
         self.others.remove(account);
@@ -1739,6 +1755,8 @@ impl Nimbra {
         self.settings.account_sync.remove(&account);
         self.settings.account_keep_mail.remove(&account);
         self.forget_db(&account);
+        self.startup.forget(&account);
+        super::reading::forget_display_cache();
         self.login_reads.forget(&account);
         self.others.remove(&account);
         self.forget_photo(&account);

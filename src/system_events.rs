@@ -493,6 +493,18 @@ impl Nimbra {
                 cx.notify();
             }
             Event::Woke | Event::Online => self.check_when_settled(cx),
+            #[cfg(target_os = "macos")]
+            Event::DeviceConditions => {
+                let conditions = crate::integration::conditions();
+                for fill in self.fills.values() {
+                    fill.set_conditions(conditions);
+                }
+                if !conditions.network_constrained && !conditions.power_constrained {
+                    self.watch_fills(cx);
+                    self.prefetch(cx);
+                }
+                cx.notify();
+            }
             Event::DisplayOptions => cx.refresh_windows(),
             Event::Appearance => self.apply_theme(cx),
             // Settings says when macOS has turned these off.

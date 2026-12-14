@@ -32,6 +32,8 @@ pub enum Event {
     QuitPutOff,
     Woke,
     Online,
+    #[cfg(target_os = "macos")]
+    DeviceConditions,
     /// Reduce Motion, Reduce Transparency or Increase Contrast changed.
     DisplayOptions,
     /// The Mac switched between light and dark.
@@ -183,6 +185,18 @@ pub fn read_display_options() {
     OPTIONS_READ.store(true, Ordering::Relaxed);
 }
 
+/// Low Power Mode and metered links hold background mail downloads.
+pub fn conditions() -> nimbra_core::mailstore::Conditions {
+    #[cfg(target_os = "macos")]
+    {
+        platform::conditions()
+    }
+    #[cfg(not(target_os = "macos"))]
+    {
+        Default::default()
+    }
+}
+
 /// Starts listening to the Mac. Main thread, once the app has launched.
 pub fn install() {
     platform::install();
@@ -229,6 +243,8 @@ mod platform {
         fn nw_path_monitor_set_update_handler(monitor: *mut c_void, handler: *const c_void);
         fn nw_path_monitor_start(monitor: *mut c_void);
         fn nw_path_get_status(path: *mut c_void) -> i32;
+        fn nw_path_is_expensive(path: *mut c_void) -> bool;
+        fn nw_path_is_constrained(path: *mut c_void) -> bool;
     }
 
     unsafe extern "C" {
@@ -265,6 +281,7 @@ mod platform {
         INSTALLED.call_once(|| {
             observe_workspace();
             observe_appearance();
+            watch_power();
             watch_network();
         });
     }
@@ -364,14 +381,72 @@ mod platform {
         }
     }
 
+    static METERED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+    static LOW_POWER: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+    #[link(name = "Foundation", kind = "framework")]
+    unsafe extern "C" {
+        static NSProcessInfoPowerStateDidChangeNotification: *mut Object;
+    }
+
+    fn watch_power() {
+        let block = block::ConcreteBlock::new(move |_note: *mut Object| {
+            read_power();
+        })
+        .copy();
+        // SAFETY: installed once on the main queue. The center copies the block
+        // and keeps it registered for the lifetime of the app.
+        unsafe {
+            let center: *mut Object = msg_send![class!(NSNotificationCenter), defaultCenter];
+            let main: *mut Object = msg_send![class!(NSOperationQueue), mainQueue];
+            let nil: *mut Object = std::ptr::null_mut();
+            let name = NSProcessInfoPowerStateDidChangeNotification;
+            let _: *mut Object = msg_send![center, addObserverForName: name object: nil queue: main usingBlock: &*block];
+        }
+        read_power();
+    }
+
+    fn read_power() {
+        // SAFETY: processInfo is a singleton. Check availability before sending
+        // the Low Power Mode selector on systems before macOS 12.
+        let power_constrained = unsafe {
+            let process: *mut Object = msg_send![class!(NSProcessInfo), processInfo];
+            let supports: BOOL =
+                msg_send![process, respondsToSelector: sel!(isLowPowerModeEnabled)];
+            supports != NO && {
+                let enabled: BOOL = msg_send![process, isLowPowerModeEnabled];
+                enabled != NO
+            }
+        };
+        if LOW_POWER.swap(power_constrained, std::sync::atomic::Ordering::Relaxed)
+            != power_constrained
+        {
+            post(Event::DeviceConditions);
+        }
+    }
+
+    pub(super) fn conditions() -> nimbra_core::mailstore::Conditions {
+        nimbra_core::mailstore::Conditions {
+            power_constrained: LOW_POWER.load(std::sync::atomic::Ordering::Relaxed),
+            network_constrained: METERED.load(std::sync::atomic::Ordering::Relaxed),
+        }
+    }
+
     /// Network.framework calls on its own queue with the current path at once, then on
-    /// every change. Only a path becoming usable is an event.
+    /// every change. Signal usability and metering changes separately.
     fn watch_network() {
         let was_up = std::sync::atomic::AtomicBool::new(true);
         let handler = block::ConcreteBlock::new(move |path: *mut c_void| {
             // SAFETY: Network passes a live path for the duration of the call.
             let up =
                 !path.is_null() && unsafe { nw_path_get_status(path) } == NW_PATH_STATUS_SATISFIED;
+            // SAFETY: the same path is valid while handling the update.
+            let limited =
+                !up || unsafe { nw_path_is_expensive(path) || nw_path_is_constrained(path) };
+            if METERED.swap(limited, std::sync::atomic::Ordering::Relaxed) != limited {
+                post(Event::DeviceConditions);
+            }
             if up && !was_up.swap(true, std::sync::atomic::Ordering::Relaxed) {
                 post(Event::Online);
             } else if !up {

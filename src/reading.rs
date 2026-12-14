@@ -1,10 +1,38 @@
 //! The reading pane: a thread and its messages, their headers and attachments, the original
 //! HTML view beside the native one, printing and unsubscribing.
 
+use std::hash::{Hash as _, Hasher as _};
+
 use super::selection::BLOCK_IDS;
 use super::*;
 use crate::data::Header;
 use crate::print;
+
+#[path = "reading/derived.rs"]
+mod derived;
+#[path = "reading/offscreen.rs"]
+mod offscreen;
+
+pub(super) fn forget_display_cache() {
+    derived::clear();
+    offscreen::clear();
+}
+
+/// How long pictures arriving together wait to be drawn together (`images_arrived`).
+const IMAGE_BATCH: Duration = Duration::from_millis(32);
+
+thread_local! {
+    /// A frame is due for pictures that arrived (`images_arrived`).
+    static IMAGES_DUE: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+/// Whether any block is a picture: as `!rich::image_sources(blocks).is_empty()`, without
+/// gathering them.
+fn has_image_block(blocks: &[Block]) -> bool {
+    blocks
+        .iter()
+        .any(|block| matches!(block.kind, Kind::Image { .. }))
+}
 
 /// "Fri, Nov 21, 2026 at 9:41 PM", as the Mac shows dates (`when`); empty when unknown.
 pub(super) fn long_date(timestamp_ms: i64) -> String {
@@ -675,7 +703,7 @@ fn fit_name(name: &str, room: f32, cx: &App) -> String {
 pub(super) fn first_held(m: &Mail, trusted: impl Fn(&Header) -> bool) -> Option<&Header> {
     std::iter::once((&m.header, &m.body[..]))
         .chain(m.earlier.iter().map(|e| (&e.header, &e.blocks[..])))
-        .find(|(header, blocks)| !rich::image_sources(blocks).is_empty() && !trusted(header))
+        .find(|(header, blocks)| has_image_block(blocks) && !trusted(header))
         .map(|(header, _)| header)
 }
 
@@ -683,7 +711,7 @@ pub(super) fn first_held(m: &Mail, trusted: impl Fn(&Header) -> bool) -> Option<
 pub(super) fn has_images(m: &Mail) -> bool {
     std::iter::once(&m.body[..])
         .chain(m.earlier.iter().map(|e| &e.blocks[..]))
-        .any(|blocks| !rich::image_sources(blocks).is_empty())
+        .any(has_image_block)
 }
 
 /// Opens a file in Quick Look, the system's preview: nothing else is opened.
@@ -1535,6 +1563,10 @@ impl Nimbra {
             .filter(|url| !self.image_requests.contains(url))
             .take(16)
             .collect();
+        // Nothing more to ask: no frame for it (a message drawn again asks this each time).
+        if new.is_empty() {
+            return;
+        }
         for url in new {
             if !self.image_requests.insert(url.clone()) {
                 continue;
@@ -1557,13 +1589,27 @@ impl Nimbra {
                 this.update(cx, |this, cx| {
                     this.images
                         .insert(url, Arc::new(gpui::Image::from_bytes(format, bytes)));
-                    cx.notify();
+                    this.images_arrived(cx);
                 })
                 .ok();
             })
             .detach();
         }
         cx.notify();
+    }
+
+    /// Pictures arrived (`load_images`): drawn together, in one frame for those that arrive
+    /// within `IMAGE_BATCH` of each other, rather than the whole window again for each.
+    fn images_arrived(&mut self, cx: &mut Context<Self>) {
+        if IMAGES_DUE.with(|due| due.replace(true)) {
+            return;
+        }
+        cx.spawn(async move |this, cx| {
+            cx.background_executor().timer(IMAGE_BATCH).await;
+            IMAGES_DUE.with(|due| due.set(false));
+            this.update(cx, |_, cx| cx.notify()).ok();
+        })
+        .detach();
     }
 
     /// Space and Shift-Space: the conversation a page further or back.
@@ -1589,11 +1635,15 @@ impl Nimbra {
     /// (`Settings::reader_images` off), none is fetched or drawn, and a strip offers its
     /// conversation's (`thread`, as `original_thread` names it): asking for them is asking
     /// for them to load as well.
+    /// `texts` are the blocks' texts as drawn (`derived`), by place.
+    /// In the main window's reader, pictures in sight are asked for before those far out of
+    /// it (`offscreen`).
     #[allow(clippy::too_many_arguments)]
     pub(super) fn message_body(
         &self,
         t: &Theme,
         blocks: &[Block],
+        texts: &[SharedString],
         base: usize,
         selectable: &super::selection::Selectable,
         account: &str,
@@ -1601,7 +1651,25 @@ impl Nimbra {
         thread: &str,
         cx: &mut Context<Self>,
     ) -> Div {
-        let sources = rich::image_sources(blocks);
+        let mut sources = rich::image_sources(blocks);
+        if sources.len() > 1 && matches!(selectable.place, super::selection::Place::Main(_)) {
+            let out: Vec<&str> = blocks
+                .iter()
+                .enumerate()
+                .filter_map(|(i, block)| match &block.kind {
+                    Kind::Image { src, .. }
+                        if offscreen::was_out(offscreen::Part::Picture(base + i)) =>
+                    {
+                        Some(src.as_str())
+                    }
+                    _ => None,
+                })
+                .collect();
+            if !out.is_empty() {
+                // Stable: in their order otherwise.
+                sources.sort_by_key(|src| out.contains(&src.as_str()));
+            }
+        }
         let shown = self.reader_images_shown(thread);
         let asked = shown && !self.settings.reader_images;
         let mut pending = shown && sources.iter().any(|src| !self.image_requests.contains(src));
@@ -1655,11 +1723,13 @@ impl Nimbra {
                     cx,
                 ))
             })
-            .children(
-                blocks.iter().enumerate().map(|(i, block)| {
-                    self.block(t, block, base + i, selectable, account, shown, cx)
-                }),
-            )
+            .children(blocks.iter().enumerate().map(|(i, block)| {
+                let shared = texts
+                    .get(i)
+                    .cloned()
+                    .unwrap_or_else(|| SharedString::from(block.text.clone()));
+                self.block(t, block, shared, base + i, selectable, account, shown, cx)
+            }))
     }
 
     /// Where text laid out as `layout` is drawn, as block `id` of `selectable`: pressing
@@ -1743,11 +1813,13 @@ impl Nimbra {
     }
 
     /// One block of a message. `images`: whether its images may be drawn (`message_body`).
+    /// `shared` is its text as drawn (`derived`).
     #[allow(clippy::too_many_arguments)]
     fn block(
         &self,
         t: &Theme,
         block: &Block,
+        shared: SharedString,
         id: usize,
         selectable: &super::selection::Selectable,
         account: &str,
@@ -1784,7 +1856,7 @@ impl Nimbra {
                 .and_then(|s| s.in_block(id, block.text.len()));
             let highlights =
                 super::selection::with_selection(highlights, selected, t.violet.opacity(0.3));
-            let styled = StyledText::new(block.text.clone()).with_highlights(highlights);
+            let styled = StyledText::new(shared.clone()).with_highlights(highlights);
             let layout = styled.layout().clone();
             let links: Vec<(std::ops::Range<usize>, String)> = block
                 .spans
@@ -1879,15 +1951,40 @@ impl Nimbra {
             } => match self.images.get(src).filter(|_| images) {
                 // At the size the mail gave it (a signature's icons are small), else its
                 // own; never wider than the column.
+                // In the main window's reader, a picture whose size the mail gives stands as
+                // its empty box while far out of sight, or until it is known to be near when
+                // it was never drawn: it is decoded as it comes into sight (`offscreen`).
                 Some(image) => {
-                    let mut picture = gpui::img(image.clone()).max_w(dp(560.)).rounded(dp(10.));
-                    if let Some(width) = width {
-                        picture = picture.w(dp(*width as f32));
-                    }
-                    if let Some(height) = height {
-                        picture = picture.h(dp(*height as f32));
-                    }
-                    div().child(picture)
+                    let part = offscreen::Part::Picture(id);
+                    let watched = width.is_some()
+                        && height.is_some()
+                        && matches!(selectable.place, super::selection::Place::Main(_));
+                    let waits = watched && offscreen::picture_waits(part, src);
+                    let picture = if waits {
+                        let mut stand_in = div().max_w(dp(560.)).rounded(dp(10.));
+                        if let Some(width) = width {
+                            stand_in = stand_in.w(dp(*width as f32));
+                        }
+                        if let Some(height) = height {
+                            stand_in = stand_in.h(dp(*height as f32));
+                        }
+                        stand_in.into_any_element()
+                    } else {
+                        if watched {
+                            offscreen::picture_drawn(src);
+                        }
+                        let mut picture = gpui::img(image.clone()).max_w(dp(560.)).rounded(dp(10.));
+                        if let Some(width) = width {
+                            picture = picture.w(dp(*width as f32));
+                        }
+                        if let Some(height) = height {
+                            picture = picture.h(dp(*height as f32));
+                        }
+                        picture.into_any_element()
+                    };
+                    div().child(picture).when(watched, |d| {
+                        d.relative().child(noted_at(self.note_in_sight(part)))
+                    })
                 }
                 // Not loaded (held back, on its way or failed): nothing, unless it has
                 // words of its own. The strip above says the images are held back.
@@ -2675,6 +2772,20 @@ impl Nimbra {
         let last_folded = newest_first && m.earlier.last().is_some_and(|e| !e.expanded);
         let target = self.thread_key(m);
         let hidden = hidden(m, self.revealed.contains(&target));
+        // In the main window's reading pane, what is far out of sight is not drawn
+        // (`offscreen`): an open earlier message stands as its height, in the reader (an
+        // email in its own formatting is placed by what is drawn), while nothing opens or
+        // folds and no text is being picked.
+        let watched = matches!(conv.selectable.place, super::selection::Place::Main(_));
+        if watched {
+            offscreen::begin(self.offscreen_layout(m, conv), self.reader_sight());
+        }
+        let stand_ins = watched
+            && !original
+            && !self.folds_moving()
+            && !self
+                .selection_in(&conv.selectable.place)
+                .is_some_and(|s| s.dragging);
 
         let earlier =
             |face: AnyElement, name: &str, snippet: &str, files: bool, when: &str, turn: f32| {
@@ -2791,6 +2902,25 @@ impl Nimbra {
                                     if hidden.contains(&k) {
                                         return None;
                                     }
+                                    let part = offscreen::Part::Message(k + 1);
+                                    // Far out of sight: as tall as it last was, empty.
+                                    if e.expanded
+                                        && watched
+                                        && let Some(height) =
+                                            offscreen::message_out(part, stand_ins)
+                                    {
+                                        return Some(
+                                            div()
+                                                .relative()
+                                                .flex_none()
+                                                .w_full()
+                                                .h(px(height))
+                                                .border_t_1()
+                                                .border_color(t.border)
+                                                .child(noted_at(self.note_in_sight(part)))
+                                                .into_any_element(),
+                                        );
+                                    }
                                     let (tone, initials, when) = m.earlier_look(k);
                                     // Click a folded message to read it in full; open, its
                                     // header stands in for its line, and the change is
@@ -2872,6 +3002,7 @@ impl Nimbra {
                                         body,
                                         line,
                                         conv.fold_lead,
+                                        watched.then(|| self.note_in_sight(part)),
                                     ))
                                 })
                                 .collect();
@@ -4810,10 +4941,13 @@ impl Nimbra {
                 (own, has.then_some(old), 0.)
             }
             None => {
+                // Worked out once, not each frame (`derived`).
+                let drawn = derived::drawn(blocks);
                 // A long message (a log sent as text) shows its start, and the rest on asking.
-                let start = (!self.whole_shown.contains(&key))
-                    .then(|| shown_start(blocks))
-                    .flatten();
+                let start = drawn
+                    .start
+                    .as_ref()
+                    .filter(|_| !self.whole_shown.contains(&key));
                 let show_whole = start.is_some().then(|| {
                     let key = key.clone();
                     cx.listener(move |this, _: &gpui::ClickEvent, _, cx| {
@@ -4822,11 +4956,12 @@ impl Nimbra {
                     })
                 });
                 let thread = self.original_thread(m);
-                let mut body = |blocks, base| {
+                let mut body = |blocks: &[Block], texts: &[SharedString], base: usize| {
                     let account = self.account_of(m);
                     self.message_body(
                         t,
                         blocks,
+                        texts,
                         base,
                         conv.selectable,
                         account,
@@ -4836,20 +4971,25 @@ impl Nimbra {
                     )
                     .pl(dp(40.))
                 };
-                if let (Some(start), Some(show_whole)) = (start, show_whole) {
-                    return body(&start, index * BLOCK_IDS).child(clipped_note(
+                if let (Some((start, texts)), Some(show_whole)) = (start, show_whole) {
+                    return body(start, texts, index * BLOCK_IDS).child(clipped_note(
                         t,
                         ("show-whole", index),
                         show_whole,
                     ));
                 }
-                match crate::quoted::history_block(blocks) {
-                    Some(cut) => (
-                        body(&blocks[..cut], index * BLOCK_IDS),
-                        Some(shown.then(|| body(&blocks[cut..], index * BLOCK_IDS + cut))),
-                        40.,
-                    ),
-                    None => (body(blocks, index * BLOCK_IDS), None, 40.),
+                let texts = &drawn.texts[..];
+                let cut = drawn
+                    .history
+                    .filter(|&cut| cut <= blocks.len().min(texts.len()));
+                match cut {
+                    Some(cut) => {
+                        let own = body(&blocks[..cut], &texts[..cut], index * BLOCK_IDS);
+                        let base = index * BLOCK_IDS + cut;
+                        let old = shown.then(|| body(&blocks[cut..], &texts[cut..], base));
+                        (own, Some(old), 40.)
+                    }
+                    None => (body(blocks, texts, index * BLOCK_IDS), None, 40.),
                 }
             }
         };
@@ -5225,12 +5365,14 @@ impl Nimbra {
     /// is under it moves along. The height follows where it is going smoothly, also when
     /// that changes on the way (its email's height arriving).
     /// `lead` is where the conversation notes it for the emails under it (`FoldLead`).
+    /// `note` also notes where it is (`offscreen`).
     fn fold_block(
         &self,
         key: (ThreadKey, usize),
         body: Div,
         line: Div,
         lead: &FoldLead,
+        note: Option<offscreen::Note>,
     ) -> AnyElement {
         let height = self
             .fold_heights
@@ -5241,7 +5383,12 @@ impl Nimbra {
         let noted = height.clone();
         let body = div().relative().flex_none().child(body).child(
             gpui::canvas(
-                move |bounds, _, _| noted.set(f32::from(bounds.size.height)),
+                move |bounds, window, _| {
+                    noted.set(f32::from(bounds.size.height));
+                    if let Some(note) = &note {
+                        note(bounds, window);
+                    }
+                },
                 |_, _, _, _| {},
             )
             .absolute()
@@ -5306,6 +5453,80 @@ impl Nimbra {
             )
             .into_any_element()
     }
+}
+
+impl Nimbra {
+    /// What of the conversation shows in the main window's reading pane (`offscreen`);
+    /// `None` before the pane is laid out.
+    fn reader_sight(&self) -> Option<offscreen::Sight> {
+        let view = self.reader_scroll.bounds();
+        let height = f32::from(view.size.height);
+        (height > 0.).then(|| offscreen::Sight {
+            top: -f32::from(self.reader_scroll.offset().y),
+            height,
+        })
+    }
+
+    /// Notes where `part` of the conversation in the main window's reading pane is drawn,
+    /// and draws the frame again when it was left out and is near now (`offscreen`).
+    fn note_in_sight(&self, part: offscreen::Part) -> offscreen::Note {
+        let scroll = self.reader_scroll.clone();
+        Box::new(
+            move |bounds: gpui::Bounds<gpui::Pixels>, window: &mut Window| {
+                let view = scroll.bounds();
+                let y = f32::from(scroll.offset().y);
+                let sight = offscreen::Sight {
+                    top: -y,
+                    height: f32::from(view.size.height),
+                };
+                let extent = offscreen::Extent {
+                    top: f32::from(bounds.origin.y - view.origin.y) - y,
+                    height: f32::from(bounds.size.height),
+                };
+                if offscreen::note(part, extent, sight) {
+                    window.refresh();
+                }
+            },
+        )
+    }
+
+    /// What makes the parts of `m`'s conversation as tall as they are, summed up: where
+    /// they were noted is forgotten when it changes (`offscreen::begin`).
+    fn offscreen_layout(&self, m: &Mail, conv: &Conversation) -> u64 {
+        let mut h = std::hash::DefaultHasher::new();
+        let thread = self.thread_key(m);
+        thread.hash(&mut h);
+        m.header.message_id.hash(&mut h);
+        m.earlier.len().hash(&mut h);
+        // Which are open: one opened or folded moves what is under it.
+        for e in m.earlier.iter() {
+            e.expanded.hash(&mut h);
+        }
+        m.loaded.hash(&mut h);
+        conv.column.to_bits().hash(&mut h);
+        conv.emails.is_some().hash(&mut h);
+        self.settings.reader_text.metrics().0.to_bits().hash(&mut h);
+        self.reader_images_shown(&self.original_thread(m))
+            .hash(&mut h);
+        self.settings.newest_first.hash(&mut h);
+        self.images.len().hash(&mut h);
+        self.revealed.contains(&thread).hash(&mut h);
+        self.history_shown.len().hash(&mut h);
+        self.whole_shown.len().hash(&mut h);
+        h.finish()
+    }
+}
+
+/// Where `note` notes what it is drawn over (all of it).
+fn noted_at(note: offscreen::Note) -> impl IntoElement {
+    gpui::canvas(
+        move |bounds, window, _| note(bounds, window),
+        |_, _, _, _| {},
+    )
+    .absolute()
+    .top_0()
+    .left_0()
+    .size_full()
 }
 
 /// The reader's column padding on either side (the conversation's `px`).
@@ -5859,11 +6080,7 @@ pub(super) fn action_button(t: &Theme, name: &str, label: &str, worded: bool) ->
 
 /// A message fetched with nothing in it (an empty draft): said so, rather than a blank.
 fn no_content(m: &Mail) -> bool {
-    m.loaded
-        && m.body.is_empty()
-        && m.html
-            .as_deref()
-            .is_none_or(|html| nimbra_core::rich::from_html(html).is_empty())
+    m.loaded && m.body.is_empty() && m.html.as_deref().is_none_or(derived::html_has_no_text)
 }
 
 /// A draft's own blocks: those before the quote of the message it answers or forwards,
@@ -6013,6 +6230,31 @@ mod tests {
         assert_eq!(held("nobody").as_deref(), Some("news@shop.com"));
         // Its sender's load by themselves: the next one waiting is the one asked about.
         assert_eq!(held("news@shop.com").as_deref(), Some("deals@other.com"));
+    }
+
+    #[test]
+    fn a_message_has_pictures_exactly_when_it_has_image_sources() {
+        let picture = Block {
+            kind: Kind::Image {
+                src: "https://example.com/logo.png".into(),
+                alt: String::new(),
+                width: Some(40),
+                height: Some(40),
+            },
+            quote: 0,
+            text: String::new(),
+            spans: Vec::new(),
+        };
+        let text = rich::from_text(vec!["Hi.".into(), "See you then.".into()]);
+        let mut with = text.clone();
+        with.insert(1, picture);
+        for blocks in [&[][..], &text[..], &with[..]] {
+            assert_eq!(
+                has_image_block(blocks),
+                !rich::image_sources(blocks).is_empty()
+            );
+        }
+        assert!(has_image_block(&with));
     }
 
     #[test]

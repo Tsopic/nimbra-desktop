@@ -291,6 +291,7 @@ impl Nimbra {
         if !self.fill_ready {
             return;
         }
+        let conditions = crate::integration::conditions();
         let busy = self.loading_more || !self.sends.is_empty();
         let accounts: Vec<String> = self.dbs.keys().cloned().collect();
         self.fills.retain(|account, fill| {
@@ -314,8 +315,16 @@ impl Nimbra {
             };
             let adaptive = self.kind_of(&account) == Some(AccountKind::Jmap);
             let fill = self.fills.entry(account).or_insert_with(|| {
-                Backfill::start_limited(client, db, Pace::default(), adaptive, limit)
+                Backfill::start_with_conditions(
+                    client,
+                    db,
+                    Pace::default(),
+                    adaptive,
+                    limit,
+                    conditions,
+                )
             });
+            fill.set_conditions(conditions);
             if busy {
                 fill.pause();
             } else {
@@ -327,7 +336,7 @@ impl Nimbra {
 
     /// Redraws every `FILL_TICK` while a fill is under way, so the sidebar and Settings
     /// show how far it has come; stops once none is.
-    fn watch_fills(&mut self, cx: &mut Context<Self>) {
+    pub(super) fn watch_fills(&mut self, cx: &mut Context<Self>) {
         if self.watching_fills || self.downloading().is_none() {
             return;
         }
@@ -339,6 +348,11 @@ impl Nimbra {
                 cx.background_executor().timer(FILL_TICK).await;
                 let going = this
                     .update(cx, |this, cx| {
+                        let conditions = crate::integration::conditions();
+                        if conditions.network_constrained || conditions.power_constrained {
+                            this.watching_fills = false;
+                            return false;
+                        }
                         cx.notify();
                         this.glide_bars();
                         let going = this.downloading().is_some();
@@ -692,6 +706,7 @@ impl Nimbra {
             .count()
             .clamp(listing::PAGE, 500);
         let request = refresh::Refresh {
+            observed: self.observed.take(),
             view,
             label,
             depth,
