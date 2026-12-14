@@ -1849,6 +1849,57 @@ impl Nimbra {
         in_window: bool,
         cx: &mut Context<Self>,
     ) {
+        // A scheduled draft its server may hold is neither edited nor sent from a composer:
+        // asked about first (a lookup in the account's store, unless the server holds it).
+        if self.waiting_for(&account, &draft.id).is_some()
+            && !self.is_demo()
+            && self.kind_of(&account) == Some(AccountKind::Jmap)
+        {
+            let Some(client) = self.client_for(Some(&account)) else {
+                self.tell(t!("scheduling-not-connected"));
+                return;
+            };
+            let id = draft.id.clone();
+            let generation = self.account_gen;
+            cx.spawn(async move |this, cx| {
+                let held = cx
+                    .background_executor()
+                    .spawn(async move { client.scheduled_delivery(&id) })
+                    .await;
+                this.update(cx, |this, cx| {
+                    if this.account_gen != generation {
+                        return;
+                    }
+                    match held {
+                        Ok(Some(held)) if held.blocks() => {
+                            this.tell(t!("jmap-submission-edit-held"))
+                        }
+                        Err(error) => {
+                            this.tell(t!("jmap-submission-error", error = error.to_string()))
+                        }
+                        Ok(_) => this.on_desk(None, cx, |this, cx| {
+                            this.open_unheld_draft(draft, account, thread, in_window, cx)
+                        }),
+                    }
+                    cx.notify();
+                })
+                .ok();
+            })
+            .detach();
+            return;
+        }
+        self.open_unheld_draft(draft, account, thread, in_window, cx);
+    }
+
+    /// The same, once no server holds the draft.
+    fn open_unheld_draft(
+        &mut self,
+        draft: mail::Draft,
+        account: String,
+        thread: String,
+        in_window: bool,
+        cx: &mut Context<Self>,
+    ) {
         let draft_id = draft.id.clone();
         self.edit_draft(draft, Some(account.clone()), cx);
         if let Some(composer) = &mut self.compose {

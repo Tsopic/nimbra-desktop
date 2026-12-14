@@ -15,6 +15,8 @@ use crate::settings::AccountRef;
 use crate::theme::Theme;
 use crate::ui::{ButtonKind, button, dp};
 
+#[path = "jmap_rules/builder.rs"]
+mod builder;
 #[path = "jmap_rules/editor.rs"]
 mod editor;
 
@@ -68,10 +70,18 @@ pub(crate) fn open(account: AccountRef, cx: &mut App) {
     }
 }
 
+enum ScriptSave {
+    Saved(SieveScript, String),
+    Invalid,
+    Conflict,
+}
+
 struct Rules {
     account: AccountRef,
     page: Page,
     busy: bool,
+    capabilities: Option<crate::jmap::Capabilities>,
+    builder: Option<Entity<builder::Builder>>,
     note: Option<SharedString>,
     failed: bool,
     scripts: Vec<SieveScript>,
@@ -105,6 +115,8 @@ impl Rules {
             account,
             page: Page::Scripts,
             busy: false,
+            capabilities: None,
+            builder: None,
             note: None,
             failed: false,
             scripts: Vec::new(),
@@ -125,7 +137,7 @@ impl Rules {
             busy_focus: cx.focus_handle(),
             stops: Stops::new(),
         };
-        this.reload(cx);
+        this.load_capabilities(cx);
         this
     }
 
@@ -165,7 +177,71 @@ impl Rules {
         cx.notify();
     }
 
+    fn supported(&self, page: Page) -> bool {
+        self.capabilities.as_ref().is_some_and(|c| match page {
+            Page::Scripts => c.sieve,
+            Page::Vacation => c.vacation,
+            Page::Quota => c.quota,
+        })
+    }
+
+    fn load_capabilities(&mut self, cx: &mut Context<Self>) {
+        self.run(
+            cx,
+            |client| {
+                let capabilities = client.capabilities()?;
+                let quotas = if capabilities.quota {
+                    client.quotas().unwrap_or_default()
+                } else {
+                    Vec::new()
+                };
+                Ok((capabilities, quotas))
+            },
+            |this, (capabilities, quotas), cx| {
+                this.capabilities = Some(capabilities);
+                this.quotas = quotas;
+                if this.supported(this.page) {
+                    this.reload(cx);
+                }
+            },
+        );
+    }
+
+    fn script_source(&mut self, cx: &mut Context<Self>) -> Option<String> {
+        if let Some(builder) = &self.builder {
+            match builder.read(cx).source(cx) {
+                Ok(source) => Some(source),
+                Err(note) => {
+                    self.note = Some(note);
+                    self.failed = true;
+                    cx.notify();
+                    None
+                }
+            }
+        } else {
+            Some(self.source.read(cx).text(cx))
+        }
+    }
+
+    fn new_visual(&mut self, cx: &mut Context<Self>) {
+        self.edit(None, String::new(), cx);
+        let extensions = self
+            .capabilities
+            .as_ref()
+            .map(|c| c.sieve_extensions.clone())
+            .unwrap_or_default();
+        self.builder = Some(cx.new(|cx| builder::Builder::new(extensions, cx)));
+        cx.notify();
+    }
+
     fn reload(&mut self, cx: &mut Context<Self>) {
+        if self.capabilities.is_none() {
+            self.load_capabilities(cx);
+            return;
+        }
+        if !self.supported(self.page) {
+            return;
+        }
         match self.page {
             Page::Scripts => self.run(
                 cx,
@@ -208,7 +284,10 @@ impl Rules {
             Page::Scripts => {
                 self.editing
                     && (self.name.read(cx).text() != self.original_name
-                        || self.source.read(cx).text(cx) != self.original_source)
+                        || self.builder.as_ref().map_or_else(
+                            || self.source.read(cx).text(cx) != self.original_source,
+                            |builder| builder.read(cx).dirty(cx),
+                        ))
             }
             Page::Vacation => self.vacation.as_ref().is_some_and(|v| {
                 v.is_enabled != self.enabled
@@ -219,6 +298,7 @@ impl Rules {
     }
 
     fn edit(&mut self, script: Option<SieveScript>, source: String, cx: &mut Context<Self>) {
+        self.builder = None;
         self.original_name = script.as_ref().map(|s| s.name.clone()).unwrap_or_default();
         self.original_source = source.clone();
         self.name
@@ -238,14 +318,30 @@ impl Rules {
             cx.notify();
             return;
         }
-        let source = self.source.read(cx).text(cx);
+        let Some(source) = self.script_source(cx) else {
+            return;
+        };
+        if !editor::fits(&source, 1) {
+            self.note = Some(t!("jmap-rules-too-large"));
+            self.failed = true;
+            cx.notify();
+            return;
+        }
         let selected = self.selected.clone();
+        let original_source = self.original_source.clone();
+        let original_name = self.original_name.clone();
         self.run(
             cx,
             move |client| {
+                if let Some(script) = &selected {
+                    let current = client.sieve_script(&script.id)?;
+                    if current.source != original_source || current.script.name != original_name {
+                        return Ok(ScriptSave::Conflict);
+                    }
+                }
                 let valid = client.validate_sieve(&source)?;
                 if !valid.is_valid() {
-                    return Ok(None);
+                    return Ok(ScriptSave::Invalid);
                 }
                 let script = if let Some(mut script) = selected {
                     client.update_sieve(&script.id, &name, &source)?;
@@ -254,17 +350,28 @@ impl Rules {
                 } else {
                     client.create_sieve(&name, &source)?
                 };
-                Ok(Some((script, source)))
+                Ok(ScriptSave::Saved(script, source))
             },
             |this, saved, cx| {
-                if let Some((script, source)) = saved {
+                if let ScriptSave::Saved(script, source) = saved {
                     this.scripts.retain(|s| s.id != script.id);
                     this.scripts.push(script.clone());
-                    this.edit(Some(script), source, cx);
+                    // Preserve any input that arrived while the request was in flight.
+                    if let Some(builder) = &this.builder
+                        && builder.read(cx).source(cx).as_ref() == Ok(&source)
+                    {
+                        builder.update(cx, |builder, cx| builder.mark_saved(cx));
+                    }
+                    this.original_name = script.name.clone();
+                    this.original_source = source;
+                    this.selected = Some(script);
                     this.note = Some(t!("jmap-rules-saved"));
                 } else {
                     this.failed = true;
-                    this.note = Some(t!("jmap-rules-invalid"));
+                    this.note = Some(match saved {
+                        ScriptSave::Conflict => t!("jmap-rules-conflict"),
+                        _ => t!("jmap-rules-invalid"),
+                    });
                 }
             },
         );
@@ -280,11 +387,19 @@ impl Rules {
         self.run(
             cx,
             move |client| {
+                if client.vacation_response()? != vacation {
+                    return Ok(None);
+                }
                 let vacation = vacation_draft(vacation, enabled, &text, &original_message);
                 client.set_vacation_response(&vacation)?;
-                Ok((vacation, text))
+                Ok(Some((vacation, text)))
             },
-            |this, (vacation, text), _| {
+            |this, saved, _| {
+                let Some((vacation, text)) = saved else {
+                    this.failed = true;
+                    this.note = Some(t!("jmap-rules-conflict"));
+                    return;
+                };
                 this.vacation = Some(vacation);
                 this.original_message = text;
                 this.note = Some(t!("jmap-rules-saved"));
@@ -314,12 +429,32 @@ impl Rules {
                 .flex_col()
                 .gap(dp(12.))
                 .child(
-                    self.control(t, "script-new", t!("jmap-rules-new"), true, cx)
-                        .on_click(cx.listener(|this, _, _, cx| {
-                            if !this.busy {
-                                this.edit(None, String::new(), cx);
-                            }
-                        })),
+                    self.control(
+                        t,
+                        "script-new",
+                        t!("jmap-rules-new"),
+                        self.supported(Page::Scripts),
+                        cx,
+                    )
+                    .on_click(cx.listener(|this, _, _, cx| {
+                        if !this.busy {
+                            this.new_visual(cx);
+                        }
+                    })),
+                )
+                .child(
+                    self.control(
+                        t,
+                        "script-new-source",
+                        t!("jmap-rules-new-source"),
+                        self.supported(Page::Scripts),
+                        cx,
+                    )
+                    .on_click(cx.listener(|this, _, _, cx| {
+                        if !this.busy {
+                            this.edit(None, String::new(), cx);
+                        }
+                    })),
                 )
                 .when(
                     self.scripts.is_empty() && !self.busy && !self.failed,
@@ -362,7 +497,6 @@ impl Rules {
             .flex()
             .flex_col()
             .gap(dp(12.))
-            .child(div().text_color(t.text2).child(t!("jmap-rules-name")))
             .child(
                 div()
                     .p(dp(10.))
@@ -371,14 +505,38 @@ impl Rules {
                     .rounded(dp(8.))
                     .child(self.name.clone()),
             )
-            .child(
-                div()
-                    .h(dp(265.))
-                    .border_1()
-                    .border_color(t.border)
-                    .rounded(dp(8.))
-                    .child(self.source.clone()),
-            )
+            .when(!active && self.scripts.iter().any(|s| s.is_active), |el| {
+                el.child(crate::ui::meta(t!("jmap-rules-replaces-active"), t.rose))
+            })
+            .when(active, |el| {
+                el.child(crate::ui::meta(t!("jmap-rules-active-save"), t.text2))
+            })
+            .when_some(self.builder.clone(), |el, builder| el.child(builder))
+            .when(self.builder.is_none(), |el| {
+                el.child(
+                    div()
+                        .h(dp(265.))
+                        .border_1()
+                        .border_color(t.border)
+                        .rounded(dp(8.))
+                        .child(self.source.clone()),
+                )
+            })
+            .when(self.builder.is_some(), |el| {
+                el.child(
+                    self.control(t, "script-source", t!("jmap-rules-edit-source"), true, cx)
+                        .on_click(cx.listener(|this, _, _, cx| {
+                            if this.busy {
+                                return;
+                            }
+                            if let Some(source) = this.script_source(cx) {
+                                this.source.update(cx, |editor, cx| editor.set(&source, cx));
+                                this.builder = None;
+                                cx.notify();
+                            }
+                        })),
+                )
+            })
             .child(
                 div()
                     .flex()
@@ -395,7 +553,9 @@ impl Rules {
                     .child(
                         self.control(t, "script-validate", t!("jmap-rules-validate"), true, cx)
                             .on_click(cx.listener(|this, _, _, cx| {
-                                let source = this.source.read(cx).text(cx);
+                                let Some(source) = this.script_source(cx) else {
+                                    return;
+                                };
                                 this.run(
                                     cx,
                                     move |client| client.validate_sieve(&source),
@@ -492,6 +652,14 @@ impl Rules {
             })
             .into_any_element()
     }
+}
+
+fn quota_warning(quota: &Quota) -> bool {
+    quota.used >= quota.hard_limit
+        || quota.warn_limit.is_some_and(|limit| quota.used >= limit)
+        || quota.soft_limit.is_some_and(|limit| quota.used >= limit)
+        || (quota.hard_limit > 0
+            && u128::from(quota.used) * 100 >= u128::from(quota.hard_limit) * 90)
 }
 
 fn vacation_draft(
@@ -605,6 +773,9 @@ impl Render for Rules {
                     }));
             }
         }
+        if self.capabilities.is_some() && !self.supported(self.page) {
+            page = div().child(t!("jmap-rules-unsupported"));
+        }
         div()
             .id("jmap-rules")
             .key_context("Settings")
@@ -655,7 +826,7 @@ impl Render for Rules {
                             ]
                             .into_iter()
                             .map(|(page, id, label)| {
-                                self.control(&t, id, label, true, cx)
+                                self.control(&t, id, label, !self.busy, cx)
                                     .when(self.page == page, |el| el.bg(t.selected))
                                     .on_click(cx.listener(move |this, _, _, cx| {
                                         if this.busy
@@ -688,6 +859,16 @@ impl Render for Rules {
                                 .child(note),
                         )
                     })
+                    .children(self.quotas.iter().filter(|quota| quota_warning(quota)).map(
+                        |quota| {
+                            div().text_color(t.rose).child(t!(
+                                "jmap-rules-quota-warning",
+                                name = &quota.name,
+                                remaining = quota.hard_limit.saturating_sub(quota.used).to_string(),
+                                unit = &quota.resource_type
+                            ))
+                        },
+                    ))
                     .child(
                         div()
                             .id("rules-page")
@@ -829,6 +1010,38 @@ mod tests {
         assert!(!super::editor::fits(&"\n".repeat(4096), 1));
         assert!(!super::editor::fits("one\ntwo", 4096));
         assert!(!super::editor::fits(&"a".repeat(1024 * 1024 + 1), 1));
+    }
+
+    #[test]
+    fn quota_thresholds_are_safe_at_zero_and_u64_limits() {
+        let mut quota = super::Quota {
+            id: "q".into(),
+            name: "Storage".into(),
+            resource_type: "octets".into(),
+            scope: "account".into(),
+            types: Vec::new(),
+            used: 89,
+            hard_limit: 100,
+            warn_limit: None,
+            soft_limit: None,
+            description: None,
+        };
+        assert!(!super::quota_warning(&quota));
+        quota.used = 90;
+        assert!(super::quota_warning(&quota));
+        quota.hard_limit = u64::MAX;
+        quota.used = u64::MAX - 1;
+        assert!(super::quota_warning(&quota));
+        quota.hard_limit = 0;
+        quota.used = 0;
+        assert!(super::quota_warning(&quota));
+        quota.hard_limit = 100;
+        quota.used = 50;
+        quota.warn_limit = Some(50);
+        assert!(super::quota_warning(&quota));
+        quota.warn_limit = None;
+        quota.soft_limit = Some(49);
+        assert!(super::quota_warning(&quota));
     }
 
     #[test]
