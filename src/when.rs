@@ -4,6 +4,8 @@
 //! minute, in the hour cycle the Mac uses); macOS orders and spells it for the language and
 //! region. Elsewhere a format from `locales/<id>/dates.ftl`, so each language orders it.
 
+pub mod precision;
+
 use chrono::{DateTime, Datelike, Local, NaiveDate, NaiveTime, TimeZone, Weekday};
 
 /// What to show of a time: a template for macOS, and the message in `dates.ftl` with the
@@ -93,6 +95,69 @@ pub fn local(when: DateTime<Local>, pattern: Pattern) -> String {
         let format = crate::i18n::lookup(pattern.fallback, None);
         when.format_localized(&format, chrono_locale()).to_string()
     }
+}
+
+/// Mail timestamps only. Keep the date, separator and hour cycle of each locale.
+fn timestamp(when: DateTime<Local>, pattern: Pattern, seconds: bool) -> String {
+    #[cfg(target_os = "macos")]
+    {
+        if !seconds {
+            return local(when, pattern);
+        }
+        let template = match pattern.template {
+            "jmm" => "jmmss",
+            "EEEMMMdjmm" => "EEEMMMdjmmss",
+            "EEEMMMdyjmm" => "EEEMMMdyjmmss",
+            _ => return local(when, pattern),
+        };
+        mac::format(when.timestamp_millis(), template)
+    }
+    #[cfg(not(target_os = "macos"))]
+    {
+        let format = crate::i18n::lookup(pattern.fallback, None);
+        let (clock, separator) = if format.contains("%H.%M") {
+            ("%H.%M", ".")
+        } else {
+            ("%H:%M", ":")
+        };
+        #[cfg(target_os = "windows")]
+        if let Some(time) = precision::windows_time(when, seconds) {
+            let date = when
+                .format_localized(&format.replace(clock, "{}"), chrono_locale())
+                .to_string();
+            return date.replace("{}", &time);
+        }
+        #[cfg(target_os = "linux")]
+        if precision::twelve_hour() {
+            let time = if seconds {
+                format!("%-I{separator}%M{separator}%S")
+            } else {
+                format!("%-I{separator}%M")
+            };
+            let mut am_pm = when.format_localized("%p", chrono_locale()).to_string();
+            if am_pm.is_empty() {
+                am_pm = when.format("%p").to_string();
+            }
+            let format = format.replace(clock, &time);
+            let value = when.format_localized(&format, chrono_locale());
+            return format!("{value} {am_pm}");
+        }
+        if seconds {
+            let format = format.replace(clock, &format!("{clock}{separator}%S"));
+            return when.format_localized(&format, chrono_locale()).to_string();
+        }
+        when.format_localized(&format, chrono_locale()).to_string()
+    }
+}
+
+/// A full timestamp, including the date, for the message details.
+pub fn full_timestamp(ms: i64) -> String {
+    Local
+        .timestamp_millis_opt(ms)
+        .single()
+        .filter(|_| ms > 0)
+        .map(|when| timestamp(when, LONG, precision::seconds()))
+        .unwrap_or_default()
 }
 
 /// chrono's names of months and days in the language shown.
@@ -268,7 +333,7 @@ impl Age {
     /// Nov 23", "Oct 15", "Oct 15, 2025".
     pub fn label(self, when: DateTime<Local>) -> String {
         match self {
-            Self::Today => local(when, TIME),
+            Self::Today => timestamp(when, TIME, precision::seconds()),
             Self::Yesterday => t!("date-yesterday").to_string(),
             Self::ThisWeek => local(when, FULL_WEEKDAY),
             Self::LastWeek => local(when, FULL_WEEKDAY_DAY_MONTH),
@@ -288,11 +353,12 @@ pub fn sent(timestamp_ms: i64, now: DateTime<Local>) -> String {
     else {
         return String::new();
     };
-    match Age::of(when, now, week_start()) {
-        Age::Today => local(when, TIME),
-        Age::Year(_) => local(when, LONG),
-        _ => local(when, WEEKDAY_DAY_TIME),
-    }
+    let pattern = match Age::of(when, now, week_start()) {
+        Age::Today => TIME,
+        Age::Year(_) => LONG,
+        _ => WEEKDAY_DAY_TIME,
+    };
+    timestamp(when, pattern, precision::seconds())
 }
 
 #[cfg(target_os = "macos")]
@@ -588,10 +654,24 @@ mod tests {
 
         let when = Local.with_ymd_and_hms(2025, 10, 15, 9, 41, 0).unwrap();
         assert_eq!(Age::Yesterday.label(when), "Yesterday");
-        assert_eq!(Age::Today.label(when), local(when, TIME));
+        assert_eq!(Age::Today.label(when), timestamp(when, TIME, false));
         assert!(Age::Year(2025).label(when).contains("2025"));
         assert!(!Age::Month(10).label(when).contains("2025"));
         assert_ne!(Age::LastWeek.label(when), Age::ThisWeek.label(when));
+    }
+
+    #[test]
+    fn seconds_are_optional_in_every_mail_timestamp() {
+        let at = Local.with_ymd_and_hms(2026, 12, 5, 21, 41, 37).unwrap();
+        for pattern in [TIME, WEEKDAY_DAY_TIME, LONG] {
+            let precise = timestamp(at, pattern, true);
+            let short = timestamp(at, pattern, false);
+            assert!(precise.contains("37"), "{precise}");
+            assert!(short.contains("41") && !short.contains("37"), "{short}");
+        }
+        assert!(full_timestamp(0).is_empty());
+        assert!(full_timestamp(i64::MAX).is_empty());
+        assert!(!local(at, TIME).contains("37"));
     }
 
     #[test]
@@ -608,15 +688,15 @@ mod tests {
         let ms = |when: DateTime<Local>| when.timestamp_millis();
         assert_eq!(
             sent(ms(at(2026, 12, 5, 9)), now),
-            local(at(2026, 12, 5, 9), TIME)
+            timestamp(at(2026, 12, 5, 9), TIME, false)
         );
         assert_eq!(
             sent(ms(at(2026, 12, 4, 9)), now),
-            local(at(2026, 12, 4, 9), WEEKDAY_DAY_TIME)
+            timestamp(at(2026, 12, 4, 9), WEEKDAY_DAY_TIME, false)
         );
         assert_eq!(
             sent(ms(at(2025, 12, 4, 9)), now),
-            local(at(2025, 12, 4, 9), LONG)
+            timestamp(at(2025, 12, 4, 9), LONG, false)
         );
         assert_eq!(sent(0, now), "");
         assert_eq!(sent(i64::MAX, now), "");

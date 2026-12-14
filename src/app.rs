@@ -4079,6 +4079,9 @@ impl Nimbra {
         if self._activation.is_none() {
             self._activation = Some(cx.observe_window_activation(window, |this, window, cx| {
                 if window.is_window_active() {
+                    if crate::when::precision::refresh() {
+                        this.refresh_timestamps(cx);
+                    }
                     this.apple_contacts_activated(cx);
                     // Back from another device or Gmail on the web: a draft open here may
                     // have been sent or deleted there.

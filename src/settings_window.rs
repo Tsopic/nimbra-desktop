@@ -2295,6 +2295,7 @@ impl SettingsWindow {
         if bundled() {
             rows.insert(0, self.mail_app_row(t, cx));
         }
+        rows.insert(0, self.timestamp_row(t, cx));
         rows.insert(0, self.language_row(t, cx));
         // Swipe Actions (`swipe_settings.rs`).
         vec![
@@ -2302,6 +2303,36 @@ impl SettingsWindow {
             self.swipe_settings(t, cx),
             self.backup_settings(t, cx),
         ]
+    }
+
+    fn timestamp_row(&self, t: &Theme, cx: &mut Context<Self>) -> AnyElement {
+        use crate::when::precision::{Precision, current};
+        let labels = [
+            t!("settings-language-system"),
+            t!("settings-time-minutes"),
+            t!("settings-time-seconds"),
+        ];
+        let index = Precision::ALL
+            .iter()
+            .position(|choice| *choice == current())
+            .unwrap_or_default();
+        row(
+            t,
+            &t!("settings-mail-timestamps"),
+            "",
+            self.choice_list(
+                t,
+                "mail-timestamps",
+                &labels.each_ref().map(|label| label.as_ref()),
+                index,
+                cx,
+                |this, i, cx| {
+                    this.owner
+                        .update(cx, |n, cx| n.set_precision(Precision::ALL[i], cx));
+                    cx.notify();
+                },
+            ),
+        )
     }
 
     /// Settings › General › Language: System (the system's preferred language Nimbra

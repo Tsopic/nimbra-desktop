@@ -596,3 +596,7 @@ settings-local-limit = Storage limit
 settings-cache-unlimited = Unlimited
 settings-background-push = Live updates in the background
 settings-keep-mail-every = For every account. An account can have its own on its page in Accounts.
+
+settings-mail-timestamps = Message times
+settings-time-minutes = Hours and minutes
+settings-time-seconds = Hours, minutes and seconds

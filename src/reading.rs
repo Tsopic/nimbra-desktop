@@ -36,10 +36,7 @@ fn has_image_block(blocks: &[Block]) -> bool {
 
 /// "Fri, Nov 21, 2026 at 9:41 PM", as the Mac shows dates (`when`); empty when unknown.
 pub(super) fn long_date(timestamp_ms: i64) -> String {
-    if timestamp_ms <= 0 {
-        return String::new();
-    }
-    crate::when::millis(timestamp_ms, crate::when::LONG)
+    crate::when::full_timestamp(timestamp_ms)
 }
 
 fn downloads_dir() -> anyhow::Result<std::path::PathBuf> {
