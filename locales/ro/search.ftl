@@ -5,6 +5,7 @@ search-recent = RECENTE
 search-tips = SFATURI DE CĂUTARE
 search-people = PERSOANE
 search-conversations = CONVERSAȚII
+search-places = DOSARE ȘI ETICHETE
 
 # Empties the list of recent searches.
 search-clear-recent = Șterge tot
@@ -13,11 +14,12 @@ search-forget-recent = Elimină din recente
 # What each search tip finds. The operator before it (from:, has:attachment) is typed
 # as is and stays in English.
 search-tip-from = De la cineva
-search-tip-cc = Trimise cuiva în Cc
-search-tip-bcc = Trimise cuiva în Bcc
+search-tip-subject = În subiect
+search-tip-in = Într-un dosar sau o etichetă
 search-tip-attachment = Cu atașamente
 search-tip-unread = Doar necitite
-search-tip-week = Din ultima săptămână
+search-tip-after = De la o dată: 2026, 2026-03-15, martie 2026
+search-tip-combine = Excludeți un cuvânt sau găsiți oricare
 
 # The first row once something is typed. { $query } is what was typed.
 search-all-results = Toate rezultatele pentru „{ $query }”
@@ -42,10 +44,12 @@ search-see-about =
     }
 search-see-all = Vedeți toate rezultatele pentru „{ $query }”
 
-search-nothing-yet = Încă nimic aici. Apăsați Enter pentru a căuta în tot Gmail.
+search-nothing-yet = Încă nimic aici. Apăsați Enter pentru a vedea toate rezultatele.
 # The accounts searched: all of them, or one (an address).
 search-all-accounts = Toate conturile
-search-searching = Se caută în Gmail
+# The ✕ on the chip of the folder or label searched: search everywhere instead.
+search-everywhere = Căutați în toate mesajele
+search-searching = Se caută în e-mailuri
 search-clear = Șterge
 
 # The footer's key hints: what the keys shown beside them do.

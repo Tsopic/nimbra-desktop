@@ -958,9 +958,90 @@ impl Nimbra {
         colors: crate::theme::Colors,
         cx: &mut Context<Self>,
     ) {
+        // Custom the first time starts from the colours shown until then.
+        if colors == crate::theme::Colors::Custom && self.settings.custom_colors.is_none() {
+            self.set_custom_colors(crate::theme::custom_from(self.settings.theme_colors));
+        }
         self.settings.theme_colors = colors;
         self.save_settings(cx);
         crate::theme::set_colors(colors);
+        cx.refresh_windows();
+    }
+
+    fn set_custom_colors(&mut self, custom: crate::settings::CustomColors) {
+        crate::theme::set_custom(Some(custom.clone()));
+        self.settings.custom_colors = Some(custom);
+    }
+
+    /// One of the custom colours (`theme::CUSTOM_ROLES`, in order) of the light or dark
+    /// theme, as `0xRRGGBB`.
+    pub(super) fn set_custom_color(
+        &mut self,
+        dark: bool,
+        role: usize,
+        hex: u32,
+        cx: &mut Context<Self>,
+    ) {
+        let mut custom = self
+            .settings
+            .custom_colors
+            .clone()
+            .unwrap_or_else(|| crate::theme::custom_from(crate::theme::Colors::Nimbra));
+        let side = if dark {
+            &mut custom.dark
+        } else {
+            &mut custom.light
+        };
+        let slot = [
+            &mut side.background,
+            &mut side.text,
+            &mut side.sidebar,
+            &mut side.sidebar_text,
+            &mut side.accent,
+            &mut side.gradient_end,
+            &mut side.alert,
+            &mut side.star,
+            &mut side.done,
+        ]
+        .into_iter()
+        .nth(role);
+        let Some(slot) = slot else { return };
+        *slot = format!("#{hex:06x}");
+        self.set_custom_colors(custom);
+        self.save_settings(cx);
+        cx.refresh_windows();
+    }
+
+    /// The custom sidebar's label icons all in its plain colour, or each in its own.
+    pub(super) fn set_custom_icons_plain(
+        &mut self,
+        dark: bool,
+        plain: bool,
+        cx: &mut Context<Self>,
+    ) {
+        let mut custom = self
+            .settings
+            .custom_colors
+            .clone()
+            .unwrap_or_else(|| crate::theme::custom_from(crate::theme::Colors::Nimbra));
+        if dark {
+            custom.dark.sidebar_icons_plain = plain;
+        } else {
+            custom.light.sidebar_icons_plain = plain;
+        }
+        self.set_custom_colors(custom);
+        self.save_settings(cx);
+        cx.refresh_windows();
+    }
+
+    /// Custom colours copied from a preset, light and dark.
+    pub(super) fn start_custom_from(
+        &mut self,
+        preset: crate::theme::Colors,
+        cx: &mut Context<Self>,
+    ) {
+        self.set_custom_colors(crate::theme::custom_from(preset));
+        self.save_settings(cx);
         cx.refresh_windows();
     }
 
@@ -990,6 +1071,7 @@ impl Nimbra {
             self.dark
         };
         self.dark = forced.unwrap_or(mac_dark);
+        crate::theme::set_dark(self.dark);
         crate::integration::set_menu_check(
             &[t!("menu-view").as_ref(), t!("menu-appearance").as_ref()],
             &theme_label(self.settings.theme),

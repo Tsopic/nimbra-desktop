@@ -62,6 +62,17 @@ list-new-message = Yeni ileti
 list-empty-search-title = Sonuç yok
 # { $query } is what was searched for.
 list-empty-search-line = “{ $query }” ile eşleşen bir şey yok.
+list-search-for = “{ $query }” için sonuçlar
+list-search-count =
+    { $n ->
+        [one] { $count } sonuç
+       *[other] { $count } sonuç
+    }
+list-search-about =
+    { $n ->
+        [one] Yaklaşık { $count } sonuç
+       *[other] Yaklaşık { $count } sonuç
+    }
 list-empty-unlisted-title = Henüz hepsi burada değil
 list-empty-unlisted-line = Geri kalanı kontrol edilemedi. Yeniden denemek için yenileyin.
 # { $mailbox } is the mailbox's name, such as Snoozed.

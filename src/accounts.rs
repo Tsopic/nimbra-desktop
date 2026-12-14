@@ -1299,6 +1299,7 @@ impl Nimbra {
         self.cache.insert(self.mailbox, self.listed_light());
         self.count_listed();
         self.persist(cx);
+        self.fill_found_rows(cx);
         self.prefetch(cx);
         let opened = self.search_opened.take();
         if let Some(mut wanted) = self.open_when_listed.take()
@@ -1318,6 +1319,7 @@ impl Nimbra {
                 // cleared, and the row that was open may not exist (an empty listing).
                 self.selected = 0;
                 self.open_selected(cx);
+                self.show_list(false, cx);
             } else if wanted.missed() {
                 // Not listed yet (the server lags behind a notification): the next ones.
                 self.open_when_listed = Some(wanted);

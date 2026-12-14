@@ -276,6 +276,13 @@ pub(super) struct SettingsWindow {
     alias_placeholder_for: Option<String>,
     alias_error: Option<crate::settings::AliasRefused>,
     alias_anchor: std::rc::Rc<std::cell::Cell<(f32, f32, f32)>>,
+    /// Appearance › Colors › Custom: the theme whose colours are edited (None: the one
+    /// shown), the colour picked to change (`theme::CUSTOM_ROLES`), and its hex field with
+    /// the colour it was last filled with.
+    custom_dark: Option<bool>,
+    custom_role: usize,
+    custom_hex: Entity<TextInput>,
+    custom_hex_for: Option<(bool, usize, u32)>,
     /// The width a card's row has inside its padding, at the window's width now: what a
     /// segmented choice must fit in (beside its label), or it is drawn as a list field.
     room: f32,
@@ -400,6 +407,7 @@ impl SettingsWindow {
         let nickname = field(cx, SharedString::default);
         let alias_address = field(cx, || "name@domain".into());
         let alias_name = field(cx, || t!("settings-alias-name-placeholder"));
+        let custom_hex = field(cx, || "#6e5cf6".into());
         let sidebar_focus = cx.focus_handle().tab_stop(true);
         let mut subscriptions = subscriptions;
         let record_focus = cx.focus_handle();
@@ -445,6 +453,13 @@ impl SettingsWindow {
                 this.name_changed(cx);
             }
         }));
+        subscriptions.push(
+            cx.subscribe(&custom_hex, |this, _, event: &InputEvent, cx| {
+                if matches!(event, InputEvent::Changed) {
+                    this.custom_hex_changed(cx);
+                }
+            }),
+        );
         subscriptions.push(cx.subscribe(&own_name, |this, _, event: &InputEvent, cx| {
             if matches!(event, InputEvent::Changed) {
                 this.own_name_changed(cx);
@@ -507,6 +522,10 @@ impl SettingsWindow {
             alias_placeholder_for: None,
             alias_error: None,
             alias_anchor: Default::default(),
+            custom_dark: None,
+            custom_role: 0,
+            custom_hex,
+            custom_hex_for: None,
             room: f32::MAX,
             single: false,
             listing: false,
@@ -1015,11 +1034,11 @@ impl SettingsWindow {
 
     /// Asks macOS which app opens email links, off the main thread.
     fn read_mail_app(&mut self, cx: &mut Context<Self>) {
+        // A Windows toast permission can change even without a default mail app picker.
+        crate::notify::refresh_settings();
         if !bundled() {
             return;
         }
-        // Badges may have been turned on or off in System Settings meanwhile too.
-        crate::notify::refresh_settings();
         cx.spawn(async move |this, cx| {
             let app = cx
                 .background_spawn(async { crate::integration::default_mail_app() })
@@ -1410,6 +1429,7 @@ impl Render for SettingsWindow {
                             .pb(dp(12.))
                             .gap(dp(2.))
                             .children(Tab::ALL.iter().enumerate().map(|(i, item)| {
+                                let t = t.in_sidebar();
                                 let item = *item;
                                 let on = item == tab;
                                 div()
@@ -3287,12 +3307,49 @@ impl SettingsWindow {
         );
         // Each in light and dark, as the Theme above shows it.
         let shown = (theme != ThemeChoice::Dark, theme != ThemeChoice::Light);
+        // Custom stands apart from the presets' windows: a fan of colours over them, its
+        // own once made, else a spectrum of the label colours.
+        let made = self.owner.read(cx).settings.custom_colors.is_some();
+        let fan: Vec<gpui::Hsla> = if made {
+            let th = Theme::of_colors(Colors::Custom, t.dark);
+            vec![th.violet, th.rose, th.amber, th.mint, th.sky]
+        } else {
+            [0, 1, 3, 6, 7]
+                .iter()
+                .filter_map(|&i| crate::theme::hex_color(nimbra_core::label_colors::PALETTE[i].1))
+                .collect()
+        };
+        let fan = || {
+            div()
+                .absolute()
+                .inset_0()
+                .flex()
+                .items_center()
+                .justify_center()
+                .children(fan.iter().copied().enumerate().map(|(i, color)| {
+                    div()
+                        .size(dp(20.))
+                        .when(i > 0, |d| d.ml(dp(-6.)))
+                        .rounded_full()
+                        .border_2()
+                        .border_color(t.raised)
+                        .bg(color)
+                }))
+        };
+        let picture = |c: Colors| {
+            let window = both(c, shown.0, shown.1);
+            if c == Colors::Custom {
+                div().relative().size_full().child(window).child(fan())
+            } else {
+                window
+            }
+        };
         let colors_tiles = self.picture_tiles(
             t,
             "colors-tile",
             Colors::ALL
                 .iter()
-                .map(|c| (colors_name(*c), both(*c, shown.0, shown.1)))
+                .map(|c| (colors_name(*c), picture(*c)))
                 .collect(),
             Colors::ALL.iter().position(|c| *c == colors).unwrap_or(0),
             cx,
@@ -3474,7 +3531,18 @@ impl SettingsWindow {
         });
         [
             group(t, Some(&t!("settings-theme")), vec![tiles]),
-            group(t, Some(&t!("settings-colors")), vec![colors_tiles]),
+            group(
+                t,
+                Some(&t!("settings-colors")),
+                std::iter::once(colors_tiles)
+                    .chain(
+                        (colors == Colors::Custom)
+                            .then(|| self.custom_editor(t, cx))
+                            .into_iter()
+                            .flatten(),
+                    )
+                    .collect(),
+            ),
             group(t, None, vec![zoom_row, size_row]),
         ]
         .into_iter()
@@ -3612,6 +3680,261 @@ impl SettingsWindow {
                 }
             })
             .collect()
+    }
+
+    /// Appearance › Colors with Custom picked: a preset to start from, light or dark, the
+    /// eight colours beside a picture of them, and the hex of the one picked with others
+    /// to choose from. Each change shows at once, everywhere.
+    fn custom_editor(&mut self, t: &Theme, cx: &mut Context<Self>) -> Vec<AnyElement> {
+        let dark = self.custom_dark.unwrap_or(t.dark);
+        let custom = self
+            .owner
+            .read(cx)
+            .settings
+            .custom_colors
+            .clone()
+            .unwrap_or_default();
+        let side = if dark { &custom.dark } else { &custom.light };
+        let hexes = crate::theme::custom_hexes(side, dark);
+        let role = self.custom_role.min(crate::theme::CUSTOM_ROLES - 1);
+        // The field follows the colour picked, unless it is what was typed.
+        if self.custom_hex_for.map(|(d, r, _)| (d, r)) != Some((dark, role)) {
+            self.custom_hex_for = Some((dark, role, hexes[role]));
+            let text = format!("#{:06x}", hexes[role]);
+            self.custom_hex
+                .update(cx, |input, cx| input.set(text, usize::MAX, cx));
+        }
+        const PRESETS: [Colors; 6] = [
+            Colors::Nimbra,
+            Colors::Mono,
+            Colors::One,
+            Colors::Nord,
+            Colors::JetBrains,
+            Colors::Meridian,
+        ];
+        let names: Vec<SharedString> = std::iter::once(t!("settings-custom-start-pick"))
+            .chain(PRESETS.iter().map(|c| colors_name(*c)))
+            .collect();
+        let names: Vec<&str> = names.iter().map(|n| n.as_ref()).collect();
+        let start = row(
+            t,
+            &t!("settings-custom-start"),
+            &t!("settings-custom-start-detail"),
+            self.choice_list(t, "custom-start", &names, 0, cx, |this, i, cx| {
+                if let Some(preset) = i.checked_sub(1).and_then(|i| PRESETS.get(i)) {
+                    this.custom_hex_for = None;
+                    this.owner
+                        .update(cx, |n, cx| n.start_custom_from(*preset, cx));
+                }
+            }),
+        );
+        let light = t!("settings-theme-light");
+        let dark_name = t!("settings-theme-dark");
+        let editing_name = t!("settings-custom-editing");
+        let editing = row(
+            t,
+            &editing_name,
+            &t!("settings-custom-editing-detail"),
+            self.choice_with(
+                t,
+                "custom-editing",
+                &editing_name,
+                &[light.as_ref(), dark_name.as_ref()],
+                dark as usize,
+                cx,
+                |this, i, cx| {
+                    this.custom_dark = Some(i == 1);
+                    cx.notify();
+                },
+            ),
+        );
+        let in_color = t!("settings-custom-icons-color");
+        let one_color = t!("settings-custom-icons-plain");
+        let icons_name = t!("settings-custom-icons");
+        let icons = row(
+            t,
+            &icons_name,
+            &t!("settings-custom-icons-detail"),
+            self.choice_with(
+                t,
+                "custom-icons",
+                &icons_name,
+                &[in_color.as_ref(), one_color.as_ref()],
+                side.sidebar_icons_plain as usize,
+                cx,
+                move |this, i, cx| {
+                    this.owner
+                        .update(cx, |n, cx| n.set_custom_icons_plain(dark, i == 1, cx));
+                },
+            ),
+        );
+        let role_names = custom_role_names();
+        let chips = div().w_full().flex().flex_wrap().gap(dp(6.)).children(
+            role_names.iter().enumerate().map(|(i, name)| {
+                let on = i == role;
+                div()
+                    .id(("custom-role", i))
+                    .stop(self.stops.get(("custom-role", i), cx), t)
+                    .flex()
+                    .items_center()
+                    .gap(dp(7.))
+                    .w(dp(150.))
+                    .px(dp(8.))
+                    .py(dp(6.))
+                    .rounded(dp(8.))
+                    .border_1()
+                    .border_color(if on { t.violet } else { t.border })
+                    .when(on, |d| d.bg(t.hover))
+                    .cursor_pointer()
+                    .hover(|s| s.border_color(t.border_strong))
+                    .child(
+                        div()
+                            .flex_none()
+                            .size(dp(18.))
+                            .rounded_full()
+                            .border_1()
+                            .border_color(t.border_strong)
+                            .bg(crate::theme::c(hexes[i], 1.)),
+                    )
+                    .child(
+                        div()
+                            .whitespace_nowrap()
+                            .text_color(if on { t.text } else { t.text2 })
+                            .child(name.clone()),
+                    )
+                    .on_click(cx.listener(move |this, _, _, cx| {
+                        this.custom_role = i;
+                        cx.notify();
+                    }))
+            }),
+        );
+        let th = Theme::of_colors(Colors::Custom, dark);
+        // Beside two columns of the colours where they fit (as in Settings' first size),
+        // else above them.
+        let mut preview = div().flex_1().min_w(dp(180.)).max_w(dp(280.));
+        preview.style().aspect_ratio = Some(240. / 164.);
+        let pictured = div()
+            .w_full()
+            .flex()
+            .flex_wrap()
+            .items_start()
+            .gap(dp(16.))
+            .p(dp(16.))
+            .child(
+                preview
+                    .flex()
+                    .rounded(dp(10.))
+                    .border_1()
+                    .border_color(t.border)
+                    .child(custom_preview(&th, (hexes[4], hexes[5]))),
+            )
+            .child(div().flex_none().w(dp(2. * 150. + 6.)).child(chips));
+        // Others to choose from: each preset's for this colour, then the label colours.
+        let mut offered: Vec<u32> = PRESETS
+            .iter()
+            .map(|p| crate::theme::preset_hexes(*p, dark)[role])
+            .chain(
+                nimbra_core::label_colors::PALETTE
+                    .iter()
+                    .filter_map(|(_, hex)| {
+                        u32::from_str_radix(hex.trim_start_matches('#'), 16).ok()
+                    }),
+            )
+            .collect();
+        let mut seen = std::collections::HashSet::new();
+        offered.retain(|hex| seen.insert(*hex));
+        let dots =
+            div()
+                .flex()
+                .flex_wrap()
+                .gap(dp(5.))
+                .children(offered.into_iter().enumerate().map(|(n, hex)| {
+                    div()
+                        .id(("custom-offer", n))
+                        .size(dp(20.))
+                        .rounded_full()
+                        .border_1()
+                        .border_color(if hex == hexes[role] { t.text } else { t.border })
+                        .bg(crate::theme::c(hex, 1.))
+                        .cursor_pointer()
+                        .on_click(cx.listener(move |this, _, _, cx| {
+                            this.custom_hex_for = None;
+                            this.owner
+                                .update(cx, |n, cx| n.set_custom_color(dark, role, hex, cx));
+                        }))
+                }));
+        let readable = contrast(hexes[1], hexes[0]).min(contrast(hexes[3], hexes[2])) >= 4.5;
+        let focus = self.custom_hex.read(cx).focus_handle(cx);
+        let field = div()
+            .relative()
+            .flex()
+            .items_center()
+            .w(dp(110.))
+            .h(dp(34.))
+            .px(dp(12.))
+            .rounded(dp(9.))
+            .bg(t.hover)
+            .border_1()
+            .border_color(t.border)
+            .font_family(crate::theme::MONO)
+            .child(div().w_full().child(self.custom_hex.clone()))
+            .child(self.stops.reveal_for(&focus));
+        let hex_row = div()
+            .flex()
+            .flex_col()
+            .child(row_with(
+                t,
+                div()
+                    .font_weight(FontWeight::MEDIUM)
+                    .child(role_names[role].clone())
+                    .into_any_element(),
+                &t!("settings-custom-hex-detail"),
+                field,
+            ))
+            .child(div().px(dp(16.)).pb(dp(16.)).child(dots))
+            .when(!readable, |d| {
+                d.child(
+                    div()
+                        .px(dp(16.))
+                        .pb(dp(16.))
+                        .flex()
+                        .items_center()
+                        .gap(dp(6.))
+                        .text_color(t.rose)
+                        .child(icon("alert", 13., t.rose))
+                        .child(t!("settings-custom-low-contrast")),
+                )
+            });
+        vec![
+            start,
+            editing,
+            pictured.into_any_element(),
+            hex_row.into_any_element(),
+            icons,
+        ]
+    }
+
+    /// A whole `#rrggbb` typed in the custom colour's field shows at once.
+    fn custom_hex_changed(&mut self, cx: &mut Context<Self>) {
+        let Some((dark, role, shown)) = self.custom_hex_for else {
+            return;
+        };
+        let text = self.custom_hex.read(cx).text();
+        let Some(hex) = text
+            .trim()
+            .trim_start_matches('#')
+            .get(..)
+            .filter(|h| h.len() == 6)
+            .and_then(|h| u32::from_str_radix(h, 16).ok())
+        else {
+            return;
+        };
+        if hex == shown {
+            return;
+        }
+        self.custom_hex_for = Some((dark, role, hex));
+        self.owner
+            .update(cx, |n, cx| n.set_custom_color(dark, role, hex, cx));
     }
 
     /// Choices shown as small pictures of what each looks like (Settings › Appearance), an
@@ -7786,7 +8109,185 @@ fn colors_name(colors: Colors) -> SharedString {
         Colors::Nord => t!("settings-colors-nord"),
         Colors::JetBrains => t!("settings-colors-jetbrains"),
         Colors::Meridian => t!("settings-colors-meridian"),
+        Colors::Custom => t!("settings-colors-custom"),
     }
+}
+
+/// The custom colours' names, in `theme::CUSTOM_ROLES` order.
+fn custom_role_names() -> [SharedString; crate::theme::CUSTOM_ROLES] {
+    [
+        t!("settings-custom-background"),
+        t!("settings-custom-text"),
+        t!("settings-custom-sidebar"),
+        t!("settings-custom-sidebar-text"),
+        t!("settings-custom-accent"),
+        t!("settings-custom-gradient-end"),
+        t!("settings-custom-alert"),
+        t!("settings-custom-star"),
+        t!("settings-custom-done"),
+    ]
+}
+
+/// WCAG's contrast ratio of two `0xRRGGBB` colours, from 1 to 21.
+fn contrast(a: u32, b: u32) -> f32 {
+    let luminance = |hex: u32| {
+        let channel = |shift: u32| {
+            let v = (hex >> shift & 0xff) as f32 / 255.;
+            if v <= 0.03928 {
+                v / 12.92
+            } else {
+                ((v + 0.055) / 1.055).powf(2.4)
+            }
+        };
+        0.2126 * channel(16) + 0.7152 * channel(8) + 0.0722 * channel(0)
+    };
+    let (a, b) = (luminance(a), luminance(b));
+    (a.max(b) + 0.05) / (a.min(b) + 0.05)
+}
+
+/// A picture of the custom colours being edited, with what shows only now and then: the
+/// loading bar moving, a selected row, a star, a done check, a reminder and Send.
+fn custom_preview(th: &Theme, (from, to): (u32, u32)) -> Div {
+    use crate::theme::{c, gradient};
+    let line = |w: f32, color| bar(color).w(gpui::relative(w));
+    let list_row = |selected: bool, w: f32, mark: AnyElement| {
+        div()
+            .flex()
+            .items_center()
+            .gap(dp(6.))
+            .px(dp(8.))
+            .py(dp(6.))
+            .rounded(dp(6.))
+            .when(selected, |d| d.bg(th.selected))
+            .child(
+                div()
+                    .flex_1()
+                    .flex()
+                    .flex_col()
+                    .gap(dp(4.))
+                    .child(line(w, th.text))
+                    .child(line(w * 0.8, th.text3)),
+            )
+            .child(mark)
+    };
+    let loading = div().relative().h(dp(2.)).overflow_hidden().child(
+        div()
+            .absolute()
+            .top_0()
+            .h_full()
+            .w(gpui::relative(0.4))
+            .bg(gradient(90., c(from, 0.), c(to, 1.)))
+            .with_animation(
+                "custom-loading",
+                gpui::Animation::new(std::time::Duration::from_millis(1600)).repeat(),
+                |bar, delta| bar.left(gpui::relative(delta * 1.4 - 0.4)),
+            ),
+    );
+    div()
+        .flex()
+        .flex_1()
+        .size_full()
+        .rounded(dp(INNER))
+        .overflow_hidden()
+        .bg(th.surface)
+        .text_size(dp(10.))
+        .child({
+            let side = th.in_sidebar();
+            // A folder's icon and name, the icon in its tint or the plain colour.
+            let item = |i: usize, w: f32| {
+                div()
+                    .flex()
+                    .items_center()
+                    .gap(dp(4.))
+                    .px(dp(4.))
+                    .child(
+                        div()
+                            .flex_none()
+                            .size(dp(5.))
+                            .rounded(dp(1.5))
+                            .bg(side.label_tint(None, i)),
+                    )
+                    .child(line(w, side.text2))
+            };
+            div()
+                .flex_none()
+                .w(gpui::relative(0.28))
+                // GPUI clips to a rectangle: its own outer corners are rounded to fit.
+                .rounded_l(dp(INNER))
+                .bg(side.sidebar)
+                .border_r_1()
+                .border_color(side.border)
+                .flex()
+                .flex_col()
+                .gap(dp(7.))
+                .px(dp(7.))
+                .py(dp(10.))
+                .child(
+                    div()
+                        .px(dp(4.))
+                        .py(dp(4.))
+                        .rounded(dp(5.))
+                        .bg(side.selected)
+                        .child(line(0.7, side.violet)),
+                )
+                .child(div().px(dp(4.)).child(line(0.6, side.text)))
+                .child(item(0, 0.55))
+                .child(item(1, 0.45))
+                .child(item(2, 0.6))
+        })
+        .child(
+            div()
+                .flex_1()
+                .min_w(dp(0.))
+                .flex()
+                .flex_col()
+                .child(loading)
+                .child(
+                    div()
+                        .flex_1()
+                        .flex()
+                        .flex_col()
+                        .gap(dp(2.))
+                        .p(dp(6.))
+                        .child(list_row(
+                            true,
+                            0.7,
+                            icon("star", 11., th.amber).into_any_element(),
+                        ))
+                        .child(list_row(
+                            false,
+                            0.6,
+                            icon("done", 11., th.mint).into_any_element(),
+                        ))
+                        .child(list_row(
+                            false,
+                            0.65,
+                            div()
+                                .flex()
+                                .items_center()
+                                .gap(dp(3.))
+                                .px(dp(5.))
+                                .py(dp(2.))
+                                .rounded_full()
+                                .bg(th.rose.opacity(0.12))
+                                .child(icon("bell", 10., th.rose))
+                                .into_any_element(),
+                        ))
+                        .child(div().flex_1())
+                        .child(
+                            div().flex().justify_end().child(
+                                div()
+                                    .px(dp(12.))
+                                    .py(dp(4.))
+                                    .rounded(dp(6.))
+                                    .bg(gradient(90., c(from, 1.), c(to, 1.)))
+                                    .text_color(th.on_accent())
+                                    .font_weight(FontWeight::MEDIUM)
+                                    .child(t!("settings-custom-send")),
+                            ),
+                        ),
+                ),
+        )
 }
 
 /// Why an address could not be added (`AliasRefused`'s own words are English).
@@ -7952,12 +8453,12 @@ fn list_picture(t: &Theme, lines: usize, pad: f32, starred_first: bool) -> Div {
 /// How wide `text` is drawn in the controls' medium sans at `size` (`app::text_width_in`).
 /// How many of `count` tiles go in a row of `room` (design points) with `gap` between
 /// them: the most that leaves each at least `least` wide, from the counts that split them
-/// into rows of the same length (6 into 6, 3 or 2), so the rows stay even; the fewest of
-/// those where none leaves enough.
+/// into rows of the same length (6 into 6, 3 or 2), or with the last one short by one (7
+/// into 4 and 3), so the rows stay even; the fewest of those where none leaves enough.
 fn per_row(count: usize, room: f32, gap: f32, least: f32) -> usize {
     let counts: Vec<usize> = (1..=count.max(1))
         .rev()
-        .filter(|k| count.is_multiple_of(*k))
+        .filter(|k| count.is_multiple_of(*k) || (count + 1).is_multiple_of(*k))
         .collect();
     counts
         .iter()

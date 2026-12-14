@@ -758,6 +758,7 @@ fn main() {
         // The size picked, or the largest below it that fits the screen.
         crate::ui::set_zoom_to_fit(settings.zoom(), cx);
         crate::theme::set_colors(settings.theme_colors);
+        crate::theme::set_custom(settings.custom_colors.clone());
         const MIN_SIZE: (f32, f32) = crate::ui::MIN_WINDOW;
         // Back where it was, on the same display, if that is still connected.
         let saved = window_frame::load().and_then(|saved| {

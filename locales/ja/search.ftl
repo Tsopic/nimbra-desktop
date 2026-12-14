@@ -5,6 +5,7 @@ search-recent = 最近の検索
 search-tips = 検索のヒント
 search-people = 人
 search-conversations = 会話
+search-places = フォルダとラベル
 
 # Empties the list of recent searches.
 search-clear-recent = すべて消去
@@ -13,11 +14,12 @@ search-forget-recent = 最近の検索から削除
 # What each search tip finds. The operator before it (from:, has:attachment) is typed
 # as is and stays in English.
 search-tip-from = 特定の人から
-search-tip-cc = 特定の人にCc
-search-tip-bcc = 特定の人にBcc
+search-tip-subject = 件名に含む
+search-tip-in = フォルダまたはラベル内
 search-tip-attachment = 添付ファイルあり
 search-tip-unread = 未読のみ
-search-tip-week = 過去1週間
+search-tip-after = 指定日以降: 2026、2026-03-15、2026年3月
+search-tip-combine = 単語を除外、またはいずれかを検索
 
 # The first row once something is typed. { $query } is what was typed.
 search-all-results = 「{ $query }」のすべての結果
@@ -41,10 +43,12 @@ search-see-all = 「{ $query }」のすべての結果を表示
 search-nothing-yet = まだ何もありません。{ $os ->
         [macos] return
        *[other] Enter
-    }キーを押すと、Gmail全体を検索します。
+    }キーを押すと、すべての結果を表示します。
 # The accounts searched: all of them, or one (an address).
 search-all-accounts = すべてのアカウント
-search-searching = Gmailを検索中
+# The ✕ on the chip of the folder or label searched: search everywhere instead.
+search-everywhere = すべてのメールを検索
+search-searching = メールを検索中
 search-clear = 消去
 
 # The footer's key hints: what the keys shown beside them do.

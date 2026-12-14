@@ -5,6 +5,7 @@ search-recent = 最近搜尋
 search-tips = 搜尋技巧
 search-people = 聯絡人
 search-conversations = 對話
+search-places = 資料夾和標籤
 
 # Empties the list of recent searches.
 search-clear-recent = 全部清除
@@ -13,11 +14,12 @@ search-forget-recent = 從最近搜尋中移除
 # What each search tip finds. The operator before it (from:, has:attachment) is typed
 # as is and stays in English.
 search-tip-from = 來自某人
-search-tip-cc = 副本給某人
-search-tip-bcc = 密件副本給某人
+search-tip-subject = 主旨中包含
+search-tip-in = 在資料夾或標籤中
 search-tip-attachment = 含有附件
 search-tip-unread = 僅限未讀
-search-tip-week = 過去一週
+search-tip-after = 某日期及之後：2026、2026-03-15、2026年3月
+search-tip-combine = 排除某個字詞，或符合其中之一
 
 # The first row once something is typed. { $query } is what was typed.
 search-all-results = 「{ $query }」的所有結果
@@ -38,10 +40,12 @@ search-see-about =
     }
 search-see-all = 查看「{ $query }」的所有結果
 
-search-nothing-yet = 這裡還沒有任何內容。按下 Return 鍵即可搜尋整個 Gmail。
+search-nothing-yet = 這裡還沒有任何內容。按下 Return 鍵即可查看所有結果。
 # The accounts searched: all of them, or one (an address).
 search-all-accounts = 所有帳號
-search-searching = 正在搜尋 Gmail
+# The ✕ on the chip of the folder or label searched: search everywhere instead.
+search-everywhere = 搜尋所有郵件
+search-searching = 正在搜尋郵件
 search-clear = 清除
 
 # The footer's key hints: what the keys shown beside them do.

@@ -469,14 +469,14 @@ impl HtmlView {
 
     /// Asks how tall the email is (points, at the current zoom); `answer` gets it once
     /// the page has worked it out.
-    pub fn measure(&self, answer: impl Fn(f32) + Send + 'static) {
+    pub fn measure(&self, answer: impl Fn(f32, Option<f32>) + Send + 'static) {
         let _wake = Waker;
         let zoom = self.zoom.get();
         let _ = self
             .view
             .evaluate_script_with_callback(super::MEASURE, move |result| {
-                if let Some(height) = super::measured(&result, zoom) {
-                    answer(height);
+                if let Some((height, found)) = super::measured(&result, zoom) {
+                    answer(height, found);
                 }
             });
     }

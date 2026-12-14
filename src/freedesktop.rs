@@ -46,16 +46,22 @@ pub fn install() {
 
 // ---- The session bus, shared ----
 
-/// The session bus, connected once. None when there is none (a bare X session).
+/// Keep successful replies only. A bus or notification service that is still
+/// starting at login gets another chance on the next request.
+fn cached<T>(cell: &OnceLock<T>, read: impl FnOnce() -> Option<T>) -> Option<&T> {
+    if cell.get().is_none() {
+        let _ = cell.set(read()?);
+    }
+    cell.get()
+}
+
 fn session() -> Option<&'static Connection> {
-    static SESSION: OnceLock<Option<Connection>> = OnceLock::new();
-    SESSION
-        .get_or_init(|| {
-            Connection::session()
-                .map_err(|error| log::warn!("no D-Bus session bus: {error}"))
-                .ok()
-        })
-        .as_ref()
+    static SESSION: OnceLock<Connection> = OnceLock::new();
+    cached(&SESSION, || {
+        Connection::session()
+            .map_err(|error| log::warn!("no D-Bus session bus: {error}"))
+            .ok()
+    })
 }
 
 /// Work for the session bus, run in order on one thread (`send`).
@@ -538,7 +544,8 @@ pub mod notifications {
                 .get(&id)
                 .copied()
                 .unwrap_or(0);
-            let markup = capabilities(bus).iter().any(|c| c == "body-markup");
+            let markup =
+                capabilities(bus).is_none_or(|caps| caps.iter().any(|c| c == "body-markup"));
             let body = if markup { escape(&body) } else { body };
             let mut list = vec!["default", open.as_str()];
             for (id, label) in &buttons {
@@ -613,10 +620,10 @@ pub mod notifications {
         });
     }
 
-    /// What the notification server can do, asked once.
-    fn capabilities(bus: &Connection) -> &'static [String] {
+    /// What the notification server can do, kept after the first successful query.
+    fn capabilities(bus: &Connection) -> Option<&'static [String]> {
         static CAPABILITIES: OnceLock<Vec<String>> = OnceLock::new();
-        CAPABILITIES.get_or_init(|| {
+        cached(&CAPABILITIES, || {
             bus.call_method(
                 Some(NOTIFICATIONS),
                 PATH,
@@ -625,8 +632,9 @@ pub mod notifications {
                 &(),
             )
             .and_then(|reply| reply.body().deserialize::<Vec<String>>())
-            .unwrap_or_default()
+            .ok()
         })
+        .map(Vec::as_slice)
     }
 
     /// Text for a body that is read as markup: mail never adds any.
@@ -649,6 +657,18 @@ pub mod notifications {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_failed_lookup_is_retried_and_empty_success_is_remembered() {
+        let cell = std::sync::OnceLock::new();
+        assert_eq!(super::cached(&cell, || None), None);
+        let empty = Vec::<String>::new();
+        assert_eq!(super::cached(&cell, || Some(empty.clone())), Some(&empty));
+        assert_eq!(
+            super::cached(&cell, || panic!("already read")),
+            Some(&empty)
+        );
+    }
 
     #[test]
     fn a_body_is_never_markup() {

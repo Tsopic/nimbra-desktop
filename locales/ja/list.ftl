@@ -60,6 +60,15 @@ list-new-message = 新規メッセージ
 list-empty-search-title = 結果なし
 # { $query } is what was searched for.
 list-empty-search-line = 「{ $query }」に一致するものはありません。
+list-search-for = 「{ $query }」の検索結果
+list-search-count =
+    { $n ->
+       *[other] { $count }件の結果
+    }
+list-search-about =
+    { $n ->
+       *[other] 約{ $count }件の結果
+    }
 list-empty-unlisted-title = まだすべて揃っていません
 list-empty-unlisted-line = 残りを確認できませんでした。再読み込みしてもう一度お試しください。
 # { $mailbox } is the mailbox's name, such as Snoozed.

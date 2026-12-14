@@ -5,6 +5,7 @@ search-recent = TË FUNDIT
 search-tips = KËSHILLA KËRKIMI
 search-people = NJERËZ
 search-conversations = BISEDA
+search-places = DOSJE DHE ETIKETA
 
 # Empties the list of recent searches.
 search-clear-recent = Pastroji të gjitha
@@ -13,11 +14,12 @@ search-forget-recent = Hiqe nga të fundit
 # What each search tip finds. The operator before it (from:, has:attachment) is typed
 # as is and stays in English.
 search-tip-from = Nga dikush
-search-tip-cc = Me kopje për dikë
-search-tip-bcc = Dërguar dikujt pa u parë
+search-tip-subject = Në subjekt
+search-tip-in = Në një dosje ose etiketë
 search-tip-attachment = Me bashkëngjitje
 search-tip-unread = Vetëm të palexuarat
-search-tip-week = Nga java e fundit
+search-tip-after = Nga një datë: 2026, 2026-03-15, mars 2026
+search-tip-combine = Përjashtoni një fjalë, ose gjeni njërën
 
 # The first row once something is typed. { $query } is what was typed.
 search-all-results = Të gjitha rezultatet për “{ $query }”
@@ -40,10 +42,12 @@ search-see-about =
     }
 search-see-all = Shihni të gjitha rezultatet për “{ $query }”
 
-search-nothing-yet = Asgjë këtu ende. Shtypni Enter për të kërkuar në gjithë Gmail-in.
+search-nothing-yet = Asgjë këtu ende. Shtypni Enter për të parë të gjitha rezultatet.
 # The accounts searched: all of them, or one (an address).
 search-all-accounts = Të gjitha llogaritë
-search-searching = Po kërkohet në Gmail
+# The ✕ on the chip of the folder or label searched: search everywhere instead.
+search-everywhere = Kërko në gjithë postën
+search-searching = Po kërkohet në postë
 search-clear = Pastro
 
 # The footer's key hints: what the keys shown beside them do.

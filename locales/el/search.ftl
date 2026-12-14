@@ -5,6 +5,7 @@ search-recent = ΠΡΟΣΦΑΤΑ
 search-tips = ΣΥΜΒΟΥΛΕΣ ΑΝΑΖΗΤΗΣΗΣ
 search-people = ΑΤΟΜΑ
 search-conversations = ΣΥΖΗΤΗΣΕΙΣ
+search-places = ΦΑΚΕΛΟΙ ΚΑΙ ΕΤΙΚΕΤΕΣ
 
 # Empties the list of recent searches.
 search-clear-recent = Απαλοιφή όλων
@@ -13,11 +14,12 @@ search-forget-recent = Αφαίρεση από τα πρόσφατα
 # What each search tip finds. The operator before it (from:, has:attachment) is typed
 # as is and stays in English.
 search-tip-from = Από κάποιον
-search-tip-cc = Σε κοινοποίηση προς κάποιον
-search-tip-bcc = Σε κρυφή κοινοποίηση προς κάποιον
+search-tip-subject = Στο θέμα
+search-tip-in = Σε φάκελο ή ετικέτα
 search-tip-attachment = Με συνημμένα
 search-tip-unread = Μόνο μη αναγνωσμένα
-search-tip-week = Από την τελευταία εβδομάδα
+search-tip-after = Από μια ημερομηνία: 2026, 2026-03-15, Μάρτιος 2026
+search-tip-combine = Εξαίρεση λέξης ή εύρεση ενός από τα δύο
 
 # The first row once something is typed. { $query } is what was typed.
 search-all-results = Όλα τα αποτελέσματα για «{ $query }»
@@ -40,10 +42,12 @@ search-see-about =
     }
 search-see-all = Δείτε όλα τα αποτελέσματα για «{ $query }»
 
-search-nothing-yet = Τίποτα εδώ ακόμη. Πατήστε Return για αναζήτηση σε όλο το Gmail.
+search-nothing-yet = Τίποτα εδώ ακόμη. Πατήστε Return για να δείτε όλα τα αποτελέσματα.
 # The accounts searched: all of them, or one (an address).
 search-all-accounts = Όλοι οι λογαριασμοί
-search-searching = Αναζήτηση στο Gmail
+# The ✕ on the chip of the folder or label searched: search everywhere instead.
+search-everywhere = Αναζήτηση σε όλη την αλληλογραφία
+search-searching = Αναζήτηση στην αλληλογραφία
 search-clear = Απαλοιφή
 
 # The footer's key hints: what the keys shown beside them do.

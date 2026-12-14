@@ -5,6 +5,7 @@ search-recent = НЕЩОДАВНІ
 search-tips = ПОРАДИ З ПОШУКУ
 search-people = ЛЮДИ
 search-conversations = РОЗМОВИ
+search-places = ПАПКИ Й МІТКИ
 
 # Empties the list of recent searches.
 search-clear-recent = Очистити все
@@ -13,11 +14,12 @@ search-forget-recent = Вилучити з нещодавніх
 # What each search tip finds. The operator before it (from:, has:attachment) is typed
 # as is and stays in English.
 search-tip-from = Від когось
-search-tip-cc = Копія комусь
-search-tip-bcc = Прихована копія комусь
+search-tip-subject = У темі
+search-tip-in = У папці або мітці
 search-tip-attachment = З вкладеннями
 search-tip-unread = Лише непрочитані
-search-tip-week = За останній тиждень
+search-tip-after = Від дати: 2026, 2026-03-15, березень 2026
+search-tip-combine = Виключити слово або знайти будь-яке з двох
 
 # The first row once something is typed. { $query } is what was typed.
 search-all-results = Усі результати для «{ $query }»
@@ -44,10 +46,12 @@ search-see-about =
     }
 search-see-all = Переглянути всі результати для «{ $query }»
 
-search-nothing-yet = Тут поки нічого. Натисніть Return, щоб шукати в усьому Gmail.
+search-nothing-yet = Тут поки нічого. Натисніть Return, щоб побачити всі результати.
 # The accounts searched: all of them, or one (an address).
 search-all-accounts = Усі облікові записи
-search-searching = Пошук у Gmail
+# The ✕ on the chip of the folder or label searched: search everywhere instead.
+search-everywhere = Шукати в усій пошті
+search-searching = Пошук у пошті
 search-clear = Очистити
 
 # The footer's key hints: what the keys shown beside them do.

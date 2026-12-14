@@ -642,6 +642,20 @@ impl Nimbra {
             .find(|(_, label)| open != Some(label.id.as_str()))
     }
 
+    /// A search result's labels after its first (`first_label`): the next one, and how
+    /// many past it. Results come from everywhere, so each says all it is filed under.
+    pub(super) fn more_labels<'a>(
+        &'a self,
+        mail: &'a Mail,
+    ) -> (Option<(usize, &'a mail::Label)>, usize) {
+        let first = self.first_label(mail).map(|(index, _)| index);
+        let mut rest = self
+            .labels_on(mail)
+            .filter(|(index, _)| Some(*index) != first);
+        let second = rest.next();
+        (second, rest.count())
+    }
+
     /// The colour given to a label of `account`: picked on this device, else as its server
     /// keeps it (Gmail's).
     pub(super) fn label_color_of<'a>(
