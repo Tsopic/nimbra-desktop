@@ -232,6 +232,7 @@ fn path_of(pid: i32) -> Option<String> {
 /// The outermost app a program is inside ("/Applications/Claude.app/Contents/Frameworks/
 /// Claude Helper.app/…" is "Claude"), or the program's own name. A program named by its
 /// version (".local/share/claude/versions/2.1.300") is named by the folder it is kept in.
+#[cfg(any(target_os = "macos", test))]
 fn app_name(path: &str) -> String {
     let parts: Vec<&str> = path.split('/').filter(|part| !part.is_empty()).collect();
     if let Some(app) = parts.iter().find_map(|part| part.strip_suffix(".app")) {

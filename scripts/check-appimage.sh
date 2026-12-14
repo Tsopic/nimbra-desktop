@@ -25,6 +25,10 @@ case "$distro" in
       libgl1-mesa-dri libegl1 libgles2 mesa-vulkan-drivers libvulkan1 fontconfig \
       fonts-dejavu-core "$gnutls" libxkbcommon-x11-0 dbus-daemon procps >/dev/null ;;
   opensuse)
+    for delay in 5 15 30; do
+      if zypper -nq refresh --force repo-oss; then break; fi
+      sleep "$delay"
+    done
     zypper -nq in xorg-x11-server-Xvfb Mesa-dri Mesa-libEGL1 Mesa-libGLESv2-2 libvulkan1 \
       libvulkan_lvp fontconfig dejavu-fonts libgnutls30 libxkbcommon-x11-0 dbus-1-daemon \
       dbus-1-tools procps findutils gawk >/dev/null ;;

@@ -362,10 +362,18 @@ settings-badge-counts = Badge counts
 
 # Settings › Privacy & Security
 
-settings-mail-here = Mail on this { -device }
-settings-keep-mail = Keep mail on this { -device } for
-settings-keep-mail-every = For every account. An account can have its own on its page in Accounts.
+settings-mail-here = Data & Storage
+settings-sync-limit = Download conversations
+settings-sync-demand = On demand
+settings-sync-unlimited = All
+settings-history-default = Default ({ $value })
+settings-keep-mail = Keep local copies for
 # How far back mail is kept.
+settings-keep-days =
+    { $n ->
+        [one] { $n } day
+       *[other] { $n } days
+    }
 settings-keep-months =
     { $n ->
         [one] { $n } month
@@ -504,9 +512,9 @@ settings-account-storage-here = On this { -device }
 # { $messages } is settings-messages; { $date } a month and year, such as "January 2025".
 settings-account-storage-detail = { $messages }, kept since { $date }
 settings-account-storage-nothing = Nothing kept yet
-settings-account-clear = Clear this account’s mail
+settings-account-clear = Clear local copies
 # { $size } is how much it frees, such as "1.2 GB".
-settings-account-clear-detail = Frees about { $size }. Its mail stays on the server and downloads again as needed. The account stays signed in.
+settings-account-clear-detail = Frees about { $size }. Mail stays on the server.
 
 ## Assistants: apps like Claude or Cursor that use Nimbra through MCP.
 
@@ -582,3 +590,9 @@ settings-sidebar = Sidebar
 settings-sidebar-inbox-stays = With one account, this is the way to your inbox, so it stays.
 settings-sidebar-hidden-row = Show a row for hidden mailboxes
 settings-sidebar-hidden-row-detail = Ends a section with “4 hidden”, to show them for now. Off, turn them back on here.
+
+settings-cache-budget = Storage limit per account
+settings-local-limit = Storage limit
+settings-cache-unlimited = Unlimited
+settings-background-push = Live updates in the background
+settings-keep-mail-every = For every account. An account can have its own on its page in Accounts.

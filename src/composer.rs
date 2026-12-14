@@ -637,6 +637,18 @@ impl Nimbra {
         (input, subscription)
     }
 
+    fn shared_without_sender(&mut self, id: &str, cx: &mut Context<Self>) -> bool {
+        if self
+            .account_ref(id)
+            .is_some_and(|entry| entry.is_shared_mailbox() && !mail::is_address(&entry.email))
+        {
+            self.notice = Some(t!("jmap-no-shared-sender"));
+            cx.notify();
+            return true;
+        }
+        false
+    }
+
     /// Opens the composer, empty or as a reply to the open thread.
     pub(super) fn open_compose(&mut self, kind: ComposeKind, cx: &mut Context<Self>) {
         // A scheduled message is the user's own: nothing to reply to or forward.
@@ -662,6 +674,15 @@ impl Nimbra {
         self.menu = None;
         // Not under a sheet or dialog (⌘N, the Dock): it would open beneath it.
         if self.compose.is_some() || self.palette || self.modal_open() {
+            return;
+        }
+        let account = if kind == ComposeKind::New {
+            self.new_message_account()
+        } else {
+            source.as_ref().and_then(|message| message.account.clone())
+        };
+        let sender = account.as_ref().unwrap_or(&self.account_id).clone();
+        if self.shared_without_sender(&sender, cx) {
             return;
         }
         let (to, s1) = self.new_field(Field::To, "name@example.com", cx);
@@ -723,11 +744,7 @@ impl Nimbra {
             checked_at: 0,
             save_failed: false,
             // A new message is from the account shown; an answer from its message's.
-            account: if kind == ComposeKind::New {
-                self.new_message_account()
-            } else {
-                source.as_ref().and_then(|s| s.account.clone())
-            },
+            account,
             from: None,
             quoted: None,
             quoted_html: None,
@@ -1889,6 +1906,57 @@ impl Nimbra {
 
     /// The composer with a draft fetched for its row in Drafts (thread `thread`).
     fn open_fetched_draft(
+        &mut self,
+        draft: mail::Draft,
+        account: String,
+        thread: String,
+        in_window: bool,
+        cx: &mut Context<Self>,
+    ) {
+        // A scheduled draft its server may hold is neither edited nor sent from a composer:
+        // asked about first (a lookup in the account's store, unless the server holds it).
+        if self.waiting_for(&account, &draft.id).is_some()
+            && !self.is_demo()
+            && self.kind_of(&account) == Some(AccountKind::Jmap)
+        {
+            let Some(client) = self.client_for(Some(&account)) else {
+                self.tell(t!("scheduling-not-connected"));
+                return;
+            };
+            let id = draft.id.clone();
+            let generation = self.account_gen;
+            cx.spawn(async move |this, cx| {
+                let held = cx
+                    .background_executor()
+                    .spawn(async move { client.scheduled_delivery(&id) })
+                    .await;
+                this.update(cx, |this, cx| {
+                    if this.account_gen != generation {
+                        return;
+                    }
+                    match held {
+                        Ok(Some(held)) if held.blocks() => {
+                            this.tell(t!("jmap-submission-edit-held"))
+                        }
+                        Err(error) => {
+                            this.tell(t!("jmap-submission-error", error = error.to_string()))
+                        }
+                        Ok(_) => this.on_desk(None, cx, |this, cx| {
+                            this.open_unheld_draft(draft, account, thread, in_window, cx)
+                        }),
+                    }
+                    cx.notify();
+                })
+                .ok();
+            })
+            .detach();
+            return;
+        }
+        self.open_unheld_draft(draft, account, thread, in_window, cx);
+    }
+
+    /// The same, once no server holds the draft.
+    fn open_unheld_draft(
         &mut self,
         draft: mail::Draft,
         account: String,
@@ -3762,7 +3830,7 @@ impl Nimbra {
         alias: Option<mail::Person>,
         cx: &mut Context<Self>,
     ) {
-        if !self.can_change_from() {
+        if !self.can_change_from() || self.shared_without_sender(&id, cx) {
             return;
         }
         let from = self.compose_from();

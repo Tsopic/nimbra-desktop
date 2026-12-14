@@ -46,6 +46,14 @@ mod add_account;
 use add_account::AccountSheet;
 pub(crate) use add_account::link_bindings as account_link_bindings;
 
+#[path = "jmap_people.rs"]
+mod jmap_people;
+#[path = "jmap_rules.rs"]
+mod jmap_rules;
+#[path = "jmap_sharing.rs"]
+mod jmap_sharing;
+#[path = "jmap_subscriptions.rs"]
+mod jmap_subscriptions;
 #[path = "settings_keys.rs"]
 mod settings_keys;
 pub(crate) use settings_keys::bindings as settings_key_bindings;
@@ -744,8 +752,6 @@ pub struct Nimbra {
     /// A mailbox was checked from the kept mail this session: the fills may start.
     fill_ready: bool,
     /// The sidebar and Settings are redrawn now and then while a fill is under way
-    /// (`watch_fills`).
-    watching_fills: bool,
     /// Each download bar's last two marks, `(from, to)`, moved on each tick so the bar
     /// glides between them (`glide_bars`): the sidebar's under `None`, an account's under its
     /// id.
@@ -895,6 +901,9 @@ pub struct Nimbra {
     from_choices: Vec<menus::FromChoice>,
     /// Connections to the signed-in accounts that are not the one shown (by account id).
     others: HashMap<String, Arc<mail::Client>>,
+    login_reads: accounts::LoginReads,
+    /// Existing accounts whose verified credentials are being committed.
+    credential_writes: HashSet<String>,
     /// Unread inbox conversations per account (for All inboxes and the Accounts list).
     account_unread: HashMap<String, u32>,
     /// Unread conversations in each account's own folders and labels and not in its inbox
@@ -1032,9 +1041,10 @@ pub struct Nimbra {
     busy_tries: u32,
     busy_since: Option<(std::time::Instant, std::time::Instant)>,
     busy_slow: bool,
-    /// An account just added whose mail is coming down for the first time: the sidebar
-    /// says so until it is done or dismissed.
+    /// A newly added account still waiting for its first listing.
     first_sync: Option<String>,
+    /// One low-frequency observer for all active background downloads.
+    watching_fills: bool,
     /// The open mailbox is empty with more of it unfetched: tries so far, and one waiting.
     unlisted_tries: u32,
     unlisted_waiting: bool,
@@ -1211,6 +1221,7 @@ pub struct Nimbra {
     search_opened: Option<Mail>,
     /// A background fetch of thread contents is running.
     prefetching: bool,
+    skipped_prefetch: HashSet<mailbox::PrefetchKey>,
     /// The encrypted on-disk mail store, once opened (real mail only).
     store: Option<Arc<crate::store::Store>>,
     /// Where the new-mail check reads Gmail's change feed from; `None` until its first
@@ -1651,7 +1662,6 @@ impl Nimbra {
             dbs: HashMap::new(),
             fills: HashMap::new(),
             fill_ready: false,
-            watching_fills: false,
             bars: HashMap::new(),
             downloaded: None,
             page_failures: 0,
@@ -1715,6 +1725,7 @@ impl Nimbra {
             },
             cache: HashMap::new(),
             prefetching: false,
+            skipped_prefetch: HashSet::new(),
             open_when_listed: None,
             search_opened: None,
             account_id: String::new(),
@@ -1759,6 +1770,7 @@ impl Nimbra {
             busy_since: None,
             busy_slow: false,
             first_sync: None,
+            watching_fills: false,
             unlisted_tries: 0,
             unlisted_waiting: false,
             update_checking: false,
@@ -1834,6 +1846,8 @@ impl Nimbra {
             message_windows: Vec::new(),
             pending_notes: Vec::new(),
             others: HashMap::new(),
+            login_reads: Default::default(),
+            credential_writes: Default::default(),
             account_unread: HashMap::new(),
             unread_elsewhere: HashMap::new(),
             tallies_kept: HashMap::new(),
@@ -2246,6 +2260,10 @@ impl Nimbra {
         // NIMBRA_SCREEN=bulk picks three threads (screenshots).
         if screen == "bulk" {
             this.picked = this.visible().into_iter().take(3).collect();
+        }
+        // NIMBRA_SCREEN=first-sync shows a background download on sample mail.
+        if screen == "first-sync" {
+            this.first_sync = Some(this.account_id.clone());
         }
         // NIMBRA_SCREEN=update: a new version is ready, with its card (screenshots).
         if screen == "update" {
@@ -4254,12 +4272,9 @@ impl Nimbra {
         // The update's progress stays on screen while Nimbra is the app in use. Asked of the
         // app, not of its key window: opening or clicking the card itself moves the key
         // window for a moment, and the card would close under the pointer, then reopen.
-        // An update first; else a new account's first sync.
         let shown = self
             .update_progress
             .clone()
-            .map(menus::Pill::Update)
-            .or_else(|| self.first_sync_pill())
             .filter(|_| crate::integration::app_is_active());
         // As big as the notice it turns into once the update is ready, so that notice takes
         // its place exactly.
@@ -4267,11 +4282,7 @@ impl Nimbra {
         // (checking, downloading, ready or up to date) rather than going and coming back.
         let placed = shown.as_ref().map(|p| {
             let room = from_screen(window.bounds().size.width);
-            let ready = match p {
-                menus::Pill::Update(p) => system_events::update_notice(&p.version),
-                // As wide as an update's: the same card in the same place.
-                menus::Pill::FirstSync { .. } => system_events::update_notice("0.0.00"),
-            };
+            let ready = system_events::update_notice(&p.version);
             let ready = Toast::new(&ready, room, window.text_system());
             UpdatePlace {
                 frame: self.popup_frame(window.bounds()),

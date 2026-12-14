@@ -6,6 +6,18 @@ sidebar-toggle = Show or hide sidebar
 sidebar-back = Back
 sidebar-forward = Forward
 sidebar-check-mail = Check for mail
+# The time appears only after a push matches new unread inbox mail.
+sidebar-polling = Polling
+sidebar-push-connecting = Connecting
+sidebar-push-retrying = Reconnecting
+sidebar-ws-listening = Listening for new mail via WebSocket
+sidebar-sse-listening = Listening for new mail via SSE
+sidebar-last-inbox-push = Last push with new mail { $time }
+sidebar-sync-starting = Syncing
+sidebar-sync-count = { $n ->
+        [one] { $count } conversation synced
+       *[other] { $count } conversations synced
+    }
 
 ## Offline
 

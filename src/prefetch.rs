@@ -97,7 +97,7 @@ fn read() -> Option<Read> {
             } else {
                 None
             };
-            accounts::stored_connection(&account, microsoft.as_ref())
+            accounts::stored_connection(&account, microsoft.as_ref(), &settings.accounts)
         }
     };
     let client = match &connection {
@@ -122,7 +122,7 @@ fn read() -> Option<Read> {
         window: kept::window_of(&settings, &account.id),
         client: client.clone(),
     }
-    .run(None);
+    .run(None, None);
     Some(Read {
         account: account.id,
         connection: Some(connection),

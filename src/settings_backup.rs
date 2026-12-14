@@ -45,11 +45,12 @@ impl Nimbra {
         self.set_theme_colors(next.theme_colors, cx);
         self.set_interface_zoom(next.interface_zoom, cx);
         self.set_text_size(next.reader_text, cx);
+        if next.keep_mail != self.settings.keep_mail {
+            self.change_history(cx, |settings| settings.keep_mail = next.keep_mail);
+        }
         self.set_avatar_sources(next.avatar_sources.clone(), cx);
         self.settings = next;
         self.save_settings(cx);
-        // Each account's window, the backup's for those without one of their own.
-        self.apply_keep_mail(cx);
         // Accounts the file added are signed out. With none shown before (a new computer),
         // the default one comes up, on its Sign in.
         if !self

@@ -9,7 +9,7 @@ mod refresh;
 
 use super::*;
 use nimbra_core::listing;
-use nimbra_core::mailstore::{self, Backfill, MailStore, Pace, Window};
+use nimbra_core::mailstore::{self, Backfill, MailStore, Pace, SyncLimit, Window};
 
 /// How often what is kept is trimmed to the window and the budget while Nimbra runs.
 const UPKEEP_EVERY: Duration = Duration::from_secs(24 * 60 * 60);
@@ -91,9 +91,10 @@ pub(super) fn kept_mail(row: crate::data::Row, account: Option<&str>) -> Mail {
     mail
 }
 
-/// The window in effect for an account, from the setting.
+/// The window in effect for an account, from the setting (`keep_mail_for`: its own,
+/// else every account's).
 pub(super) fn window_of(settings: &crate::settings::Settings, account: &str) -> Window {
-    settings.keep_mail_of(account)
+    settings.keep_mail_for(account)
 }
 
 /// The Settings hint under "Keep mail on this Mac for": how far the fill has come.
@@ -238,6 +239,9 @@ impl Nimbra {
         if let Some(client) = self.client_for(Some(&account)) {
             client.keep_listed_in(&db);
         }
+        // The user may have changed the preference while the store opened.
+        db.set_window_soon(self.settings.keep_mail_for(&account));
+        db.set_budget_soon(self.settings.budget_for(&account));
         self.dbs.insert(account, db);
         self.tend_fills(cx);
     }
@@ -271,21 +275,21 @@ impl Nimbra {
             keep
         });
         for account in accounts {
+            let limit = self.settings.sync_for(&account);
+            if limit == SyncLimit::OnDemand {
+                self.fills.remove(&account);
+                continue;
+            }
             let Some(client) = self.client_for(Some(&account)) else {
                 continue;
             };
             let Some(db) = self.db_of(&account) else {
                 continue;
             };
-            let start = if self.kind_of(&account) == Some(AccountKind::Jmap) {
-                Backfill::start_adaptive
-            } else {
-                Backfill::start
-            };
-            let fill = self
-                .fills
-                .entry(account)
-                .or_insert_with(|| start(client, db, Pace::default()));
+            let adaptive = self.kind_of(&account) == Some(AccountKind::Jmap);
+            let fill = self.fills.entry(account).or_insert_with(|| {
+                Backfill::start_limited(client, db, Pace::default(), adaptive, limit)
+            });
             if busy {
                 fill.pause();
             } else {
@@ -464,58 +468,42 @@ impl Nimbra {
         }
     }
 
-    /// Keep mail on this Mac for: in Privacy for every account (`None`; those that had
-    /// their own take it too), on an account's page for it alone. The fills start again
-    /// with the new window, and what is older goes.
-    pub(super) fn set_keep_mail(
+    /// Compare effective choices so changing a default leaves overridden accounts
+    /// alone. A count change never prunes mail. Dropping a worker stops it after
+    /// any request already in flight.
+    pub(super) fn change_history(
         &mut self,
-        account: Option<&str>,
-        window: Window,
         cx: &mut Context<Self>,
+        change: impl FnOnce(&mut crate::settings::Settings),
     ) {
-        let changed = match account {
-            Some(account) => self.settings.set_keep_mail_of(account, window),
-            None => {
-                let changed =
-                    self.settings.keep_mail != window || !self.settings.keep_mail_for.is_empty();
-                self.settings.keep_mail = window;
-                self.settings.keep_mail_for.clear();
-                changed
-            }
-        };
-        if changed {
-            self.save_settings(cx);
-            self.apply_keep_mail(cx);
-        }
-    }
-
-    /// Each account's database keeps its window (shorter: what is older goes now), then
-    /// its fill starts again with it.
-    pub(super) fn apply_keep_mail(&mut self, cx: &mut Context<Self>) {
-        for (_, fill) in self.fills.drain() {
-            fill.stop();
-        }
-        let dbs: Vec<(Arc<MailStore>, Window)> = self
+        let before: Vec<_> = self
             .dbs
-            .iter()
-            .map(|(account, db)| (db.clone(), self.settings.keep_mail_of(account)))
+            .keys()
+            .map(|id| {
+                (
+                    id.clone(),
+                    self.settings.sync_for(id),
+                    self.settings.keep_mail_for(id),
+                    self.settings.budget_for(id),
+                )
+            })
             .collect();
-        cx.spawn(async move |this, cx| {
-            cx.background_spawn(async move {
-                for (db, window) in dbs {
-                    if db.set_window(window).is_err() {
-                        eprintln!("nimbra: could not change how long mail is kept");
-                    }
-                }
-            })
-            .await;
-            this.update(cx, |this, cx| {
-                this.tend_fills(cx);
-                cx.notify();
-            })
-            .ok();
-        })
-        .detach();
+        change(&mut self.settings);
+        self.save_settings(cx);
+        for (id, limit, window, budget) in before {
+            let next_budget = self.settings.budget_for(&id);
+            let next = self.settings.keep_mail_for(&id);
+            if next != window || next_budget != budget || self.settings.sync_for(&id) != limit {
+                self.fills.remove(&id);
+            }
+            if next != window {
+                self.dbs[&id].set_window_soon(next);
+            }
+            if next_budget != budget {
+                self.dbs[&id].set_budget_soon(next_budget);
+            }
+        }
+        self.tend_fills(cx);
         cx.notify();
     }
 
@@ -546,43 +534,8 @@ impl Nimbra {
         .detach();
     }
 
-    /// What Settings says of an account's kept mail (`fill_hint`), and its bar while its
-    /// messages download (`fill_fraction`).
-    pub(super) fn kept_hint(&self, account: &str) -> (String, Option<(f32, f32)>) {
-        let progress = self.fills.get(account).map(|fill| fill.progress());
-        let hint = progress.as_ref().and_then(fill_hint).unwrap_or_default();
-        let bar = progress.as_ref().and_then(fill_fraction);
-        (hint, bar.map(|to| self.bar(Some(account), to)))
-    }
-
-    /// `kept_hint` for every account, for Privacy: one account's own; while several
-    /// download, how many conversations they all have left, with the sidebar's bar.
-    pub(super) fn kept_hint_all(&self) -> (String, Option<(f32, f32)>) {
-        match self.downloading() {
-            Some((_, Some(only))) => self.kept_hint(&only),
-            Some((fraction, None)) => {
-                let left: u64 = self
-                    .fills
-                    .values()
-                    .map(|fill| fill.progress())
-                    .filter(|p| p.running && p.listed)
-                    .map(|p| p.without_messages)
-                    .sum();
-                let hint = if left > 0 {
-                    t!(
-                        "app-kept-downloading",
-                        n = left,
-                        count = crate::i18n::number(left)
-                    )
-                    .to_string()
-                } else {
-                    String::new()
-                };
-                (hint, fraction.map(|f| self.bar(None, f)))
-            }
-            None if self.settings.accounts.len() == 1 => self.kept_hint(&self.account_id),
-            None => (String::new(), None),
-        }
+    pub(super) fn kept_hint(&self, account: &str) -> Option<String> {
+        fill_hint(&self.fills.get(account)?.progress())
     }
 
     /// Quitting: the fills stop and what was handed to each database's writer is written.

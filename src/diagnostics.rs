@@ -70,10 +70,15 @@ impl Nimbra {
             };
             out.push_str(&format!("  {}. {}{shown}\n", i + 1, kind_of(account)));
             let fill = match self.fills.get(&account.id).map(|fill| fill.progress()) {
+                None if self.settings.sync_for(&account.id)
+                    == nimbra_core::mailstore::SyncLimit::OnDemand =>
+                {
+                    "on demand".into()
+                }
                 None => "not started yet".to_string(),
                 Some(p) => {
                     let state = if p.done {
-                        "all kept"
+                        "background sync complete"
                     } else if p.paused {
                         "paused"
                     } else if p.running {

@@ -18,9 +18,14 @@ use crate::theme::Colors;
 #[path = "swipe_settings.rs"]
 mod swipe_settings;
 
+#[path = "settings_history.rs"]
+mod settings_history;
+
 #[path = "settings_backup.rs"]
 mod settings_backup;
 
+#[path = "jmap_settings.rs"]
+mod jmap_settings;
 #[path = "settings_assistants.rs"]
 mod settings_assistants;
 
@@ -189,8 +194,10 @@ enum JmapCheck {
 
 pub(super) struct SettingsWindow {
     owner: Entity<Nimbra>,
-    /// Settings › Accounts › Check for JMAP, by account id: asked only when the user
-    /// presses it, never on opening the tab.
+    shared: Option<jmap_settings::Listing>,
+    /// The shown JMAP account's server features and storage, as last asked.
+    jmap_probe: Option<jmap_settings::Probe>,
+    /// One discovery per domain, shared by the upgrade icon and Protocol row.
     jmap_checks: std::collections::HashMap<String, JmapCheck>,
     /// The language the window's title is in: picking another in General retitles it.
     titled_in: crate::i18n::Language,
@@ -512,6 +519,8 @@ impl SettingsWindow {
             assistants: None,
             assistants_loading: false,
             confirm_remove: asking,
+            shared: None,
+            jmap_probe: None,
             dialog_focus,
             dialog_buttons: [cx.focus_handle(), cx.focus_handle()],
             dialog_return: None,
@@ -1760,25 +1769,6 @@ fn stacked_row(t: &Theme, label: &str, detail: &str, control: impl IntoElement) 
         .into_any_element()
 }
 
-/// How far mail is kept (`fill_hint`), with a bar while messages download (`bar`, the
-/// marks it glides between).
-fn kept_status(t: &Theme, hint: &str, bar: Option<(f32, f32)>) -> Div {
-    div()
-        .flex()
-        .flex_col()
-        .gap(dp(6.))
-        .w_full()
-        .child(meta(hint.to_string(), t.text3))
-        .when_some(bar, |d, bar| {
-            d.child(
-                div()
-                    .w_full()
-                    .max_w(dp(320.))
-                    .child(crate::ui::progress_bar(t, "kept-bar", bar, 4.)),
-            )
-        })
-}
-
 /// A row whose label is more than its words (a button beside them, say).
 fn row_with(t: &Theme, label: AnyElement, detail: &str, control: impl IntoElement) -> AnyElement {
     div()
@@ -2488,23 +2478,21 @@ impl SettingsWindow {
         on_page
     }
 
-    /// An account's page › Sign-in › Protocol, for a password IMAP account: Check for JMAP
-    /// asks its server whether it offers JMAP, only when pressed. Found, Switch to JMAP
-    /// opens the sign-in form; not found, the line says so and the check can be asked again.
+    /// The Protocol row also allows retrying a failed discovery.
     fn jmap_row(
         &mut self,
         t: &Theme,
         account: &crate::settings::AccountRef,
         cx: &mut Context<Self>,
     ) -> Option<AnyElement> {
-        super::add_account::upgrade_domain(account)?;
+        let domain = super::add_account::upgrade_domain(account)?;
         let host = account.servers.as_ref()?.imap.host.clone();
         let owner = self.owner.read(cx);
         if owner.is_demo() || owner.store_of(&account.id).is_none() {
             return None;
         }
         let selected = account.clone();
-        let check = self.jmap_checks.get(&account.id);
+        let check = self.jmap_checks.get(&domain);
         let detail = match check {
             Some(JmapCheck::Found(_)) => t!("accounts-jmap-found").to_string(),
             Some(JmapCheck::Missing) => t!("accounts-jmap-missing").to_string(),
@@ -2544,18 +2532,22 @@ impl SettingsWindow {
         Some(row(t, &t!("accounts-protocol"), &detail, action))
     }
 
-    /// Asks the account's server whether it offers JMAP: the one network request of the
-    /// switch before the user signs in, made only when Check for JMAP is pressed.
     fn check_jmap(&mut self, account: &crate::settings::AccountRef, cx: &mut Context<Self>) {
-        if matches!(self.jmap_checks.get(&account.id), Some(JmapCheck::Checking)) {
+        let Some(domain) = super::add_account::upgrade_domain(account) else {
+            return;
+        };
+        if matches!(self.jmap_checks.get(&domain), Some(JmapCheck::Checking)) {
             return;
         }
-        self.jmap_checks
-            .insert(account.id.clone(), JmapCheck::Checking);
-        cx.notify();
-        let selected = account.clone();
+        let retry = self
+            .jmap_checks
+            .insert(domain.clone(), JmapCheck::Checking)
+            .is_some();
+        if retry {
+            cx.notify();
+        }
+        let address = account.email.clone();
         cx.spawn(async move |this, cx| {
-            let address = selected.email.clone();
             let found = cx
                 .background_executor()
                 .spawn(async move { crate::jmap::discover(&address) })
@@ -2567,7 +2559,7 @@ impl SettingsWindow {
                     Err(_) => JmapCheck::Failed,
                 };
                 // Found, Switch to JMAP waits on the account's page to be pressed.
-                this.jmap_checks.insert(selected.id.clone(), check);
+                this.jmap_checks.insert(domain, check);
                 cx.notify();
             })
             .ok();
@@ -2659,13 +2651,7 @@ impl SettingsWindow {
                     && !has_chosen
                     && photo_answers.get(&account.id) == Some(&PhotoAnswer::NotAllowed);
                 let sign_in_for = account.id.clone();
-                // A JMAP account takes a new API token here (the old one revoked, or
-                // refused), as the main window's Sign in again does.
-                // Fastmail's takes a new API token; any other JMAP server a password or API key.
-                let token_for = account
-                    .jmap
-                    .as_ref()
-                    .map(|server| (account.id.clone(), server.is_fastmail()));
+                let token_for = token_shortcut(account);
                 let hint = account_hint
                     .as_ref()
                     .filter(|(id, _)| *id == account.id)
@@ -2926,27 +2912,15 @@ impl SettingsWindow {
                                 })),
                         )
                     })
-                    .when_some(token_for, |d, (id, fastmail)| {
-                        let (label, hint) = if fastmail {
-                            (
-                                t!("settings-account-new-token"),
-                                t!("settings-account-new-token-tip"),
-                            )
-                        } else {
-                            (
-                                t!("settings-account-sign-in-again"),
-                                t!("settings-account-sign-in-again-tip"),
-                            )
-                        };
+                    .when_some(token_for, |d, id| {
                         d.child(
-                            quiet(label)
+                            quiet(t!("settings-account-new-token"))
                                 .id(("account-token", i))
                                 .stop(self.stops.get(("account-token", i), cx), t)
-                                .tooltip(tip(t.dark, hint, ""))
+                                .tooltip(tip(t.dark, t!("settings-account-new-token-tip"), ""))
                                 .on_click(cx.listener(move |this, _, _, cx| {
                                     let id = id.clone();
-                                    this.owner
-                                        .update(cx, |n, cx| n.open_token_form_in_settings(id, cx));
+                                    this.owner.update(cx, |n, cx| n.sign_in_again(id, cx));
                                 })),
                         )
                     });
@@ -2976,11 +2950,13 @@ impl SettingsWindow {
                 let rose = t.rose;
                 let hover = t.hover;
                 let edit_for = account.id.clone();
+                let upgrade = self.jmap_upgrade(account, i, t, cx);
                 let ends = div()
                     .flex()
                     .flex_none()
                     .items_center()
                     .gap(dp(4.))
+                    .children(upgrade)
                     // Its page: name, colour, and signing in again.
                     .child(
                         div()
@@ -4576,7 +4552,7 @@ impl SettingsWindow {
                 t!("settings-account-token-detail"),
             ),
             (Some(_), _) => (
-                t!("settings-account-sign-in-again"),
+                t!("jmap-update-credentials"),
                 t!("settings-account-password-detail"),
             ),
             (None, Some(servers)) if !microsoft => (
@@ -4629,93 +4605,29 @@ impl SettingsWindow {
             group(t, None, vec![name_row, color_row]),
             group(t, Some(&t!("settings-account-sign-in")), sign_in),
         ];
-        out.extend(self.account_storage(t, &account.id, cx));
+        if account
+            .jmap
+            .as_ref()
+            .is_some_and(|server| server.shared.is_none())
+        {
+            out.push(self.jmap_settings(t, &account, cx));
+        }
+        let mut history = self.history_rows(t, Some(&account.id), cx);
+        if let Some(storage) = self.account_storage(t, &account.id, cx) {
+            history.extend(storage);
+        }
+        out.push(group(t, Some(&t!("settings-mail-here")), history));
         out
     }
 
-    /// Keep mail on this Mac for: the choices right under its name (and `detail`), how far
-    /// the mail is (`hint`, and `bar` while messages download) under them. For every
-    /// account (`account` `None`, Privacy) or one (its page).
-    #[allow(clippy::too_many_arguments)]
-    fn keep_mail_row(
-        &mut self,
-        t: &Theme,
-        id: &'static str,
-        account: Option<String>,
-        keep: nimbra_core::mailstore::Window,
-        detail: &str,
-        hint: &str,
-        bar: Option<(f32, f32)>,
-        cx: &mut Context<Self>,
-    ) -> AnyElement {
-        use nimbra_core::mailstore::Window;
-        const WINDOWS: [Window; 6] = Window::ALL;
-        let keep_options = [
-            t!("settings-keep-months", n = 3),
-            t!("settings-keep-months", n = 6),
-            t!("settings-keep-years", n = 1),
-            t!("settings-keep-years", n = 2),
-            t!("settings-keep-years", n = 5),
-            t!("settings-keep-everything"),
-        ];
-        let choice = self.choice_with(
-            t,
-            id,
-            "",
-            &keep_options.iter().map(|o| o.as_ref()).collect::<Vec<_>>(),
-            WINDOWS.iter().position(|w| *w == keep).unwrap_or(2),
-            cx,
-            move |this, i, cx| {
-                let account = account.clone();
-                this.owner.update(cx, |n, cx| {
-                    n.set_keep_mail(account.as_deref(), WINDOWS[i], cx)
-                });
-            },
-        );
-        div()
-            .flex()
-            .flex_col()
-            .items_start()
-            .gap(dp(10.))
-            .px(dp(16.))
-            .py(dp(12.))
-            .child(
-                div()
-                    .flex()
-                    .flex_col()
-                    .gap(dp(2.))
-                    .child(
-                        div()
-                            .font_weight(FontWeight::MEDIUM)
-                            .child(t!("settings-keep-mail").to_string()),
-                    )
-                    .when(!detail.is_empty(), |d| {
-                        d.child(meta(detail.to_string(), t.text3))
-                    }),
-            )
-            .child(choice)
-            .when(!hint.is_empty() || bar.is_some(), |d| {
-                d.child(kept_status(t, hint, bar))
-            })
-            .into_any_element()
-    }
-
-    /// An account's page › Storage: how long its mail is kept here and how far, its mail
-    /// on this device against the drive (once measured), and Clear for it alone.
+    /// Local usage and cleanup follow the same account's download preferences.
     fn account_storage(
         &mut self,
         t: &Theme,
         account: &str,
         cx: &mut Context<Self>,
-    ) -> Option<AnyElement> {
+    ) -> Option<[AnyElement; 2]> {
         let usage = self.usage(cx)?;
-        let keep_row = {
-            let owner = self.owner.read(cx);
-            let keep = owner.settings.keep_mail_of(account);
-            let (hint, bar) = owner.kept_hint(account);
-            let id = Some(account.to_string());
-            self.keep_mail_row(t, "keep-mail-account", id, keep, "", &hint, bar, cx)
-        };
         let mine = usage.of(account).copied().unwrap_or_default();
         let size = crate::storage::size(mine.bytes);
         let detail = match mine.kept {
@@ -4739,47 +4651,22 @@ impl SettingsWindow {
             None => String::new(),
         };
         let here = t!("settings-account-storage-here");
-        let used_row = match usage.drive {
-            Some(drive) => {
-                let others = usage.bytes().saturating_sub(mine.bytes);
-                storage_row(
-                    t,
-                    &here,
-                    &detail,
-                    &size,
-                    storage_parts(
-                        t,
-                        (
-                            mine.bytes,
-                            t!("settings-storage-this-account", size = size.as_str()).to_string(),
-                        ),
-                        (usage.accounts.len() > 1).then(|| {
-                            (
-                                others,
-                                t!(
-                                    "settings-storage-other-accounts",
-                                    size = crate::storage::size(others)
-                                )
-                                .to_string(),
-                            )
-                        }),
-                        drive,
-                    ),
-                )
-            }
-            None => row(
-                t,
-                &here,
-                &detail,
-                div().font_weight(FontWeight::MEDIUM).child(size.clone()),
-            ),
-        };
+        let used_row = row(
+            t,
+            &here,
+            &detail,
+            div().font_weight(FontWeight::MEDIUM).child(size.clone()),
+        );
         let armed = self.is_armed("clear-account");
         let id = account.to_string();
         let clear_row = row(
             t,
             &t!("settings-account-clear"),
-            &t!("settings-account-clear-detail", size = size.as_str()),
+            &if armed {
+                t!("settings-account-clear-detail", size = size.as_str())
+            } else {
+                SharedString::default()
+            },
             button(
                 t,
                 ButtonKind::Secondary,
@@ -4802,11 +4689,7 @@ impl SettingsWindow {
                 }
             })),
         );
-        Some(group(
-            t,
-            Some(&t!("settings-account-storage")),
-            vec![keep_row, used_row, clear_row],
-        ))
+        Some([used_row, clear_row])
     }
 
     /// The name field holds the shown account's name.
@@ -6885,19 +6768,7 @@ impl SettingsWindow {
             cx,
             |n| n.settings.usage_counts = !n.settings.usage_counts,
         );
-        // How far back every account's mail is kept here (and downloaded, in the
-        // background); an account's page can keep its own.
-        let keep_row = {
-            let owner = self.owner.read(cx);
-            let (keep, several) = (owner.settings.keep_mail, owner.settings.accounts.len() > 1);
-            let (hint, bar) = owner.kept_hint_all();
-            let detail = if several {
-                t!("settings-keep-mail-every").to_string()
-            } else {
-                String::new()
-            };
-            self.keep_mail_row(t, "keep-mail", None, keep, &detail, &hint, bar, cx)
-        };
+        let history = self.history_rows(t, None, cx);
         let fact = |name: &'static str, title: &str, text: &str| {
             div()
                 .flex()
@@ -6960,7 +6831,7 @@ impl SettingsWindow {
         let mut out = vec![group(
             t,
             Some(&mail_here),
-            [keep_row]
+            history
                 .into_iter()
                 .chain(used_row)
                 .chain([row(
@@ -8062,6 +7933,16 @@ enum Provider {
     Other,
 }
 
+/// Fastmail has a dedicated token action. Other JMAP credentials are edited
+/// from the account detail page. Authentication errors have their own recovery UI.
+fn token_shortcut(account: &crate::settings::AccountRef) -> Option<String> {
+    account
+        .jmap
+        .as_ref()
+        .filter(|server| server.is_fastmail() && server.shared.is_none())
+        .map(|_| account.id.clone())
+}
+
 /// The account's provider, and the words for its tooltip.
 fn provider_of(account: &crate::settings::AccountRef) -> (Provider, String) {
     if let Some(server) = &account.jmap {
@@ -8449,6 +8330,7 @@ mod provider_tests {
         crate::settings::AccountRef {
             jmap: Some(crate::jmap::Server {
                 session_url: session_url.into(),
+                shared: None,
                 username: "a@example.com".into(),
                 login: None,
             }),
@@ -8464,6 +8346,21 @@ mod provider_tests {
         );
         assert_eq!(alias_placeholder("odd"), "name@example.com");
         assert_eq!(alias_placeholder("odd@"), "name@example.com");
+    }
+
+    #[test]
+    fn only_fastmail_offers_a_token_shortcut_in_the_account_list() {
+        let fastmail = jmap("https://api.fastmail.com/jmap/session");
+        assert_eq!(token_shortcut(&fastmail), Some(fastmail.id));
+        assert_eq!(
+            token_shortcut(&jmap("https://mail.example.org/.well-known/jmap")),
+            None
+        );
+        assert_eq!(
+            token_shortcut(&account(Some("imap.example.org"), None)),
+            None
+        );
+        assert_eq!(token_shortcut(&account(None, None)), None);
     }
 
     #[test]
