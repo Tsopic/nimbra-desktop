@@ -608,6 +608,10 @@ impl SettingsWindow {
             cx.defer(move |cx| owner.update(cx, |owner, cx| owner.cancel_jmap_conversion(id, cx)));
         }
         if tab != self.tab {
+            #[cfg(target_os = "macos")]
+            {
+                self.guide.helper = None;
+            }
             self.end_record(cx);
             self.sig_chips_measured = false;
             self.editing_account = None;
@@ -1363,6 +1367,10 @@ impl Render for SettingsWindow {
             self.read_mail_app(cx);
             self._activation = Some(cx.observe_window_activation(window, |this, window, cx| {
                 if window.is_window_active() {
+                    #[cfg(target_os = "macos")]
+                    {
+                        this.guide.helper = None;
+                    }
                     this.read_mail_app(cx);
                     #[cfg(not(target_os = "macos"))]
                     if this.notification_test != Some(crate::notify::TestStatus::Sending) {
@@ -6687,6 +6695,7 @@ impl SettingsWindow {
                     this.set(cx, |n| n.settings.notifications = !n.settings.notifications);
                     #[cfg(target_os = "macos")]
                     {
+                        this.guide.helper = None;
                         this.guide.reset();
                         crate::notify::refresh_settings();
                     }

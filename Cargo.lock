@@ -4131,6 +4131,7 @@ dependencies = [
  "block",
  "block2 0.6.2",
  "cairo-rs",
+ "cc",
  "chrono",
  "chrono-tz",
  "core-foundation 0.10.0",

@@ -2,6 +2,9 @@
 //! without showing a banner. Only the person looking at the screen can confirm it.
 use crate::notify::{Access, TestStatus};
 
+#[path = "notification_panel.rs"]
+mod panel;
+
 #[derive(Clone, Copy, Default, PartialEq, Eq, Debug)]
 enum Step {
     #[default]
@@ -22,6 +25,8 @@ enum Step {
 pub(super) struct Guide {
     step: Step,
     revision: u64,
+    #[cfg(target_os = "macos")]
+    pub(super) helper: Option<gpui::Task<()>>,
 }
 
 impl Guide {
@@ -35,6 +40,10 @@ impl Guide {
             return None;
         }
         self.revision += 1;
+        #[cfg(target_os = "macos")]
+        {
+            self.helper = None;
+        }
         self.step = step;
         Some(self.revision)
     }
@@ -186,7 +195,9 @@ impl SettingsWindow {
                     .id(id)
                     .stop(self.stops.get(id, cx), t)
                     .press_soft()
-                    .on_click(cx.listener(move |this, _, _, cx| this.setup_action(action, cx))),
+                    .on_click(cx.listener(move |this, _, window, cx| {
+                        this.setup_action(action, window, cx)
+                    })),
             );
         }
         div()
@@ -201,7 +212,7 @@ impl SettingsWindow {
             .into_any_element()
     }
 
-    fn setup_action(&mut self, action: Action, cx: &mut Context<Self>) {
+    fn setup_action(&mut self, action: Action, window: &Window, cx: &mut Context<Self>) {
         use Action::*;
         let settings = &self.owner.read(cx).settings;
         if !settings.notifications {
@@ -222,7 +233,9 @@ impl SettingsWindow {
         cx.notify();
         match action {
             Settings => {
-                if !crate::notify::open_notification_settings() {
+                if crate::notify::open_notification_settings() {
+                    self.guide.helper = Some(panel::follow(window, cx));
+                } else {
                     self.guide.finish(revision, Step::Unavailable);
                 }
             }
