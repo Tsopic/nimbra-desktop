@@ -60,6 +60,15 @@ list-new-message = 新邮件
 list-empty-search-title = 无结果
 # { $query } is what was searched for.
 list-empty-search-line = 没有与“{ $query }”匹配的内容。
+list-search-for = “{ $query }”的搜索结果
+list-search-count =
+    { $n ->
+       *[other] { $count } 个结果
+    }
+list-search-about =
+    { $n ->
+       *[other] 约 { $count } 个结果
+    }
 list-empty-unlisted-title = 尚未全部显示
 list-empty-unlisted-line = 其余部分无法检查。请重新载入以重试。
 # { $mailbox } is the mailbox's name, such as Snoozed.

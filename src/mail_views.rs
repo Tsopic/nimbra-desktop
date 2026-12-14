@@ -77,6 +77,8 @@ pub enum Event {
     Loaded(u64),
     /// How tall that view's email is, in points.
     Height(u64, f32),
+    /// Where in that view's email the first word a search found is, in points.
+    Found(u64, f32),
     /// A picture of that view's email, read, at the width and height it was taken at.
     Snapshot(u64, Option<Arc<RenderImage>>, f32, f32),
     /// The process drawing that view's page has gone: it is blank until made again.
@@ -220,6 +222,8 @@ pub struct Slot {
     has_history: Cell<bool>,
     /// Its page's process went too often (`RESTARTS`): it is not made again by itself.
     gave_up: Cell<bool>,
+    /// Where the first word a search found is in it, in points (`Event::Found`).
+    found: Cell<Option<f32>>,
     tell: UnboundedSender<Event>,
 }
 
@@ -251,6 +255,11 @@ impl Slot {
     }
 
     /// The email's height in points; 0 until it has been measured.
+    /// Where the first word a search found is in its email, in points.
+    pub fn found(&self) -> Option<f32> {
+        self.found.get()
+    }
+
     pub fn height(&self) -> f32 {
         self.height.get()
     }
@@ -391,17 +400,23 @@ impl Slot {
     fn measure_early(&self) {
         const SOME_TEXT: f32 = 40.;
         let (id, tell) = (self.id, self.tell.clone());
-        self.view.measure(move |height| {
+        self.view.measure(move |height, found| {
             if height >= SOME_TEXT {
                 let _ = tell.unbounded_send(Event::Height(id, height));
+                if let Some(found) = found {
+                    let _ = tell.unbounded_send(Event::Found(id, found));
+                }
             }
         });
     }
 
     fn measure(&self) {
         let (id, tell) = (self.id, self.tell.clone());
-        self.view.measure(move |height| {
+        self.view.measure(move |height, found| {
             let _ = tell.unbounded_send(Event::Height(id, height));
+            if let Some(found) = found {
+                let _ = tell.unbounded_send(Event::Found(id, found));
+            }
         });
     }
 }
@@ -414,6 +429,8 @@ const KEEP_LEFT: usize = 1;
 
 /// The web views of the conversation a window shows.
 pub struct MailViews {
+    /// The words a search found, marked in the emails (`lit_html`).
+    lit: Vec<String>,
     slots: HashMap<String, Rc<Slot>>,
     /// The slots not wanted now, kept for a return (`KEEP_LEFT`), most recently left first.
     left: std::collections::VecDeque<String>,
@@ -494,6 +511,7 @@ impl MailViews {
                 first_deferred: 0,
                 kept: None,
                 deferred: false,
+                lit: Vec::new(),
                 peek: Peek::default(),
                 notches: Vec::new(),
             },
@@ -505,6 +523,16 @@ impl MailViews {
     /// the open ones at the next `sync` (`menus::NOTICES_IN_WINDOW`).
     pub fn set_notches(&mut self, notches: Vec<(f32, f32, f32, f32)>) {
         self.notches = notches;
+    }
+
+    /// Marks `words` in the emails (a search's), loading those shown again when they change.
+    pub fn set_lit(&mut self, words: &[String]) {
+        if self.lit != words {
+            self.lit = words.to_vec();
+            for slot in self.slots.values() {
+                slot.page.set(None);
+            }
+        }
     }
 
     /// Makes the views match `wanted`: new ones are made and loaded; the others are
@@ -630,6 +658,7 @@ impl MailViews {
                         page: Cell::new(None),
                         has_history: Cell::new(false),
                         gave_up: Cell::new(false),
+                        found: Cell::new(None),
                         tell,
                     });
                     // The open email's view, made at launch: last time's picture of it, as
@@ -665,7 +694,7 @@ impl MailViews {
                 slot.has_history.set(!history && parts.is_some());
                 let page = parts.map(|(own, old)| if history { old } else { own });
                 slot.view.show(
-                    page.as_deref().unwrap_or(html),
+                    &lit_html(page.as_deref().unwrap_or(html), &self.lit),
                     look.images,
                     Some(own.unwrap_or(account)),
                 );
@@ -846,6 +875,12 @@ impl MailViews {
                     self.peek.link = next;
                 }
                 changed
+            }
+            Event::Found(id, found) => {
+                let Some(slot) = self.slots.values().find(|s| s.id == id) else {
+                    return false;
+                };
+                slot.found.replace(Some(found)) != Some(found)
             }
             Event::Height(id, height) => {
                 let Some(slot) = self.slots.values().find(|s| s.id == id) else {
@@ -1127,6 +1162,57 @@ pub fn wanted<'a>(
         .collect()
 }
 
+/// `html` with `words` (lower case) marked where they start a word, as the reader lights
+/// them: in its text only, never in a tag or a script, style or title.
+pub fn lit_html<'a>(html: &'a str, words: &[String]) -> std::borrow::Cow<'a, str> {
+    if words.is_empty() {
+        return html.into();
+    }
+    // The same bytes, so its positions are the html's.
+    let lower = html.to_ascii_lowercase();
+    let mut out = String::with_capacity(html.len() + 256);
+    let mut marked = false;
+    let mut at = 0;
+    while let Some(lt) = html[at..]
+        .find('<')
+        .map(|i| at + i)
+        .or((at < html.len()).then_some(html.len()))
+    {
+        let text = &html[at..lt];
+        let mut done = 0;
+        for range in crate::app::finder_ranges(text, words) {
+            out.push_str(&text[done..range.start]);
+            let first = if marked { "" } else { " id=\"nimbra-found\"" };
+            marked = true;
+            out.push_str(&format!(
+                "<mark{first} style=\"background:#f5b84a80;color:inherit\">"
+            ));
+            out.push_str(&text[range.clone()]);
+            out.push_str("</mark>");
+            done = range.end;
+        }
+        out.push_str(&text[done..]);
+        if lt >= html.len() {
+            break;
+        }
+        let mut end = html[lt..].find('>').map_or(html.len(), |i| lt + i + 1);
+        // What is never text: up to its own end tag.
+        for name in ["script", "style", "title", "textarea"] {
+            let open = &lower[lt + 1..];
+            if open.starts_with(name)
+                && !open[name.len()..].starts_with(|c: char| c.is_alphanumeric())
+            {
+                end = lower[end..]
+                    .find(&format!("</{name}"))
+                    .map_or(html.len(), |i| end + i);
+            }
+        }
+        out.push_str(&html[lt..end]);
+        at = end;
+    }
+    out.into()
+}
+
 /// The key of the view of a message's quoted history, by the message's own key.
 pub fn history_key(key: &str) -> String {
     format!("{key} history")
@@ -1145,6 +1231,17 @@ pub fn message_key(thread: &str, message_id: &str, index: usize) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn found_words_are_marked_in_an_emails_text_only() {
+        let words = vec!["wed".to_string()];
+        let html = "<title>Wed</title><style>.wed{}</style><p class=wed>Our <b>Wedding</b>, a bywedding</p>";
+        assert_eq!(
+            lit_html(html, &words),
+            "<title>Wed</title><style>.wed{}</style><p class=wed>Our <b><mark id=\"nimbra-found\" style=\"background:#f5b84a80;color:inherit\">Wed</mark>ding</b>, a bywedding</p>"
+        );
+        assert_eq!(lit_html(html, &[]), html);
+    }
 
     #[test]
     fn covers_reach_the_views_in_window_points_at_any_interface_size() {

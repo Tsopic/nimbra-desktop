@@ -5,6 +5,7 @@ search-recent = LEGUTÓBBIAK
 search-tips = KERESÉSI TIPPEK
 search-people = SZEMÉLYEK
 search-conversations = BESZÉLGETÉSEK
+search-places = MAPPÁK ÉS CÍMKÉK
 
 # Empties the list of recent searches.
 search-clear-recent = Összes törlése
@@ -13,11 +14,12 @@ search-forget-recent = Eltávolítás a legutóbbiak közül
 # What each search tip finds. The operator before it (from:, has:attachment) is typed
 # as is and stays in English.
 search-tip-from = Valakitől
-search-tip-cc = Másolatban valakinek
-search-tip-bcc = Titkos másolatban valakinek
+search-tip-subject = A tárgyban
+search-tip-in = Mappában vagy címkében
 search-tip-attachment = Melléklettel
 search-tip-unread = Csak olvasatlan
-search-tip-week = Az elmúlt hétről
+search-tip-after = Egy dátumtól: 2026, 2026-03-15, 2026 március
+search-tip-combine = Szó kizárása, vagy bármelyik megtalálása
 
 # The first row once something is typed. { $query } is what was typed.
 search-all-results = Összes találat: „{ $query }”
@@ -40,10 +42,12 @@ search-see-about =
     }
 search-see-all = Összes találat megtekintése: „{ $query }”
 
-search-nothing-yet = Még nincs itt semmi. Nyomja meg az Entert a teljes Gmailben való kereséshez.
+search-nothing-yet = Még nincs itt semmi. Nyomja meg az Entert az összes találathoz.
 # The accounts searched: all of them, or one (an address).
 search-all-accounts = Összes fiók
-search-searching = Keresés a Gmailben
+# The ✕ on the chip of the folder or label searched: search everywhere instead.
+search-everywhere = Keresés minden levélben
+search-searching = Keresés a levelekben
 search-clear = Törlés
 
 # The footer's key hints: what the keys shown beside them do.

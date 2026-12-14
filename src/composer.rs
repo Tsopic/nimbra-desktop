@@ -201,9 +201,10 @@ pub(super) enum Grab {
 
 pub(super) const COMPOSER_MIN: (f32, f32) = (460., 320.);
 
-/// What the editor's page was last styled for: dark, full page, the colours, and docked,
-/// the column it keeps to (width, side padding).
-pub(super) type EditorLook = (bool, bool, crate::theme::Colors, Option<(f32, f32)>);
+/// What the editor's page was last styled for: dark, full page, the colours (custom ones
+/// change without the set changing), and docked, the column it keeps to (width, side
+/// padding).
+pub(super) type EditorLook = (bool, bool, [Hsla; 6], Option<(f32, f32)>);
 
 /// How tall a docked composer is in a window this tall: at least its fields, a few lines
 /// and its footer, and never so tall that the conversation above it has no room.
@@ -951,7 +952,19 @@ impl Nimbra {
             .as_ref()
             .filter(|_| self.compose_docked())
             .and_then(|c| c.dock_column.get());
-        let look = (self.dark, full, crate::theme::colors(), column);
+        let look = (
+            self.dark,
+            full,
+            [
+                t.raised,
+                t.text,
+                t.text3,
+                t.violet,
+                t.border_strong,
+                t.shadow,
+            ],
+            column,
+        );
         if self.editor_theme != Some(look) {
             let css = |color: Hsla| {
                 let c = color.to_rgb();
@@ -2060,13 +2073,13 @@ impl Nimbra {
         if !changed {
             return;
         }
-        self.picked.retain(|i| !self.done[*i]);
-        if self.picked.len() < 2 {
-            self.picked.clear();
-        }
         let visible = self.visible();
-        if !visible.contains(&self.selected) {
-            self.selected = visible.first().copied().unwrap_or(0);
+        if super::threads::settle_after_done(
+            &self.done,
+            &mut self.picked,
+            &mut self.selected,
+            &visible,
+        ) {
             self.load_selected(cx);
         }
         cx.notify();

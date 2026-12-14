@@ -51,6 +51,10 @@ pub struct Theme {
     pub tints: [Hsla; 5],
     /// Mono: labels keep its plain colour, even those given one (`label_tint`).
     pub mono: bool,
+    /// The sidebar's text, from brightest to faintest, and whether its label icons are
+    /// all in its plain colour (`in_sidebar`).
+    pub side_text: [Hsla; 4],
+    pub side_plain: bool,
     pub kbd_bg: Hsla,
     pub kbd_border: Hsla,
     pub shadow: Hsla,
@@ -65,6 +69,7 @@ const SIDEBAR_ALPHA: f32 = if cfg!(target_os = "linux") { 1. } else { 0.88 };
 /// A set of colours, each with a light and a dark version (Settings › Appearance › Colors),
 /// kept in core's settings beside the theme.
 pub use crate::settings::ThemeColors as Colors;
+use crate::settings::{CustomColors, CustomPalette};
 
 /// The colours a version picks; the rest (hover, borders, keys) come from light or dark.
 struct Palette {
@@ -76,6 +81,9 @@ struct Palette {
     accents: [u32; 5],
     shadow: u32,
     scrim: u32,
+    /// The sidebar's text (a preset's is its text) and whether its icons are plain.
+    side_text: [u32; 4],
+    side_plain: bool,
 }
 
 fn palette(colors: Colors, dark: bool) -> Palette {
@@ -87,8 +95,11 @@ fn palette(colors: Colors, dark: bool) -> Palette {
         accents,
         shadow,
         scrim,
+        side_text: text,
+        side_plain: false,
     };
     match (colors, dark) {
+        (Colors::Custom, dark) => custom_palette(&custom_side(dark), dark),
         (Colors::Nimbra, true) => p(
             0x101017,
             0x0e0e14,
@@ -205,10 +216,178 @@ fn palette(colors: Colors, dark: bool) -> Palette {
     }
 }
 
-/// The primary button's gradient, as `0xRRGGBB` (both themes): Nimbra's violet to rose.
+/// `t` of the way from `a` to `b`, each `0xRRGGBB`.
+fn mix(a: u32, b: u32, t: f32) -> u32 {
+    let at = |shift: u32| {
+        let (a, b) = ((a >> shift & 0xff) as f32, (b >> shift & 0xff) as f32);
+        ((a + (b - a) * t).round() as u32) << shift
+    };
+    at(16) | at(8) | at(0)
+}
+
+fn hex(color: &str) -> Option<u32> {
+    let hex = color.strip_prefix('#').filter(|hex| hex.len() == 6)?;
+    u32::from_str_radix(hex, 16).ok()
+}
+
+/// The colours a person picks, in the order Settings shows them: background and text,
+/// sidebar and its text, accent and where the gradient ends, then alerts, stars and done.
+pub const CUSTOM_ROLES: usize = 9;
+
+/// A custom palette's colours by role (`CUSTOM_ROLES`), each `0xRRGGBB`: what was picked,
+/// else Nimbra's own (the sidebar's text, else the text).
+pub fn custom_hexes(side: &CustomPalette, dark: bool) -> [u32; CUSTOM_ROLES] {
+    let base = preset_hexes(Colors::Nimbra, dark);
+    let picked = [
+        &side.background,
+        &side.text,
+        &side.sidebar,
+        &side.sidebar_text,
+        &side.accent,
+        &side.gradient_end,
+        &side.alert,
+        &side.star,
+        &side.done,
+    ];
+    let mut hexes: [u32; CUSTOM_ROLES] = std::array::from_fn(|i| hex(picked[i]).unwrap_or(base[i]));
+    if hex(&side.sidebar_text).is_none() {
+        hexes[3] = hexes[1];
+    }
+    hexes
+}
+
+/// A preset's colours by role (`CUSTOM_ROLES`), to start a custom palette from.
+pub fn preset_hexes(colors: Colors, dark: bool) -> [u32; CUSTOM_ROLES] {
+    if colors == Colors::Custom {
+        return custom_hexes(&custom_side(dark), dark);
+    }
+    let p = palette(colors, dark);
+    let [accent, alert, star, done, _] = p.accents;
+    [
+        p.surface,
+        p.text[0],
+        p.sidebar,
+        p.side_text[0],
+        accent,
+        preset_primary(colors).1,
+        alert,
+        star,
+        done,
+    ]
+}
+
+/// Custom colours copied from a preset, in light and dark.
+pub fn custom_from(colors: Colors) -> CustomColors {
+    let side = |dark| {
+        let [
+            background,
+            text,
+            sidebar,
+            sidebar_text,
+            accent,
+            gradient_end,
+            alert,
+            star,
+            done,
+        ] = preset_hexes(colors, dark).map(|hex| format!("#{hex:06x}"));
+        CustomPalette {
+            background,
+            sidebar,
+            text,
+            sidebar_text,
+            sidebar_icons_plain: colors == Colors::Mono,
+            accent,
+            gradient_end,
+            alert,
+            star,
+            done,
+        }
+    };
+    CustomColors {
+        light: side(false),
+        dark: side(true),
+    }
+}
+
+/// Text from brightest to faintest: `text`, then less of it over `under`.
+fn text_levels(text: u32, under: u32) -> [u32; 4] {
+    let toward = |t| mix(under, text, t);
+    [text, toward(0.8), toward(0.58), toward(0.37)]
+}
+
+/// The rest of a palette, worked out from the colours picked: dimmer text toward the
+/// background (and the sidebar's toward the sidebar), a raised panel a little off the
+/// background, and the label tint they leave out halfway between the accent and done.
+fn custom_palette(side: &CustomPalette, dark: bool) -> Palette {
+    let [
+        background,
+        text,
+        sidebar,
+        sidebar_text,
+        accent,
+        _,
+        alert,
+        star,
+        done,
+    ] = custom_hexes(side, dark);
+    Palette {
+        sidebar,
+        surface: background,
+        raised: if dark {
+            mix(background, text, 0.04)
+        } else {
+            mix(background, 0xffffff, 0.6)
+        },
+        text: text_levels(text, background),
+        accents: [accent, alert, star, done, mix(accent, done, 0.5)],
+        shadow: 0x000000,
+        scrim: sidebar,
+        side_text: text_levels(sidebar_text, sidebar),
+        side_plain: side.sidebar_icons_plain,
+    }
+}
+
+static CUSTOM: std::sync::Mutex<Option<CustomColors>> = std::sync::Mutex::new(None);
+
+/// The custom colours (`Settings::custom_colors`) every window draws with when they are
+/// chosen.
+pub fn set_custom(custom: Option<CustomColors>) {
+    *CUSTOM.lock().unwrap() = custom;
+}
+
+fn custom_side(dark: bool) -> CustomPalette {
+    let custom = CUSTOM.lock().unwrap();
+    let custom = custom.as_ref();
+    custom
+        .map(|c| if dark { &c.dark } else { &c.light })
+        .cloned()
+        .unwrap_or_default()
+}
+
+/// Whether the windows are dark: the custom gradient is the shown theme's (`primary`).
+pub fn set_dark(dark: bool) {
+    SHOWN_DARK.store(dark, std::sync::atomic::Ordering::Relaxed);
+}
+
+static SHOWN_DARK: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// The primary button's gradient, as `0xRRGGBB`: a preset's in both themes, the custom
+/// one's in the theme shown.
 pub fn primary() -> (u32, u32) {
     match colors() {
-        Colors::Nimbra => (0x8b7cff, 0xff7ab6),
+        Colors::Custom => {
+            let dark = SHOWN_DARK.load(std::sync::atomic::Ordering::Relaxed);
+            let hexes = custom_hexes(&custom_side(dark), dark);
+            (hexes[4], hexes[5])
+        }
+        colors => preset_primary(colors),
+    }
+}
+
+/// A preset's gradient: Nimbra's violet to rose.
+fn preset_primary(colors: Colors) -> (u32, u32) {
+    match colors {
+        Colors::Nimbra | Colors::Custom => (0x8b7cff, 0xff7ab6),
         Colors::Mono => (0x404040, 0x262626),
         Colors::One => (0x4078f2, 0x528bff),
         Colors::Nord => (0x5e81ac, 0x81a1c1),
@@ -271,6 +450,7 @@ impl Theme {
         } else {
             [violet, rose, amber, sky, mint]
         };
+        let side_text = p.side_text.map(|hex| c(hex, 1.));
         Self {
             dark,
             sidebar: c(p.sidebar, SIDEBAR_ALPHA),
@@ -291,10 +471,44 @@ impl Theme {
             sky,
             tints,
             mono: colors == Colors::Mono,
+            side_text,
+            side_plain: p.side_plain,
             kbd_bg: c(ink, kbd_bg),
             kbd_border: c(ink, kbd_border),
             shadow: c(p.shadow, shadow),
             scrim: c(p.scrim, scrim),
+        }
+    }
+
+    /// The theme in the sidebar: its own text, hover and lines that show on it (light
+    /// ones on a dark sidebar), and with plain icons, every label in its plain colour.
+    pub fn in_sidebar(self) -> Self {
+        let [text, text2, text3, faint] = self.side_text;
+        if [text, text2, text3, faint] == [self.text, self.text2, self.text3, self.faint]
+            && !self.side_plain
+        {
+            return self;
+        }
+        let (ink, hover, border, border_strong) = if text.l > 0.5 {
+            (0xffffff, 0.045, 0.07, 0.13)
+        } else {
+            (0x000000, 0.035, 0.07, 0.12)
+        };
+        Self {
+            text,
+            text2,
+            text3,
+            faint,
+            hover: c(ink, hover),
+            border: c(ink, border),
+            border_strong: c(ink, border_strong),
+            tints: if self.side_plain {
+                [text2; 5]
+            } else {
+                self.tints
+            },
+            mono: self.mono || self.side_plain,
+            ..self
         }
     }
 
@@ -443,5 +657,40 @@ mod tests {
         assert_eq!(mono.label_tint(Some("#4a86e8"), 0), mono.text2);
         assert_eq!(hex_color("#fb4c2f"), Some(c(0xfb4c2f, 1.)));
         assert_eq!(hex_color("#fb4c2"), None);
+    }
+
+    #[test]
+    fn custom_colours_start_from_a_preset_and_work_out_the_rest() {
+        set_custom(Some(custom_from(Colors::Nord)));
+        for dark in [false, true] {
+            let (nord, own) = (
+                Theme::of_colors(Colors::Nord, dark),
+                Theme::of_colors(Colors::Custom, dark),
+            );
+            assert_eq!(own.surface, nord.surface);
+            assert_eq!(own.text, nord.text);
+            assert_eq!(
+                [own.violet, own.rose, own.amber, own.mint],
+                [nord.violet, nord.rose, nord.amber, nord.mint]
+            );
+        }
+        // A colour missing or not `#rrggbb` takes Nimbra's.
+        let side = CustomPalette {
+            accent: "teal".into(),
+            ..Default::default()
+        };
+        assert_eq!(
+            custom_hexes(&side, true),
+            preset_hexes(Colors::Nimbra, true)
+        );
+        assert_eq!(mix(0x000000, 0xffffff, 0.5), 0x808080);
+        // The sidebar's text is the text until picked; a preset's sidebar is as before.
+        let side = CustomPalette {
+            text: "#101010".into(),
+            ..Default::default()
+        };
+        assert_eq!(custom_hexes(&side, true)[3], 0x101010);
+        let nimbra = Theme::of_colors(Colors::Nimbra, true);
+        assert_eq!(nimbra.in_sidebar().hover, nimbra.hover);
     }
 }

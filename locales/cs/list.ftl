@@ -66,6 +66,21 @@ list-new-message = Nová zpráva
 list-empty-search-title = Žádné výsledky
 # { $query } is what was searched for.
 list-empty-search-line = „{ $query }“ nic neodpovídá.
+list-search-for = Výsledky pro „{ $query }“
+list-search-count =
+    { $n ->
+        [one] { $count } výsledek
+        [few] { $count } výsledky
+        [many] { $count } výsledku
+       *[other] { $count } výsledků
+    }
+list-search-about =
+    { $n ->
+        [one] Přibližně { $count } výsledek
+        [few] Přibližně { $count } výsledky
+        [many] Přibližně { $count } výsledku
+       *[other] Přibližně { $count } výsledků
+    }
 list-empty-unlisted-title = Ještě tu není vše
 list-empty-unlisted-line = Zbytek nešlo zkontrolovat. Načti znovu a zkus to ještě jednou.
 # { $mailbox } is the mailbox's name, such as Snoozed.

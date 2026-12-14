@@ -62,6 +62,21 @@ list-new-message = New message
 list-empty-search-title = No results
 # { $query } is what was searched for.
 list-empty-search-line = Nothing matches “{ $query }”.
+# Above the search's results: what was searched for. { $query } is what was typed.
+list-search-for = Results for “{ $query }”
+# The search heading's count: how many results there are in all. { $count } is already written with
+# thousands separators.
+list-search-count =
+    { $n ->
+        [one] { $count } result
+       *[other] { $count } results
+    }
+# When an account could only estimate it.
+list-search-about =
+    { $n ->
+        [one] About { $count } result
+       *[other] About { $count } results
+    }
 list-empty-unlisted-title = Not all here yet
 list-empty-unlisted-line = The rest could not be checked. Reload to try again.
 # { $mailbox } is the mailbox's name, such as Snoozed.

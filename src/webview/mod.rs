@@ -77,12 +77,20 @@ const MEASURE: &str = "(function(){var d=document.documentElement,b=document.bod
 if(!b)return 0;var s=getComputedStyle(d),r=b.getBoundingClientRect(),y=window.scrollY;\
 var h=Math.max(r.bottom+y,r.top+y+b.scrollHeight)+parseFloat(s.paddingBottom||0);\
 if(d.scrollHeight>window.innerHeight+1)h=Math.max(h,d.scrollHeight);\
-return Math.ceil(h);})()";
+var f=document.getElementById('nimbra-found');\
+return f?Math.ceil(h)+' '+Math.round(f.getBoundingClientRect().top+y):Math.ceil(h);})()";
 
-/// The height `MEASURE` answered, in points at `zoom`.
-fn measured(answer: &str, zoom: f32) -> Option<f32> {
-    let css: f32 = answer.trim().parse().ok()?;
-    (css.is_finite() && css > 0.).then(|| (css * zoom).ceil())
+/// The height `MEASURE` answered, in points at `zoom`, and where in it the first word a
+/// search found is (`mail_views::lit_html`), when it has one.
+fn measured(answer: &str, zoom: f32) -> Option<(f32, Option<f32>)> {
+    let mut parts = answer.trim().trim_matches('"').split(' ');
+    let css: f32 = parts.next()?.parse().ok()?;
+    let found = parts
+        .next()
+        .and_then(|f| f.parse::<f32>().ok())
+        .filter(|f| f.is_finite() && *f >= 0.)
+        .map(|f| f * zoom);
+    (css.is_finite() && css > 0.).then(|| ((css * zoom).ceil(), found))
 }
 
 #[cfg_attr(any(target_os = "windows", target_os = "linux"), allow(dead_code))]
@@ -431,8 +439,9 @@ mod tests {
 
     #[test]
     fn an_emails_height_is_read_in_points() {
-        assert_eq!(measured("412", 1.), Some(412.));
-        assert_eq!(measured("100.2", 1.25), Some(126.));
+        assert_eq!(measured("412", 1.), Some((412., None)));
+        assert_eq!(measured("\"412 30\"", 2.), Some((824., Some(60.))));
+        assert_eq!(measured("100.2", 1.25), Some((126., None)));
         for bad in ["0", "-3", "null", "\"x\"", "NaN", "Infinity", ""] {
             assert_eq!(measured(bad, 1.), None, "{bad}");
         }

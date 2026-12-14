@@ -101,6 +101,7 @@ use attachment_flags::FilesAsked;
 
 #[path = "finder.rs"]
 mod finder;
+pub(crate) use finder::found_ranges as finder_ranges;
 use finder::*;
 
 #[path = "labels.rs"]
@@ -1065,6 +1066,21 @@ pub struct Nimbra {
     finder_hits: Vec<Hit>,
     /// The people offered above the conversations (`finder::people_for`).
     finder_people: Vec<finder::Person>,
+    /// The folders and labels offered for an `in:` being typed (`finder::completions`).
+    finder_places: Vec<finder::Within>,
+    /// While a search word is being typed (`from:`, `in:`...): the word picking a person or
+    /// a place finishes, in place of searching.
+    finder_complete: Option<String>,
+    /// Where the panel's search looks unless what is typed says (`in:`): the folder or
+    /// label the window is in, as a chip before the field (`finder::place_here`).
+    finder_place: Option<finder::Within>,
+    /// How many results the search listed has in all (`finder::count_search`), for its query.
+    search_total: Option<(String, (usize, bool))>,
+    /// The search the servers are asked for even though the kept mail could answer it
+    /// (`search_kept_only`): it filled a page.
+    server_search: Option<String>,
+    /// The words of the search listed, lit in its rows (`finder::found_words`).
+    search_words: Vec<String>,
     /// The mail on this Mac, ready to search, while the search panel is open.
     finder_index: Option<Arc<[finder::Searchable]>>,
     finder_sel: usize,
@@ -1077,6 +1093,8 @@ pub struct Nimbra {
     finder_held: Option<finder::Held>,
     /// What the panel's search is for: the text typed, trimmed.
     finder_query: String,
+    /// Results whose messages were asked for, for their previews (`fill_hits`).
+    finder_filled: HashSet<ThreadKey>,
     /// The search looks in Trash and Spam too (the panel's "Trash and Spam" switch): the
     /// accounts are asked with `in:anywhere` (`finder::sent_query`). Off again once the
     /// search is cleared.
@@ -1337,6 +1355,9 @@ pub struct Nimbra {
     menu_anchors: menus::Anchors,
     /// "Show original": the message's own HTML in a web view instead of the native reader.
     original: bool,
+    /// The conversation `original` was turned on for, to show a search's words only its
+    /// quoted history has (`open_found`); it goes off again when another opens.
+    original_for_found: Option<ThreadKey>,
     /// Remote images allowed in the web view for the open thread. On by default; the
     /// strip above the message can block them.
     original_images: bool,
@@ -1459,6 +1480,9 @@ pub struct Nimbra {
     shortcuts_window: Option<gpui::WindowHandle<ShortcutsSheet>>,
     /// What the conversation is scrolled to, for Space.
     reader_scroll: gpui::ScrollHandle,
+    /// A search opened the conversation: the reader scrolls to the first word it found, once
+    /// it is drawn (`reading::found_mark`).
+    found_scroll: std::rc::Rc<std::cell::Cell<bool>>,
     /// The message list: shown or hidden, its width, and an in-progress resize
     /// (mouse x at the start, width at the start).
     list_open: bool,
@@ -1604,6 +1628,7 @@ impl Nimbra {
             InputEvent::Down | InputEvent::Tab => this.finder_step(1, cx),
             InputEvent::Up => this.finder_step(-1, cx),
             InputEvent::Enter => this.finder_open_selected(cx),
+            InputEvent::BackspaceAtStart => this.drop_place(cx),
             InputEvent::AltTab => this.toggle_anywhere(cx),
             _ => {}
         });
@@ -1673,12 +1698,19 @@ impl Nimbra {
             _finder_events: finder_events,
             finder_hits: Vec::new(),
             finder_people: Vec::new(),
+            finder_places: Vec::new(),
+            finder_complete: None,
+            finder_place: None,
+            search_total: None,
+            server_search: None,
+            search_words: Vec::new(),
             finder_index: None,
             finder_sel: 0,
             finder_gen: 0,
             finder_coming: finder::Coming::default(),
             finder_held: None,
             finder_query: String::new(),
+            finder_filled: HashSet::new(),
             search_anywhere: false,
             finder_more: false,
             finder_count: None,
@@ -1958,6 +1990,7 @@ impl Nimbra {
             from_anchor: Default::default(),
             menu_anchors: Default::default(),
             original: false,
+            original_for_found: None,
             original_images: true,
             reader_images_in: None,
             mail_views,
@@ -2064,6 +2097,7 @@ impl Nimbra {
             reveal_cursor: Default::default(),
             shortcuts_window: None,
             reader_scroll: gpui::ScrollHandle::new(),
+            found_scroll: Default::default(),
             reload_gen: 0,
             images: HashMap::new(),
             image_requests: HashSet::new(),
@@ -3337,7 +3371,7 @@ impl Nimbra {
     /// The sample data is searched locally, for this.
     fn demo_query(&self) -> String {
         if self.is_demo() && self.mailbox == View::Search {
-            self.typed_query().to_lowercase()
+            self.typed_query()
         } else {
             String::new()
         }

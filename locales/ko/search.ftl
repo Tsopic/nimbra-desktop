@@ -5,6 +5,7 @@ search-recent = 최근 검색
 search-tips = 검색 팁
 search-people = 사람
 search-conversations = 대화
+search-places = 폴더 및 라벨
 
 # Empties the list of recent searches.
 search-clear-recent = 모두 지우기
@@ -13,11 +14,12 @@ search-forget-recent = 최근 검색에서 제거
 # What each search tip finds. The operator before it (from:, has:attachment) is typed
 # as is and stays in English.
 search-tip-from = 특정인이 보낸 메일
-search-tip-cc = 특정인을 참조한 메일
-search-tip-bcc = 특정인에게 숨은 참조로 보낸 메일
+search-tip-subject = 제목에 포함
+search-tip-in = 폴더 또는 라벨 안
 search-tip-attachment = 첨부 파일 있음
 search-tip-unread = 읽지 않은 메일만
-search-tip-week = 지난 일주일
+search-tip-after = 특정 날짜 이후: 2026, 2026-03-15, 2026년 3월
+search-tip-combine = 단어 제외 또는 둘 중 하나 찾기
 
 # The first row once something is typed. { $query } is what was typed.
 search-all-results = “{ $query }”에 대한 모든 결과
@@ -38,10 +40,12 @@ search-see-about =
     }
 search-see-all = “{ $query }”에 대한 모든 결과 보기
 
-search-nothing-yet = 아직 아무것도 없습니다. Gmail 전체를 검색하려면 Return 키를 누르십시오.
+search-nothing-yet = 아직 아무것도 없습니다. 모든 결과를 보려면 Return 키를 누르십시오.
 # The accounts searched: all of them, or one (an address).
 search-all-accounts = 모든 계정
-search-searching = Gmail 검색 중
+# The ✕ on the chip of the folder or label searched: search everywhere instead.
+search-everywhere = 모든 메일 검색
+search-searching = 메일 검색 중
 search-clear = 지우기
 
 # The footer's key hints: what the keys shown beside them do.

@@ -64,6 +64,19 @@ list-new-message = Mesaj nou
 list-empty-search-title = Niciun rezultat
 # { $query } is what was searched for.
 list-empty-search-line = Nimic nu se potrivește cu „{ $query }”.
+list-search-for = Rezultate pentru „{ $query }”
+list-search-count =
+    { $n ->
+        [one] { $count } rezultat
+        [few] { $count } rezultate
+       *[other] { $count } de rezultate
+    }
+list-search-about =
+    { $n ->
+        [one] Aproximativ { $count } rezultat
+        [few] Aproximativ { $count } rezultate
+       *[other] Aproximativ { $count } de rezultate
+    }
 list-empty-unlisted-title = Încă nu e totul aici
 list-empty-unlisted-line = Restul nu a putut fi verificat. Reîncărcați pentru a încerca din nou.
 # { $mailbox } is the mailbox's name, such as Snoozed.

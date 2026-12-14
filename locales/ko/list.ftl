@@ -60,6 +60,15 @@ list-new-message = 새로운 메시지
 list-empty-search-title = 결과 없음
 # { $query } is what was searched for.
 list-empty-search-line = “{ $query }”와(과) 일치하는 항목이 없습니다.
+list-search-for = “{ $query }” 검색 결과
+list-search-count =
+    { $n ->
+       *[other] 결과 { $count }개
+    }
+list-search-about =
+    { $n ->
+       *[other] 결과 약 { $count }개
+    }
 list-empty-unlisted-title = 아직 모두 표시되지 않음
 list-empty-unlisted-line = 나머지를 확인할 수 없었습니다. 다시 시도하려면 새로 고치십시오.
 # { $mailbox } is the mailbox's name, such as Snoozed.
