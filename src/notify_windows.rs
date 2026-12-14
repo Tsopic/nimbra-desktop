@@ -36,7 +36,7 @@ use windows::Win32::UI::WindowsAndMessaging::{
 };
 use windows::core::{HSTRING, PCWSTR, w};
 
-use super::{ALERTS, Sender, about, action_of, buttons};
+use super::{ALERTS, Sender, TestStatus, about, action_of, buttons};
 
 /// The id Windows knows Nimbra's toasts and taskbar button by: the Mac app's bundle id.
 /// The installer's Start menu shortcut carries the same one (`windows/installer.iss`).
@@ -86,15 +86,31 @@ pub fn request_permission() {}
 
 /// Reads whether Windows lets Nimbra show toasts (Settings › System › Notifications).
 pub fn read_settings(log: bool) {
-    let allowed = notifier()
-        .and_then(|n| n.Setting().ok())
-        .is_none_or(|setting| setting == NotificationSetting::Enabled);
+    let allowed = notifier().as_ref().and_then(permission);
     if log {
-        eprintln!("nimbra: notifications allowed={allowed}");
+        eprintln!("nimbra: notifications allowed={allowed:?}");
     }
+}
+
+fn permission(notifier: &ToastNotifier) -> Option<bool> {
+    let setting = notifier
+        .Setting()
+        .map_err(|error| {
+            eprintln!(
+                "nimbra: cannot check notification permission ({:?})",
+                error.code()
+            );
+        })
+        .ok()?;
+    let allowed = setting == NotificationSetting::Enabled;
     if ALERTS.swap(allowed, Ordering::Relaxed) != allowed {
         crate::integration::post(crate::integration::Event::BadgeSetting);
     }
+    Some(allowed)
+}
+
+fn chime(sound: bool, permission: Option<bool>, accepts: impl FnOnce() -> bool) -> bool {
+    sound && permission == Some(true) && accepts()
 }
 
 pub fn preview_sound() {
@@ -120,9 +136,26 @@ fn play(sound: &'static [u8]) {
 /// Shows a toast for `id` (see the module above `notify`). A toast already shown for the
 /// same thread is replaced, not stacked.
 pub fn show_from(id: &str, title: &str, body: &str, sound: bool, sender: Option<Sender<'_>>) {
+    submit(id, title, body, sound, sender);
+}
+
+pub(super) fn submit(
+    id: &str,
+    title: &str,
+    body: &str,
+    sound: bool,
+    sender: Option<Sender<'_>>,
+) -> TestStatus {
     let Some(notifier) = notifier() else {
-        return;
+        return TestStatus::Failed;
     };
+    let allowed = permission(&notifier);
+    if allowed == Some(false) {
+        return TestStatus::Blocked;
+    }
+    if allowed.is_none() && id == "test" {
+        return TestStatus::Failed;
+    }
     let about = about(id);
     let picture = sender
         .as_ref()
@@ -143,16 +176,23 @@ pub fn show_from(id: &str, title: &str, body: &str, sound: bool, sender: Option<
             toast.SetTag(&HSTRING::from(short_id(&about.thread)))?;
             toast.SetGroup(&HSTRING::from(group_of(about.account.as_deref())))?;
         }
+        if id == "test" {
+            toast.SetTag(&HSTRING::from("test"))?;
+            toast.SetGroup(&HSTRING::from("nimbra-test"))?;
+        }
         notifier.Show(&toast)
     })();
     match shown {
         Ok(()) => {
-            if sound && ALERTS.load(Ordering::Relaxed) && accepts_notifications() {
+            if chime(sound, allowed, accepts_notifications) {
                 play(MAIL_SOUND);
             }
+            TestStatus::Accepted
         }
-        // Never the content: only that it failed.
-        Err(error) => eprintln!("nimbra: notification not shown ({error})"),
+        Err(error) => {
+            eprintln!("nimbra: notification not shown ({:?})", error.code());
+            TestStatus::Failed
+        }
     }
 }
 
@@ -170,7 +210,9 @@ pub fn withdraw(account: &str, thread: &str) {
 }
 
 fn notifier() -> Option<ToastNotifier> {
-    ToastNotificationManager::CreateToastNotifierWithId(&HSTRING::from(APP_ID)).ok()
+    ToastNotificationManager::CreateToastNotifierWithId(&HSTRING::from(APP_ID))
+        .map_err(|error| eprintln!("nimbra: cannot create toast notifier ({:?})", error.code()))
+        .ok()
 }
 
 /// Whether Windows is taking notifications now: not in a presentation, a full-screen game
@@ -550,6 +592,27 @@ fn clear_old_pictures() {
 mod tests {
     use super::*;
     use crate::integration::{Event, NoteAction};
+
+    #[test]
+    fn a_chime_requires_current_permission_and_an_available_desktop() {
+        for permission in [None, Some(false)] {
+            assert!(!chime(true, permission, || panic!("already blocked")));
+        }
+        assert!(!chime(false, Some(true), || true));
+        assert!(!chime(true, Some(true), || false));
+        assert!(chime(true, Some(true), || true));
+    }
+
+    #[test]
+    fn a_test_click_cannot_act_on_a_message() {
+        assert!(
+            parse(
+                "nimbra:notification?action=archive&id=test&key=k1",
+                Some("k1")
+            )
+            .is_none()
+        );
+    }
 
     #[test]
     fn a_link_with_the_key_names_the_thread_and_the_action() {

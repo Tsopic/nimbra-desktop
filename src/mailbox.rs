@@ -978,13 +978,10 @@ impl Nimbra {
         static ASKED: std::sync::Once = std::sync::Once::new();
         ASKED.call_once(|| {
             crate::notify::show_while_active();
-            crate::notify::request_permission();
-            crate::notify::log_permission();
+            let test = std::env::var_os("NIMBRA_NOTIFY_TEST").is_some();
+            cx.spawn(async move |_, _| crate::notify::start_notifications(test).await)
+                .detach();
         });
-        // NIMBRA_NOTIFY_TEST=1 posts one sample notification, to check the setup.
-        if std::env::var_os("NIMBRA_NOTIFY_TEST").is_some() {
-            crate::notify::show("test", "Nimbra", &t!("app-mailbox-notify-test"), true);
-        }
         self.connect_others(cx);
         if self.store.is_some() {
             self.refresh(cx);

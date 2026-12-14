@@ -596,3 +596,14 @@ settings-local-limit = Storage limit
 settings-cache-unlimited = Unlimited
 settings-background-push = Live updates in the background
 settings-keep-mail-every = For every account. An account can have its own on its page in Accounts.
+
+settings-mail-timestamps = Message times
+settings-time-minutes = Hours and minutes
+settings-time-seconds = Hours, minutes and seconds
+
+settings-notification-test = Test notification
+settings-notification-send-test = Send test
+settings-notification-testing = Waiting for the system…
+settings-notification-accepted = Sent. No banner? Check Focus or Do Not Disturb.
+settings-notification-failed = Couldn’t send a notification. Check your system settings.
+settings-notification-open = Open settings

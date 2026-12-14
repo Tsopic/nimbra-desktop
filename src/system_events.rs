@@ -915,6 +915,7 @@ impl Nimbra {
         self.settings.interface_zoom = percent;
         crate::ui::set_zoom_to_fit(self.settings.zoom(), cx);
         grow_to_fit_zoom(cx);
+        self.refresh_timestamps(cx);
         // Menus and toasts are their own windows, sized for the zoom they opened at.
         self.close_menu_window(cx);
         self.save_settings(cx);

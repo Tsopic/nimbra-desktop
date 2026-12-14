@@ -17,6 +17,7 @@ pub(super) struct Import {
 const SHORTCUTS: &str = "shortcuts";
 const SWIPES: &str = "swipes";
 const SIDEBAR: &str = "sidebar";
+const TIMESTAMPS: &str = "timestamps";
 const APP_ICON: &str = "app_icon";
 
 impl Nimbra {
@@ -31,6 +32,10 @@ impl Nimbra {
         app.insert(
             SIDEBAR.to_string(),
             serde_json::to_value(self.sidebar_prefs)?,
+        );
+        app.insert(
+            TIMESTAMPS.to_string(),
+            serde_json::to_value(crate::when::precision::current())?,
         );
         app.insert(APP_ICON.to_string(), crate::app_icon::current().into());
         backup::export(&self.settings, app)
@@ -88,6 +93,13 @@ impl Nimbra {
             .and_then(|prefs| serde_json::from_value(prefs.clone()).ok())
         {
             self.set_sidebar_prefs(prefs, cx);
+        }
+        if let Some(precision) = backup
+            .app
+            .get(TIMESTAMPS)
+            .and_then(|v| serde_json::from_value(v.clone()).ok())
+        {
+            self.set_precision(precision, cx);
         }
         if let Some(icon) = backup.app.get(APP_ICON).and_then(|icon| icon.as_str()) {
             crate::app_icon::choose(icon);

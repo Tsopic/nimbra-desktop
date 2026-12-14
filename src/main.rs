@@ -767,6 +767,7 @@ fn main() {
         // The language, before any menu or window says anything.
         let settings = crate::settings::load();
         crate::i18n::set(crate::i18n::resolve(settings.language.as_deref()));
+        crate::when::precision::restore();
         crate::notify::set_actions(&settings.notification_actions);
         // The keys and the menu bar, with the shortcuts changed on this Mac.
         shortcuts::set_current(shortcuts::load());

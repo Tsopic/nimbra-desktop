@@ -112,19 +112,36 @@ impl Nimbra {
                 return;
             }
             Some(_) => {
-                for mail in self
-                    .mails
-                    .iter_mut()
-                    .chain(self.cache.values_mut().flatten())
-                {
-                    mail.refresh_time();
-                }
+                self.refresh_timestamps(cx);
             }
             None => {}
         }
         let end = std::time::SystemTime::from(next_day_start(&chrono::Local::now()));
         self.day_ends = Some(end);
         self.wake_at_day_end(end.duration_since(now).unwrap_or_default(), cx);
+    }
+
+    pub(super) fn refresh_timestamps(&mut self, cx: &mut Context<Self>) {
+        for mail in self
+            .mails
+            .iter_mut()
+            .chain(self.cache.values_mut().flatten())
+        {
+            mail.refresh_time();
+        }
+        cx.refresh_windows();
+        cx.notify();
+    }
+
+    pub(super) fn set_precision(
+        &mut self,
+        value: crate::when::precision::Precision,
+        cx: &mut Context<Self>,
+    ) {
+        crate::when::precision::set(value);
+        self.refresh_timestamps(cx);
+        cx.background_spawn(async { crate::when::precision::save() })
+            .detach();
     }
 
     fn wake_at_day_end(&mut self, wait: Duration, cx: &mut Context<Self>) {
