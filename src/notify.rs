@@ -406,26 +406,75 @@ pub fn set_buttons() {
     }
 }
 
-/// Asks the user, once, for permission to show notifications. macOS remembers the answer.
+/// Wait for the system's answer before trying a sample notification. An error
+/// differs from a user declining permission.
 #[cfg(target_os = "macos")]
 #[allow(unexpected_cfgs)]
-pub fn request_permission() {
-    use objc::runtime::{BOOL, Object};
+pub async fn authorize() -> Option<bool> {
+    use objc::runtime::{BOOL, Object, YES};
     use objc::{msg_send, sel, sel_impl};
     if !available() {
-        return;
+        return None;
     }
-    // Alert (banner), sound and badge.
     const OPTIONS: usize = (1 << 2) | (1 << 1) | 1;
-    // The answer may have turned badges on or off.
-    let handler =
-        block::ConcreteBlock::new(|_granted: BOOL, _error: *mut Object| refresh_settings()).copy();
-    // SAFETY: main thread, inside an app bundle (checked above); the block is heap-copied
-    // and retained by the framework for as long as it needs it.
-    unsafe {
-        let _: () = msg_send![center(), requestAuthorizationWithOptions: OPTIONS
-                                                    completionHandler: &*handler];
+    let (done, answer) = futures::channel::oneshot::channel();
+    {
+        let done = std::cell::Cell::new(Some(done));
+        let handler = block::ConcreteBlock::new(move |granted: BOOL, error: *mut Object| {
+            if let Some(done) = done.take() {
+                let result = if error.is_null() {
+                    Some(granted == YES)
+                } else {
+                    // SAFETY: the authorization callback supplies a live NSError.
+                    unsafe { log_error("authorization", error) };
+                    None
+                };
+                done.send(result).ok();
+            }
+        })
+        .copy();
+        // SAFETY: main thread, inside an app bundle. The framework copies the
+        // completion block and keeps it until the answer arrives.
+        unsafe {
+            let _: () = msg_send![center(), requestAuthorizationWithOptions: OPTIONS
+                                                     completionHandler: &*handler];
+        }
     }
+    let result = answer.await.ok().flatten();
+    log_permission();
+    result
+}
+
+/// Log only the system domain and numeric code. NSError's description and user
+/// info can contain details of the message.
+#[cfg(target_os = "macos")]
+#[allow(unexpected_cfgs)]
+unsafe fn log_error(step: &str, error: *mut objc::runtime::Object) {
+    use objc::{msg_send, sel, sel_impl};
+    // SAFETY: callers check the NSError passed to a completion block for null.
+    unsafe {
+        let code: isize = msg_send![error, code];
+        let domain = rust_string(msg_send![error, domain]).unwrap_or_default();
+        eprintln!("nimbra: notification {step} failed ({domain} {code})");
+    }
+}
+
+#[cfg(not(target_os = "macos"))]
+pub async fn authorize() -> Option<bool> {
+    request_permission();
+    log_permission();
+    Some(alerts_allowed())
+}
+
+pub async fn start_notifications(test: bool) {
+    let allowed = authorize().await;
+    if should_test(test, allowed) {
+        show("test", "Nimbra", &t!("app-mailbox-notify-test"), true);
+    }
+}
+
+fn should_test(test: bool, allowed: Option<bool>) -> bool {
+    test && allowed == Some(true)
 }
 
 thread_local! {
@@ -608,8 +657,14 @@ pub fn show_from(id: &str, title: &str, body: &str, sound: bool, sender: Option<
         let request: *mut Object = msg_send![class!(UNNotificationRequest),
             requestWithIdentifier: ns_string(id) content: shown trigger: nil];
         if !request.is_null() {
-            let _: () =
-                msg_send![center(), addNotificationRequest: request withCompletionHandler: nil];
+            let handler = block::ConcreteBlock::new(|error: *mut Object| {
+                if !error.is_null() {
+                    // The framework supplies a live NSError for this callback.
+                    log_error("submission", error);
+                }
+            })
+            .copy();
+            let _: () = msg_send![center(), addNotificationRequest: request withCompletionHandler: &*handler];
         }
         let _: () = msg_send![content, release];
     }
@@ -907,6 +962,14 @@ mod linux {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_sample_requires_both_an_opt_in_and_permission() {
+        assert!(!should_test(true, None));
+        assert!(!should_test(true, Some(false)));
+        assert!(!should_test(false, Some(true)));
+        assert!(should_test(true, Some(true)));
+    }
 
     #[test]
     fn an_id_says_whose_thread_it_is() {
