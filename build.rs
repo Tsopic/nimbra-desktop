@@ -7,6 +7,16 @@ use std::path::{Path, PathBuf};
 
 fn main() {
     embed_locales();
+    if std::env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("macos") {
+        println!("cargo:rerun-if-changed=macos/NotificationPanel.m");
+        cc::Build::new()
+            .file("macos/NotificationPanel.m")
+            .flag("-fobjc-arc")
+            .compile("nimbra_notification_panel");
+        println!("cargo:rustc-link-lib=framework=AppKit");
+        println!("cargo:rustc-link-lib=framework=CoreGraphics");
+        println!("cargo:rustc-link-lib=framework=QuartzCore");
+    }
     println!("cargo:rerun-if-changed=assets/windows/nimbra.ico");
     // Building for Windows on Windows only: the resource compiler is the Windows SDK's. A
     // check from a Mac (`cargo xwin clippy`) needs no icon.

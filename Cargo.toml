@@ -133,9 +133,10 @@ webkit2gtk = { version = "3", features = ["v2_38"] }
 x11-dl = "2.21"
 zbus = "5"
 
-# The Windows exe's icon and version details (build.rs), compiled with the Windows SDK's
-# resource compiler. Only used when building on Windows.
 [build-dependencies]
+# Native notification panel, compiled only when targeting macOS.
+cc = "1"
+# Windows icon and version details compiled with the Windows SDK's resource compiler.
 winresource = "0.1"
 
 [features]

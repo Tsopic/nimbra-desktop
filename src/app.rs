@@ -4033,6 +4033,8 @@ impl Nimbra {
         if self._activation.is_none() {
             self._activation = Some(cx.observe_window_activation(window, |this, window, cx| {
                 if window.is_window_active() {
+                    #[cfg(target_os = "macos")]
+                    crate::notify::refresh_settings();
                     this.apple_contacts_activated(cx);
                     // Back from another device or Gmail on the web: a draft open here may
                     // have been sent or deleted there.

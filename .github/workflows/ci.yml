@@ -39,6 +39,11 @@ jobs:
               exit 1
               ;;
           esac
+      - name: Check the floating notification guide
+        run: |
+          xcrun clang -fobjc-arc -mmacosx-version-min=12.0 -framework Cocoa -framework QuartzCore \
+            macos/NotificationPanelTests.m -o "$RUNNER_TEMP/notification-panel-test"
+          "$RUNNER_TEMP/notification-panel-test"
       # Cargo builds GPUI's patched crates from third_party/gpui: GPUI 0.3.0 from crates.io
       # plus patches/gpui.patch.
       - name: Make the patched GPUI
