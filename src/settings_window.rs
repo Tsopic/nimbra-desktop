@@ -325,6 +325,7 @@ pub(super) struct SettingsWindow {
     diagnostics_note: Option<SharedString>,
     /// Backup: what Export or Import did last, or why it could not.
     backup_note: Option<SharedString>,
+    notification_test: Option<crate::notify::TestStatus>,
     /// Backup: a file read and checked, waiting for the dialog's Replace.
     confirm_import: Option<settings_backup::Import>,
     /// The account whose Remove asks for confirmation (id, address), in a dialog.
@@ -577,6 +578,7 @@ impl SettingsWindow {
             diagnostics: None,
             diagnostics_note: None,
             backup_note: None,
+            notification_test: None,
             confirm_import: None,
             blocked_page: false,
             performance_open: false,
@@ -1348,6 +1350,9 @@ impl Render for SettingsWindow {
             self._activation = Some(cx.observe_window_activation(window, |this, window, cx| {
                 if window.is_window_active() {
                     this.read_mail_app(cx);
+                    if this.notification_test != Some(crate::notify::TestStatus::Sending) {
+                        this.notification_test = None;
+                    }
                     // Senders may have been blocked or unblocked in the main window, and
                     // mail kept or cleared there.
                     this.blocked = None;
@@ -6646,20 +6651,83 @@ impl SettingsWindow {
             n.settings.notify_about,
         );
         let shown = n.settings.notification_actions.clone();
-        // Said only when macOS is the reason nothing shows (read again on activation).
+        // The system can block alerts even when the app has them on.
         let blocked = t!("settings-notifications-blocked");
-        let notify_row = self.toggle(
+        let notify_row = row(
             t,
-            "notify",
             &t!("settings-notify"),
             if crate::notify::alerts_allowed() {
                 ""
             } else {
                 &blocked
             },
-            on,
-            cx,
-            |n| n.settings.notifications = !n.settings.notifications,
+            switch(t, on)
+                .id("notify")
+                .stop(self.stops.get("notify", cx).round(10.5), t)
+                .on_click(cx.listener(|this, _, _, cx| {
+                    this.set(cx, |n| n.settings.notifications = !n.settings.notifications);
+                    if this.owner.read(cx).settings.notifications {
+                        cx.spawn(async move |_, _| {
+                            crate::notify::authorize().await;
+                        })
+                        .detach();
+                    }
+                })),
+        );
+        use crate::notify::TestStatus;
+        let result = match self.notification_test {
+            None => SharedString::default(),
+            Some(TestStatus::Sending) => t!("settings-notification-testing"),
+            Some(TestStatus::Blocked) => blocked.clone(),
+            Some(TestStatus::Failed) => t!("settings-notification-failed"),
+            Some(TestStatus::Accepted) => t!("settings-notification-accepted"),
+        };
+        let testing = self.notification_test == Some(TestStatus::Sending);
+        let test_button = button(
+            t,
+            ButtonKind::Secondary,
+            &t!("settings-notification-send-test"),
+            None,
+        )
+        .id("test-notifications")
+        .stop(self.stops.get("test-notifications", cx), t)
+        .when(testing, |b| {
+            b.opacity(crate::theme::DISABLED).cursor_default()
+        })
+        .on_click(cx.listener(move |this, _, _, cx| {
+            if this.notification_test == Some(TestStatus::Sending) {
+                return;
+            }
+            this.notification_test = Some(TestStatus::Sending);
+            cx.notify();
+            cx.spawn(async move |this, cx| {
+                let outcome = crate::notify::send_test(sound).await;
+                this.update(cx, |this, cx| {
+                    this.notification_test = Some(outcome);
+                    cx.notify();
+                })
+                .ok();
+            })
+            .detach();
+        }));
+        let controls = div().flex().gap(dp(8.)).items_center();
+        #[cfg(any(target_os = "macos", target_os = "windows"))]
+        let controls = controls.when(!crate::notify::alerts_allowed() || self.notification_test == Some(TestStatus::Blocked), |controls| {
+            controls.child(button(t, ButtonKind::Secondary, &t!("settings-notification-open"), None)
+                .id("open-notifications")
+                .stop(self.stops.get("open-notifications", cx), t)
+                .on_click(|_, _, cx| {
+                    #[cfg(target_os = "macos")]
+                    cx.open_url("x-apple.systempreferences:com.apple.Notifications-Settings.extension?id=com.riangle.nimbra");
+                    #[cfg(target_os = "windows")]
+                    cx.open_url("ms-settings:notifications");
+                }))
+        });
+        let test_row = row(
+            t,
+            &t!("settings-notification-test"),
+            &result,
+            controls.child(test_button),
         );
         // Which new mail notifies: mail a filter files away is in a folder, not the inbox.
         // Like the sound, inert while there are no notifications.
@@ -6873,6 +6941,7 @@ impl SettingsWindow {
                 None,
                 vec![
                     notify_row,
+                    test_row,
                     about_row,
                     sound_row,
                     pictures_row,

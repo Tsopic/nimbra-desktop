@@ -36,7 +36,7 @@ use windows::Win32::UI::WindowsAndMessaging::{
 };
 use windows::core::{HSTRING, PCWSTR, w};
 
-use super::{ALERTS, Sender, about, action_of, buttons};
+use super::{ALERTS, Sender, TestStatus, about, action_of, buttons};
 
 /// The id Windows knows Nimbra's toasts and taskbar button by: the Mac app's bundle id.
 /// The installer's Start menu shortcut carries the same one (`windows/installer.iss`).
@@ -136,12 +136,25 @@ fn play(sound: &'static [u8]) {
 /// Shows a toast for `id` (see the module above `notify`). A toast already shown for the
 /// same thread is replaced, not stacked.
 pub fn show_from(id: &str, title: &str, body: &str, sound: bool, sender: Option<Sender<'_>>) {
+    submit(id, title, body, sound, sender);
+}
+
+pub(super) fn submit(
+    id: &str,
+    title: &str,
+    body: &str,
+    sound: bool,
+    sender: Option<Sender<'_>>,
+) -> TestStatus {
     let Some(notifier) = notifier() else {
-        return;
+        return TestStatus::Failed;
     };
     let allowed = permission(&notifier);
     if allowed == Some(false) {
-        return;
+        return TestStatus::Blocked;
+    }
+    if allowed.is_none() && id == "test" {
+        return TestStatus::Failed;
     }
     let about = about(id);
     let picture = sender
@@ -163,6 +176,10 @@ pub fn show_from(id: &str, title: &str, body: &str, sound: bool, sender: Option<
             toast.SetTag(&HSTRING::from(short_id(&about.thread)))?;
             toast.SetGroup(&HSTRING::from(group_of(about.account.as_deref())))?;
         }
+        if id == "test" {
+            toast.SetTag(&HSTRING::from("test"))?;
+            toast.SetGroup(&HSTRING::from("nimbra-test"))?;
+        }
         notifier.Show(&toast)
     })();
     match shown {
@@ -170,9 +187,12 @@ pub fn show_from(id: &str, title: &str, body: &str, sound: bool, sender: Option<
             if chime(sound, allowed, accepts_notifications) {
                 play(MAIL_SOUND);
             }
+            TestStatus::Accepted
         }
-        // Never the content: only that it failed.
-        Err(error) => eprintln!("nimbra: notification not shown ({error})"),
+        Err(error) => {
+            eprintln!("nimbra: notification not shown ({:?})", error.code());
+            TestStatus::Failed
+        }
     }
 }
 
@@ -581,6 +601,17 @@ mod tests {
         assert!(!chime(false, Some(true), || true));
         assert!(!chime(true, Some(true), || false));
         assert!(chime(true, Some(true), || true));
+    }
+
+    #[test]
+    fn a_test_click_cannot_act_on_a_message() {
+        assert!(
+            parse(
+                "nimbra:notification?action=archive&id=test&key=k1",
+                Some("k1")
+            )
+            .is_none()
+        );
     }
 
     #[test]

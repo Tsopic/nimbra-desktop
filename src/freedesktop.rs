@@ -524,6 +524,7 @@ pub mod notifications {
         actions: bool,
         picture: Option<PathBuf>,
         sound: bool,
+        done: Option<futures::channel::oneshot::Sender<crate::notify::TestStatus>>,
     ) {
         let (id, title, body) = (id.to_string(), title.to_string(), body.to_string());
         // The buttons, in the language shown now.
@@ -544,8 +545,8 @@ pub mod notifications {
                 .get(&id)
                 .copied()
                 .unwrap_or(0);
-            let markup =
-                capabilities(bus).is_none_or(|caps| caps.iter().any(|c| c == "body-markup"));
+            let caps = capabilities(bus);
+            let markup = caps.is_none_or(|caps| caps.iter().any(|c| c == "body-markup"));
             let body = if markup { escape(&body) } else { body };
             let mut list = vec!["default", open.as_str()];
             for (id, label) in &buttons {
@@ -557,8 +558,17 @@ pub mod notifications {
             if let Some(picture) = picture.as_ref().and_then(|p| p.to_str()) {
                 hints.insert("image-path", Value::from(picture.to_string()));
             }
-            // The sound is the app's own (`notify::play`), not the server's.
-            hints.insert("suppress-sound", Value::Bool(true));
+            // Let the notification server enforce Do Not Disturb when it handles sound.
+            let server_sound = sound && caps.is_some_and(|caps| caps.iter().any(|c| c == "sound"));
+            if server_sound {
+                if let Some(path) = crate::notify::mail_sound_file()
+                    .and_then(|p| p.into_os_string().into_string().ok())
+                {
+                    hints.insert("sound-file", Value::from(path));
+                }
+            } else {
+                hints.insert("suppress-sound", Value::Bool(true));
+            }
             let reply = bus.call_method(
                 Some(NOTIFICATIONS),
                 PATH,
@@ -578,8 +588,8 @@ pub mod notifications {
             let server = match reply.and_then(|reply| reply.body().deserialize::<u32>()) {
                 Ok(server) => server,
                 // Never the content: only that it failed.
-                Err(error) => {
-                    log::warn!("notification not shown: {error}");
+                Err(_) => {
+                    eprintln!("nimbra: desktop notification request failed");
                     return;
                 }
             };
@@ -591,7 +601,10 @@ pub mod notifications {
             }
             shown.by_server.insert(server, id);
             drop(shown);
-            if sound {
+            if let Some(done) = done {
+                done.send(crate::notify::TestStatus::Accepted).ok();
+            }
+            if sound && !server_sound {
                 crate::notify::play_mail_sound();
             }
         });

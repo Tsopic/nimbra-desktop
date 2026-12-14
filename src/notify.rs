@@ -197,8 +197,9 @@ pub fn alerts_allowed() -> bool {
     ALERTS.load(std::sync::atomic::Ordering::Relaxed)
 }
 
-/// Logs (to stderr) whether macOS currently allows this app to notify. Diagnostic only:
+/// Logs whether the system currently allows this app to notify. Diagnostic only:
 /// prints a status number, never any mail content.
+#[cfg(not(target_os = "macos"))]
 pub fn log_permission() {
     read_settings(true);
 }
@@ -211,6 +212,12 @@ pub fn refresh_settings() {
 #[cfg(target_os = "macos")]
 #[allow(unexpected_cfgs)]
 fn read_settings(log: bool) {
+    query_settings(log, None);
+}
+
+#[cfg(target_os = "macos")]
+#[allow(unexpected_cfgs)]
+fn query_settings(log: bool, result: Option<futures::channel::oneshot::Sender<bool>>) {
     use objc::runtime::Object;
     use objc::{msg_send, sel, sel_impl};
     if !available() {
@@ -219,6 +226,7 @@ fn read_settings(log: bool) {
         }
         return;
     }
+    let result = std::cell::Cell::new(result);
     let handler = block::ConcreteBlock::new(move |settings: *mut Object| {
         if settings.is_null() {
             return;
@@ -236,8 +244,11 @@ fn read_settings(log: bool) {
         if log {
             eprintln!("nimbra: notification permission status={status} alerts={alert}");
         }
-        let allowed = badge != 1;
+        let allowed = status != 1 && badge != 1;
         let alerts = status != 1 && alert != 1;
+        if let Some(result) = result.take() {
+            result.send(alerts).ok();
+        }
         let badges_changed = BADGES.swap(allowed, std::sync::atomic::Ordering::Relaxed) != allowed;
         let alerts_changed = ALERTS.swap(alerts, std::sync::atomic::Ordering::Relaxed) != alerts;
         if badges_changed || alerts_changed {
@@ -440,9 +451,10 @@ pub async fn authorize() -> Option<bool> {
                                                      completionHandler: &*handler];
         }
     }
-    let result = answer.await.ok().flatten();
-    log_permission();
-    result
+    let granted = answer.await.ok().flatten()?;
+    let (done, settings) = futures::channel::oneshot::channel();
+    query_settings(true, Some(done));
+    Some(granted && settings.await.ok()?)
 }
 
 /// Log only the system domain and numeric code. NSError's description and user
@@ -586,6 +598,49 @@ pub fn show(id: &str, title: &str, body: &str, sound: bool) {
     show_from(id, title, body, sound, None);
 }
 
+/// Acceptance by the system does not guarantee a visible banner (Focus, Do Not Disturb).
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum TestStatus {
+    Sending,
+    Accepted,
+    Blocked,
+    Failed,
+}
+
+pub async fn send_test(sound: bool) -> TestStatus {
+    let body = t!("app-mailbox-notify-test");
+    match authorize().await {
+        Some(true) => {}
+        Some(false) => return TestStatus::Blocked,
+        None => return TestStatus::Failed,
+    }
+    #[cfg(target_os = "windows")]
+    {
+        toasts::submit("test", "Nimbra", &body, sound, None)
+    }
+    #[cfg(any(target_os = "macos", target_os = "linux"))]
+    {
+        let (done, answer) = futures::channel::oneshot::channel();
+        #[cfg(target_os = "macos")]
+        submit("test", "Nimbra", &body, sound, None, Some(done));
+        #[cfg(target_os = "linux")]
+        crate::freedesktop::notifications::show(
+            "test",
+            "Nimbra",
+            &body,
+            false,
+            None,
+            sound,
+            Some(done),
+        );
+        answer.await.unwrap_or(TestStatus::Failed)
+    }
+    #[cfg(not(any(target_os = "macos", target_os = "windows", target_os = "linux")))]
+    {
+        TestStatus::Failed
+    }
+}
+
 /// Who a new mail is from, for its notification.
 pub struct Sender<'a> {
     /// The Mac shows the sender as a person (`from_sender`); a toast or a Linux notification
@@ -604,6 +659,19 @@ pub struct Sender<'a> {
 #[cfg(target_os = "macos")]
 #[allow(unexpected_cfgs)]
 pub fn show_from(id: &str, title: &str, body: &str, sound: bool, sender: Option<Sender<'_>>) {
+    submit(id, title, body, sound, sender, None);
+}
+
+#[cfg(target_os = "macos")]
+#[allow(unexpected_cfgs)]
+fn submit(
+    id: &str,
+    title: &str,
+    body: &str,
+    sound: bool,
+    sender: Option<Sender<'_>>,
+    done: Option<futures::channel::oneshot::Sender<TestStatus>>,
+) {
     use objc::runtime::Object;
     use objc::{class, msg_send, sel, sel_impl};
     if !available() {
@@ -657,10 +725,19 @@ pub fn show_from(id: &str, title: &str, body: &str, sound: bool, sender: Option<
         let request: *mut Object = msg_send![class!(UNNotificationRequest),
             requestWithIdentifier: ns_string(id) content: shown trigger: nil];
         if !request.is_null() {
-            let handler = block::ConcreteBlock::new(|error: *mut Object| {
+            let done = std::cell::Cell::new(done);
+            let handler = block::ConcreteBlock::new(move |error: *mut Object| {
                 if !error.is_null() {
                     // The framework supplies a live NSError for this callback.
                     log_error("submission", error);
+                }
+                if let Some(done) = done.take() {
+                    let result = if error.is_null() {
+                        TestStatus::Accepted
+                    } else {
+                        TestStatus::Failed
+                    };
+                    done.send(result).ok();
                 }
             })
             .copy();
@@ -864,7 +941,9 @@ pub fn show_from(_id: &str, _title: &str, _body: &str, _sound: bool, _sender: Op
 pub fn withdraw(_account: &str, _thread: &str) {}
 
 #[cfg(target_os = "linux")]
-pub use linux::{play_mail_sound, preview_sound, show_from, welcome_sound, withdraw};
+pub use linux::{
+    mail_sound_file, play_mail_sound, preview_sound, show_from, welcome_sound, withdraw,
+};
 
 #[cfg(target_os = "linux")]
 mod linux {
@@ -884,7 +963,7 @@ mod linux {
             .as_ref()
             .and_then(|sender| sender.picture)
             .and_then(picture_file);
-        crate::freedesktop::notifications::show(id, title, body, actions, picture, sound);
+        crate::freedesktop::notifications::show(id, title, body, actions, picture, sound, None);
     }
 
     /// Takes a thread's notification away (read, archived or deleted here).
@@ -908,19 +987,27 @@ mod linux {
 
     /// Plays one of the app's sounds with the desktop's own player (PipeWire's, PulseAudio's
     /// or ALSA's, whichever there is), from a copy in the cache. Never through a shell.
-    fn play((name, sound): (&str, &[u8])) {
-        let Some(file) = crate::folders::cache().map(|cache| cache.join("sounds").join(name))
-        else {
-            return;
-        };
+    fn play(sound: (&str, &[u8])) {
+        if let Some(file) = sound_file(sound) {
+            play_file(file);
+        }
+    }
+
+    pub fn mail_sound_file() -> Option<PathBuf> {
+        sound_file(MAIL_SOUND)
+    }
+
+    fn sound_file((name, sound): (&str, &[u8])) -> Option<PathBuf> {
+        let file = crate::folders::cache()?.join("sounds").join(name);
         let written = std::fs::read(&file).is_ok_and(|bytes| bytes == sound)
             || file
                 .parent()
                 .is_some_and(|folder| std::fs::create_dir_all(folder).is_ok())
                 && std::fs::write(&file, sound).is_ok();
-        if !written {
-            return;
-        }
+        written.then_some(file)
+    }
+
+    fn play_file(file: PathBuf) {
         std::thread::spawn(move || {
             for player in ["pw-play", "paplay", "aplay"] {
                 let played = std::process::Command::new(player)
