@@ -900,7 +900,7 @@ impl Nimbra {
     }
 
     /// Puts a message in the send-later list of the account shown.
-    pub(super) fn add_scheduled(&mut self, item: Scheduled, cx: &mut Context<Self>) {
+    pub(super) fn add_scheduled_local(&mut self, item: Scheduled, cx: &mut Context<Self>) {
         let (owner, store) = (self.account_id.clone(), self.store.clone());
         let (at, subject) = (item.at_ms, short(&item.subject, 40));
         if let Some(store) = store {
@@ -908,7 +908,7 @@ impl Nimbra {
             cx.spawn(async move |this, cx| {
                 let added = matches!(adding.await, Ok(Ok(())));
                 this.update(cx, |this, cx| {
-                    this.scheduled_added(&owner, at, &subject, added, cx)
+                    this.scheduled_added(&owner, at, &subject, added, false, cx)
                 })
                 .ok();
             })
@@ -927,19 +927,21 @@ impl Nimbra {
                 })
                 .await;
             this.update(cx, |this, cx| {
-                this.scheduled_added(&owner, at, &subject, added, cx)
+                this.scheduled_added(&owner, at, &subject, added, false, cx)
             })
             .ok();
         })
         .detach();
     }
 
-    fn scheduled_added(
+    /// `on_server`: its server holds it, so it sends with Nimbra closed.
+    pub(super) fn scheduled_added(
         &mut self,
         owner: &str,
         at: i64,
         subject: &str,
         added: bool,
+        on_server: bool,
         cx: &mut Context<Self>,
     ) {
         if added {
@@ -947,7 +949,13 @@ impl Nimbra {
                 .single()
                 .map(|when| crate::when::soon(when, chrono::Local::now()))
                 .unwrap_or_else(|| long_date(at));
-            let text: SharedString = scheduled_notice(&when).into();
+            let text: SharedString = if on_server {
+                t!("jmap-submission-scheduled", when = when)
+                    .to_string()
+                    .into()
+            } else {
+                scheduled_notice(&when).into()
+            };
             // With View, which opens Scheduled.
             self.notice_action = Some((text.clone(), NoticeAction::ViewScheduled));
             self.notice = Some(text);
@@ -1063,13 +1071,10 @@ impl Nimbra {
                         this.read_scheduled(false, cx);
                     }
                     let subject = short(&item.subject, 40);
-                    match &outcome {
-                        Some(Outcome::Sent) => {
-                            this.notice = Some(t!("scheduling-sent", subject = &subject));
-                        }
-                        Some(Outcome::Gone) => this.tell(t!("scheduling-gone", subject = subject)),
-                        // Offline and the like: tried again on the next check.
-                        None => {}
+                    // None: offline, held by the server, and the like: looked at again on
+                    // the next check.
+                    if let Some(outcome) = &outcome {
+                        this.tell_outcome(outcome, &subject);
                     }
                     if outcome.is_some() && matches!(this.mailbox.base(), View::Sent | View::Drafts)
                     {
