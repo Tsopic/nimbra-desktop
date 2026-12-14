@@ -3879,9 +3879,6 @@ fn faces_of(
         .collect()
 }
 
-/// The threads that just arrived (`new_mail`), as list rows: the ones named in a
-/// notification with their content, so that opening one from it shows it at once, and the
-/// next few without. Network: a call per thread.
 /// New mail to tell about (`notifying::new_mail`): the inbox's (`inbox`), and with
 /// `notify_filed` the mail filed in the account's own folders (`filed`,
 /// `Changes::new_unread_elsewhere`). Blocked senders' are put away wherever they came, so
@@ -3919,13 +3916,10 @@ fn arrivals(
         .named
         .iter()
         .filter(|summary| inbox.contains(&summary.id))
-        .map(|summary| {
-            let mut mail = Mail::from_summary(summary.clone());
-            if let Ok(messages) = client.thread(&summary.id) {
-                mail.fill(messages);
-            }
-            mail
-        })
+        // A notification only needs the row. Opening the conversation (or the
+        // normal prefetch policy) decides when to read its messages.
+        .cloned()
+        .map(Mail::from_summary)
         .collect();
     let unnamed = news
         .fresh
@@ -4353,6 +4347,7 @@ mod filed_mail_tests {
         let rows = arrivals(&*client, &news, &inbox);
         let listed: Vec<String> = rows.iter().filter_map(|m| m.id.clone()).collect();
         assert_eq!(ids(&listed), ["in"]);
+        assert!(!rows[0].loaded, "arrival only needs the summary");
     }
 
     #[test]
