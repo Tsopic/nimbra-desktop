@@ -380,7 +380,6 @@ settings-notifications-blocked = { -notification-settings }에서 Nimbra에 대�
 settings-notification-send-test = 테스트 보내기
 settings-notification-testing = 시스템을 기다리는 중…
 settings-notification-failed = 알림을 보낼 수 없습니다. 시스템 설정을 확인하세요.
-settings-guide-setup = 알림 설정
 settings-guide-ask = 새로운 메일 알림 허용
 settings-guide-ask-detail = { -device }에서 Nimbra가 알림을 보내도 되는지 묻습니다.
 settings-guide-allow = 권한 요청

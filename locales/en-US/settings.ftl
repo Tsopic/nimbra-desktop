@@ -389,7 +389,6 @@ settings-notifications-blocked = Turned off for Nimbra in { -notification-settin
 settings-notification-send-test = Send test
 settings-notification-testing = Waiting for the system…
 settings-notification-failed = Couldn’t send a notification. Check your system settings.
-settings-guide-setup = Set up alerts
 settings-guide-ask = Allow new mail alerts
 settings-guide-ask-detail = Your { -device } will ask if Nimbra can send you notifications.
 settings-guide-allow = Request permission

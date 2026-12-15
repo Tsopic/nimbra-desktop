@@ -400,7 +400,6 @@ settings-notifications-blocked = Wyłączone dla Nimbry w { -notification-settin
 settings-notification-send-test = Wyślij test
 settings-notification-testing = Czekam na system…
 settings-notification-failed = Nie można wysłać powiadomienia. Sprawdź ustawienia systemowe.
-settings-guide-setup = Skonfiguruj powiadomienia
 settings-guide-ask = Pozwól na powiadomienia o nowej poczcie
 settings-guide-ask-detail = { -device } zapyta, czy Nimbra może wysyłać Ci powiadomienia.
 settings-guide-allow = Poproś o zgodę

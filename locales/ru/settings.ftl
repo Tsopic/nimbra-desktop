@@ -396,7 +396,6 @@ settings-notifications-blocked = Отключено для Nimbra { -notificatio
 settings-notification-send-test = Отправить тест
 settings-notification-testing = Ожидание системы…
 settings-notification-failed = Не удалось отправить уведомление. Проверьте системные настройки.
-settings-guide-setup = Настроить уведомления
 settings-guide-ask = Разрешить уведомления о новой почте
 settings-guide-ask-detail = { -device } спросит, может ли Nimbra присылать вам уведомления.
 settings-guide-allow = Запросить разрешение

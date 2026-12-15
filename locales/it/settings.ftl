@@ -392,7 +392,6 @@ settings-notifications-blocked = Disattivate per Nimbra { $os ->
 settings-notification-send-test = Invia test
 settings-notification-testing = In attesa del sistema…
 settings-notification-failed = Impossibile inviare una notifica. Controlla le impostazioni di sistema.
-settings-guide-setup = Configura gli avvisi
 settings-guide-ask = Consenti gli avvisi per la nuova posta
 settings-guide-ask-detail = Il tuo { -device } chiederà se Nimbra può inviarti notifiche.
 settings-guide-allow = Richiedi il permesso

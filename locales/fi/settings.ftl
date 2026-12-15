@@ -385,7 +385,6 @@ settings-notifications-blocked = Poistettu käytöstä Nimbralta { -notification
 settings-notification-send-test = Lähetä testi
 settings-notification-testing = Odotetaan järjestelmää…
 settings-notification-failed = Ilmoitusta ei voitu lähettää. Tarkista järjestelmäasetukset.
-settings-guide-setup = Ota ilmoitukset käyttöön
 settings-guide-ask = Salli uusien viestien ilmoitukset
 settings-guide-ask-detail = { -device } kysyy, saako Nimbra lähettää sinulle ilmoituksia.
 settings-guide-allow = Pyydä lupaa

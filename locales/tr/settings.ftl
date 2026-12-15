@@ -385,7 +385,6 @@ settings-notifications-blocked = { -notification-settings } bölümünde Nimbra 
 settings-notification-send-test = Test gönder
 settings-notification-testing = Sistem bekleniyor…
 settings-notification-failed = Bildirim gönderilemedi. Sistem ayarlarınızı denetleyin.
-settings-guide-setup = Bildirimleri ayarla
 settings-guide-ask = Yeni posta bildirimlerine izin ver
 settings-guide-ask-detail = { -device }, Nimbra’nın size bildirim gönderip gönderemeyeceğini soracak.
 settings-guide-allow = İzin iste

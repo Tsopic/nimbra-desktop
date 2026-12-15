@@ -385,7 +385,6 @@ settings-notifications-blocked = A Nimbra számára kikapcsolva itt: { -notifica
 settings-notification-send-test = Teszt küldése
 settings-notification-testing = Várakozás a rendszerre…
 settings-notification-failed = Nem sikerült értesítést küldeni. Ellenőrizd a rendszerbeállításokat.
-settings-guide-setup = Értesítések beállítása
 settings-guide-ask = Új levél értesítések engedélyezése
 settings-guide-ask-detail = A { -device } megkérdezi, küldhet-e neked értesítéseket a Nimbra.
 settings-guide-allow = Engedély kérése

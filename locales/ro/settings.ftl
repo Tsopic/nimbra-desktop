@@ -390,7 +390,6 @@ settings-notifications-blocked = Dezactivat pentru Nimbra în { -notification-se
 settings-notification-send-test = Trimite test
 settings-notification-testing = Se așteaptă sistemul…
 settings-notification-failed = Nu s-a putut trimite o notificare. Verifică configurările sistemului.
-settings-guide-setup = Configurează alertele
 settings-guide-ask = Permite alertele pentru mesaje noi
 settings-guide-ask-detail = { -device } te va întreba dacă Nimbra îți poate trimite notificări.
 settings-guide-allow = Cere permisiunea

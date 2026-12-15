@@ -380,7 +380,6 @@ settings-notifications-blocked = { -notification-settings }でNimbraの通知が
 settings-notification-send-test = テストを送信
 settings-notification-testing = システムを待っています…
 settings-notification-failed = 通知を送信できませんでした。システム設定を確認してください。
-settings-guide-setup = 通知を設定
 settings-guide-ask = 新着メールの通知を許可
 settings-guide-ask-detail = Nimbraが通知を送信してよいか、{ -device }から確認が表示されます。
 settings-guide-allow = 許可をリクエスト

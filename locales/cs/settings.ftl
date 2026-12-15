@@ -412,7 +412,6 @@ settings-notifications-blocked = Pro Nimbru vypnuto v: { -notification-settings 
 settings-notification-send-test = Poslat test
 settings-notification-testing = Čekám na systém…
 settings-notification-failed = Oznámení se nepodařilo odeslat. Zkontrolujte nastavení systému.
-settings-guide-setup = Nastavit oznámení
 settings-guide-ask = Povolit oznámení o nové poště
 settings-guide-ask-detail = Váš { -device } se zeptá, jestli vám Nimbra smí posílat oznámení.
 settings-guide-allow = Požádat o povolení

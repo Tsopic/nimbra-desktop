@@ -389,7 +389,6 @@ settings-notifications-blocked = Desativadas para o Nimbra em { -notification-se
 settings-notification-send-test = Enviar teste
 settings-notification-testing = Aguardando o sistema…
 settings-notification-failed = Não foi possível enviar uma notificação. Verifique os ajustes do sistema.
-settings-guide-setup = Configurar alertas
 settings-guide-ask = Permitir alertas de novos e-mails
 settings-guide-ask-detail = Seu { -device } vai perguntar se o Nimbra pode enviar notificações.
 settings-guide-allow = Pedir permissão

@@ -385,7 +385,6 @@ settings-notifications-blocked = Απενεργοποιημένες για το 
 settings-notification-send-test = Αποστολή δοκιμής
 settings-notification-testing = Αναμονή για το σύστημα…
 settings-notification-failed = Δεν ήταν δυνατή η αποστολή γνωστοποίησης. Ελέγξτε τις ρυθμίσεις συστήματος.
-settings-guide-setup = Ρύθμιση ειδοποιήσεων
 settings-guide-ask = Να επιτρέπονται ειδοποιήσεις για νέα μηνύματα
 settings-guide-ask-detail = Το { -device } θα ρωτήσει αν το Nimbra μπορεί να σας στέλνει γνωστοποιήσεις.
 settings-guide-allow = Αίτημα άδειας

@@ -385,7 +385,6 @@ settings-notifications-blocked = Uitgeschakeld voor Nimbra in { -notification-se
 settings-notification-send-test = Stuur test
 settings-notification-testing = Wachten op het systeem…
 settings-notification-failed = Kan geen melding sturen. Controleer je systeeminstellingen.
-settings-guide-setup = Meldingen instellen
 settings-guide-ask = Meldingen voor nieuwe e-mail toestaan
 settings-guide-ask-detail = Je { -device } vraagt of Nimbra je meldingen mag sturen.
 settings-guide-allow = Vraag toestemming

@@ -890,9 +890,9 @@ impl Nimbra {
     /// Opens the encrypted mail store in the background and, if nothing has arrived from
     /// Gmail yet, shows what was saved last time straight away.
     pub(super) fn open_store(&mut self, cx: &mut Context<Self>) {
-        // Start notifications once. On macOS, Settings guides the permission request.
-        static STARTED: std::sync::Once = std::sync::Once::new();
-        STARTED.call_once(|| {
+        // Ask once for permission to notify about new mail (macOS remembers the answer).
+        static ASKED: std::sync::Once = std::sync::Once::new();
+        ASKED.call_once(|| {
             crate::notify::show_while_active();
             let test = std::env::var_os("NIMBRA_NOTIFY_TEST").is_some();
             cx.spawn(async move |_, _| crate::notify::start_notifications(test).await)

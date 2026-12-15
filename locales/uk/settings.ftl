@@ -399,7 +399,6 @@ settings-notifications-blocked = Вимкнено для Nimbra { -notification-
 settings-notification-send-test = Надіслати тест
 settings-notification-testing = Очікування системи…
 settings-notification-failed = Не вдалося надіслати сповіщення. Перевірте системні параметри.
-settings-guide-setup = Налаштувати сповіщення
 settings-guide-ask = Дозволити сповіщення про нову пошту
 settings-guide-ask-detail = { -device } запитає, чи може Nimbra надсилати вам сповіщення.
 settings-guide-allow = Запросити дозвіл

@@ -385,7 +385,6 @@ settings-notifications-blocked = Avstängt för Nimbra i { -notification-setting
 settings-notification-send-test = Skicka test
 settings-notification-testing = Väntar på systemet …
 settings-notification-failed = Det gick inte att skicka en notis. Kontrollera systeminställningarna.
-settings-guide-setup = Ställ in notiser
 settings-guide-ask = Tillåt notiser om ny e-post
 settings-guide-ask-detail = Din { -device } frågar om Nimbra får skicka notiser till dig.
 settings-guide-allow = Be om tillstånd

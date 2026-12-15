@@ -384,7 +384,6 @@ settings-notifications-blocked = 已在{ -notification-settings }中为 Nimbra �
 settings-notification-send-test = 发送测试
 settings-notification-testing = 正在等待系统…
 settings-notification-failed = 无法发送通知。请检查系统设置。
-settings-guide-setup = 设置通知
 settings-guide-ask = 允许新邮件通知
 settings-guide-ask-detail = 你的 { -device } 会询问是否允许 Nimbra 向你发送通知。
 settings-guide-allow = 请求权限

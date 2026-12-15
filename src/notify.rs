@@ -528,13 +528,6 @@ pub async fn authorize() -> Option<bool> {
 }
 
 pub async fn start_notifications(test: bool) {
-    // Normal startup only reads permission. The user starts the prompt from
-    // Settings. An explicit diagnostic launch can still exercise the prompt.
-    #[cfg(target_os = "macos")]
-    if !test {
-        read_settings(true);
-        return;
-    }
     let allowed = authorize().await;
     if should_test(test, allowed) {
         show("test", "Nimbra", &t!("app-mailbox-notify-test"), true);

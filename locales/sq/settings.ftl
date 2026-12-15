@@ -388,7 +388,6 @@ settings-notifications-blocked = Çaktivizuar për Nimbra te { -notification-set
 settings-notification-send-test = Dërgo provë
 settings-notification-testing = Në pritje të sistemit…
 settings-notification-failed = Njoftimi nuk u dërgua dot. Kontrollo cilësimet e sistemit.
-settings-guide-setup = Rregullo njoftimet
 settings-guide-ask = Lejo njoftimet për postë të re
 settings-guide-ask-detail = { -device } do të pyesë nëse Nimbra mund të të dërgojë njoftime.
 settings-guide-allow = Kërko leje
