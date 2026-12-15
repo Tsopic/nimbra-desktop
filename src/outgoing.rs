@@ -155,18 +155,25 @@ impl Nimbra {
         _cx: &mut Context<Self>,
     ) -> Option<futures::channel::oneshot::Receiver<anyhow::Result<bool>>> {
         let shown = account == self.account_id;
-        if let (true, true, Some(read_since)) = (shown, away, self.outbox_pending.as_mut()) {
-            // The queue being read is from before these were taken out: so is what it
-            // finds. Taken out of that when it comes (`outbox_read`).
-            *read_since += changes;
-        } else if shown && (self.store.is_some() || store.is_none()) {
-            if changes > 0 {
-                self.outbox
-                    .changes
-                    .drain(..changes.min(self.outbox.changes.len()));
-                self.save_outbox();
+        let reading = self.outbox_pending.is_some();
+        match take_out(shown, away, reading, self.store.is_some(), store.is_some()) {
+            TakeOut::Read => {
+                // The queue being read is from before these were taken out: so is what it
+                // finds. Taken out of that when it comes (`outbox_read`).
+                if let Some(read_since) = self.outbox_pending.as_mut() {
+                    *read_since += changes;
+                }
             }
-            return None;
+            TakeOut::Memory => {
+                if changes > 0 {
+                    self.outbox
+                        .changes
+                        .drain(..changes.min(self.outbox.changes.len()));
+                    self.save_outbox();
+                }
+                return None;
+            }
+            TakeOut::Store => {}
         }
         let store = store?;
         Some(store.update_soon("outbox", move |outbox: &mut Outbox| {
@@ -208,6 +215,8 @@ impl Nimbra {
             return;
         }
         self.offline = true;
+        // Offline, not held back by a limit: its cooldown card goes.
+        self.cooled(&self.account_id.clone(), cx);
         cx.notify();
         if self.retrying {
             return;
@@ -272,18 +281,7 @@ impl Nimbra {
                                 this.offline = false;
                                 this.stop_retrying();
                                 eprintln!("nimbra: back online ({changes} changes, {sent} messages caught up)");
-                                this.tell(if let Some((subject, unsure, saved)) = kept.first() {
-                                    let subject = short(subject, 40);
-                                    let unsure = if *unsure { "yes" } else { "no" };
-                                    let saved = if *saved { "yes" } else { "no" };
-                                    t!("sending-back-online-kept", subject = subject, unsure = unsure, saved = saved).to_string()
-                                } else if sent > 0 {
-                                    t!("sending-back-online-sent", n = sent).to_string()
-                                } else if set_aside > 0 {
-                                    set_aside_notice(set_aside)
-                                } else {
-                                    t!("sending-back-online").to_string()
-                                });
+                                this.tell(back_online_notice(sent, set_aside, &kept));
                                 this.refresh(cx);
                                 cx.notify();
                                 return true;
@@ -463,59 +461,61 @@ impl Nimbra {
         let offline = error.is::<mail::Offline>();
         let unsure = crate::outbox::failed(&error) == crate::outbox::Failed::Unsure;
         let room = parked.is_some() && self.compose.is_none();
-        if self.shown_signed_out(&error) {
-            self.compose = None;
-            self.composer_gone(cx);
-            self.fail(error, cx);
-        } else if offline && !unsure && (shown || !room) {
-            if let Some(at) = parked {
-                self.parked.remove(at);
+        let signed_out = self.shown_signed_out(&error);
+        match (not_sent(signed_out, offline, unsure, shown, room), parked) {
+            (NotSent::SignedOut, _) => {
+                self.compose = None;
+                self.composer_gone(cx);
+                self.fail(error, cx);
             }
-            let kept = job.kept();
-            self.queue.push(job);
-            if shown {
-                if kept {
-                    self.notice = Some(t!("sending-offline-queued"));
+            (NotSent::Queued, parked) => {
+                if let Some(at) = parked {
+                    self.parked.remove(at);
+                }
+                let kept = job.kept();
+                self.queue.push(job);
+                if shown {
+                    if kept {
+                        self.notice = Some(t!("sending-offline-queued"));
+                    } else {
+                        self.tell(t!("sending-offline-not-kept"));
+                    }
+                    self.went_offline(cx);
                 } else {
-                    self.tell(t!("sending-offline-not-kept"));
+                    self.notice = Some(t!("sending-when-account-opens", subject = subject));
                 }
-                self.went_offline(cx);
-            } else {
-                self.notice = Some(t!("sending-when-account-opens", subject = subject));
             }
-        } else {
-            self.sends.retain(|j| !Arc::ptr_eq(j, &job));
-            match parked {
-                // Back on screen to look at.
-                Some(at) if room && !unsure => {
-                    job.forget();
-                    let composer = &mut self.parked[at].1;
-                    composer.error = Some(if mail::is_gone(&error) {
-                        // Sent or deleted elsewhere: sent again only when asked again, as
-                        // a new message.
-                        composer.draft_id = None;
-                        composer.saved_thread = None;
-                        super::composer::draft_gone_on_send()
-                    } else {
-                        t!("sending-not-sent-error", error = error.to_string())
-                    });
-                    let serial = composer.serial;
-                    self.unpark(serial, cx);
+            // Back on screen to look at.
+            (NotSent::Reopened, Some(at)) => {
+                self.sends.retain(|j| !Arc::ptr_eq(j, &job));
+                job.forget();
+                let composer = &mut self.parked[at].1;
+                composer.error = Some(if mail::is_gone(&error) {
+                    // Sent or deleted elsewhere: sent again only when asked again, as
+                    // a new message.
+                    composer.draft_id = None;
+                    composer.saved_thread = None;
+                    super::composer::draft_gone_on_send()
+                } else {
+                    t!("sending-not-sent-error", error = error.to_string())
+                });
+                let serial = composer.serial;
+                self.unpark(serial, cx);
+            }
+            // Not one to send again with a keystroke, or no room to show it.
+            (NotSent::Reopened | NotSent::ToDrafts, parked) => {
+                self.sends.retain(|j| !Arc::ptr_eq(j, &job));
+                if let Some(at) = parked {
+                    self.parked.remove(at);
                 }
-                // Not one to send again with a keystroke, or no room to show it.
-                _ => {
-                    if let Some(at) = parked {
-                        self.parked.remove(at);
-                    }
-                    let why = if unsure {
-                        t!("sending-maybe-sent", subject = subject).to_string()
-                    } else {
-                        t!("sending-not-sent", subject = subject).to_string()
-                    };
-                    self.send_to_drafts(job, why, cx);
-                    if unsure && shown && offline {
-                        self.went_offline(cx);
-                    }
+                let why = if unsure {
+                    t!("sending-maybe-sent", subject = subject).to_string()
+                } else {
+                    t!("sending-not-sent", subject = subject).to_string()
+                };
+                self.send_to_drafts(job, why, cx);
+                if unsure && shown && offline {
+                    self.went_offline(cx);
                 }
             }
         }
@@ -1032,13 +1032,9 @@ impl Nimbra {
             return;
         };
         let now = chrono::Utc::now().timestamp_millis();
-        let due: Vec<Scheduled> = self
-            .scheduled
-            .iter()
-            .filter(|s| s.at_ms <= now && !self.sending_scheduled.contains(&s.draft_id))
-            .filter(|s| !self.editing_draft(&s.draft_id))
-            .cloned()
-            .collect();
+        let due = due_now(&self.scheduled, now, &self.sending_scheduled, |id| {
+            self.editing_draft(id)
+        });
         for item in due {
             // Sent from the draft's own account.
             let Some(client) = self.client_for(item.account.as_deref()) else {
@@ -1189,13 +1185,120 @@ fn outgoing_of_draft(draft: &mail::Draft) -> mail::Outgoing {
     }
 }
 
+/// What the notice says once the connection is back and nothing waits (`CaughtUp`): first
+/// a message not sent by itself (`kept`: its subject, whether it may have arrived, whether
+/// Drafts has it), then how many waiting messages went, then changes set aside.
+fn back_online_notice(sent: usize, set_aside: usize, kept: &[(String, bool, bool)]) -> String {
+    let yes = |answer: bool| if answer { "yes" } else { "no" };
+    if let Some((subject, unsure, saved)) = kept.first() {
+        let subject = short(subject, 40);
+        t!(
+            "sending-back-online-kept",
+            subject = subject,
+            unsure = yes(*unsure),
+            saved = yes(*saved)
+        )
+        .to_string()
+    } else if sent > 0 {
+        t!("sending-back-online-sent", n = sent).to_string()
+    } else if set_aside > 0 {
+        set_aside_notice(set_aside)
+    } else {
+        t!("sending-back-online").to_string()
+    }
+}
+
+/// What becomes of a message the server did not take (`send_ended`).
+#[derive(Debug, PartialEq)]
+enum NotSent {
+    /// The account shown is signed out: the user signs in again.
+    SignedOut,
+    /// It waits in the queue for the connection.
+    Queued,
+    /// Back in its composer, to send again with a keystroke.
+    Reopened,
+    /// To Drafts, saying why.
+    ToDrafts,
+}
+
+/// Where a message goes that was not sent. `offline`: the server could not be reached;
+/// `unsure`: it may have arrived all the same, so it is never sent again by itself; `shown`:
+/// its account is on screen; `room`: its composer is parked and none is open in its place.
+fn not_sent(signed_out: bool, offline: bool, unsure: bool, shown: bool, room: bool) -> NotSent {
+    if signed_out {
+        NotSent::SignedOut
+    } else if offline && !unsure && (shown || !room) {
+        NotSent::Queued
+    } else if room && !unsure {
+        NotSent::Reopened
+    } else {
+        NotSent::ToDrafts
+    }
+}
+
+/// Where the changes a catch-up got through are taken out of (`drop_caught_up`).
+#[derive(Debug, PartialEq)]
+enum TakeOut {
+    /// Counted off the shown account's queue being read from its store (`outbox_read`),
+    /// and taken out of the store given, if any.
+    Read,
+    /// Out of the shown account's queue in memory, which is then saved.
+    Memory,
+    /// Out of the store given, if any.
+    Store,
+}
+
+/// `shown`: the catch-up's account is on screen now; `away`: the catch-up took the changes
+/// from a store, not from the queue in memory; `reading`: the shown queue is still being
+/// read; `shown_store`: the shown account's store is open; `store`: one was given.
+fn take_out(shown: bool, away: bool, reading: bool, shown_store: bool, store: bool) -> TakeOut {
+    if shown && away && reading {
+        TakeOut::Read
+    } else if shown && (shown_store || !store) {
+        TakeOut::Memory
+    } else {
+        TakeOut::Store
+    }
+}
+
+/// The scheduled messages to send at `now` (`send_due`): due, not on their way already, and
+/// not being edited (`editing`): one is sent once its edits are saved.
+fn due_now(
+    scheduled: &[Scheduled],
+    now: i64,
+    sending: &HashSet<String>,
+    editing: impl Fn(&str) -> bool,
+) -> Vec<Scheduled> {
+    scheduled
+        .iter()
+        .filter(|s| s.at_ms <= now && !sending.contains(&s.draft_id))
+        .filter(|s| !editing(&s.draft_id))
+        .cloned()
+        .collect()
+}
+
+/// The addresses in To, Cc and Bcc (each a comma-separated list) the user has not written to
+/// as far as Nimbra knows: not one of `mine` (lowercase) and not in their contacts (`known`).
+/// The question before an assistant's message goes names them.
+fn unknown_recipients(
+    lists: [&str; 3],
+    mine: &[String],
+    known: impl Fn(&str) -> bool,
+) -> Vec<String> {
+    lists
+        .iter()
+        // Split as sending splits them (`mail::addresses`), or one could hide behind another.
+        .flat_map(|list| list.split([',', ';']))
+        .map(bare)
+        .filter(|address| !address.is_empty() && !mine.contains(address))
+        .filter(|address| !known(address))
+        .collect()
+}
+
 /// The bare, lowercase address in "Name <a@b.c>" or "a@b.c".
 fn bare(person: &str) -> String {
-    person
-        .rsplit_once('<')
-        .map_or(person, |(_, rest)| rest.trim_end_matches('>'))
-        .trim()
-        .to_lowercase()
+    // As sending reads it.
+    mail::address_of(person).to_lowercase()
 }
 
 impl Nimbra {
@@ -1232,19 +1335,13 @@ impl Nimbra {
             .chain(self.others.values())
             .filter_map(|client| client.contacts())
             .collect();
-        let unknown: Vec<String> = [&draft.to, &draft.cc, &draft.bcc]
-            .iter()
-            .flat_map(|list| list.split(','))
-            .map(bare)
-            .filter(|address| !address.is_empty() && !mine.contains(address))
-            .filter(|address| {
-                !books.iter().any(|book| {
-                    book.suggest(address)
-                        .iter()
-                        .any(|(person, _)| person.address.eq_ignore_ascii_case(address))
-                })
+        let unknown = unknown_recipients([&draft.to, &draft.cc, &draft.bcc], &mine, |address| {
+            books.iter().any(|book| {
+                book.suggest(address)
+                    .iter()
+                    .any(|(person, _)| person.address.eq_ignore_ascii_case(address))
             })
-            .collect();
+        });
         self.confirm = Some(Ask::SendForAssistant(Arc::new(AssistantSend {
             client: asked.client,
             account: asked.account,
@@ -1442,5 +1539,219 @@ mod tests {
                 .all(|(_, hint, at)| *at > now && !hint.is_empty())
         );
         assert!(times.windows(2).all(|w| w[0].2 <= w[1].2));
+    }
+
+    #[test]
+    fn back_online_a_message_that_may_have_gone_is_said_first() {
+        let kept = [
+            ("Hi".to_string(), true, false),
+            ("Other".to_string(), false, true),
+        ];
+        assert_eq!(
+            back_online_notice(3, 2, &kept),
+            t!(
+                "sending-back-online-kept",
+                subject = "Hi",
+                unsure = "yes",
+                saved = "no"
+            )
+        );
+        assert_eq!(
+            back_online_notice(3, 2, &[]),
+            t!("sending-back-online-sent", n = 3)
+        );
+        assert_eq!(back_online_notice(0, 2, &[]), set_aside_notice(2));
+        assert_eq!(back_online_notice(0, 0, &[]), t!("sending-back-online"));
+    }
+
+    #[test]
+    fn an_address_is_bare_and_lowercase() {
+        assert_eq!(bare("Ann Lee <Ann@Example.com>"), "ann@example.com");
+        assert_eq!(bare("  Bob@Example.com "), "bob@example.com");
+        assert_eq!(bare("\"A <B>\" <c@example.com>"), "c@example.com");
+        assert_eq!(bare(""), "");
+    }
+
+    #[test]
+    fn an_assistants_message_names_the_people_the_user_has_not_written_to() {
+        let mine = vec!["me@example.com".to_string()];
+        let known = |address: &str| address == "ann@example.com";
+        let unknown = unknown_recipients(
+            [
+                "Ann <ANN@example.com>, new@example.com",
+                "Me <me@example.com>",
+                " , Other <Other@Example.com>",
+            ],
+            &mine,
+            known,
+        );
+        assert_eq!(unknown, ["new@example.com", "other@example.com"]);
+        assert!(unknown_recipients(["", "", ""], &mine, known).is_empty());
+    }
+
+    #[test]
+    fn an_unknown_recipient_cannot_hide_behind_a_semicolon() {
+        // Sending splits at `;` as well as `,` (`mail::addresses`): so is every one named.
+        let mine = vec!["me@example.com".to_string()];
+        let known = |address: &str| address == "ann@example.com";
+        let unknown = unknown_recipients(
+            [
+                "new@example.net; Ann <ann@example.com>",
+                "",
+                "x@example.org;",
+            ],
+            &mine,
+            known,
+        );
+        assert_eq!(unknown, ["new@example.net", "x@example.org"]);
+    }
+
+    fn draft(quoted: Option<&str>) -> mail::Draft {
+        mail::Draft {
+            id: "d1".into(),
+            thread_id: String::new(),
+            from: None,
+            to: "ann@example.com".into(),
+            cc: "bob@example.com".into(),
+            bcc: "carol@example.com".into(),
+            attachments: Vec::new(),
+            subject: "Plans".into(),
+            body: "See you then.".into(),
+            quoted: quoted.map(Into::into),
+            html: None,
+            reply: None,
+        }
+    }
+
+    #[test]
+    fn a_saved_draft_is_sent_with_its_quote_below_a_blank_line() {
+        let sent = outgoing_of_draft(&draft(Some("> Are you free?")));
+        assert_eq!(sent.body, "See you then.\n\n> Are you free?");
+        assert_eq!(
+            (sent.to.as_str(), sent.cc.as_str(), sent.bcc.as_str()),
+            ("ann@example.com", "bob@example.com", "carol@example.com")
+        );
+        assert_eq!(sent.subject, "Plans");
+        assert!(sent.files.is_empty() && sent.reply_to.is_none());
+        assert_eq!(outgoing_of_draft(&draft(None)).body, "See you then.");
+    }
+
+    fn scheduled(draft_id: &str, at_ms: i64) -> Scheduled {
+        Scheduled {
+            draft_id: draft_id.into(),
+            at_ms,
+            subject: format!("About {draft_id}"),
+            account: None,
+        }
+    }
+
+    fn ids(due: &[Scheduled]) -> Vec<&str> {
+        due.iter().map(|s| s.draft_id.as_str()).collect()
+    }
+
+    #[test]
+    fn scheduled_mail_goes_once_it_is_due() {
+        let list = [
+            scheduled("early", 900),
+            scheduled("now", 1000),
+            scheduled("later", 1001),
+        ];
+        let due = due_now(&list, 1000, &HashSet::new(), |_| false);
+        assert_eq!(ids(&due), ["early", "now"]);
+        assert!(due_now(&list, 899, &HashSet::new(), |_| false).is_empty());
+    }
+
+    #[test]
+    fn scheduled_mail_on_its_way_or_being_edited_is_not_sent_again() {
+        let list = [
+            scheduled("going", 1),
+            scheduled("edited", 1),
+            scheduled("due", 1),
+        ];
+        let sending = HashSet::from(["going".to_string()]);
+        let due = due_now(&list, 1000, &sending, |id| id == "edited");
+        assert_eq!(ids(&due), ["due"]);
+    }
+
+    #[test]
+    fn changes_caught_up_away_while_the_queue_is_read_are_counted_off_it() {
+        // The queue being read is from before they were taken out of the store.
+        assert_eq!(take_out(true, true, true, false, true), TakeOut::Read);
+        assert_eq!(take_out(true, true, true, true, false), TakeOut::Read);
+    }
+
+    #[test]
+    fn the_shown_accounts_changes_come_out_of_its_queue_in_memory() {
+        assert_eq!(take_out(true, false, false, true, true), TakeOut::Memory);
+        assert_eq!(take_out(true, true, false, true, true), TakeOut::Memory);
+        // Read already, or still being read, but caught up from memory.
+        assert_eq!(take_out(true, false, true, true, true), TakeOut::Memory);
+        // No store at all: memory is all there is.
+        assert_eq!(take_out(true, false, false, false, false), TakeOut::Memory);
+    }
+
+    #[test]
+    fn another_accounts_changes_come_out_of_its_store() {
+        assert_eq!(take_out(false, true, false, true, true), TakeOut::Store);
+        assert_eq!(take_out(false, false, true, true, true), TakeOut::Store);
+        // Shown now, but its store is still opening: the one the catch-up used.
+        assert_eq!(take_out(true, false, false, false, true), TakeOut::Store);
+    }
+
+    #[test]
+    fn a_signed_out_account_is_signed_in_again_first() {
+        for (offline, unsure, shown, room) in [
+            (true, false, true, true),
+            (false, true, false, false),
+            (false, false, true, true),
+        ] {
+            assert_eq!(
+                not_sent(true, offline, unsure, shown, room),
+                NotSent::SignedOut
+            );
+        }
+    }
+
+    #[test]
+    fn offline_mail_waits_in_the_queue_unless_its_composer_can_show_it() {
+        // Its account on screen: queued, composer or not.
+        assert_eq!(not_sent(false, true, false, true, true), NotSent::Queued);
+        assert_eq!(not_sent(false, true, false, true, false), NotSent::Queued);
+        // Another account's, with nowhere to show it: queued for when it opens.
+        assert_eq!(not_sent(false, true, false, false, false), NotSent::Queued);
+        // Another account's, its composer free to come back: shown to send again.
+        assert_eq!(not_sent(false, true, false, false, true), NotSent::Reopened);
+    }
+
+    #[test]
+    fn mail_that_may_have_arrived_is_never_sent_again_by_itself() {
+        for (offline, shown, room) in [
+            (true, true, true),
+            (true, false, false),
+            (false, true, true),
+            (false, false, false),
+        ] {
+            assert_eq!(
+                not_sent(false, offline, true, shown, room),
+                NotSent::ToDrafts
+            );
+        }
+    }
+
+    #[test]
+    fn a_refused_message_goes_back_to_its_composer_or_to_drafts() {
+        assert_eq!(not_sent(false, false, false, true, true), NotSent::Reopened);
+        assert_eq!(
+            not_sent(false, false, false, false, true),
+            NotSent::Reopened
+        );
+        assert_eq!(
+            not_sent(false, false, false, true, false),
+            NotSent::ToDrafts
+        );
+        assert_eq!(
+            not_sent(false, false, false, false, false),
+            NotSent::ToDrafts
+        );
     }
 }

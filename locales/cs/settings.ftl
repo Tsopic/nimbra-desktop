@@ -86,6 +86,19 @@ settings-save-ask = Pokaždé se zeptat
 settings-save-choose = Vybrat
 # { $folder } is the folder's name.
 settings-save-ask-detail = Zeptá se u každého souboru, počínaje složkou { $folder }.
+# Nimbra's icon in the tray (the menu bar on a Mac), and closing the window leaving it running.
+settings-tray =
+    { $os ->
+        [macos] Zobrazovat Nimbru v řádku nabídek
+       *[other] Nechávat Nimbru v oznamovací oblasti
+    }
+settings-tray-detail =
+    { $os ->
+        [macos] Z ikony v řádku nabídek otevřeš Nimbru, zkontroluješ poštu nebo ji ukončíš.
+       *[other] Po zavření okna Nimbra dál běží v oznamovací oblasti, kontroluje poštu a upozorní tě. Ukončit ji můžeš z nabídky její ikony.
+    }
+# Linux, on a desktop with no tray (GNOME without an extension).
+settings-tray-none = Tvoje prostředí nemá oznamovací oblast, kde by Nimbra mohla zůstat, takže zavřením okna se Nimbra ukončí.
 settings-auto-update = Aktualizovat automaticky
 # What the update check does: where it looks differs (the Mac's feed is on nimbra.me,
 # Windows' on Nimbra's GitHub releases, Linux's package source).

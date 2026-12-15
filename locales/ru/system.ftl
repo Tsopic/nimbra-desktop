@@ -106,3 +106,8 @@ system-about-changelog = Список изменений
 
 # A mailbox that took more than a minute to load.
 system-checking-too-slow = Почтовый сервер слишком долго отвечал. Обновите, чтобы повторить.
+
+## The tray icon's menu (Windows, Linux) and the menu bar icon's (macOS).
+tray-open = Открыть Nimbra
+tray-check = Проверить почту
+tray-quit = Завершить Nimbra

@@ -78,6 +78,19 @@ settings-save-ask = 매번 묻기
 settings-save-choose = 선택
 # { $folder } is the folder's name.
 settings-save-ask-detail = 파일마다 묻고, { $folder }에서 시작합니다.
+# Nimbra's icon in the tray (the menu bar on a Mac), and closing the window leaving it running.
+settings-tray =
+    { $os ->
+        [macos] 메뉴 막대에 Nimbra 표시
+       *[other] 알림 영역에 Nimbra 유지
+    }
+settings-tray-detail =
+    { $os ->
+        [macos] 메뉴 막대의 아이콘에서 Nimbra를 열거나, 새로운 메일을 확인하거나, 종료할 수 있습니다.
+       *[other] 윈도우를 닫아도 Nimbra는 알림 영역에서 계속 실행되며 새로운 메일을 확인하고 알려 줍니다. 종료하려면 아이콘의 메뉴를 사용하십시오.
+    }
+# Linux, on a desktop with no tray (GNOME without an extension).
+settings-tray-none = 데스크톱에 Nimbra를 둘 알림 영역이 없으므로 윈도우를 닫으면 Nimbra가 종료됩니다.
 settings-auto-update = 자동으로 업데이트
 # What the update check does: where it looks differs (the Mac's feed is on nimbra.me,
 # Windows' on Nimbra's GitHub releases, Linux's package source).

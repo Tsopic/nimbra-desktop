@@ -78,6 +78,19 @@ settings-save-ask = Rákérdezés minden alkalommal
 settings-save-choose = Kiválasztás
 # { $folder } is the folder's name.
 settings-save-ask-detail = Minden fájlnál rákérdez, kiindulva innen: { $folder }.
+# Nimbra's icon in the tray (the menu bar on a Mac), and closing the window leaving it running.
+settings-tray =
+    { $os ->
+        [macos] A Nimbra megjelenítése a menüsorban
+       *[other] A Nimbra megtartása az értesítési területen
+    }
+settings-tray-detail =
+    { $os ->
+        [macos] A menüsorban lévő ikonjáról megnyithatja a Nimbrát, ellenőrizheti a leveleket, vagy kiléphet belőle.
+       *[other] Az ablak bezárása után a Nimbra tovább fut az értesítési területen, ellenőrzi a leveleket és értesíti Önt. Kilépni az ikon menüjéből lehet.
+    }
+# Linux, on a desktop with no tray (GNOME without an extension).
+settings-tray-none = Az asztali környezetnek nincs értesítési területe, ahol a Nimbra maradhatna, ezért az ablak bezárásakor a Nimbra kilép.
 settings-auto-update = Automatikus frissítés
 # What the update check does: where it looks differs (the Mac's feed is on nimbra.me,
 # Windows' on Nimbra's GitHub releases, Linux's package source).

@@ -106,3 +106,8 @@ system-about-changelog = Änderungsprotokoll
 
 # A mailbox that took more than a minute to load.
 system-checking-too-slow = Der Mailserver hat zu lange nicht geantwortet. Neu laden, um es erneut zu versuchen.
+
+## The tray icon's menu (Windows, Linux) and the menu bar icon's (macOS).
+tray-open = Nimbra öffnen
+tray-check = Nach neuen E-Mails sehen
+tray-quit = Nimbra beenden

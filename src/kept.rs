@@ -14,6 +14,19 @@ use nimbra_core::mailstore::{self, Backfill, MailStore, Pace, Window};
 /// How often what is kept is trimmed to the window and the budget while Nimbra runs.
 const UPKEEP_EVERY: Duration = Duration::from_secs(24 * 60 * 60);
 
+/// The fill's pace for Gmail over IMAP once its rows are listed, which has no quota of
+/// Nimbra's own to space it (the Gmail API's has): a step a minute rather than a second.
+/// Such a step is 10 conversations' whole messages, attachments too; listing (50 rows a
+/// step) is cheap and keeps the usual pace (`repace_fills`). Gmail allows an account about
+/// 2,500 MB of IMAP downloads a day and holds it back for hours past that: 1,440 steps of
+/// 10 conversations stays under it while a conversation averages less than about 170 KB.
+/// A 100,000-message account filling at a step a second ran into it.
+// ponytail: a fixed pause, so an attachment-heavy mailbox can still reach the limit (the cooldown then waits it out); a byte budget per day in nimbra-core's fill is the real fix.
+const GMAIL_IMAP_PACE: Pace = Pace {
+    pause: Duration::from_secs(60),
+    longest_wait: Duration::from_secs(10 * 60),
+};
+
 /// A page of the store's rows asked for at once while scrolling.
 const KEPT_PAGE: usize = 50;
 
@@ -26,6 +39,18 @@ const DOWNLOADED_FOR: Duration = Duration::from_secs(4);
 /// the engine's own tries.
 pub(super) fn is_busy(error: &anyhow::Error) -> bool {
     error.is::<mail::RateLimited>()
+}
+
+/// Gmail's IMAP reply once the account is over its bandwidth limit, which the engine does
+/// not take for one: a bare `NO System Error (Failure)`. Only Gmail's (`Nimbra::limited`).
+// ponytail: matched on words here; belongs in nimbra-core's `limited_said`, drop once it's there.
+pub(super) fn gmail_limit_said(error: &anyhow::Error) -> bool {
+    error.chain().any(|cause| {
+        cause
+            .to_string()
+            .to_ascii_lowercase()
+            .contains("system error (failure)")
+    })
 }
 
 /// A JMAP read that could not get a request slot can wait for the next
@@ -249,6 +274,7 @@ impl Nimbra {
         if let Some(fill) = self.fills.remove(account) {
             fill.stop();
         }
+        self.paced_fills.remove(account);
         if let Some(db) = self.dbs.remove(account) {
             std::thread::spawn(move || drop(db));
         }
@@ -270,6 +296,9 @@ impl Nimbra {
             }
             keep
         });
+        self.paced_fills
+            .retain(|account| accounts.contains(account));
+        self.repace_fills();
         for account in accounts {
             let Some(client) = self.client_for(Some(&account)) else {
                 continue;
@@ -282,17 +311,48 @@ impl Nimbra {
             } else {
                 Backfill::start
             };
+            let cooling = self.cooling_left(&account).is_some();
+            let pace = if self.paced_fills.contains(&account) {
+                GMAIL_IMAP_PACE
+            } else {
+                Pace::default()
+            };
             let fill = self
                 .fills
                 .entry(account)
-                .or_insert_with(|| start(client, db, Pace::default()));
-            if busy {
+                .or_insert_with(|| start(client, db, pace));
+            if busy || cooling {
                 fill.pause();
             } else {
                 fill.resume();
             }
         }
         self.watch_fills(cx);
+    }
+
+    /// A Gmail-over-IMAP fill that has listed every row goes on to whole messages, which
+    /// Gmail's bandwidth limit counts: it is stopped, for `tend_fills` to start it again at
+    /// `GMAIL_IMAP_PACE`. Returns whether one was.
+    fn repace_fills(&mut self) -> bool {
+        let due: Vec<String> = self
+            .fills
+            .iter()
+            .filter(|(account, fill)| {
+                let now = fill.progress();
+                now.listed
+                    && !now.done
+                    && !self.paced_fills.contains(*account)
+                    && self.gmail_imap(account)
+            })
+            .map(|(account, _)| account.clone())
+            .collect();
+        for account in &due {
+            if let Some(fill) = self.fills.remove(account) {
+                fill.stop();
+            }
+            self.paced_fills.insert(account.clone());
+        }
+        !due.is_empty()
     }
 
     /// Redraws every `FILL_TICK` while a fill is under way, so the sidebar and Settings
@@ -310,6 +370,9 @@ impl Nimbra {
                 let going = this
                     .update(cx, |this, cx| {
                         cx.notify();
+                        if this.repace_fills() {
+                            this.tend_fills(cx);
+                        }
                         this.glide_bars();
                         let going = this.downloading().is_some();
                         let done = this.fills_just_done();
@@ -402,10 +465,13 @@ impl Nimbra {
     /// again quietly after a pause, longer each time (a rate limit passes), and never said.
     /// Any other failure is said at once.
     pub(super) fn page_failed(&mut self, view: View, error: anyhow::Error, cx: &mut Context<Self>) {
-        let waits = retry_read(&error);
+        let waits = retry_read(&error) || self.limited(&self.account_id, &error);
         self.page_failures += 1;
         // A rate limit: tried again quietly, waiting longer each time, never said.
         if waits {
+            if self.limited(&self.account_id, &error) {
+                self.cool_down(&self.account_id.clone(), cx);
+            }
             let wait = first_sync::busy_wait(self.page_failures);
             // Never the error's text: it is the server's.
             eprintln!(
@@ -446,6 +512,9 @@ impl Nimbra {
         let busy = self.held_by_limit(&error);
         if busy {
             self.check_failures += 1;
+        }
+        if self.limited(&self.account_id, &error) {
+            self.cool_down(&self.account_id.clone(), cx);
         }
         if quiet_failure(busy) {
             eprintln!("nimbra: the server asked to slow down; checking again next time");
@@ -937,11 +1006,25 @@ impl Nimbra {
 }
 
 impl Nimbra {
+    /// Whether `account`'s mail service is holding it back: it said to slow down
+    /// (`is_busy`), or it is Gmail over IMAP and said `System Error (Failure)`
+    /// (`gmail_limit_said`), which from any other server is no limit. What waits a cooldown
+    /// out (`first_sync::cool_down`).
+    pub(super) fn limited(&self, account: &str, error: &anyhow::Error) -> bool {
+        is_busy(error) || (gmail_limit_said(error) && self.gmail_imap(account))
+    }
+
+    /// The account is Gmail added with an app password (over IMAP), not through Gmail's API.
+    pub(super) fn gmail_imap(&self, account: &str) -> bool {
+        self.servers_of(account).is_some_and(|s| s.is_gmail())
+    }
+
     /// Whether `error` came of Gmail's limit: it said to slow down, or a check ran out of
     /// time (`TooSlow`) while the account's requests waited on that limit, which is no slow
     /// server. Said and tried again as a slow-down, not as "took too long".
     pub(super) fn held_by_limit(&self, error: &anyhow::Error) -> bool {
         retry_read(error)
+            || self.limited(&self.account_id, error)
             || (error.is::<crate::checking::TooSlow>()
                 && nimbra_core::quota::held_back(&self.account_id))
     }
@@ -1234,6 +1317,14 @@ mod tests {
         assert!(is_busy(&anyhow::Error::new(mail::RateLimited)));
         // The words alone are not the server asking to slow down.
         assert!(!is_busy(&anyhow::anyhow!("too many requests")));
+        // Gmail over IMAP, past its bandwidth limit: a limit for Gmail's accounts only
+        // (`Nimbra::limited`), so not one for every server.
+        let failure = anyhow::anyhow!("No Response: System Error (Failure)").context("checking");
+        assert!(super::gmail_limit_said(&failure) && !is_busy(&failure));
+        // A connection closed without a TLS goodbye is offline, never a limit.
+        let hung_up = anyhow::anyhow!("peer closed connection without sending TLS close_notify")
+            .context(mail::Offline);
+        assert!(!super::gmail_limit_said(&hung_up) && !is_busy(&hung_up));
     }
 
     #[test]

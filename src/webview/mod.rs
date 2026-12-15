@@ -99,7 +99,8 @@ pub fn document(body: &str, images: bool) -> String {
 }
 
 /// `document`, with `head` (the platform's own, made by the app) after the defaults and
-/// before the mail.
+/// before the mail. Web addresses the mail writes out as text are links, as in the reader
+/// (`rich::link_bare_urls`).
 fn document_with(body: &str, images: bool, head: &str) -> String {
     let img = if images { "data: https:" } else { "data:" };
     format!(
@@ -110,7 +111,7 @@ fn document_with(body: &str, images: bool, head: &str) -> String {
          <meta http-equiv=\"x-dns-prefetch-control\" content=\"off\">\
          <style>{}</style><style>{DEFAULTS}</style>{head}{}",
         geist(),
-        without_links(body)
+        without_links(&nimbra_core::rich::link_bare_urls(body))
     )
 }
 
@@ -368,9 +369,17 @@ fn anchor_for(current: f32, seen: Bounds, full: Bounds, view: f32) -> f32 {
 /// x, y, width and height, in window points.
 type Bounds = (f32, f32, f32, f32);
 
-#[cfg(target_os = "macos")]
+/// Whether a scrolling email's view reaches the screen a frame ahead of the app's drawing
+/// around it: on Linux it is an X window, moved at once, while the app's frame is shown
+/// later. Its picture then stands in while the conversation scrolls
+/// (`reading::emails_moving`).
+pub const MOVES_AHEAD_WHILE_SCROLLING: bool = cfg!(target_os = "linux");
+
+// Tests run GPUI's test app off the main thread, where WebKit stops the process: there the
+// Mac gets the stand-in.
+#[cfg(all(target_os = "macos", not(test)))]
 mod macos;
-#[cfg(target_os = "macos")]
+#[cfg(all(target_os = "macos", not(test)))]
 pub use macos::{HtmlView, SNAPSHOT_FORMAT};
 
 #[cfg(target_os = "windows")]
@@ -383,9 +392,15 @@ mod linux;
 #[cfg(target_os = "linux")]
 pub use linux::{HtmlView, SNAPSHOT_FORMAT, cut_notches};
 
-#[cfg(not(any(target_os = "macos", target_os = "windows", target_os = "linux")))]
+#[cfg(any(
+    all(target_os = "macos", test),
+    not(any(target_os = "macos", target_os = "windows", target_os = "linux"))
+))]
 mod other;
-#[cfg(not(any(target_os = "macos", target_os = "windows", target_os = "linux")))]
+#[cfg(any(
+    all(target_os = "macos", test),
+    not(any(target_os = "macos", target_os = "windows", target_os = "linux"))
+))]
 pub use other::{HtmlView, SNAPSHOT_FORMAT};
 
 #[cfg(test)]
@@ -507,6 +522,14 @@ mod tests {
             document("<p>hi</p>", false),
             document_with("<p>hi</p>", false, "")
         );
+    }
+
+    #[test]
+    fn web_addresses_written_as_text_are_links() {
+        let page = document("<p>Get it at https://wormhole.app/x.</p>", false);
+        assert!(page.contains(
+            "<p>Get it at <a href=\"https://wormhole.app/x\">https://wormhole.app/x</a>.</p>"
+        ));
     }
 
     #[test]

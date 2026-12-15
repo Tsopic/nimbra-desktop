@@ -223,3 +223,14 @@ app-downloads = 下载
 
 app-loading-slow = 邮件服务器响应较慢：首次载入大型邮箱可能需要几分钟。Nimbra 会自动重试，你无需进行任何操作。
 app-loading-rate-limited = 邮件服务请求 Nimbra 暂时放慢速度。它会自动重试，你无需进行任何操作。
+
+# The card at the bottom of the window while an account's mail service holds it back for
+# asking too much (Gmail's bandwidth limit). { $account } is its address.
+app-cooldown-card = { $account } 的同步已暂停：已达到邮件服务的限制
+# Beside it: when it is checked again. { $time } is minutes and seconds ("4:07").
+app-cooldown-left = { $time } 后重试
+# The same, once the wait is over and it is being checked.
+app-cooldown-now = 正在重试…
+# The notification when that starts.
+app-cooldown-title = 同步已暂停
+app-cooldown-body = { $account } 已达到其邮件服务的限制。Nimbra 会在 { $time } 后自动重试。

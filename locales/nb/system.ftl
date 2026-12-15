@@ -106,3 +106,8 @@ system-about-changelog = Endringslogg
 
 # A mailbox that took more than a minute to load.
 system-checking-too-slow = E-posttjeneren brukte for lang tid på å svare. Last inn på nytt for å prøve igjen.
+
+## The tray icon's menu (Windows, Linux) and the menu bar icon's (macOS).
+tray-open = Åpne Nimbra
+tray-check = Se etter e-post
+tray-quit = Avslutt Nimbra

@@ -196,8 +196,9 @@ fn notifier() -> Option<ToastNotifier> {
 }
 
 /// Whether Windows is taking notifications now: not in a presentation, a full-screen game
-/// or Do not disturb. The chime keeps quiet otherwise.
-fn accepts_notifications() -> bool {
+/// or Do not disturb. The chime keeps quiet otherwise, and so do Nimbra's notices
+/// (`popup::held_back`).
+pub fn accepts_notifications() -> bool {
     // SAFETY: a plain query.
     unsafe { SHQueryUserNotificationState() }.is_ok_and(|state| state == QUNS_ACCEPTS_NOTIFICATIONS)
 }

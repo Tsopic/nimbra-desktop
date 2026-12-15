@@ -50,7 +50,7 @@ shortcuts-action-send-later = Küldés később
 shortcuts-action-send-scheduled-now = Ütemezett üzenet azonnali küldése
 shortcuts-action-save-draft = Piszkozat mentése
 shortcuts-action-attach-files = Fájlok csatolása
-shortcuts-action-full-compose = Megnyitás külön ablakban
+shortcuts-action-full-compose = Megnyitás külön ablakban, vagy vissza
 shortcuts-action-bold = Félkövér
 shortcuts-action-italic = Dőlt
 shortcuts-action-underline = Aláhúzott
@@ -74,7 +74,7 @@ shortcuts-action-hide-app = Nimbra elrejtése
 # "⌘Q is { name }, which can't be changed."
 shortcuts-fixed-send-mail = Küldés
 shortcuts-fixed-save-draft = Piszkozat mentése
-shortcuts-fixed-toggle-full-compose = Megnyitás külön ablakban
+shortcuts-fixed-toggle-full-compose = Megnyitás külön ablakban, vagy vissza
 shortcuts-fixed-undo = Visszavonás
 shortcuts-fixed-copy = Másolás
 shortcuts-fixed-dismiss = Bezárás vagy vissza

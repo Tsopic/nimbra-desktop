@@ -78,6 +78,19 @@ settings-save-ask = Spør hver gang
 settings-save-choose = Velg
 # { $folder } is the folder's name.
 settings-save-ask-detail = Spør for hver fil, med start i { $folder }.
+# Nimbra's icon in the tray (the menu bar on a Mac), and closing the window leaving it running.
+settings-tray =
+    { $os ->
+        [macos] Vis Nimbra i menylinjen
+       *[other] Behold Nimbra i systemstatusfeltet
+    }
+settings-tray-detail =
+    { $os ->
+        [macos] Åpne Nimbra, se etter e-post eller avslutt fra symbolet i menylinjen.
+       *[other] Når du lukker vinduet, kjører Nimbra videre i systemstatusfeltet, ser etter e-post og varsler deg. Avslutt fra symbolets meny.
+    }
+# Linux, on a desktop with no tray (GNOME without an extension).
+settings-tray-none = Skrivebordet ditt har ikke noe systemstatusfelt Nimbra kan ligge i, så Nimbra avsluttes når du lukker vinduet.
 settings-auto-update = Oppdater automatisk
 # What the update check does: where it looks differs (the Mac's feed is on nimbra.me,
 # Windows' on Nimbra's GitHub releases, Linux's package source).

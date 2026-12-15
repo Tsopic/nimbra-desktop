@@ -68,7 +68,12 @@ pub fn can_open_at_login() -> bool {
     true
 }
 
-#[cfg(not(any(target_os = "macos", target_os = "linux")))]
+#[cfg(target_os = "windows")]
+pub fn can_open_at_login() -> bool {
+    true
+}
+
+#[cfg(not(any(target_os = "macos", target_os = "linux", target_os = "windows")))]
 pub fn can_open_at_login() -> bool {
     false
 }
@@ -143,12 +148,81 @@ pub fn set_open_at_login(on: bool) -> Result<(), String> {
     crate::freedesktop::set_open_at_login(on)
 }
 
-#[cfg(not(any(target_os = "macos", target_os = "linux")))]
+/// Windows: the user's own Run key, which Windows starts at sign-in (and lists, with a
+/// switch, in Settings › Apps › Startup).
+#[cfg(target_os = "windows")]
+const RUN_KEY: &str = r"Software\Microsoft\Windows\CurrentVersion\Run";
+#[cfg(target_os = "windows")]
+const RUN_VALUE: &str = "Nimbra";
+
+/// A value named Nimbra in the user's Run key.
+#[cfg(target_os = "windows")]
+pub fn opens_at_login() -> bool {
+    use windows::Win32::Foundation::ERROR_SUCCESS;
+    use windows::Win32::System::Registry::{HKEY_CURRENT_USER, RRF_RT_REG_SZ, RegGetValueW};
+    use windows::core::HSTRING;
+    // SAFETY: the strings live through the call; only the value's presence is asked for.
+    unsafe {
+        RegGetValueW(
+            HKEY_CURRENT_USER,
+            &HSTRING::from(RUN_KEY),
+            &HSTRING::from(RUN_VALUE),
+            RRF_RT_REG_SZ,
+            None,
+            None,
+            None,
+        ) == ERROR_SUCCESS
+    }
+}
+
+/// Adds Nimbra to the user's Run key, quoted and told it was opened at login
+/// (`tray::AT_LOGIN`), or takes it out.
+#[cfg(target_os = "windows")]
+pub fn set_open_at_login(on: bool) -> Result<(), String> {
+    use windows::Win32::Foundation::{ERROR_FILE_NOT_FOUND, ERROR_SUCCESS};
+    use windows::Win32::System::Registry::{
+        HKEY_CURRENT_USER, REG_SZ, RegDeleteKeyValueW, RegSetKeyValueW,
+    };
+    use windows::core::HSTRING;
+    let key = HSTRING::from(RUN_KEY);
+    let name = HSTRING::from(RUN_VALUE);
+    if !on {
+        // SAFETY: the strings live through the call.
+        let deleted = unsafe { RegDeleteKeyValueW(HKEY_CURRENT_USER, &key, &name) };
+        return if deleted == ERROR_SUCCESS || deleted == ERROR_FILE_NOT_FOUND {
+            Ok(())
+        } else {
+            Err(t!("system-login-item-off-failed").to_string())
+        };
+    }
+    let exe =
+        std::env::current_exe().map_err(|_| t!("system-login-item-no-program").to_string())?;
+    let command = format!("\"{}\" {}", exe.display(), crate::tray::AT_LOGIN);
+    let data: Vec<u16> = command.encode_utf16().chain(Some(0)).collect();
+    // SAFETY: the strings and the data live through the call; the size is in bytes.
+    let written = unsafe {
+        RegSetKeyValueW(
+            HKEY_CURRENT_USER,
+            &key,
+            &name,
+            REG_SZ.0,
+            Some(data.as_ptr().cast()),
+            (data.len() * 2) as u32,
+        )
+    };
+    if written == ERROR_SUCCESS {
+        Ok(())
+    } else {
+        Err(t!("system-login-item-save-failed").to_string())
+    }
+}
+
+#[cfg(not(any(target_os = "macos", target_os = "linux", target_os = "windows")))]
 pub fn opens_at_login() -> bool {
     false
 }
 
-#[cfg(not(any(target_os = "macos", target_os = "linux")))]
+#[cfg(not(any(target_os = "macos", target_os = "linux", target_os = "windows")))]
 pub fn set_open_at_login(_on: bool) -> Result<(), String> {
     Err(t!("system-login-item-macos-only").to_string())
 }

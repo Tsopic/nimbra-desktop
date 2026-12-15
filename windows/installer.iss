@@ -102,3 +102,12 @@ begin
     or HasWebView2(HKLM, 'SOFTWARE\' + WebView2Key)
     or HasWebView2(HKCU, 'Software\' + WebView2Key));
 end;
+
+// Open at login (Settings › General) is Nimbra's own value in the user's Run key
+// (src/system.rs): uninstalling takes it away, so Windows doesn't try to start a Nimbra
+// that is gone.
+procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
+begin
+  if CurUninstallStep = usPostUninstall then
+    RegDeleteValue(HKCU, 'Software\Microsoft\Windows\CurrentVersion\Run', 'Nimbra');
+end;

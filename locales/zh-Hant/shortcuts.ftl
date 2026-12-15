@@ -50,7 +50,7 @@ shortcuts-action-send-later = 稍後寄出
 shortcuts-action-send-scheduled-now = 立即寄出已排程的郵件
 shortcuts-action-save-draft = 儲存草稿
 shortcuts-action-attach-files = 附加檔案
-shortcuts-action-full-compose = 在獨立視窗中打開
+shortcuts-action-full-compose = 在獨立視窗中打開或放回
 shortcuts-action-bold = 粗體
 shortcuts-action-italic = 斜體
 shortcuts-action-underline = 底線
@@ -74,7 +74,7 @@ shortcuts-action-hide-app = 隱藏 Nimbra
 # "⌘Q is { name }, which can't be changed."
 shortcuts-fixed-send-mail = 寄出
 shortcuts-fixed-save-draft = 儲存草稿
-shortcuts-fixed-toggle-full-compose = 在獨立視窗中打開
+shortcuts-fixed-toggle-full-compose = 在獨立視窗中打開或放回
 shortcuts-fixed-undo = 還原
 shortcuts-fixed-copy = 拷貝
 shortcuts-fixed-dismiss = 關閉或返回

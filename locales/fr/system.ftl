@@ -109,3 +109,8 @@ system-about-changelog = Notes de version
 
 # A mailbox that took more than a minute to load.
 system-checking-too-slow = Le serveur de messagerie a mis trop de temps à répondre. Rechargez pour réessayer.
+
+## The tray icon's menu (Windows, Linux) and the menu bar icon's (macOS).
+tray-open = Ouvrir Nimbra
+tray-check = Relever le courrier
+tray-quit = Quitter Nimbra

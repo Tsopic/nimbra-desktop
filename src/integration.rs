@@ -15,6 +15,8 @@ use futures::channel::{mpsc, oneshot};
 pub enum Event {
     /// Links from other apps (`mailto:`), as macOS hands them over.
     OpenUrls(Vec<String>),
+    /// A click on Nimbra's tray icon or an item of its menu (`tray`).
+    Tray(crate::tray::Clicked),
     /// A `mailto:` link clicked in a message, from the account it is in when known, and the
     /// window it was clicked in.
     Mailto {

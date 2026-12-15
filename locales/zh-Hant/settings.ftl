@@ -81,6 +81,19 @@ settings-save-ask = 每次都詢問
 settings-save-choose = 選擇
 # { $folder } is the folder's name.
 settings-save-ask-detail = 每個檔案都會詢問，從「{ $folder }」開始。
+# Nimbra's icon in the tray (the menu bar on a Mac), and closing the window leaving it running.
+settings-tray =
+    { $os ->
+        [macos] 在選單列中顯示 Nimbra
+       *[other] 將 Nimbra 保留在系統匣中
+    }
+settings-tray-detail =
+    { $os ->
+        [macos] 透過選單列中的圖像打開 Nimbra、收取郵件或結束。
+       *[other] 關閉視窗後，Nimbra 會繼續在系統匣中執行，收取郵件並通知你。從系統匣圖像的選單中結束。
+    }
+# Linux, on a desktop with no tray (GNOME without an extension).
+settings-tray-none = 你的桌面環境沒有可以保留 Nimbra 的系統匣，因此關閉視窗會結束 Nimbra。
 settings-auto-update = 自動更新
 # What the update check does: where it looks differs (the Mac's feed is on nimbra.me,
 # Windows' on Nimbra's GitHub releases, Linux's package source).

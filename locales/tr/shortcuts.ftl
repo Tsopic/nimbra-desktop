@@ -50,7 +50,7 @@ shortcuts-action-send-later = Daha sonra gönder
 shortcuts-action-send-scheduled-now = Planlanmış bir iletiyi şimdi gönder
 shortcuts-action-save-draft = Taslağı kaydet
 shortcuts-action-attach-files = Dosya ekle
-shortcuts-action-full-compose = Ayrı pencerede aç
+shortcuts-action-full-compose = Ayrı pencerede aç veya geri al
 shortcuts-action-bold = Kalın
 shortcuts-action-italic = İtalik
 shortcuts-action-underline = Altı çizili
@@ -74,7 +74,7 @@ shortcuts-action-hide-app = Nimbra’yı gizle
 # "⌘Q is { name }, which can't be changed."
 shortcuts-fixed-send-mail = Gönder
 shortcuts-fixed-save-draft = Taslağı kaydet
-shortcuts-fixed-toggle-full-compose = Ayrı pencerede aç
+shortcuts-fixed-toggle-full-compose = Ayrı pencerede aç veya geri al
 shortcuts-fixed-undo = Geri al
 shortcuts-fixed-copy = Kopyala
 shortcuts-fixed-dismiss = Kapat veya geri dön

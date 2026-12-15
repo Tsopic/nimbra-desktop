@@ -106,3 +106,8 @@ system-about-changelog = Muutosloki
 
 # A mailbox that took more than a minute to load.
 system-checking-too-slow = Sähköpostipalvelimen vastaus kesti liian kauan. Lataa uudelleen yrittääksesi taas.
+
+## The tray icon's menu (Windows, Linux) and the menu bar icon's (macOS).
+tray-open = Avaa Nimbra
+tray-check = Tarkista uudet viestit
+tray-quit = Lopeta Nimbra

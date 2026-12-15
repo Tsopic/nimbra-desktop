@@ -229,3 +229,14 @@ app-downloads = Nedlastinger
 
 app-loading-slow = E-posttjeneren bruker litt tid på å svare: en stor postboks kan ta noen minutter første gang. Nimbra fortsetter å prøve av seg selv; du trenger ikke gjøre noe.
 app-loading-rate-limited = E-posttjenesten ba Nimbra om å roe ned et øyeblikk. Den fortsetter å prøve av seg selv; du trenger ikke gjøre noe.
+
+# The card at the bottom of the window while an account's mail service holds it back for
+# asking too much (Gmail's bandwidth limit). { $account } is its address.
+app-cooldown-card = Synkronisering satt på pause for { $account }: grensen til e-posttjenesten er nådd
+# Beside it: when it is checked again. { $time } is minutes and seconds ("4:07").
+app-cooldown-left = Prøver igjen om { $time }
+# The same, once the wait is over and it is being checked.
+app-cooldown-now = Prøver igjen…
+# The notification when that starts.
+app-cooldown-title = Synkronisering satt på pause
+app-cooldown-body = { $account } har nådd grensen til e-posttjenesten sin. Nimbra prøver igjen av seg selv om { $time }.

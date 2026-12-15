@@ -33,6 +33,7 @@ pub struct NSRect {
 }
 
 impl NSRect {
+    #[cfg_attr(test, allow(dead_code))] // only the Mac web view uses it
     pub fn new(x: f64, y: f64, width: f64, height: f64) -> Self {
         Self {
             origin: NSPoint { x, y },

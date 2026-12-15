@@ -229,3 +229,14 @@ app-downloads = Letöltések
 
 app-loading-slow = A levelezőszerver lassan válaszol: egy nagy postafiók első alkalommal néhány percig is eltarthat. A Nimbra magától próbálkozik tovább; Önnek nincs teendője.
 app-loading-rate-limited = A levelezőszolgáltatás arra kérte a Nimbrát, hogy lassítson egy kicsit. Magától próbálkozik tovább; Önnek nincs teendője.
+
+# The card at the bottom of the window while an account's mail service holds it back for
+# asking too much (Gmail's bandwidth limit). { $account } is its address.
+app-cooldown-card = A(z) { $account } szinkronizálása szünetel: elérte a levelezőszolgáltatás korlátját
+# Beside it: when it is checked again. { $time } is minutes and seconds ("4:07").
+app-cooldown-left = Újrapróbálkozás { $time } múlva
+# The same, once the wait is over and it is being checked.
+app-cooldown-now = Újrapróbálkozás…
+# The notification when that starts.
+app-cooldown-title = A szinkronizálás szünetel
+app-cooldown-body = A(z) { $account } elérte a levelezőszolgáltatása korlátját. A Nimbra { $time } múlva magától újrapróbálkozik.

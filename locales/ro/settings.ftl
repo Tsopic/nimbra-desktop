@@ -78,6 +78,19 @@ settings-save-ask = Întreabă de fiecare dată
 settings-save-choose = Alege
 # { $folder } is the folder's name.
 settings-save-ask-detail = Întreabă pentru fiecare fișier, pornind din { $folder }.
+# Nimbra's icon in the tray (the menu bar on a Mac), and closing the window leaving it running.
+settings-tray =
+    { $os ->
+        [macos] Afișează Nimbra în bara de meniuri
+       *[other] Păstrează Nimbra în zona de notificare
+    }
+settings-tray-detail =
+    { $os ->
+        [macos] Deschideți Nimbra, verificați mesajele noi sau ieșiți din pictograma sa din bara de meniuri.
+       *[other] La închiderea ferestrei, Nimbra rămâne pornită în zona de notificare, verifică mesajele noi și vă anunță. Ieșiți din meniul pictogramei.
+    }
+# Linux, on a desktop with no tray (GNOME without an extension).
+settings-tray-none = Desktopul nu are o zonă de notificare în care să rămână Nimbra, așa că închiderea ferestrei închide Nimbra.
 settings-auto-update = Actualizează automat
 # What the update check does: where it looks differs (the Mac's feed is on nimbra.me,
 # Windows' on Nimbra's GitHub releases, Linux's package source).

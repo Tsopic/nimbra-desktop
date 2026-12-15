@@ -39,9 +39,16 @@ impl BrowserLogin {
     /// Gmail's exchange stores the token before returning. A switched-away
     /// account keeps it, but a removed one must not regain it: the token is
     /// revoked at Google, as signing out does, then forgotten, off the UI thread.
+    /// Whether the sign-in that finished (`saved`: its token is in the keychain) belongs
+    /// to an account removed meanwhile (`listed`: whether it is listed now), whose token must
+    /// not stay.
+    fn must_revoke(&self, saved: bool, listed: bool) -> bool {
+        saved && self.listed && !listed
+    }
+
     fn accept_google(&self, app: &Nimbra, saved: bool) -> bool {
         let listed = app.account_ref(&self.id).is_some();
-        if saved && self.listed && !listed {
+        if self.must_revoke(saved, listed) {
             let removed = self.id.clone();
             std::thread::spawn(move || {
                 gmail::revoke_refresh_token(&removed);
@@ -369,17 +376,17 @@ impl Nimbra {
         if self.account_gen != generation || self.account_id != id || self.connection.is_some() {
             return;
         }
-        match connection {
-            Ok(Some(connection)) => {
-                self.connection = Some(connection);
+        match after_keychain(&connection, sign_in) {
+            Keychain::Found => {
+                self.connection = connection.ok().flatten();
                 self.open_store(cx);
             }
-            Ok(None) if sign_in => self.sign_in(cx),
-            Ok(None) => self.status = Status::SignedOut,
-            // Not signed out: signing in over it could wipe this account, or send its mail
-            // from another.
-            Err(error) => {
-                eprintln!("nimbra: {error:#}");
+            Keychain::SignIn => self.sign_in(cx),
+            Keychain::SignedOut => self.status = Status::SignedOut,
+            Keychain::Refused => {
+                if let Err(error) = &connection {
+                    eprintln!("nimbra: {error:#}");
+                }
                 self.status = Status::Failed(keychain_refused());
             }
         }
@@ -430,14 +437,9 @@ impl Nimbra {
     /// in the keychain). Accounts already connected are left as they are.
     pub(super) fn connect_others(&mut self, cx: &mut Context<Self>) {
         let config = self.config.clone();
-        let missing: Vec<String> = self
-            .settings
-            .accounts
-            .iter()
-            .map(|a| a.id.clone())
-            .filter(|id| *id != self.account_id && !self.others.contains_key(id))
-            .filter(|id| mail::is_account_id(id))
-            .collect();
+        let missing = to_connect(&self.settings.accounts, &self.account_id, |id| {
+            self.others.contains_key(id)
+        });
         if missing.is_empty() {
             return;
         }
@@ -1493,10 +1495,7 @@ impl Nimbra {
             return;
         };
         // As signing out: a message on its way waits to finish first.
-        let on_its_way = self.sends.iter().any(|job| {
-            job.account == account && !self.queue.iter().any(|waiting| Arc::ptr_eq(waiting, job))
-        });
-        if on_its_way {
+        if still_sending(&self.sends, &self.queue, &account) {
             self.notice = Some(t!("accounts-still-sending"));
             cx.notify();
             return;
@@ -1547,12 +1546,8 @@ impl Nimbra {
     /// theme) stay.
     pub(super) fn sign_out(&mut self, cx: &mut Context<Self>) {
         let account = self.account_id.clone();
-        // Signing out deletes what is kept of it.
-        // (Not what waits for a connection: that would hold signing out up for as long.)
-        let on_its_way = self.sends.iter().any(|job| {
-            job.account == account && !self.queue.iter().any(|waiting| Arc::ptr_eq(waiting, job))
-        });
-        if on_its_way {
+        // Signing out deletes what is kept of it: a message on its way finishes first.
+        if still_sending(&self.sends, &self.queue, &account) {
             self.notice = Some(t!("accounts-still-sending"));
             cx.notify();
             return;
@@ -1629,6 +1624,55 @@ impl Nimbra {
     }
 }
 
+/// Whether a message from `account` is on its way to its server: being sent, not waiting in
+/// the queue for the connection. Signing out or removing it waits for that; what only waits
+/// would hold it up for as long as the connection is gone.
+fn still_sending(sends: &[Arc<Job>], queue: &[Arc<Job>], account: &str) -> bool {
+    sends
+        .iter()
+        .any(|job| job.account == account && !queue.iter().any(|waiting| Arc::ptr_eq(waiting, job)))
+}
+
+/// The signed-in accounts to connect besides the one `shown` (`connect_others`): not
+/// connected yet, and with an id that can name an account (keychain entries and stores
+/// are named by it).
+fn to_connect(
+    accounts: &[AccountRef],
+    shown: &str,
+    connected: impl Fn(&str) -> bool,
+) -> Vec<String> {
+    accounts
+        .iter()
+        .map(|a| a.id.clone())
+        .filter(|id| id != shown && !connected(id))
+        .filter(|id| mail::is_account_id(id))
+        .collect()
+}
+
+/// What a read of the keychain for the account shown comes to (`connected`).
+#[derive(Debug, PartialEq)]
+enum Keychain {
+    /// Its sign-in is there: connected.
+    Found,
+    /// None there, and signing in was asked for.
+    SignIn,
+    /// None there.
+    SignedOut,
+    /// The keychain did not answer (or said no). Never taken as signed out: signing in over
+    /// it could wipe this account, or send its mail from another.
+    Refused,
+}
+
+/// What the keychain's answer `read` means, when `sign_in` asks to go on to sign in.
+fn after_keychain<T>(read: &anyhow::Result<Option<T>>, sign_in: bool) -> Keychain {
+    match read {
+        Ok(Some(_)) => Keychain::Found,
+        Ok(None) if sign_in => Keychain::SignIn,
+        Ok(None) => Keychain::SignedOut,
+        Err(_) => Keychain::Refused,
+    }
+}
+
 /// The connection to an account that is not Gmail's, from what the keychain holds for it:
 /// its password or Microsoft sign-in (`microsoft` for a Microsoft account), or its API
 /// token. `None` when it holds nothing (yet, or any more). Nothing is asked of the server.
@@ -1692,6 +1736,86 @@ mod tests {
             listed: false,
         };
         assert!(first.current("", 7, false));
+    }
+
+    fn job(account: &str) -> Arc<Job> {
+        let client = nimbra_core::testing::Fake::new("me@x.example") as Arc<mail::Client>;
+        let mail = QueuedMail {
+            draft_id: None,
+            outgoing: mail::Outgoing::default(),
+        };
+        Job::new(account.into(), 1, client, None, mail).unwrap()
+    }
+
+    #[test]
+    fn signing_out_waits_for_a_message_on_its_way_but_not_for_one_queued() {
+        let (going, queued, other) = (job("a1"), job("a1"), job("b2"));
+        let sends = [going, queued.clone(), other.clone()];
+        let waiting = std::slice::from_ref(&queued);
+        assert!(still_sending(&sends, waiting, "a1"));
+        // Only waiting for the connection: not on its way.
+        assert!(!still_sending(waiting, waiting, "a1"));
+        // Another account's message holds nothing up.
+        assert!(!still_sending(&[other], &[], "a1"));
+        assert!(!still_sending(&[], &[], "a1"));
+    }
+
+    fn accounts(ids: &[&str]) -> Vec<AccountRef> {
+        ids.iter()
+            .map(|id| {
+                serde_json::from_value(
+                    serde_json::json!({"id": id, "email": format!("{id}@x.example")}),
+                )
+                .unwrap()
+            })
+            .collect()
+    }
+
+    #[test]
+    fn the_other_accounts_not_connected_yet_are_connected() {
+        let listed = accounts(&["", "a1", "b2", "c3"]);
+        let connected = |id: &str| id == "b2";
+        assert_eq!(to_connect(&listed, "a1", connected), ["", "c3"]);
+        assert!(to_connect(&accounts(&["a1"]), "a1", |_| false).is_empty());
+    }
+
+    #[test]
+    fn an_id_that_cannot_name_an_account_is_never_connected() {
+        // Keychain entries and stores are named by it: one edited into the settings file
+        // (a path, or too long) is left alone.
+        let listed = accounts(&["a1", "../x", "0123456789abcdef0"]);
+        assert_eq!(to_connect(&listed, "", |_| false), ["a1"]);
+    }
+
+    #[test]
+    fn an_account_removed_while_its_browser_sign_in_ran_loses_its_token() {
+        let login = |listed| BrowserLogin {
+            id: "ab".into(),
+            generation: 7,
+            listed,
+        };
+        assert!(login(true).must_revoke(true, false));
+        // Still there: its token stays, switched away from or not.
+        assert!(!login(true).must_revoke(true, true));
+        // Nothing saved: nothing to take back.
+        assert!(!login(true).must_revoke(false, false));
+        // A new account's first sign-in: not listed before it finished.
+        assert!(!login(false).must_revoke(true, false));
+    }
+
+    #[test]
+    fn a_keychain_that_does_not_answer_never_signs_the_account_out() {
+        let refused: anyhow::Result<Option<()>> = Err(anyhow::anyhow!("user canceled"));
+        assert_eq!(after_keychain(&refused, true), Keychain::Refused);
+        assert_eq!(after_keychain(&refused, false), Keychain::Refused);
+    }
+
+    #[test]
+    fn a_sign_in_found_in_the_keychain_connects_and_none_asks_for_one() {
+        assert_eq!(after_keychain(&Ok(Some(())), false), Keychain::Found);
+        assert_eq!(after_keychain(&Ok(Some(())), true), Keychain::Found);
+        assert_eq!(after_keychain::<()>(&Ok(None), true), Keychain::SignIn);
+        assert_eq!(after_keychain::<()>(&Ok(None), false), Keychain::SignedOut);
     }
 
     #[test]

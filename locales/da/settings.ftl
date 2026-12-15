@@ -78,6 +78,19 @@ settings-save-ask = Spørg hver gang
 settings-save-choose = Vælg
 # { $folder } is the folder's name.
 settings-save-ask-detail = Spørger for hver fil og starter i { $folder }.
+# Nimbra's icon in the tray (the menu bar on a Mac), and closing the window leaving it running.
+settings-tray =
+    { $os ->
+        [macos] Vis Nimbra på menulinjen
+       *[other] Behold Nimbra i meddelelsesområdet
+    }
+settings-tray-detail =
+    { $os ->
+        [macos] Åbn Nimbra, tjek for ny mail eller slut fra symbolet på menulinjen.
+       *[other] Når du lukker vinduet, kører Nimbra videre i meddelelsesområdet, tjekker for ny mail og giver dig besked. Slut fra symbolets menu.
+    }
+# Linux, on a desktop with no tray (GNOME without an extension).
+settings-tray-none = Dit skrivebord har intet meddelelsesområde, som Nimbra kan blive i, så Nimbra afsluttes, når du lukker vinduet.
 settings-auto-update = Opdater automatisk
 # What the update check does: where it looks differs (the Mac's feed is on nimbra.me,
 # Windows' on Nimbra's GitHub releases, Linux's package source).

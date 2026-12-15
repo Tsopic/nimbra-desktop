@@ -50,7 +50,7 @@ shortcuts-action-send-later = Αποστολή αργότερα
 shortcuts-action-send-scheduled-now = Αποστολή προγραμματισμένου μηνύματος τώρα
 shortcuts-action-save-draft = Αποθήκευση πρόχειρου
 shortcuts-action-attach-files = Επισύναψη αρχείων
-shortcuts-action-full-compose = Άνοιγμα σε δικό του παράθυρο
+shortcuts-action-full-compose = Άνοιγμα σε δικό του παράθυρο ή επιστροφή
 shortcuts-action-bold = Έντονα
 shortcuts-action-italic = Πλάγια
 shortcuts-action-underline = Υπογράμμιση
@@ -74,7 +74,7 @@ shortcuts-action-hide-app = Απόκρυψη του Nimbra
 # "⌘Q is { name }, which can't be changed."
 shortcuts-fixed-send-mail = Αποστολή
 shortcuts-fixed-save-draft = Αποθήκευση πρόχειρου
-shortcuts-fixed-toggle-full-compose = Άνοιγμα σε δικό του παράθυρο
+shortcuts-fixed-toggle-full-compose = Άνοιγμα σε δικό του παράθυρο ή επιστροφή
 shortcuts-fixed-undo = Αναίρεση
 shortcuts-fixed-copy = Αντιγραφή
 shortcuts-fixed-dismiss = Κλείσιμο ή επιστροφή

@@ -70,13 +70,17 @@ mod unix {
                 anyhow::bail!("another Nimbra is already listening for assistants");
             }
             let _ = std::fs::remove_file(&path);
-            // Made with no access for others, before anyone can connect.
-            // SAFETY: umask only changes this process's mask; restored right after.
-            let before = unsafe { libc::umask(0o177) };
-            let bound = UnixListener::bind(&path);
-            unsafe { libc::umask(before) };
-            let listener = bound?;
-            std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o600))?;
+            // Closed to others before it takes its name: bound under a short name of this
+            // process's, made the user's only, then linked (which fails if another Nimbra
+            // got there first). Not through umask: every thread shares it, and folders they
+            // made meanwhile lost their x bit.
+            let staged = folder.join(format!("~{:x}", std::process::id()));
+            let _ = std::fs::remove_file(&staged);
+            let listener = UnixListener::bind(&staged)?;
+            let linked = std::fs::set_permissions(&staged, std::fs::Permissions::from_mode(0o600))
+                .and_then(|()| std::fs::hard_link(&staged, &path));
+            let _ = std::fs::remove_file(&staged);
+            linked?;
             Ok(Listener { listener, path })
         }
 
@@ -232,6 +236,8 @@ fn path_of(pid: i32) -> Option<String> {
 /// The outermost app a program is inside ("/Applications/Claude.app/Contents/Frameworks/
 /// Claude Helper.app/…" is "Claude"), or the program's own name. A program named by its
 /// version (".local/share/claude/versions/2.1.300") is named by the folder it is kept in.
+/// Only macOS can tell which app started the helper (`starter`); the tests run everywhere.
+#[cfg(any(target_os = "macos", test))]
 fn app_name(path: &str) -> String {
     let parts: Vec<&str> = path.split('/').filter(|part| !part.is_empty()).collect();
     if let Some(app) = parts.iter().find_map(|part| part.strip_suffix(".app")) {

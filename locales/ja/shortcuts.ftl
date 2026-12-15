@@ -50,7 +50,7 @@ shortcuts-action-send-later = あとで送信
 shortcuts-action-send-scheduled-now = 送信予定のメッセージを今すぐ送信
 shortcuts-action-save-draft = 下書きを保存
 shortcuts-action-attach-files = ファイルを添付
-shortcuts-action-full-compose = 別ウインドウで開く
+shortcuts-action-full-compose = 別ウインドウで開く／元に戻す
 shortcuts-action-bold = 太字
 shortcuts-action-italic = 斜体
 shortcuts-action-underline = 下線
@@ -77,7 +77,7 @@ shortcuts-action-hide-app = Nimbraを隠す
 # "⌘Q is { name }, which can't be changed."
 shortcuts-fixed-send-mail = 送信
 shortcuts-fixed-save-draft = 下書きを保存
-shortcuts-fixed-toggle-full-compose = 別ウインドウで開く
+shortcuts-fixed-toggle-full-compose = 別ウインドウで開く／元に戻す
 shortcuts-fixed-undo = 取り消す
 shortcuts-fixed-copy = コピー
 shortcuts-fixed-dismiss = 閉じる/戻る

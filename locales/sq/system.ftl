@@ -106,3 +106,8 @@ system-about-changelog = Lista e ndryshimeve
 
 # A mailbox that took more than a minute to load.
 system-checking-too-slow = Serveri i postës u vonua shumë të përgjigjej. Ringarkoni për të provuar përsëri.
+
+## The tray icon's menu (Windows, Linux) and the menu bar icon's (macOS).
+tray-open = Hap Nimbra-n
+tray-check = Kontrollo postën
+tray-quit = Dil nga Nimbra

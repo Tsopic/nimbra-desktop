@@ -199,6 +199,9 @@ pub(super) fn open_notice<V: 'static + Render>(
         let view = build(None, cx);
         return Some(Floating::Inline { view, size, above });
     }
+    if crate::popup::held_back() {
+        return None;
+    }
     crate::popup::open(cx, bounds, display, false, false, |window, cx| {
         enter(window);
         build(Some(window), cx)
@@ -704,6 +707,14 @@ pub(super) enum Pill {
         service: Option<&'static str>,
         threads: u64,
     },
+    /// An account held back by its mail service's limit (`first_sync::cool_down`): its
+    /// address, the time left (`4:07`; none once it is being checked again), and how much
+    /// of the wait is over.
+    Cooldown {
+        account: String,
+        left: Option<String>,
+        done: f32,
+    },
 }
 
 impl Pill {
@@ -714,6 +725,7 @@ impl Pill {
                 std::mem::discriminant(&a.stage) == std::mem::discriminant(&b.stage)
             }
             (Pill::FirstSync { .. }, Pill::FirstSync { .. }) => true,
+            (Pill::Cooldown { .. }, Pill::Cooldown { .. }) => true,
             _ => false,
         }
     }
@@ -818,6 +830,18 @@ impl UpdatePill {
                     None => t!("actions-menu-first-sync-mail"),
                 };
                 return self.bar_card(&t, title.to_string(), amount, None, window);
+            }
+            Pill::Cooldown {
+                account,
+                left,
+                done,
+            } => {
+                let title = t!("app-cooldown-card", account = account.as_str()).to_string();
+                let amount = match left {
+                    Some(time) => t!("app-cooldown-left", time = time.as_str()),
+                    None => t!("app-cooldown-now"),
+                };
+                return self.bar_card(&t, title, amount.to_string(), Some(*done), window);
             }
         };
         let version = &progress.version;
@@ -2271,7 +2295,11 @@ impl Nimbra {
             // The search over labels takes the keyboard: it goes back when the menu goes.
             self.menu_focus_back =
                 before.filter(|before| window.focused(cx).as_ref() != Some(before));
-            self.menu_inline = Some((view.clone(), (left, top, width, height)));
+            self.menu_inline = Some((
+                view.clone(),
+                (left, top, width, height),
+                window.window_handle(),
+            ));
             self.watch_inline_menu(view, window, cx);
             cx.notify();
             return;
@@ -2325,7 +2353,7 @@ impl Nimbra {
                     armed = true;
                 }
                 let open = this.update_in(cx, |this, window, cx| {
-                    let Some((shown, (x, y, w, h))) = &this.menu_inline else {
+                    let Some((shown, (x, y, w, h), _)) = &this.menu_inline else {
                         return false;
                     };
                     if shown != &view {
@@ -2348,9 +2376,26 @@ impl Nimbra {
         .detach();
     }
 
-    /// The menu drawn in the main window (`menu_inline`), over everything else.
-    pub(super) fn inline_menu_view(&self, cx: &mut Context<Self>) -> Option<gpui::AnyElement> {
-        let (view, (x, y, w, h)) = self.menu_inline.clone()?;
+    /// Where the menu drawn in `window` is (`menu_inline`), design points: the window that
+    /// opened it, the main one or a message window.
+    pub(super) fn inline_menu_in(&self, window: gpui::AnyWindowHandle) -> Option<Bounds4> {
+        self.menu_inline
+            .as_ref()
+            .filter(|(_, _, opened_in)| *opened_in == window)
+            .map(|(_, bounds, _)| *bounds)
+    }
+
+    /// The menu drawn in `window` (`menu_inline`), over everything else: only in the window
+    /// that opened it, so one opened in a message window is not drawn over the main one.
+    pub(super) fn inline_menu_view(
+        &self,
+        window: gpui::AnyWindowHandle,
+        cx: &mut Context<Self>,
+    ) -> Option<gpui::AnyElement> {
+        let (view, (x, y, w, h), opened_in) = self.menu_inline.clone()?;
+        if opened_in != window {
+            return None;
+        }
         let menu = view.read(cx).menu;
         Some(
             div()
@@ -2910,12 +2955,17 @@ impl Nimbra {
     }
 
     /// What the main window draws over the emails and the editor, native views that would
-    /// hide it, to be cut out of them (design points): its notices and its menu.
+    /// hide it, to be cut out of them (design points): its notices and its menu (a message
+    /// window's menu is cut out of its own, `inline_menu_in`).
     pub(super) fn notches(&self, viewport: (f32, f32)) -> Vec<Bounds4> {
         self.inline_notices(viewport)
             .into_iter()
             .map(|(bounds, _)| bounds)
-            .chain(self.menu_inline.as_ref().map(|(_, bounds)| *bounds))
+            .chain(
+                crate::MAIN_WINDOW
+                    .with(|main| main.get())
+                    .and_then(|main| self.inline_menu_in(main)),
+            )
             .collect()
     }
 

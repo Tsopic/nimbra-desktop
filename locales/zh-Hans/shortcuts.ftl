@@ -50,7 +50,7 @@ shortcuts-action-send-later = 稍后发送
 shortcuts-action-send-scheduled-now = 立即发送定时邮件
 shortcuts-action-save-draft = 存储草稿
 shortcuts-action-attach-files = 添加附件
-shortcuts-action-full-compose = 在单独窗口中打开
+shortcuts-action-full-compose = 在单独窗口中打开或放回
 shortcuts-action-bold = 粗体
 shortcuts-action-italic = 斜体
 shortcuts-action-underline = 下划线
@@ -74,7 +74,7 @@ shortcuts-action-hide-app = 隐藏 Nimbra
 # "⌘Q is { name }, which can't be changed."
 shortcuts-fixed-send-mail = 发送
 shortcuts-fixed-save-draft = 存储草稿
-shortcuts-fixed-toggle-full-compose = 在单独窗口中打开
+shortcuts-fixed-toggle-full-compose = 在单独窗口中打开或放回
 shortcuts-fixed-undo = 撤销
 shortcuts-fixed-copy = 拷贝
 shortcuts-fixed-dismiss = 关闭或返回

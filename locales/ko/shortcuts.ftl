@@ -50,7 +50,7 @@ shortcuts-action-send-later = 나중에 보내기
 shortcuts-action-send-scheduled-now = 예약된 메시지 지금 보내기
 shortcuts-action-save-draft = 임시 저장
 shortcuts-action-attach-files = 파일 첨부
-shortcuts-action-full-compose = 별도 윈도우에서 열기
+shortcuts-action-full-compose = 별도 윈도우에서 열기 또는 되돌리기
 shortcuts-action-bold = 굵게
 shortcuts-action-italic = 기울임꼴
 shortcuts-action-underline = 밑줄
@@ -74,7 +74,7 @@ shortcuts-action-hide-app = Nimbra 가리기
 # "⌘Q is { name }, which can't be changed."
 shortcuts-fixed-send-mail = 보내기
 shortcuts-fixed-save-draft = 임시 저장
-shortcuts-fixed-toggle-full-compose = 별도 윈도우에서 열기
+shortcuts-fixed-toggle-full-compose = 별도 윈도우에서 열기 또는 되돌리기
 shortcuts-fixed-undo = 실행 취소
 shortcuts-fixed-copy = 복사
 shortcuts-fixed-dismiss = 닫기 또는 뒤로 가기

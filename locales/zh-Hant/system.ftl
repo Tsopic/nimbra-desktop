@@ -106,3 +106,8 @@ system-about-changelog = 更新紀錄
 
 # A mailbox that took more than a minute to load.
 system-checking-too-slow = 郵件伺服器回應時間過長。請重新載入再試一次。
+
+## The tray icon's menu (Windows, Linux) and the menu bar icon's (macOS).
+tray-open = 打開 Nimbra
+tray-check = 收取郵件
+tray-quit = 結束 Nimbra

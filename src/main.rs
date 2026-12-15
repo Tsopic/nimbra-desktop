@@ -69,12 +69,15 @@ mod taskbar;
 mod theme;
 mod toast;
 mod tooltip;
+mod tray;
 mod turns;
 mod ui;
 mod update;
 mod usage;
 mod wallpaper;
 mod webkeys;
+// Tests have the stand-in web view on the Mac (`webview`), and leave the real one's helpers unused.
+#[cfg_attr(all(target_os = "macos", test), allow(dead_code))]
 mod webview;
 mod when;
 mod window_frame;
@@ -238,6 +241,9 @@ pub(crate) fn main_window(_cx: &App) -> Option<gpui::WindowHandle<Nimbra>> {
 
 /// Shows the main window again (Dock icon click while it is hidden).
 pub(crate) fn show_main_window(cx: &mut App) {
+    if tray::bring_back(cx) {
+        return;
+    }
     if let Some(handle) = MAIN_WINDOW.with(|main| main.get()) {
         handle
             .update(cx, |_, window, _| blur::set_visible(window, true))
@@ -693,7 +699,12 @@ fn main() {
     erase::install();
     quitting::install();
     popup::install();
-    let app = gpui_platform::application().with_assets(Assets);
+    // Nimbra quits by itself when its last window closes (`on_window_closed`), unless it is
+    // away in the tray (`tray`): GPUI's own quitting with the last window (Windows, Linux)
+    // would end it there.
+    let app = gpui_platform::application()
+        .with_assets(Assets)
+        .with_quit_mode(gpui::QuitMode::Explicit);
     // Clicking the Dock icon while the window is hidden brings it back.
     app.on_reopen(show_main_window);
     // Links from other apps, also the one that launched Nimbra: they wait for the app.
@@ -759,97 +770,23 @@ fn main() {
         crate::ui::set_zoom_to_fit(settings.zoom(), cx);
         crate::theme::set_colors(settings.theme_colors);
         crate::theme::set_custom(settings.custom_colors.clone());
-        const MIN_SIZE: (f32, f32) = crate::ui::MIN_WINDOW;
-        // Back where it was, on the same display, if that is still connected.
-        let saved = window_frame::load().and_then(|saved| {
-            let display = cx
-                .displays()
-                .into_iter()
-                .find(|d| d.uuid().is_ok_and(|id| id.to_string() == saved.display))?;
-            let size = display.bounds().size;
-            let whole = window_frame::Frame {
-                x: 0.,
-                y: 0.,
-                width: size.width.into(),
-                height: size.height.into(),
-                maximized: false,
-            };
-            Some((
-                display.id(),
-                window_frame::clamp(saved.frame, &[whole], MIN_SIZE)?,
-            ))
-        });
-        let mut bounds = Bounds::centered(None, size(to_screen(1480.), to_screen(920.)), cx);
-        // NIMBRA_SHIFT=<px> nudges the window sideways (used to test the backdrop blur).
-        if let Some(shift) = std::env::var("NIMBRA_SHIFT")
-            .ok()
-            .and_then(|v| v.parse::<f32>().ok())
-        {
-            bounds.origin.x += to_screen(shift);
-        }
-        let window_bounds = match saved {
-            Some((_, frame)) => {
-                let restored = Bounds::new(
-                    point(px(frame.x), px(frame.y)),
-                    size(px(frame.width), px(frame.height)),
-                );
-                if frame.maximized {
-                    WindowBounds::Maximized(restored)
-                } else {
-                    WindowBounds::Windowed(restored)
+        // The tray icon first: opened at login (`--background`) with Nimbra kept in the
+        // tray, it starts there, checking for mail, with no window (`tray::start_away`).
+        tray::install();
+        let away = tray::launched_at_login() && tray::keeps(cx);
+        if !(away && tray::start_away(cx)) {
+            open_main_window(cx, None);
+            if away {
+                // Windows: hidden at once, as the close button does.
+                if let Some(main) = MAIN_WINDOW.with(|main| main.get()) {
+                    main.update(cx, |_, window, cx| tray::put_away(window, cx))
+                        .ok();
                 }
             }
-            None => WindowBounds::Windowed(bounds),
-        };
-        let main_window = cx
-            .open_window_sync(
-                WindowOptions {
-                    window_background: WindowBackgroundAppearance::Blurred,
-                    window_min_size: Some(size(to_screen(MIN_SIZE.0), to_screen(MIN_SIZE.1))),
-                    ..crate::ui::app_window(
-                        "Nimbra",
-                        window_bounds,
-                        saved.map(|(display, _)| display),
-                        18.,
-                    )
-                },
-                |window, cx| {
-                    blur::apply(window, 40);
-                    // The desktop switching between light and dark (macOS tells the app
-                    // through AppKit, `integration`).
-                    #[cfg(target_os = "linux")]
-                    window
-                        .observe_window_appearance(|_, _| {
-                            integration::post(integration::Event::Appearance)
-                        })
-                        .detach();
-                    // The glass shows the desktop picture, not the windows behind.
-                    wallpaper::install(window);
-                    // Hovers and the pointer follow it with another app in front too.
-                    blur::track_pointer_always(window);
-                    // On a Mac the red close button hides the window, as ⌘W does: the Dock
-                    // brings it back. Elsewhere there is nothing to bring it back from, so
-                    // the close button quits, the same way as Ctrl+Q (what has to be
-                    // finished first still is: `Nimbra::finish_before_quit`).
-                    window.on_window_should_close(cx, |window, cx| {
-                        if cfg!(target_os = "macos") {
-                            blur::set_visible(window, false);
-                        } else {
-                            cx.quit();
-                        }
-                        false
-                    });
-                    let view = cx.new(Nimbra::new);
-                    view.update(cx, |_, cx| keep_frame(window, cx));
-                    window.focus(&view.read(cx).focus_handle(), cx);
-                    view
-                },
-            )
-            .expect("window should open");
-        MAIN_WINDOW.with(|main| main.set(Some(main_window.into())));
+        }
         // Quit with the main window. A menu pop-up closing must not end the app.
         cx.on_window_closed(|cx, _| {
-            if cx.windows().is_empty() {
+            if cx.windows().is_empty() && !tray::holds_app() {
                 cx.quit();
             }
         })
@@ -857,8 +794,113 @@ fn main() {
         // Set up notifications before anything else, so a click on one that launched the
         // app is not missed (it waits in `integration` until the app reads it).
         notify::show_while_active();
-        cx.activate(true);
+        if !away {
+            cx.activate(true);
+        }
     });
+}
+
+/// Opens the main window, around `app` when it comes back from the tray (Linux and
+/// Windows: `tray`), else around a new app.
+pub(crate) fn open_main_window(cx: &mut App, app: Option<gpui::Entity<Nimbra>>) {
+    const MIN_SIZE: (f32, f32) = crate::ui::MIN_WINDOW;
+    // Back where it was, on the same display, if that is still connected.
+    let saved = window_frame::load().and_then(|saved| {
+        let display = cx
+            .displays()
+            .into_iter()
+            .find(|d| d.uuid().is_ok_and(|id| id.to_string() == saved.display))?;
+        let size = display.bounds().size;
+        let whole = window_frame::Frame {
+            x: 0.,
+            y: 0.,
+            width: size.width.into(),
+            height: size.height.into(),
+            maximized: false,
+        };
+        Some((
+            display.id(),
+            window_frame::clamp(saved.frame, &[whole], MIN_SIZE)?,
+        ))
+    });
+    let mut bounds = Bounds::centered(None, size(to_screen(1480.), to_screen(920.)), cx);
+    // NIMBRA_SHIFT=<px> nudges the window sideways (used to test the backdrop blur).
+    if let Some(shift) = std::env::var("NIMBRA_SHIFT")
+        .ok()
+        .and_then(|v| v.parse::<f32>().ok())
+    {
+        bounds.origin.x += to_screen(shift);
+    }
+    let window_bounds = match saved {
+        Some((_, frame)) => {
+            let restored = Bounds::new(
+                point(px(frame.x), px(frame.y)),
+                size(px(frame.width), px(frame.height)),
+            );
+            if frame.maximized {
+                WindowBounds::Maximized(restored)
+            } else {
+                WindowBounds::Windowed(restored)
+            }
+        }
+        None => WindowBounds::Windowed(bounds),
+    };
+    let main_window = cx
+        .open_window_sync(
+            WindowOptions {
+                window_background: WindowBackgroundAppearance::Blurred,
+                window_min_size: Some(size(to_screen(MIN_SIZE.0), to_screen(MIN_SIZE.1))),
+                ..crate::ui::app_window(
+                    "Nimbra",
+                    window_bounds,
+                    saved.map(|(display, _)| display),
+                    18.,
+                )
+            },
+            |window, cx| {
+                blur::apply(window, 40);
+                // The desktop switching between light and dark (macOS tells the app
+                // through AppKit, `integration`).
+                #[cfg(target_os = "linux")]
+                window
+                    .observe_window_appearance(|_, _| {
+                        integration::post(integration::Event::Appearance)
+                    })
+                    .detach();
+                // The glass shows the desktop picture, not the windows behind.
+                wallpaper::install(window);
+                // Hovers and the pointer follow it with another app in front too.
+                blur::track_pointer_always(window);
+                // On a Mac the red close button hides the window, as ⌘W does: the Dock
+                // brings it back. Elsewhere there is nothing to bring it back from, so
+                // the close button quits, the same way as Ctrl+Q (what has to be
+                // finished first still is: `Nimbra::finish_before_quit`).
+                window.on_window_should_close(cx, |window, cx| {
+                    if cfg!(target_os = "macos") {
+                        blur::set_visible(window, false);
+                    } else if tray::keeps(cx) {
+                        // Off to the tray, still checking for mail (`tray`). After this event:
+                        // the window may go.
+                        let handle = window.window_handle();
+                        cx.defer(move |cx| {
+                            handle
+                                .update(cx, |_, window, cx| tray::put_away(window, cx))
+                                .ok();
+                        });
+                    } else {
+                        cx.quit();
+                    }
+                    false
+                });
+                // The app as it was when its window was closed to the tray, or a new one.
+                let view = app.unwrap_or_else(|| cx.new(Nimbra::new));
+                view.update(cx, |_, cx| keep_frame(window, cx));
+                window.focus(&view.read(cx).focus_handle(), cx);
+                view
+            },
+        )
+        .expect("window should open");
+    MAIN_WINDOW.with(|main| main.set(Some(main_window.into())));
 }
 
 #[cfg(test)]

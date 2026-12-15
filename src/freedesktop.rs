@@ -162,7 +162,7 @@ pub fn set_open_at_login(on: bool) -> Result<(), String> {
 }
 
 /// The desktop entry that opens Nimbra at login, with `exe` quoted as the Desktop Entry
-/// specification asks for an Exec key.
+/// specification asks for an Exec key, and told it was opened at login (`tray::AT_LOGIN`).
 fn autostart_entry(exe: &str) -> String {
     let mut quoted = String::from("\"");
     for c in exe.chars() {
@@ -181,8 +181,9 @@ fn autostart_entry(exe: &str) -> String {
     // Escaped once more for the desktop file's own string rules.
     let exec = quoted.replace('\\', "\\\\");
     format!(
-        "[Desktop Entry]\nType=Application\nName=Nimbra\nExec={exec}\nIcon={APP_ID}\n\
-         X-GNOME-Autostart-enabled=true\nNoDisplay=true\n"
+        "[Desktop Entry]\nType=Application\nName=Nimbra\nExec={exec} {}\nIcon={APP_ID}\n\
+         X-GNOME-Autostart-enabled=true\nNoDisplay=true\n",
+        crate::tray::AT_LOGIN
     )
 }
 
@@ -195,7 +196,10 @@ fn set_open_at_login_portal(on: bool) -> Result<(), String> {
         Value::from(t!("system-login-item-reason").to_string()),
     );
     options.insert("autostart", Value::Bool(on));
-    options.insert("commandline", Value::from(vec!["nimbra"]));
+    options.insert(
+        "commandline",
+        Value::from(vec!["nimbra", crate::tray::AT_LOGIN]),
+    );
     options.insert("dbus-activatable", Value::Bool(false));
     bus.call_method(
         Some("org.freedesktop.portal.Desktop"),
@@ -681,9 +685,9 @@ mod tests {
     #[test]
     fn the_login_entry_quotes_the_program() {
         let entry = autostart_entry("/opt/My Apps/nimbra");
-        assert!(entry.contains("Exec=\"/opt/My Apps/nimbra\"\n"));
+        assert!(entry.contains("Exec=\"/opt/My Apps/nimbra\" --background\n"));
         let entry = autostart_entry("/home/a$b/100%/nim\"bra");
-        assert!(entry.contains(r#"Exec="/home/a\\$b/100%%/nim\\"bra""#));
+        assert!(entry.contains(r#"Exec="/home/a\\$b/100%%/nim\\"bra" --background"#));
     }
 
     #[test]

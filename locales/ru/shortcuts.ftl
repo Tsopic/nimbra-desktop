@@ -50,7 +50,7 @@ shortcuts-action-send-later = Отправить позже
 shortcuts-action-send-scheduled-now = Отправить запланированное письмо сейчас
 shortcuts-action-save-draft = Сохранить черновик
 shortcuts-action-attach-files = Вложить файлы
-shortcuts-action-full-compose = Открыть в отдельном окне
+shortcuts-action-full-compose = Открыть в отдельном окне или вернуть
 shortcuts-action-bold = Жирный
 shortcuts-action-italic = Курсив
 shortcuts-action-underline = Подчёркнутый
@@ -74,7 +74,7 @@ shortcuts-action-hide-app = Скрыть Nimbra
 # "⌘Q is { name }, which can't be changed."
 shortcuts-fixed-send-mail = Отправить
 shortcuts-fixed-save-draft = Сохранить черновик
-shortcuts-fixed-toggle-full-compose = Открыть в отдельном окне
+shortcuts-fixed-toggle-full-compose = Открыть в отдельном окне или вернуть
 shortcuts-fixed-undo = Отменить
 shortcuts-fixed-copy = Скопировать
 shortcuts-fixed-dismiss = Закрыть или вернуться

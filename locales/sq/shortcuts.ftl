@@ -50,7 +50,7 @@ shortcuts-action-send-later = Dërgo më vonë
 shortcuts-action-send-scheduled-now = Dërgo tani një mesazh të planifikuar
 shortcuts-action-save-draft = Ruaj skicën
 shortcuts-action-attach-files = Bashkëngjit skedarë
-shortcuts-action-full-compose = Hap në dritare më vete
+shortcuts-action-full-compose = Hap në dritare më vete, ose kthe
 shortcuts-action-bold = I trashë
 shortcuts-action-italic = I pjerrët
 shortcuts-action-underline = I nënvizuar
@@ -74,7 +74,7 @@ shortcuts-action-hide-app = Fshih Nimbra
 # "⌘Q is { name }, which can't be changed."
 shortcuts-fixed-send-mail = Dërgo
 shortcuts-fixed-save-draft = Ruaj skicën
-shortcuts-fixed-toggle-full-compose = Hap në dritare më vete
+shortcuts-fixed-toggle-full-compose = Hap në dritare më vete, ose kthe
 shortcuts-fixed-undo = Zhbëj
 shortcuts-fixed-copy = Kopjo
 shortcuts-fixed-dismiss = Mbyll ose kthehu prapa

@@ -1162,20 +1162,15 @@ impl Nimbra {
                         },
                         t.text3,
                     ))
-                    .child(
-                        div()
-                            .flex()
-                            .justify_end()
-                            .gap(dp(8.))
-                            .child(
-                                button(t, ButtonKind::Ghost, &t!("labels-cancel"), None)
-                                    .id("label-cancel")
-                                    .press_soft()
-                                    .on_click(
-                                        cx.listener(|this, _, _, cx| this.close_new_label(cx)),
-                                    ),
-                            )
-                            .child(crate::ui::glow(
+                    .child(crate::ui::dialog_buttons(
+                        None,
+                        [
+                            (button(t, ButtonKind::Ghost, &t!("labels-cancel"), None)
+                                .id("label-cancel")
+                                .press_soft()
+                                .on_click(cx.listener(|this, _, _, cx| this.close_new_label(cx))))
+                            .into_any_element(),
+                            (crate::ui::glow(
                                 button(
                                     t,
                                     ButtonKind::Primary,
@@ -1191,8 +1186,10 @@ impl Nimbra {
                                 .on_click(cx.listener(|this, _, _, cx| this.create_label(cx))),
                                 "label-create",
                                 true,
-                            )),
-                    ),
+                            ))
+                            .into_any_element(),
+                        ],
+                    )),
             )
     }
 

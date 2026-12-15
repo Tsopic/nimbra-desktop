@@ -81,6 +81,19 @@ settings-save-ask = Pyet çdo herë
 settings-save-choose = Zgjidh
 # { $folder } is the folder's name.
 settings-save-ask-detail = Pyet për çdo skedar, duke nisur te { $folder }.
+# Nimbra's icon in the tray (the menu bar on a Mac), and closing the window leaving it running.
+settings-tray =
+    { $os ->
+        [macos] Shfaq Nimbra-n në shiritin e menyve
+       *[other] Mbaje Nimbra-n në zonën e njoftimeve
+    }
+settings-tray-detail =
+    { $os ->
+        [macos] Hapni Nimbra-n, kontrolloni postën ose dilni prej saj nga ikona në shiritin e menyve.
+       *[other] Kur mbyllni dritaren, Nimbra vazhdon të punojë në zonën e njoftimeve, kontrollon postën dhe ju njofton. Dilni prej saj nga menyja e ikonës.
+    }
+# Linux, on a desktop with no tray (GNOME without an extension).
+settings-tray-none = Desktopi juaj nuk ka zonë njoftimesh ku të mbetet Nimbra, ndaj mbyllja e dritares e mbyll Nimbra-n.
 settings-auto-update = Përditëso automatikisht
 # What the update check does: where it looks differs (the Mac's feed is on nimbra.me,
 # Windows' on Nimbra's GitHub releases, Linux's package source).

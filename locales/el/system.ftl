@@ -106,3 +106,8 @@ system-about-changelog = Αρχείο αλλαγών
 
 # A mailbox that took more than a minute to load.
 system-checking-too-slow = Ο διακομιστής αλληλογραφίας άργησε πολύ να απαντήσει. Κάντε ανανέωση για να δοκιμάσετε ξανά.
+
+## The tray icon's menu (Windows, Linux) and the menu bar icon's (macOS).
+tray-open = Άνοιγμα του Nimbra
+tray-check = Έλεγχος για νέα μηνύματα
+tray-quit = Έξοδος από το Nimbra

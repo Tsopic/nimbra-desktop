@@ -40,6 +40,16 @@ from the first monitor's physical size: XWayland gives that size, not the scale 
 desktop was set to, so a 2880×1800 laptop panel drew the app 2.5 times too large on an
 external screen at 1 (Hyprland with force_zero_scaling). Xft.dpi and GPUI_X11_SCALE_FACTOR
 still set it.
+Unless they do, each window is drawn at the scale of the monitor it is on, as the Wayland
+desktop set it (x11/compositor.rs): a read-only Wayland connection reads each output's pixels
+and logical size (xdg-output), and stays open on a thread to hear a scale change or a monitor
+plugged in. Only where XWayland gives X real pixels (force_zero_scaling, GNOME's
+xwayland-native-scaling, KDE's own scaling); where the desktop stretches X windows itself, the
+app stays at 1. A window takes the scale of the monitor holding most of it, 150 ms after it
+moved there, in the pixels the window manager gives it (asking for a size, Hyprland kept it
+as a tiled window's floating size); a pop-up takes its parent's. Global coordinates are
+the desktop's points (each monitor's from its own origin and scale), so a pop-up placed by its
+window's bounds opens where it belongs, and pointer events use their window's scale.
 A window's place on the screen is the X server's (TranslateCoordinates to the root window)
 when a real ConfigureNotify comes, and taken on a resize too: under a window manager that
 frames its windows, a real one gives the place inside the frame (0,32), and only the window
@@ -49,6 +59,9 @@ A window whose GPU was lost and could not be recovered tries again after 1 s, th
 long each time up to 30 s, instead of on every frame: each try blocks the main thread
 (`recover` waits 350 ms for the driver), so a window that kept failing took no input and
 never drew again.
+A key the input method (XIM) sends back is a key whatever its sent bit (0x80): one the app
+passed on with SendEvent (a key a web view got only for being under the pointer) was dropped,
+so nothing could be typed.
 
 gpui_platform_apple and gpui_platform_macos (memory): the renderer keeps three drawables
 while frames come one after another and two once the window is at rest, when it also trims
@@ -394,8 +407,33 @@ index 72f4643735e328de3c14b7de7143b794fe757399..bdfc548d0ffb5501a35a4d7bd225f138
          let Some(drawable) = layer.nextDrawable() else {
              log::error!(
                  "failed to retrieve next drawable, drawable size: {:?}",
+diff --git a/third_party/gpui/gpui_platform_linux/Cargo.toml b/third_party/gpui/gpui_platform_linux/Cargo.toml
+index 58286d27e63ce8c3de2c679a4a2631d0fc942797..2e99e51f3567d68c18b4dfffbe0fef4d1c5c1d5e 100644
+--- a/third_party/gpui/gpui_platform_linux/Cargo.toml
++++ b/third_party/gpui/gpui_platform_linux/Cargo.toml
+@@ -62,6 +62,9 @@ x11 = [
+     "ashpd",
+     "as-raw-xcb-connection",
+     "x11rb",
++    "wayland-backend",
++    "wayland-client",
++    "wayland-protocols",
+     "xkbcommon/x11",
+     "xim",
+     "open",
+diff --git a/third_party/gpui/gpui_platform_linux/src/linux/x11.rs b/third_party/gpui/gpui_platform_linux/src/linux/x11.rs
+index f9b97273309b4a344a1312cc22bc3c47bc227783..c4e6c4fc8ea3d1112a52467bd2122359f540f4be 100644
+--- a/third_party/gpui/gpui_platform_linux/src/linux/x11.rs
++++ b/third_party/gpui/gpui_platform_linux/src/linux/x11.rs
+@@ -1,5 +1,6 @@
+ mod client;
+ mod clipboard;
++mod compositor;
+ mod display;
+ mod event;
+ mod window;
 diff --git a/third_party/gpui/gpui_platform_linux/src/linux/x11/client.rs b/third_party/gpui/gpui_platform_linux/src/linux/x11/client.rs
-index 044fee80d293a600ac0986acb1e26dbc24b7fe9b..5ef9e88060e36bb6582472e37452b9bc52920745 100644
+index 044fee80d293a600ac0986acb1e26dbc24b7fe9b..d491199f2d97b42d48d43ad08dbe5546dcda81d8 100644
 --- a/third_party/gpui/gpui_platform_linux/src/linux/x11/client.rs
 +++ b/third_party/gpui/gpui_platform_linux/src/linux/x11/client.rs
 @@ -86,6 +86,9 @@ pub(crate) struct WindowRef {
@@ -408,7 +446,18 @@ index 044fee80d293a600ac0986acb1e26dbc24b7fe9b..5ef9e88060e36bb6582472e37452b9bc
  }
  
  impl WindowRef {
-@@ -212,6 +215,9 @@ pub struct X11ClientState {
+@@ -201,6 +204,10 @@ pub struct X11ClientState {
+     pub(crate) compositor_gpu: Option<CompositorGpuHint>,
+ 
+     pub(crate) scale_factor: f32,
++    /// Nimbra: the desktop's monitors as its compositor last told them (`compositor`), and
++    /// the layout windows take their scales from, when the app scales itself on them.
++    desktop_outputs: Option<Vec<super::compositor::Output>>,
++    layout: Option<Rc<super::compositor::Layout>>,
+ 
+     xkb_context: xkbc::Context,
+     pub(crate) xcb_connection: Rc<XCBConnection>,
+@@ -212,6 +219,9 @@ pub struct X11ClientState {
      pub(crate) windows: FxHashMap<xproto::Window, WindowRef>,
      pub(crate) mouse_focused_window: Option<xproto::Window>,
      pub(crate) keyboard_focused_window: Option<xproto::Window>,
@@ -418,7 +467,56 @@ index 044fee80d293a600ac0986acb1e26dbc24b7fe9b..5ef9e88060e36bb6582472e37452b9bc
      pub(crate) xkb: xkbc::State,
      keyboard_layout: LinuxKeyboardLayout,
      pub(crate) ximc: Option<X11rbClient<Rc<XCBConnection>>>,
-@@ -533,6 +539,7 @@ impl X11Connection {
+@@ -294,7 +304,11 @@ impl X11ClientStatePtr {
+             state.ximc = Some(ximc);
+             return;
+         };
+-        let scaled_bounds = bounds.scale(state.scale_factor);
++        let scale = state
++            .windows
++            .get(&xim_handler.window)
++            .map_or(state.scale_factor, |w| w.window.scale());
++        let scaled_bounds = bounds.scale(scale);
+         let ic_attributes = ximc
+             .build_ic_attributes()
+             .push(
+@@ -480,6 +494,26 @@ impl X11Connection {
+         let resource_database = x11rb::resource_manager::new_from_default(&xcb_connection)
+             .context("Failed to create resource database")?;
+         let scale_factor = get_scale_factor(&xcb_connection, &resource_database, x_root_index);
++        // Nimbra: unless a scale is set (Xft.dpi, GPUI_X11_SCALE_FACTOR), each window takes
++        // its monitor's from the desktop, and follows it when it changes.
++        let (outputs_sender, outputs_channel) = calloop::channel::channel();
++        let desktop_outputs = if scale_is_set(&resource_database) {
++            None
++        } else {
++            super::compositor::watch(move |outputs| {
++                outputs_sender.send(outputs).ok();
++            })
++        };
++        let layout = desktop_outputs
++            .as_deref()
++            .and_then(|outputs| desktop_layout(&xcb_connection, x_root_index, outputs));
++        if desktop_outputs.is_some() {
++            // A monitor plugged in, out or moved: X's side of the layout.
++            let root = xcb_connection.setup().roots[x_root_index].root;
++            xcb_connection
++                .randr_select_input(root, randr::NotifyMask::SCREEN_CHANGE)
++                .log_err();
++        }
+         let cursor_handle = cursor::Handle::new(&xcb_connection, x_root_index, &resource_database)
+             .context("Failed to initialize cursor theme handler")?
+             .reply()
+@@ -522,6 +556,8 @@ impl X11Connection {
+                 gpu_context: Rc::new(RefCell::new(None)),
+                 compositor_gpu,
+                 scale_factor,
++                desktop_outputs,
++                layout,
+ 
+                 xkb_context,
+                 xcb_connection,
+@@ -533,6 +569,7 @@ impl X11Connection {
                  windows: FxHashMap::default(),
                  mouse_focused_window: None,
                  keyboard_focused_window: None,
@@ -426,7 +524,58 @@ index 044fee80d293a600ac0986acb1e26dbc24b7fe9b..5ef9e88060e36bb6582472e37452b9bc
                  xkb: xkb_state,
                  keyboard_layout,
                  ximc,
-@@ -896,8 +903,21 @@ impl X11Client {
+@@ -560,6 +597,19 @@ impl X11Connection {
+         })));
+         // From here on, `Drop` removes whatever was registered if a later step fails.
+         connection.register_sources(&handle, background_executor)?;
++        {
++            let this = connection.0.0.borrow().this.clone();
++            let token = handle
++                .insert_source(outputs_channel, move |event, _, _| {
++                    if let calloop::channel::Event::Msg(outputs) = event
++                        && let Some(client) = this.get_client()
++                    {
++                        client.update_layout(Some(outputs));
++                    }
++                })
++                .map_err(|err| anyhow!("Failed to watch the desktop's monitors: {err:?}"))?;
++            connection.0.0.borrow_mut().registrations.push(token);
++        }
+         let xcb_connection = connection.0.0.borrow().xcb_connection.clone();
+         xcb_flush(&xcb_connection);
+         Ok(connection)
+@@ -570,6 +620,30 @@ impl X11Connection {
+ pub(crate) struct X11Client(pub(crate) Rc<RefCell<X11ClientState>>);
+ 
+ impl X11Client {
++    /// Nimbra: the desktop's monitors changed (`outputs`, from its compositor) or X's did
++    /// (`None`): every window is drawn for the monitor it is on, at that one's scale.
++    fn update_layout(&self, outputs: Option<Vec<super::compositor::Output>>) {
++        let (windows, layout) = {
++            let mut state = self.0.borrow_mut();
++            if let Some(outputs) = outputs {
++                state.desktop_outputs = Some(outputs);
++            }
++            let Some(outputs) = state.desktop_outputs.as_deref() else {
++                return;
++            };
++            let layout = desktop_layout(&state.xcb_connection, state.x_root_index, outputs);
++            if layout == state.layout {
++                return;
++            }
++            state.layout = layout.clone();
++            let windows: Vec<_> = state.windows.values().map(|w| w.window.clone()).collect();
++            (windows, layout)
++        };
++        for window in windows {
++            window.set_layout(layout.clone());
++        }
++    }
++
+     fn register_sources(
+         &self,
+         handle: &LoopHandle<'static, ()>,
+@@ -896,8 +970,21 @@ impl X11Client {
              }
              Event::MapNotify(event) => {
                  let mut state = self.0.borrow_mut();
@@ -448,9 +597,22 @@ index 044fee80d293a600ac0986acb1e26dbc24b7fe9b..5ef9e88060e36bb6582472e37452b9bc
                  }
                  handle_visibility_changed(state, event.window);
              }
-@@ -1042,19 +1062,34 @@ impl X11Client {
+@@ -960,8 +1047,8 @@ impl X11Client {
+                         state.xcb_connection.query_pointer(event.window),
+                     ) {
+                         state.xdnd_state.position = Point::new(
+-                            px(pos.win_x as f32 / state.scale_factor),
+-                            px(pos.win_y as f32 / state.scale_factor),
++                            px(pos.win_x as f32 / window.scale()),
++                            px(pos.win_y as f32 / window.scale()),
+                         );
+                     }
+                     if !state.xdnd_state.retrieved {
+@@ -1041,20 +1128,36 @@ impl X11Client {
+                     self.0.borrow_mut().xdnd_state.retrieved = true;
                  }
              }
++            Event::RandrScreenChangeNotify(_) => self.update_layout(None),
              Event::ConfigureNotify(event) => {
 +                let window = self.get_window(event.window)?;
 +                // Under a window manager that frames its windows, a real ConfigureNotify gives
@@ -487,7 +649,7 @@ index 044fee80d293a600ac0986acb1e26dbc24b7fe9b..5ef9e88060e36bb6582472e37452b9bc
                      .context("X11: Failed to set window bounds")
                      .log_err();
              }
-@@ -1069,6 +1104,7 @@ impl X11Client {
+@@ -1069,6 +1172,7 @@ impl X11Client {
                  let window = self.get_window(event.event)?;
                  window.set_active(true);
                  let mut state = self.0.borrow_mut();
@@ -495,7 +657,7 @@ index 044fee80d293a600ac0986acb1e26dbc24b7fe9b..5ef9e88060e36bb6582472e37452b9bc
                  state.keyboard_focused_window = Some(event.event);
                  if let Some(handler) = state.xim_handler.as_mut() {
                      handler.window = event.event;
-@@ -1078,8 +1114,14 @@ impl X11Client {
+@@ -1078,8 +1182,14 @@ impl X11Client {
              }
              Event::FocusOut(event) => {
                  let window = self.get_window(event.event)?;
@@ -511,7 +673,7 @@ index 044fee80d293a600ac0986acb1e26dbc24b7fe9b..5ef9e88060e36bb6582472e37452b9bc
                  // Set last scroll values to `None` so that a large delta isn't created if scrolling is done outside the window (the valuator is global)
                  reset_all_pointer_device_scroll_positions(&mut state.pointer_device_states);
                  state.keyboard_focused_window = None;
-@@ -1239,6 +1281,20 @@ impl X11Client {
+@@ -1239,13 +1349,27 @@ impl X11Client {
              Event::XinputButtonPress(event) => {
                  let window = self.get_window(event.event)?;
                  let mut state = self.0.borrow_mut();
@@ -532,7 +694,119 @@ index 044fee80d293a600ac0986acb1e26dbc24b7fe9b..5ef9e88060e36bb6582472e37452b9bc
  
                  let modifiers = modifiers_from_xinput_info(event.mods);
                  state.modifiers = modifiers;
-@@ -1697,6 +1753,7 @@ impl X11Client {
+ 
+                 let position = point(
+-                    px(event.event_x as f32 / u16::MAX as f32 / state.scale_factor),
+-                    px(event.event_y as f32 / u16::MAX as f32 / state.scale_factor),
++                    px(event.event_x as f32 / u16::MAX as f32 / window.scale()),
++                    px(event.event_y as f32 / u16::MAX as f32 / window.scale()),
+                 );
+ 
+                 if state.composing && state.ximc.is_some() {
+@@ -1322,8 +1446,8 @@ impl X11Client {
+                 state.modifiers = modifiers;
+ 
+                 let position = point(
+-                    px(event.event_x as f32 / u16::MAX as f32 / state.scale_factor),
+-                    px(event.event_y as f32 / u16::MAX as f32 / state.scale_factor),
++                    px(event.event_x as f32 / u16::MAX as f32 / window.scale()),
++                    px(event.event_y as f32 / u16::MAX as f32 / window.scale()),
+                 );
+                 match button_or_scroll_from_event_detail(event.detail) {
+                     Some(ButtonOrScroll::Button(button)) => {
+@@ -1373,8 +1497,8 @@ impl X11Client {
+                 }
+                 let pressed_button = pressed_button_from_mask(event.button_mask[0]);
+                 let position = point(
+-                    px(event.event_x as f32 / u16::MAX as f32 / state.scale_factor),
+-                    px(event.event_y as f32 / u16::MAX as f32 / state.scale_factor),
++                    px(event.event_x as f32 / u16::MAX as f32 / window.scale()),
++                    px(event.event_y as f32 / u16::MAX as f32 / window.scale()),
+                 );
+                 let modifiers = modifiers_from_xinput_info(event.mods);
+                 state.modifiers = modifiers;
+@@ -1409,6 +1533,7 @@ impl X11Client {
+                 state.restore_cursor_after_hide();
+             }
+             Event::XinputLeave(event) if event.mode == xinput::NotifyMode::NORMAL => {
++                let window = self.get_window(event.event)?;
+                 let mut state = self.0.borrow_mut();
+ 
+                 // Set last scroll values to `None` so that a large delta isn't created if scrolling is done outside the window (the valuator is global)
+@@ -1416,14 +1541,13 @@ impl X11Client {
+                 state.mouse_focused_window = None;
+                 let pressed_button = pressed_button_from_mask(event.buttons[0]);
+                 let position = point(
+-                    px(event.event_x as f32 / u16::MAX as f32 / state.scale_factor),
+-                    px(event.event_y as f32 / u16::MAX as f32 / state.scale_factor),
++                    px(event.event_x as f32 / u16::MAX as f32 / window.scale()),
++                    px(event.event_y as f32 / u16::MAX as f32 / window.scale()),
+                 );
+                 let modifiers = modifiers_from_xinput_info(event.mods);
+                 state.modifiers = modifiers;
+                 drop(state);
+ 
+-                let window = self.get_window(event.event)?;
+                 window.handle_input(PlatformInput::MouseExited(gpui::MouseExitEvent {
+                     pressed_button,
+                     position,
+@@ -1460,8 +1584,8 @@ impl X11Client {
+                 let modifiers = modifiers_from_xinput_info(event.mods);
+                 state.modifiers = modifiers;
+                 let position = point(
+-                    px(event.event_x as f32 / u16::MAX as f32 / state.scale_factor),
+-                    px(event.event_y as f32 / u16::MAX as f32 / state.scale_factor),
++                    px(event.event_x as f32 / u16::MAX as f32 / window.scale()),
++                    px(event.event_y as f32 / u16::MAX as f32 / window.scale()),
+                 );
+                 drop(state);
+                 window.handle_input(PlatformInput::Pinch(gpui::PinchEvent {
+@@ -1477,8 +1601,8 @@ impl X11Client {
+                 let modifiers = modifiers_from_xinput_info(event.mods);
+                 state.modifiers = modifiers;
+                 let position = point(
+-                    px(event.event_x as f32 / u16::MAX as f32 / state.scale_factor),
+-                    px(event.event_y as f32 / u16::MAX as f32 / state.scale_factor),
++                    px(event.event_x as f32 / u16::MAX as f32 / window.scale()),
++                    px(event.event_y as f32 / u16::MAX as f32 / window.scale()),
+                 );
+                 // scale is in FP16.16 format: divide by 65536 to get the float value
+                 let new_absolute_scale = event.scale as f32 / 65536.0;
+@@ -1500,8 +1624,8 @@ impl X11Client {
+                 let modifiers = modifiers_from_xinput_info(event.mods);
+                 state.modifiers = modifiers;
+                 let position = point(
+-                    px(event.event_x as f32 / u16::MAX as f32 / state.scale_factor),
+-                    px(event.event_y as f32 / u16::MAX as f32 / state.scale_factor),
++                    px(event.event_x as f32 / u16::MAX as f32 / window.scale()),
++                    px(event.event_y as f32 / u16::MAX as f32 / window.scale()),
+                 );
+                 drop(state);
+                 window.handle_input(PlatformInput::Pinch(gpui::PinchEvent {
+@@ -1661,7 +1785,13 @@ impl X11Client {
+             .enumerate()
+             .filter_map(|(root_id, _)| {
+                 Some(Rc::new(
+-                    X11Display::new(&state.xcb_connection, state.scale_factor, root_id).ok()?,
++                    X11Display::new(
++                        &state.xcb_connection,
++                        state.scale_factor,
++                        root_id,
++                        state.layout.as_deref(),
++                    )
++                    .ok()?,
+                 ) as Rc<dyn PlatformDisplay>)
+             })
+             .collect()
+@@ -1673,6 +1803,7 @@ impl X11Client {
+             &state.xcb_connection,
+             state.scale_factor,
+             state.x_root_index,
++            state.layout.as_deref(),
+         )
+         .log_err()
+         .map(|display| Rc::new(display) as Rc<dyn PlatformDisplay>)
+@@ -1697,6 +1828,7 @@ impl X11Client {
          handle: AnyWindowHandle,
          params: WindowParams,
      ) -> anyhow::Result<Box<dyn PlatformWindow>> {
@@ -540,7 +814,23 @@ index 044fee80d293a600ac0986acb1e26dbc24b7fe9b..5ef9e88060e36bb6582472e37452b9bc
          let mut state = self.0.borrow_mut();
          let parent_window = state
              .keyboard_focused_window
-@@ -1755,6 +1812,7 @@ impl X11Client {
+@@ -1712,6 +1844,7 @@ impl X11Client {
+         let x_root_index = state.x_root_index;
+         let atoms = state.atoms;
+         let scale_factor = state.scale_factor;
++        let layout = state.layout.clone();
+         let appearance = state.common.borrow().appearance;
+         let compositor_gpu = state.compositor_gpu.take();
+         let supports_xinput_gestures = state.supports_xinput_gestures;
+@@ -1732,6 +1865,7 @@ impl X11Client {
+             x_window,
+             &atoms,
+             scale_factor,
++            layout,
+             appearance,
+             parent_window,
+             supports_xinput_gestures,
+@@ -1755,6 +1889,7 @@ impl X11Client {
              refresh_state: None,
              last_visibility: Visibility::UNOBSCURED,
              is_mapped: false,
@@ -548,7 +838,7 @@ index 044fee80d293a600ac0986acb1e26dbc24b7fe9b..5ef9e88060e36bb6582472e37452b9bc
          };
  
          state.windows.insert(x_window, window_ref);
-@@ -2689,6 +2747,15 @@ fn get_scale_factor(
+@@ -2689,6 +2824,15 @@ fn get_scale_factor(
          return scale;
      }
  
@@ -564,10 +854,82 @@ index 044fee80d293a600ac0986acb1e26dbc24b7fe9b..5ef9e88060e36bb6582472e37452b9bc
      if let Some(scale) = get_randr_scale_factor(connection, screen_index) {
          log::info!("Using RandR scale factor: {}", scale);
          return scale;
-@@ -2698,6 +2765,17 @@ fn get_scale_factor(
+@@ -2698,6 +2842,89 @@ fn get_scale_factor(
      1.0
  }
  
++/// Nimbra: whether the user set the scale (Xft.dpi, or GPUI_X11_SCALE_FACTOR): then it is
++/// every window's, and the desktop's own scales are not asked for.
++fn scale_is_set(resource_database: &Database) -> bool {
++    std::env::var(GPUI_X11_SCALE_FACTOR_ENV).is_ok_and(|var| !var.is_empty())
++        || resource_database
++            .get_value::<f32>("Xft.dpi", "Xft.dpi")
++            .ok()
++            .flatten()
++            .is_some()
++}
++
++/// Nimbra: the layout windows take their scales from (`compositor::Layout`), from the
++/// desktop's `outputs` and X's monitors; logged.
++fn desktop_layout(
++    connection: &XCBConnection,
++    screen_index: usize,
++    outputs: &[super::compositor::Output],
++) -> Option<Rc<super::compositor::Layout>> {
++    for output in outputs {
++        log::info!(
++            "Desktop monitor {}: {}x{} pixels, {}x{} points at {},{}, scale {}",
++            output.name,
++            output.pixels.0,
++            output.pixels.1,
++            output.logical_size.0,
++            output.logical_size.1,
++            output.logical_position.0,
++            output.logical_position.1,
++            output.scale(),
++        );
++    }
++    let x_monitors = x_monitors(connection, screen_index).unwrap_or_default();
++    match super::compositor::xwayland_scaling(outputs, &x_monitors) {
++        Some(scaling) => log::info!("XWayland on scaled monitors: {scaling:?}"),
++        None => log::info!("XWayland on scaled monitors: none scaled, or not told"),
++    }
++    let layout = super::compositor::Layout::new(outputs, &x_monitors).map(Rc::new);
++    if layout.is_some() {
++        log::info!("Each window takes the scale of its monitor");
++    }
++    layout
++}
++
++/// Each X monitor's RandR name and place in X's pixels.
++fn x_monitors(
++    connection: &XCBConnection,
++    screen_index: usize,
++) -> Option<Vec<super::compositor::XMonitor>> {
++    let root = connection.setup().roots.get(screen_index)?.root;
++    let monitors = connection
++        .randr_get_monitors(root, true)
++        .ok()?
++        .reply()
++        .ok()?;
++    Some(
++        monitors
++            .monitors
++            .iter()
++            .filter_map(|monitor| {
++                let name = connection.get_atom_name(monitor.name).ok()?.reply().ok()?;
++                Some(super::compositor::XMonitor {
++                    name: String::from_utf8_lossy(&name.name).into_owned(),
++                    x: i32::from(monitor.x),
++                    y: i32::from(monitor.y),
++                    width: i32::from(monitor.width),
++                    height: i32::from(monitor.height),
++                })
++            })
++            .collect(),
++    )
++}
++
 +/// Whether the X server is XWayland: it has the XWAYLAND extension since Xwayland 23.1, and
 +/// before that only the Wayland session's own variable tells.
 +fn is_xwayland(connection: &XCBConnection) -> bool {
@@ -582,11 +944,636 @@ index 044fee80d293a600ac0986acb1e26dbc24b7fe9b..5ef9e88060e36bb6582472e37452b9bc
  fn get_randr_scale_factor(connection: &XCBConnection, screen_index: usize) -> Option<f32> {
      let root = connection.setup().roots.get(screen_index)?.root;
  
+diff --git a/third_party/gpui/gpui_platform_linux/src/linux/x11/compositor.rs b/third_party/gpui/gpui_platform_linux/src/linux/x11/compositor.rs
+new file mode 100644
+index 0000000000000000000000000000000000000000..87c16c708f9a17a17ee705c6105a1b268a2827c9
+--- /dev/null
++++ b/third_party/gpui/gpui_platform_linux/src/linux/x11/compositor.rs
+@@ -0,0 +1,550 @@
++//! The scale the Wayland desktop gives each monitor, for X11 windows under XWayland.
++//!
++//! XWayland tells X clients each monitor's pixels and physical size, never the scale the
++//! user picked for it in the desktop's settings. The compositor does tell its own clients:
++//! each output's mode (its pixels) and, through `xdg-output`, its logical size (its size
++//! in the desktop's points). Pixels over points is the scale: 3840 pixels shown as 2560
++//! points is 1.5. A read-only Wayland connection, made beside the X11 one, asks for them;
++//! nothing is drawn through it. It stays open on a thread of its own, so a scale changed
++//! in the desktop's settings, or a monitor plugged in, is heard (`watch`).
++//!
++//! With them, `Layout` places every window on a monitor and draws it at that monitor's
++//! scale, and maps between X's pixels and the app's points the way the desktop lays its
++//! monitors out (in points, side by side).
++
++use wayland_client::protocol::{wl_output, wl_registry};
++use wayland_client::{Connection, Dispatch, EventQueue, Proxy, QueueHandle, WEnum};
++use wayland_protocols::xdg::xdg_output::zv1::client::{zxdg_output_manager_v1, zxdg_output_v1};
++
++/// One of the desktop's monitors, as its compositor describes it.
++#[derive(Clone, Debug, PartialEq)]
++pub(crate) struct Output {
++    /// Its connector's name (`DP-1`, `eDP-1`), as XWayland names its RandR monitor.
++    pub name: String,
++    /// Its current mode, in pixels, turned as the monitor is (a portrait one is taller).
++    pub pixels: (i32, i32),
++    /// Where it is and how large, in the desktop's points.
++    pub logical_position: (i32, i32),
++    pub logical_size: (i32, i32),
++}
++
++impl Output {
++    /// The scale the user set for it: its pixels over its points, on the 1/120 steps
++    /// Wayland's fractional scales come in.
++    pub fn scale(&self) -> f32 {
++        if self.logical_size.0 <= 0 {
++            return 1.0;
++        }
++        let scale = self.pixels.0 as f32 / self.logical_size.0 as f32;
++        (scale * 120.0).round() / 120.0
++    }
++}
++
++/// The desktop's monitors now, and from then on each time they change (`on_change`, called
++/// on the watching thread). `None` when there is no Wayland desktop to ask (a plain X11
++/// session) or it does not answer with what is needed (no `xdg-output`).
++pub(crate) fn watch(on_change: impl Fn(Vec<Output>) + Send + 'static) -> Option<Vec<Output>> {
++    let display = std::env::var_os("WAYLAND_DISPLAY")?;
++    if display.is_empty() {
++        return None;
++    }
++    let connection = Connection::connect_to_env()
++        .inspect_err(|error| log::info!("No Wayland compositor to ask for scales: {error}"))
++        .ok()?;
++    let mut queue = connection.new_event_queue();
++    let handle = queue.handle();
++    connection.display().get_registry(&handle, ());
++    let mut state = State::default();
++    // The registry's globals: the outputs and xdg-output's manager.
++    queue.roundtrip(&mut state).ok()?;
++    if state.manager.is_none() {
++        log::info!("The Wayland compositor has no xdg-output: no scales from it");
++        return None;
++    }
++    // Each output's mode and name, and xdg-output's logical place and size.
++    queue.roundtrip(&mut state).ok()?;
++    let outputs = state.outputs();
++    if outputs.is_empty() {
++        return None;
++    }
++    state.changed = false;
++    state.last = outputs.clone();
++    std::thread::Builder::new()
++        .name("wayland-outputs".into())
++        .spawn(move || listen(queue, state, on_change))
++        .inspect_err(|error| log::warn!("Can't watch the desktop's monitors: {error}"))
++        .ok();
++    Some(outputs)
++}
++
++/// Waits for the compositor's news, and passes on what changes, until it goes away.
++fn listen(mut queue: EventQueue<State>, mut state: State, on_change: impl Fn(Vec<Output>)) {
++    while queue.blocking_dispatch(&mut state).is_ok() {
++        if !std::mem::take(&mut state.changed) {
++            continue;
++        }
++        let outputs = state.outputs();
++        if outputs != state.last && !outputs.is_empty() {
++            state.last = outputs.clone();
++            on_change(outputs);
++        }
++    }
++    log::info!("Stopped watching the desktop's monitors: the compositor went away");
++}
++
++#[derive(Default)]
++struct State {
++    manager: Option<zxdg_output_manager_v1::ZxdgOutputManagerV1>,
++    outputs: Vec<Found>,
++    /// Something about the outputs changed since last looked at.
++    changed: bool,
++    /// The outputs as last passed on.
++    last: Vec<Output>,
++}
++
++impl State {
++    fn outputs(&self) -> Vec<Output> {
++        self.outputs
++            .iter()
++            .filter_map(|found| {
++                let pixels = found.mode?;
++                let pixels = if found.sideways {
++                    (pixels.1, pixels.0)
++                } else {
++                    pixels
++                };
++                Some(Output {
++                    name: found.name.clone()?,
++                    pixels,
++                    logical_position: found.logical_position.unwrap_or_default(),
++                    logical_size: found.logical_size?,
++                })
++            })
++            .collect()
++    }
++
++    /// Asks xdg-output for `index`'s logical place, once both it and the manager are known.
++    fn describe(&mut self, index: usize, handle: &QueueHandle<Self>) {
++        let (Some(manager), Some(found)) = (&self.manager, self.outputs.get_mut(index)) else {
++            return;
++        };
++        if found.xdg.is_none() {
++            found.xdg = Some(manager.get_xdg_output(&found.output, handle, found.global));
++        }
++    }
++}
++
++struct Found {
++    /// The registry's name for it, which says which one went when one is removed.
++    global: u32,
++    output: wl_output::WlOutput,
++    xdg: Option<zxdg_output_v1::ZxdgOutputV1>,
++    name: Option<String>,
++    mode: Option<(i32, i32)>,
++    sideways: bool,
++    logical_position: Option<(i32, i32)>,
++    logical_size: Option<(i32, i32)>,
++}
++
++impl Dispatch<wl_registry::WlRegistry, ()> for State {
++    fn event(
++        state: &mut Self,
++        registry: &wl_registry::WlRegistry,
++        event: wl_registry::Event,
++        _: &(),
++        _: &Connection,
++        handle: &QueueHandle<Self>,
++    ) {
++        match event {
++            wl_registry::Event::Global {
++                name,
++                interface,
++                version,
++            } => match interface.as_str() {
++                "wl_output" => {
++                    // Version 4 names the output; xdg-output 2 does too, for older ones.
++                    let output = registry.bind(name, version.min(4), handle, name);
++                    state.outputs.push(Found {
++                        global: name,
++                        output,
++                        xdg: None,
++                        name: None,
++                        mode: None,
++                        sideways: false,
++                        logical_position: None,
++                        logical_size: None,
++                    });
++                    state.describe(state.outputs.len() - 1, handle);
++                }
++                "zxdg_output_manager_v1" => {
++                    state.manager = Some(registry.bind(name, version.min(3), handle, ()));
++                    for index in 0..state.outputs.len() {
++                        state.describe(index, handle);
++                    }
++                }
++                _ => {}
++            },
++            wl_registry::Event::GlobalRemove { name } => {
++                if let Some(index) = state.outputs.iter().position(|f| f.global == name) {
++                    let found = state.outputs.remove(index);
++                    if let Some(xdg) = found.xdg {
++                        xdg.destroy();
++                    }
++                    if found.output.version() >= 3 {
++                        found.output.release();
++                    }
++                    state.changed = true;
++                }
++            }
++            _ => {}
++        }
++    }
++}
++
++impl Dispatch<wl_output::WlOutput, u32> for State {
++    fn event(
++        state: &mut Self,
++        _: &wl_output::WlOutput,
++        event: wl_output::Event,
++        global: &u32,
++        _: &Connection,
++        _: &QueueHandle<Self>,
++    ) {
++        let Some(found) = state.outputs.iter_mut().find(|f| f.global == *global) else {
++            return;
++        };
++        match event {
++            wl_output::Event::Mode {
++                flags: WEnum::Value(flags),
++                width,
++                height,
++                ..
++            } if flags.contains(wl_output::Mode::Current) => found.mode = Some((width, height)),
++            wl_output::Event::Geometry {
++                transform: WEnum::Value(transform),
++                ..
++            } => {
++                use wl_output::Transform;
++                found.sideways = matches!(
++                    transform,
++                    Transform::_90 | Transform::_270 | Transform::Flipped90 | Transform::Flipped270
++                );
++            }
++            wl_output::Event::Name { name } => found.name = Some(name),
++            wl_output::Event::Done => state.changed = true,
++            _ => {}
++        }
++    }
++}
++
++impl Dispatch<zxdg_output_manager_v1::ZxdgOutputManagerV1, ()> for State {
++    fn event(
++        _: &mut Self,
++        _: &zxdg_output_manager_v1::ZxdgOutputManagerV1,
++        _: zxdg_output_manager_v1::Event,
++        _: &(),
++        _: &Connection,
++        _: &QueueHandle<Self>,
++    ) {
++    }
++}
++
++impl Dispatch<zxdg_output_v1::ZxdgOutputV1, u32> for State {
++    fn event(
++        state: &mut Self,
++        _: &zxdg_output_v1::ZxdgOutputV1,
++        event: zxdg_output_v1::Event,
++        global: &u32,
++        _: &Connection,
++        _: &QueueHandle<Self>,
++    ) {
++        let Some(found) = state.outputs.iter_mut().find(|f| f.global == *global) else {
++            return;
++        };
++        match event {
++            zxdg_output_v1::Event::LogicalPosition { x, y } => {
++                found.logical_position = Some((x, y));
++            }
++            zxdg_output_v1::Event::LogicalSize { width, height } => {
++                found.logical_size = Some((width, height));
++            }
++            zxdg_output_v1::Event::Name { name } if found.name.is_none() => {
++                found.name = Some(name);
++            }
++            // Version 3 sends wl_output's `done` instead; older ones send this.
++            zxdg_output_v1::Event::Done => state.changed = true,
++            _ => {}
++        }
++    }
++}
++
++/// A monitor as X sees it: its RandR name, and where it is in X's pixels.
++#[derive(Clone, Debug, PartialEq)]
++pub(crate) struct XMonitor {
++    pub name: String,
++    pub x: i32,
++    pub y: i32,
++    pub width: i32,
++    pub height: i32,
++}
++
++/// How XWayland shows X windows on a monitor the desktop scales.
++#[derive(Clone, Copy, Debug, PartialEq)]
++pub(crate) enum XWaylandScaling {
++    /// X gets the monitor's real pixels (Hyprland's `force_zero_scaling`, GNOME's
++    /// `xwayland-native-scaling`, KDE's "Apply scaling themselves"): the app scales itself,
++    /// to the monitor's scale, to look its size.
++    Native,
++    /// X gets the monitor in points, and the desktop stretches what the app draws: the app
++    /// draws at 1, and the desktop makes it the monitor's size (a little soft).
++    Stretched,
++}
++
++/// Which of the two XWayland does, from a monitor the desktop scales: X's size for it
++/// against its pixels and its points. `None` with no monitor scaled, or no match.
++pub(crate) fn xwayland_scaling(outputs: &[Output], x: &[XMonitor]) -> Option<XWaylandScaling> {
++    outputs
++        .iter()
++        .filter(|output| (output.scale() - 1.0).abs() > 0.01)
++        .find_map(|output| {
++            let monitor = x.iter().find(|monitor| monitor.name == output.name)?;
++            if monitor.width == output.pixels.0 {
++                Some(XWaylandScaling::Native)
++            } else if monitor.width == output.logical_size.0 {
++                Some(XWaylandScaling::Stretched)
++            } else {
++                None
++            }
++        })
++}
++
++/// One monitor a window can be on: where it is in X's pixels and in the desktop's points,
++/// and the scale between them.
++#[derive(Clone, Debug, PartialEq)]
++pub(crate) struct Monitor {
++    pub name: String,
++    /// In X's pixels: left, top, width, height.
++    pub pixels: (i32, i32, i32, i32),
++    /// In the desktop's points: left, top, width, height.
++    pub points: (i32, i32, i32, i32),
++    pub scale: f32,
++}
++
++impl Monitor {
++    /// A place in X's pixels, in points: measured from this monitor, so a window on it (even
++    /// partly off it) keeps one scale across all of itself.
++    pub fn to_points(&self, x: i32, y: i32) -> (f32, f32) {
++        (
++            self.points.0 as f32 + (x - self.pixels.0) as f32 / self.scale,
++            self.points.1 as f32 + (y - self.pixels.1) as f32 / self.scale,
++        )
++    }
++
++    /// A place in points, in X's pixels, from this monitor.
++    pub fn to_pixels(&self, x: f32, y: f32) -> (i32, i32) {
++        (
++            self.pixels.0 + ((x - self.points.0 as f32) * self.scale).round() as i32,
++            self.pixels.1 + ((y - self.points.1 as f32) * self.scale).round() as i32,
++        )
++    }
++}
++
++/// The monitors windows are drawn at the scale of, when the app scales itself on them
++/// (`XWaylandScaling::Native`).
++#[derive(Clone, Debug, PartialEq)]
++pub(crate) struct Layout {
++    pub monitors: Vec<Monitor>,
++}
++
++impl Layout {
++    /// From the desktop's outputs and X's monitors, matched by name. `None` unless XWayland
++    /// gives X real pixels on a scaled monitor: with none scaled there is nothing to do, and
++    /// where the desktop stretches X windows itself, the app keeps to 1 (or it would be
++    /// stretched twice).
++    pub fn new(outputs: &[Output], x: &[XMonitor]) -> Option<Self> {
++        if xwayland_scaling(outputs, x) != Some(XWaylandScaling::Native) {
++            return None;
++        }
++        let monitors: Vec<Monitor> = x
++            .iter()
++            .filter_map(|monitor| {
++                let output = outputs.iter().find(|output| output.name == monitor.name)?;
++                Some(Monitor {
++                    name: monitor.name.clone(),
++                    pixels: (monitor.x, monitor.y, monitor.width, monitor.height),
++                    points: (
++                        output.logical_position.0,
++                        output.logical_position.1,
++                        output.logical_size.0,
++                        output.logical_size.1,
++                    ),
++                    scale: output.scale(),
++                })
++            })
++            .collect();
++        (!monitors.is_empty()).then_some(Self { monitors })
++    }
++
++    /// The monitor holding the most of a rectangle in X's pixels (left, top, width,
++    /// height); the nearest one when it is on none.
++    pub fn monitor_for_pixels(&self, rect: (i32, i32, i32, i32)) -> &Monitor {
++        best(&self.monitors, |m| m.pixels, rect)
++    }
++
++    /// The monitor holding the most of a rectangle in points; the nearest one when it is on
++    /// none.
++    pub fn monitor_for_points(&self, rect: (f32, f32, f32, f32)) -> &Monitor {
++        let rect = (
++            rect.0.round() as i32,
++            rect.1.round() as i32,
++            rect.2.round() as i32,
++            rect.3.round() as i32,
++        );
++        best(&self.monitors, |m| m.points, rect)
++    }
++
++    /// All the monitors, in points: left, top, width, height.
++    pub fn bounds_in_points(&self) -> (i32, i32, i32, i32) {
++        let left = self.monitors.iter().map(|m| m.points.0).min().unwrap_or(0);
++        let top = self.monitors.iter().map(|m| m.points.1).min().unwrap_or(0);
++        let right = self
++            .monitors
++            .iter()
++            .map(|m| m.points.0 + m.points.2)
++            .max()
++            .unwrap_or(0);
++        let bottom = self
++            .monitors
++            .iter()
++            .map(|m| m.points.1 + m.points.3)
++            .max()
++            .unwrap_or(0);
++        (left, top, right - left, bottom - top)
++    }
++}
++
++/// Of `monitors` (never empty), the one whose rectangle (`area`) overlaps `rect` the most;
++/// with no overlap, the one whose centre is nearest `rect`'s.
++fn best<'a>(
++    monitors: &'a [Monitor],
++    area: impl Fn(&Monitor) -> (i32, i32, i32, i32),
++    rect: (i32, i32, i32, i32),
++) -> &'a Monitor {
++    let overlap = |m: &Monitor| {
++        let a = area(m);
++        let width = (a.0 + a.2).min(rect.0 + rect.2) - a.0.max(rect.0);
++        let height = (a.1 + a.3).min(rect.1 + rect.3) - a.1.max(rect.1);
++        i64::from(width.max(0)) * i64::from(height.max(0))
++    };
++    let distance = |m: &Monitor| {
++        let a = area(m);
++        let dx = i64::from(2 * a.0 + a.2 - 2 * rect.0 - rect.2);
++        let dy = i64::from(2 * a.1 + a.3 - 2 * rect.1 - rect.3);
++        dx * dx + dy * dy
++    };
++    monitors
++        .iter()
++        .max_by(|a, b| {
++            overlap(a)
++                .cmp(&overlap(b))
++                .then_with(|| distance(b).cmp(&distance(a)))
++        })
++        .expect("a layout has monitors")
++}
++
++#[cfg(test)]
++mod tests {
++    use super::*;
++
++    fn output(name: &str, pixels: (i32, i32), at: (i32, i32), points: (i32, i32)) -> Output {
++        Output {
++            name: name.into(),
++            pixels,
++            logical_position: at,
++            logical_size: points,
++        }
++    }
++
++    fn x(name: &str, x: i32, y: i32, width: i32, height: i32) -> XMonitor {
++        XMonitor {
++            name: name.into(),
++            x,
++            y,
++            width,
++            height,
++        }
++    }
++
++    /// A 4K monitor at 1.5 on the left of an ultrawide at 1, as Hyprland lays them out.
++    fn desk() -> [Output; 2] {
++        [
++            output("DP-1", (3840, 2160), (0, 0), (2560, 1440)),
++            output("DP-2", (3440, 1440), (2560, 0), (3440, 1440)),
++        ]
++    }
++
++    #[test]
++    fn scale_is_pixels_over_points() {
++        let scale = |pixels, points| output("X", pixels, (0, 0), points).scale();
++        assert_eq!(scale((3840, 2160), (2560, 1440)), 1.5);
++        assert_eq!(scale((3440, 1440), (3440, 1440)), 1.0);
++        assert_eq!(scale((2880, 1800), (1440, 900)), 2.0);
++        assert_eq!(scale((2560, 1600), (2048, 1280)), 1.25);
++        assert_eq!(scale((2560, 1600), (1600, 1000)), 1.6);
++        assert_eq!(scale((1920, 1080), (0, 0)), 1.0);
++    }
++
++    #[test]
++    fn tells_native_from_stretched() {
++        let native = [x("DP-1", 0, 0, 3840, 2160), x("DP-2", 3840, 0, 3440, 1440)];
++        let stretched = [x("DP-1", 0, 0, 2560, 1440), x("DP-2", 2560, 0, 3440, 1440)];
++        assert_eq!(
++            xwayland_scaling(&desk(), &native),
++            Some(XWaylandScaling::Native)
++        );
++        assert_eq!(
++            xwayland_scaling(&desk(), &stretched),
++            Some(XWaylandScaling::Stretched)
++        );
++        // Nothing scaled: nothing to tell, and nothing for the app to do.
++        assert_eq!(xwayland_scaling(&desk()[1..], &native), None);
++        assert_eq!(Layout::new(&desk(), &stretched), None);
++        assert_eq!(Layout::new(&desk()[1..], &native), None);
++    }
++
++    #[test]
++    fn maps_pixels_and_points_per_monitor() {
++        let native = [x("DP-1", 0, 0, 3840, 2160), x("DP-2", 3840, 0, 3440, 1440)];
++        let layout = Layout::new(&desk(), &native).unwrap();
++        let dp1 = layout.monitor_for_pixels((300, 300, 1350, 1050));
++        assert_eq!((dp1.name.as_str(), dp1.scale), ("DP-1", 1.5));
++        assert_eq!(dp1.to_points(300, 300), (200.0, 200.0));
++        assert_eq!(dp1.to_pixels(200.0, 200.0), (300, 300));
++        let dp2 = layout.monitor_for_pixels((5142, 38, 846, 688));
++        assert_eq!((dp2.name.as_str(), dp2.scale), ("DP-2", 1.0));
++        assert_eq!(dp2.to_points(5142, 38), (3862.0, 38.0));
++        assert_eq!(dp2.to_pixels(3862.0, 38.0), (5142, 38));
++        assert_eq!(
++            layout.monitor_for_points((3862., 38., 846., 688.)).name,
++            "DP-2"
++        );
++        assert_eq!(
++            layout.monitor_for_points((100., 100., 900., 700.)).name,
++            "DP-1"
++        );
++        assert_eq!(layout.bounds_in_points(), (0, 0, 6000, 1440));
++    }
++
++    #[test]
++    fn a_window_across_two_takes_the_one_with_most_of_it() {
++        let native = [x("DP-1", 0, 0, 3840, 2160), x("DP-2", 3840, 0, 3440, 1440)];
++        let layout = Layout::new(&desk(), &native).unwrap();
++        // 1000 pixels on DP-1, 400 on DP-2.
++        assert_eq!(layout.monitor_for_pixels((2840, 0, 1400, 800)).name, "DP-1");
++        // 400 on DP-1, 1000 on DP-2.
++        assert_eq!(layout.monitor_for_pixels((3440, 0, 1400, 800)).name, "DP-2");
++        // Off every monitor: the nearest.
++        assert_eq!(layout.monitor_for_pixels((9000, 0, 100, 100)).name, "DP-2");
++        assert_eq!(layout.monitor_for_pixels((-900, 0, 100, 100)).name, "DP-1");
++    }
++}
+diff --git a/third_party/gpui/gpui_platform_linux/src/linux/x11/display.rs b/third_party/gpui/gpui_platform_linux/src/linux/x11/display.rs
+index 61b43c634f2fc4d5be49cb62269802886b8356b0..bb39cd0e7157678f1590cda2f0101ec9ae1e90f2 100644
+--- a/third_party/gpui/gpui_platform_linux/src/linux/x11/display.rs
++++ b/third_party/gpui/gpui_platform_linux/src/linux/x11/display.rs
+@@ -16,21 +16,34 @@ impl X11Display {
+         xcb: &XCBConnection,
+         scale_factor: f32,
+         x_screen_index: usize,
++        layout: Option<&super::compositor::Layout>,
+     ) -> anyhow::Result<Self> {
+         let screen = xcb
+             .setup()
+             .roots
+             .get(x_screen_index)
+             .with_context(|| format!("No screen found with index {x_screen_index}"))?;
+-        Ok(Self {
+-            x_screen_index,
+-            bounds: Bounds {
++        // Nimbra: with the desktop's scales, every monitor as the desktop lays them out, in
++        // points, as windows are placed.
++        let bounds = match layout.map(|layout| layout.bounds_in_points()) {
++            Some((x, y, width, height)) => Bounds {
++                origin: gpui::point(px(x as f32), px(y as f32)),
++                size: Size {
++                    width: px(width as f32),
++                    height: px(height as f32),
++                },
++            },
++            None => Bounds {
+                 origin: Default::default(),
+                 size: Size {
+                     width: px(screen.width_in_pixels as f32 / scale_factor),
+                     height: px(screen.height_in_pixels as f32 / scale_factor),
+                 },
+             },
++        };
++        Ok(Self {
++            x_screen_index,
++            bounds,
+             uuid: Uuid::from_bytes([0; 16]),
+         })
+     }
 diff --git a/third_party/gpui/gpui_platform_linux/src/linux/x11/window.rs b/third_party/gpui/gpui_platform_linux/src/linux/x11/window.rs
-index f86d6094cd213bc77a9b78c1454277b3b5632d88..2472b62cc35bddc8899560c9a59aff3fbd0acf10 100644
+index f86d6094cd213bc77a9b78c1454277b3b5632d88..83ce9f6a795c4523a56d86f035adf4fb27a92ae2 100644
 --- a/third_party/gpui/gpui_platform_linux/src/linux/x11/window.rs
 +++ b/third_party/gpui/gpui_platform_linux/src/linux/x11/window.rs
-@@ -284,6 +284,10 @@ pub struct X11WindowState {
+@@ -32,6 +32,7 @@ use std::{
+     cell::RefCell, ffi::c_void, fmt::Display, num::NonZeroU32, ptr::NonNull, rc::Rc, sync::Arc,
+ };
+ 
++use super::compositor::{Layout, Monitor};
+ use super::{X11Display, XINPUT_ALL_DEVICE_GROUPS, XINPUT_ALL_DEVICES};
+ 
+ x11rb::atom_manager! {
+@@ -268,6 +269,18 @@ pub struct X11WindowState {
+     pub(crate) last_sync_counter: Option<sync::Int64>,
+     bounds: Bounds<Pixels>,
+     scale_factor: f32,
++    /// Nimbra: the window's place on the screen in X's pixels, as last known.
++    pixel_bounds: Bounds<i32>,
++    /// Nimbra: the scale the client draws at where the desktop gives no scales of its own
++    /// (`Layout`), and with them, the monitors and the one this window is drawn for.
++    default_scale: f32,
++    layout: Option<Rc<Layout>>,
++    monitor: Option<Monitor>,
++    /// Nimbra: the monitor the window has moved to, with another scale, and since when:
++    /// it takes that scale once it has stayed there a moment (`RESCALE_AFTER`).
++    rescale: Option<(Monitor, std::time::Instant)>,
++    /// Nimbra: a pop-up keeps the scale it opened at (its parent's): it is never moved.
++    popup: bool,
+     /// Taken when the window is dropped. Its GPU objects use the X connection, so they mustn't
+     /// outlive the window, which a display mode switch relies on.
+     renderer: Option<WgpuRenderer>,
+@@ -284,6 +297,10 @@ pub struct X11WindowState {
      visibility: WindowVisibility,
      hovered: bool,
      force_render_after_recovery: bool,
@@ -597,7 +1584,88 @@ index f86d6094cd213bc77a9b78c1454277b3b5632d88..2472b62cc35bddc8899560c9a59aff3f
      fullscreen: bool,
      client_side_decorations_supported: bool,
      decorations: WindowDecorations,
-@@ -848,6 +852,7 @@ impl X11WindowState {
+@@ -473,11 +490,34 @@ impl X11WindowState {
+         x_window: xproto::Window,
+         atoms: &XcbAtoms,
+         scale_factor: f32,
++        layout: Option<Rc<Layout>>,
+         appearance: WindowAppearance,
+         parent_window: Option<X11WindowStatePtr>,
+         supports_xinput_gestures: bool,
+         is_bgr: bool,
+     ) -> anyhow::Result<Self> {
++        // Nimbra: drawn at the scale of the monitor it opens on, the one holding the most of
++        // it; a pop-up at its parent's, so a menu is never another size than its window.
++        let default_scale = scale_factor;
++        let popup = params.kind == WindowKind::PopUp;
++        let monitor = layout.as_ref().map(|layout| {
++            let parent = parent_window
++                .as_ref()
++                .filter(|_| popup)
++                .and_then(|parent| parent.state.borrow().monitor.clone());
++            parent.unwrap_or_else(|| {
++                let b = params.bounds;
++                layout
++                    .monitor_for_points((
++                        b.origin.x.into(),
++                        b.origin.y.into(),
++                        b.size.width.into(),
++                        b.size.height.into(),
++                    ))
++                    .clone()
++            })
++        });
++        let scale_factor = monitor.as_ref().map_or(scale_factor, |m| m.scale);
+         // Native popups are not implemented on X11 yet. Rejecting lets callers fall back to
+         // gpui's in-window popovers.
+         if let WindowKind::AnchoredPopup(_) = params.kind {
+@@ -527,6 +567,14 @@ impl X11WindowState {
+             );
+ 
+         let mut bounds = params.bounds.to_device_pixels(scale_factor);
++        if let Some(monitor) = &monitor {
++            let (x, y) =
++                monitor.to_pixels(params.bounds.origin.x.into(), params.bounds.origin.y.into());
++            bounds.origin = Point {
++                x: DevicePixels(x),
++                y: DevicePixels(y),
++            };
++        }
+         if bounds.size.width.0 == 0 || bounds.size.height.0 == 0 {
+             log::warn!(
+                 "Window bounds contain a zero value. height={}, width={}. Falling back to defaults.",
+@@ -827,7 +875,13 @@ impl X11WindowState {
+                 )?;
+             }
+ 
+-            let display = Rc::new(X11Display::new(xcb, scale_factor, x_screen_index)?);
++            let display = Rc::new(X11Display::new(
++                xcb,
++                scale_factor,
++                x_screen_index,
++                layout.as_deref(),
++            )?);
++            let pixel_bounds = bounds.map(|v| v.0);
+ 
+             Ok(Self {
+                 parent,
+@@ -838,8 +892,14 @@ impl X11WindowState {
+                 x_root_window: visual_set.root,
+                 x_screen_index,
+                 visual_id: visual.id,
+-                bounds: bounds.to_pixels(scale_factor),
++                bounds: to_points(pixel_bounds, scale_factor, monitor.as_ref()),
+                 scale_factor,
++                pixel_bounds,
++                default_scale,
++                layout,
++                monitor,
++                rescale: None,
++                popup,
+                 renderer: Some(renderer),
+                 atoms: *atoms,
+                 input_handler: None,
+@@ -848,6 +908,7 @@ impl X11WindowState {
                  visibility: WindowVisibility::Hidden,
                  hovered: false,
                  force_render_after_recovery: false,
@@ -605,7 +1673,82 @@ index f86d6094cd213bc77a9b78c1454277b3b5632d88..2472b62cc35bddc8899560c9a59aff3f
                  fullscreen: false,
                  maximized_vertical: false,
                  maximized_horizontal: false,
-@@ -1053,6 +1058,22 @@ impl X11Window {
+@@ -879,6 +940,58 @@ impl X11WindowState {
+     fn content_size(&self) -> Size<Pixels> {
+         self.bounds.size
+     }
++
++    /// Nimbra: notes that the window moved to another monitor (`Layout`): one at the same
++    /// scale is taken at once (only where its points are counted from changes), one at
++    /// another scale once the window has stayed on it a moment (`rescale_if_due`).
++    fn consider_monitor(&mut self) {
++        if self.popup {
++            return;
++        }
++        let (Some(layout), Some(current)) = (&self.layout, &self.monitor) else {
++            return;
++        };
++        let b = self.pixel_bounds;
++        let best = layout.monitor_for_pixels((b.origin.x, b.origin.y, b.size.width, b.size.height));
++        if best == current {
++            self.rescale = None;
++        } else if best.scale == current.scale {
++            self.monitor = Some(best.clone());
++            self.rescale = None;
++        } else if self
++            .rescale
++            .as_ref()
++            .is_none_or(|(waiting, _)| waiting != best)
++        {
++            self.rescale = Some((best.clone(), std::time::Instant::now()));
++        }
++    }
++}
++
++/// Nimbra: how long a window stays on a monitor with another scale before it takes it. Not
++/// at once: dragged across the edge between two, it would change size back and forth.
++const RESCALE_AFTER: std::time::Duration = std::time::Duration::from_millis(150);
++
++/// Nimbra: a place on the screen in X's pixels, in points: its origin from `monitor` (the
++/// desktop's layout) where there is one, otherwise at `scale` as its size is.
++fn to_points(bounds: Bounds<i32>, scale: f32, monitor: Option<&Monitor>) -> Bounds<Pixels> {
++    let origin = match monitor {
++        Some(monitor) => {
++            let (x, y) = monitor.to_points(bounds.origin.x, bounds.origin.y);
++            Point { x: px(x), y: px(y) }
++        }
++        None => Point {
++            x: px(bounds.origin.x as f32 / scale),
++            y: px(bounds.origin.y as f32 / scale),
++        },
++    };
++    Bounds {
++        origin,
++        size: Size {
++            width: px(bounds.size.width as f32 / scale),
++            height: px(bounds.size.height as f32 / scale),
++        },
++    }
+ }
+ 
+ pub(crate) struct X11Window(pub X11WindowStatePtr);
+@@ -935,6 +1048,7 @@ impl X11Window {
+         x_window: xproto::Window,
+         atoms: &XcbAtoms,
+         scale_factor: f32,
++        layout: Option<Rc<Layout>>,
+         appearance: WindowAppearance,
+         parent_window: Option<X11WindowStatePtr>,
+         supports_xinput_gestures: bool,
+@@ -954,6 +1068,7 @@ impl X11Window {
+                 x_window,
+                 atoms,
+                 scale_factor,
++                layout,
+                 appearance,
+                 parent_window,
+                 supports_xinput_gestures,
+@@ -1053,6 +1168,22 @@ impl X11Window {
  }
  
  impl X11WindowStatePtr {
@@ -628,7 +1771,15 @@ index f86d6094cd213bc77a9b78c1454277b3b5632d88..2472b62cc35bddc8899560c9a59aff3f
      pub fn should_close(&self) -> bool {
          let mut cb = self.callbacks.borrow_mut();
          if let Some(mut should_close) = cb.should_close.take() {
-@@ -1311,7 +1332,10 @@ impl X11WindowStatePtr {
+@@ -1203,6 +1334,7 @@ impl X11WindowStatePtr {
+     }
+ 
+     pub fn refresh(&self, mut request_frame_options: RequestFrameOptions) {
++        self.rescale_if_due();
+         let callback = self.callbacks.borrow_mut().request_frame.take();
+         if let Some(mut fun) = callback {
+             // Expose events can present a frame before the refresh timer runs,
+@@ -1311,17 +1443,29 @@ impl X11WindowStatePtr {
          bounds.map(|b| b.scale(scale_factor))
      }
  
@@ -639,8 +1790,18 @@ index f86d6094cd213bc77a9b78c1454277b3b5632d88..2472b62cc35bddc8899560c9a59aff3f
 +    pub fn set_bounds(&self, bounds: Bounds<i32>, origin_known: bool) -> anyhow::Result<()> {
          let (is_resize, content_size, scale_factor) = {
              let mut state = self.state.borrow_mut();
-             let bounds = bounds.map(|f| px(f as f32 / state.scale_factor));
-@@ -1319,9 +1343,9 @@ impl X11WindowStatePtr {
+-            let bounds = bounds.map(|f| px(f as f32 / state.scale_factor));
++            state.pixel_bounds = Bounds {
++                origin: if origin_known {
++                    bounds.origin
++                } else {
++                    state.pixel_bounds.origin
++                },
++                size: bounds.size,
++            };
++            state.consider_monitor();
++            let bounds = to_points(bounds, state.scale_factor, state.monitor.as_ref());
+ 
              let is_resize = bounds.size.width != state.bounds.size.width
                  || bounds.size.height != state.bounds.size.height;
  
@@ -653,7 +1814,78 @@ index f86d6094cd213bc77a9b78c1454277b3b5632d88..2472b62cc35bddc8899560c9a59aff3f
                  state.bounds.size = bounds.size;
              } else {
                  state.bounds = bounds;
-@@ -1786,6 +1810,11 @@ impl PlatformWindow for X11Window {
+@@ -1353,6 +1497,70 @@ impl X11WindowStatePtr {
+         Ok(())
+     }
+ 
++    /// Nimbra: takes the scale of the monitor the window moved to, once it has stayed there
++    /// a moment (`consider_monitor`).
++    fn rescale_if_due(&self) {
++        let due = {
++            let mut state = self.state.borrow_mut();
++            match &state.rescale {
++                Some((_, since)) if since.elapsed() >= RESCALE_AFTER => {
++                    state.rescale.take().map(|(monitor, _)| monitor)
++                }
++                _ => None,
++            }
++        };
++        if let Some(monitor) = due {
++            let scale = monitor.scale;
++            self.rescale(Some(monitor), scale);
++        }
++    }
++
++    /// Nimbra: the desktop's monitors changed (a scale set, one plugged in or out): the
++    /// window is drawn for the one it is on now, at once.
++    pub fn set_layout(&self, layout: Option<Rc<Layout>>) {
++        let change = {
++            let mut state = self.state.borrow_mut();
++            state.layout = layout.clone();
++            state.rescale = None;
++            let b = state.pixel_bounds;
++            let monitor = layout.map(|layout| {
++                layout
++                    .monitor_for_pixels((b.origin.x, b.origin.y, b.size.width, b.size.height))
++                    .clone()
++            });
++            let scale = monitor.as_ref().map_or(state.default_scale, |m| m.scale);
++            (monitor != state.monitor).then_some((monitor, scale))
++        };
++        if let Some((monitor, scale)) = change {
++            self.rescale(monitor, scale);
++        }
++    }
++
++    /// Nimbra: draws the window for `monitor` at `scale`, in the pixels it has. Its size
++    /// stays the window manager's to set: one that keeps a window's size in points across
++    /// monitors (Hyprland does) resizes it as it moves it, and a size asked for here was
++    /// remembered, by Hyprland, as a tiled window's floating size.
++    fn rescale(&self, monitor: Option<Monitor>, scale: f32) {
++        {
++            let mut state = self.state.borrow_mut();
++            let old = state.scale_factor;
++            state.monitor = monitor;
++            state.scale_factor = scale;
++            state.bounds = to_points(state.pixel_bounds, scale, state.monitor.as_ref());
++            log::info!(
++                "Window {:#x} now at scale {scale} (was {old}), for monitor {}, at {:?}",
++                self.x_window,
++                state.monitor.as_ref().map_or("none", |m| m.name.as_str()),
++                state.pixel_bounds,
++            );
++        }
++        self.notify_resize();
++    }
++
++    pub fn scale(&self) -> f32 {
++        self.state.borrow().scale_factor
++    }
++
+     fn notify_resize(&self) {
+         let (content_size, scale_factor) = {
+             let state = self.state.borrow();
+@@ -1786,6 +1994,11 @@ impl PlatformWindow for X11Window {
          };
  
          if renderer.device_lost() {
@@ -665,7 +1897,7 @@ index f86d6094cd213bc77a9b78c1454277b3b5632d88..2472b62cc35bddc8899560c9a59aff3f
              let raw_window = RawWindow {
                  connection: as_raw_xcb_connection::AsRawXcbConnection::as_raw_xcb_connection(
                      &*self.0.xcb,
-@@ -1795,9 +1824,19 @@ impl PlatformWindow for X11Window {
+@@ -1795,9 +2008,19 @@ impl PlatformWindow for X11Window {
                  visual_id: inner.visual_id,
              };
              match renderer.recover(&raw_window) {
@@ -687,6 +1919,22 @@ index f86d6094cd213bc77a9b78c1454277b3b5632d88..2472b62cc35bddc8899560c9a59aff3f
                  }
              }
  
+diff --git a/third_party/gpui/gpui_platform_linux/src/linux/x11/xim_handler.rs b/third_party/gpui/gpui_platform_linux/src/linux/x11/xim_handler.rs
+index 82b7c96312b3b0bdc95b42fd8acbd7b93acbfb06..e5ffb36cadde76289d06b9a553b4eb12a5f72e3d 100644
+--- a/third_party/gpui/gpui_platform_linux/src/linux/x11/xim_handler.rs
++++ b/third_party/gpui/gpui_platform_linux/src/linux/x11/xim_handler.rs
+@@ -88,7 +88,10 @@ impl<C: Client<XEvent = xproto::KeyPressEvent>> ClientHandler<C> for XimHandler
+         _flag: xim::ForwardEventFlag,
+         xev: C::XEvent,
+     ) -> Result<(), ClientError> {
+-        match xev.response_type {
++        // Nimbra: a key sent by another client (`SendEvent`, as the app passes on a key a
++        // web view got without the keyboard) comes back with the sent bit (0x80) set in its
++        // type; it is a key all the same.
++        match xev.response_type & 0x7f {
+             x11rb::protocol::xproto::KEY_PRESS_EVENT => {
+                 self.last_callback_event = Some(XimCallbackEvent::XimXEvent(Event::KeyPress(xev)));
+             }
 diff --git a/third_party/gpui/gpui_platform_macos/src/platform.rs b/third_party/gpui/gpui_platform_macos/src/platform.rs
 index e8d35bb8da2a9377cc4ac48bcb86525da1fecd7d..f0cda8f802b7c244b8d9811ad8a9c6197a3a11b3 100644
 --- a/third_party/gpui/gpui_platform_macos/src/platform.rs

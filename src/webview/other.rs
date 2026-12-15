@@ -13,6 +13,9 @@ impl HtmlView {
     pub fn when_ready(&self, _answer: impl Fn(String) + Send + 'static) {}
     pub fn set_bounds(&self, _x: f32, _y: f32, _width: f32, _height: f32) {}
     pub fn set_visible(&self, _visible: bool) {}
+    /// GPUI's scale for the view's window: only Linux places views in pixels itself.
+    pub fn set_scale(&self, _scale: f32) {}
+
     pub fn set_zoom(&self, _zoom: f32) {}
     pub fn set_hole(&self, _hole: Option<(f32, f32, f32, f32)>) {}
     pub fn set_notches(&self, _notches: &[(f32, f32, f32, f32)]) {}

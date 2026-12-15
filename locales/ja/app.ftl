@@ -223,3 +223,14 @@ app-downloads = ダウンロード
 
 app-loading-slow = メールサーバーの応答に時間がかかっています。大きなメールボックスでは、初回に数分かかることがあります。Nimbraは自動的に再試行するので、操作は必要ありません。
 app-loading-rate-limited = メールサービスから、少し速度を落とすよう求められました。自動的に再試行するので、操作は必要ありません。
+
+# The card at the bottom of the window while an account's mail service holds it back for
+# asking too much (Gmail's bandwidth limit). { $account } is its address.
+app-cooldown-card = { $account } の同期を一時停止中：メールサービスの上限に達しました
+# Beside it: when it is checked again. { $time } is minutes and seconds ("4:07").
+app-cooldown-left = { $time } 後に再試行
+# The same, once the wait is over and it is being checked.
+app-cooldown-now = 再試行中…
+# The notification when that starts.
+app-cooldown-title = 同期を一時停止しました
+app-cooldown-body = { $account } がメールサービスの上限に達しました。Nimbraは { $time } 後に自動的に再試行します。
