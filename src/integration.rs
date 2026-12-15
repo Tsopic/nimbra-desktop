@@ -231,6 +231,7 @@ mod platform {
         fn nw_path_monitor_set_update_handler(monitor: *mut c_void, handler: *const c_void);
         fn nw_path_monitor_start(monitor: *mut c_void);
         fn nw_path_get_status(path: *mut c_void) -> i32;
+        fn nw_path_uses_interface_type(path: *mut c_void, interface_type: i32) -> bool;
     }
 
     unsafe extern "C" {
@@ -265,10 +266,36 @@ mod platform {
     pub fn install() {
         static INSTALLED: Once = Once::new();
         INSTALLED.call_once(|| {
+            disable_app_nap();
             observe_workspace();
             observe_appearance();
             watch_network();
         });
+    }
+
+    /// Keeps macOS App Nap from throttling background timers and mail checks when Nimbra's
+    /// window is hidden or occluded, while still allowing normal idle system sleep.
+    fn disable_app_nap() {
+        // NSActivityUserInitiatedAllowingIdleSystemSleep: disables App Nap timer coalescing
+        // without preventing the Mac from sleeping on idle.
+        // (NSActivityUserInitiated, 0x00FF_FFFF | 1 << 20, without IdleSystemSleepDisabled, 1 << 20.)
+        const OPTIONS: u64 = 0x00EF_FFFF;
+        // SAFETY: main thread; NSProcessInfo lives for the life of the process and the
+        // returned activity token is retained for the life of the app.
+        unsafe {
+            let info: *mut Object = msg_send![class!(NSProcessInfo), processInfo];
+            if info.is_null() {
+                return;
+            }
+            let token: *mut Object = msg_send![
+                info,
+                beginActivityWithOptions: OPTIONS
+                                  reason: ns_string("Checking for new mail")
+            ];
+            if !token.is_null() {
+                let _: *mut Object = msg_send![token, retain];
+            }
+        }
     }
 
     fn observe_workspace() {
@@ -367,17 +394,33 @@ mod platform {
     }
 
     /// Network.framework calls on its own queue with the current path at once, then on
-    /// every change. Only a path becoming usable is an event.
+    /// every change. Becoming usable again, or switching interfaces (Wi-Fi to Ethernet, or
+    /// turning a VPN on or off) while usable, posts `Event::Online`.
     fn watch_network() {
-        let was_up = std::sync::atomic::AtomicBool::new(true);
+        use std::sync::atomic::{AtomicU8, Ordering};
+        // u8::MAX: first callback (records the starting path without posting).
+        // 0: offline. Otherwise bit 7 set plus a bit per active nw_interface_type_t (0..=4).
+        const UNSET: u8 = u8::MAX;
+        const ONLINE_BIT: u8 = 1 << 7;
+        let last = AtomicU8::new(UNSET);
         let handler = block::ConcreteBlock::new(move |path: *mut c_void| {
             // SAFETY: Network passes a live path for the duration of the call.
-            let up =
-                !path.is_null() && unsafe { nw_path_get_status(path) } == NW_PATH_STATUS_SATISFIED;
-            if up && !was_up.swap(true, std::sync::atomic::Ordering::Relaxed) {
+            let state = if !path.is_null()
+                && unsafe { nw_path_get_status(path) } == NW_PATH_STATUS_SATISFIED
+            {
+                let mut mask = ONLINE_BIT;
+                for kind in 0..=4 {
+                    if unsafe { nw_path_uses_interface_type(path, kind) } {
+                        mask |= 1 << kind;
+                    }
+                }
+                mask
+            } else {
+                0
+            };
+            let prev = last.swap(state, Ordering::Relaxed);
+            if prev != UNSET && (state & ONLINE_BIT != 0) && state != prev {
                 post(Event::Online);
-            } else if !up {
-                was_up.store(false, std::sync::atomic::Ordering::Relaxed);
             }
         })
         .copy();

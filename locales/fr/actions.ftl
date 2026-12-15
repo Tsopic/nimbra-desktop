@@ -209,3 +209,4 @@ actions-swipe-button-star = Suivre
 actions-swipe-button-star-tip = Suivre
 actions-swipe-button-unstar = Ne plus suivre
 actions-swipe-button-unstar-tip = Ne plus suivre
+actions-menu-send-now = Envoyer maintenant

@@ -649,3 +649,38 @@ settings-sidebar = Barra laterale
 settings-sidebar-inbox-stays = Con un solo account è la strada per la posta in arrivo, quindi resta.
 settings-sidebar-hidden-row = Mostra una riga per le caselle nascoste
 settings-sidebar-hidden-row-detail = Chiude una sezione con “4 nascoste”, per mostrarle per un momento. Se è disattivato, riattivale qui.
+settings-smime = S/MIME
+settings-smime-certificate = Certificato
+settings-smime-certificate-detail = Firma la tua posta e leggi la posta cifrata per te. Importa il tuo certificato come file .p12 o .pfx.
+settings-smime-import = Importa…
+settings-smime-import-prompt = Importa
+settings-smime-import-button = Importa
+settings-smime-cancel = Annulla
+settings-smime-password = Password per { $file }
+settings-smime-password-detail = La password con cui è stato esportato il file. Nimbra conserva il certificato { $os ->
+        [macos] nel Portachiavi
+        [windows] in Gestione credenziali di Windows
+       *[linux] nel portachiavi di accesso
+    }, mai il file o la sua password.
+settings-smime-password-placeholder = Password
+settings-smime-issued = Emesso da { $issuer }, valido fino al { $date }
+settings-smime-remove = Rimuovi
+settings-smime-remove-ask = Rimuovere il certificato per { $address }?
+settings-smime-remove-detail = La posta cifrata per questo certificato non si aprirà su questo { -device } finché non lo importi di nuovo.
+settings-smime-sign = Firma i nuovi messaggi
+settings-smime-sign-detail = I destinatari possono vedere che il messaggio è tuo e non è stato modificato.
+settings-smime-encrypt = Cifra i nuovi messaggi
+settings-smime-encrypt-detail = Solo i destinatari con un certificato possono leggerli. Nimbra ha il certificato di un destinatario non appena ti invia posta firmata.
+settings-smime-unreadable = Impossibile leggere quel file.
+settings-smime-wrong-password = Quella password non apre il file.
+settings-smime-no-key = Il file ha un certificato ma nessuna chiave privata. Esportalo di nuovo con la sua chiave.
+settings-smime-not-for-mail = Questo certificato non serve a firmare o cifrare la posta.
+settings-smime-not-for-address = Questo certificato è per un indirizzo diverso da quello di questo account.
+settings-smime-expired = Questo certificato è scaduto.
+settings-smime-keychain = Impossibile salvare il certificato { $os ->
+        [macos] nel Portachiavi
+        [windows] in Gestione credenziali di Windows
+       *[linux] nel portachiavi di accesso
+    }.
+settings-attachment-reminder = Promemoria allegati
+settings-attachment-reminder-detail = Prima dell’invio, chiede conferma se il messaggio cita un allegato ma non ne ha.

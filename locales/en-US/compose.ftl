@@ -28,6 +28,33 @@ compose-format-bullets = Bulleted list
 compose-format-numbers = Numbered list
 compose-format-quote = Quote
 compose-format-clear = Clear formatting
+compose-format-undo = Undo
+compose-format-redo = Redo
+compose-format-font = Font
+compose-format-size = Size
+compose-format-strikethrough = Strikethrough
+compose-format-color = Text color
+compose-format-align = Align
+compose-format-outdent = Decrease indent
+compose-format-indent = Increase indent
+# The toolbar's menus: fonts (the names of real fonts stay as they are), sizes, colours
+# and alignment.
+compose-font-sans = Sans Serif
+compose-font-serif = Serif
+compose-font-fixed = Fixed width
+compose-font-wide = Wide
+compose-font-narrow = Narrow
+compose-size-small = Small
+compose-size-normal = Normal
+compose-size-large = Large
+compose-size-huge = Huge
+compose-color-background = Background color
+compose-color-text = Text color
+# The button that takes the chosen colour off (its tooltip): the message's own.
+compose-color-default = Default color
+compose-align-left = Align left
+compose-align-center = Center
+compose-align-right = Align right
 
 # The card's buttons (tooltips).
 # A reply under its conversation: out from under it, or back under it.
@@ -46,6 +73,8 @@ compose-files-fold = Show one line
 compose-files-unfold = Show every attachment
 compose-no-folders = Folders can’t be attached. Zip them first.
 compose-too-large = Attachments can be 25 MB in total.
+compose-paste-picture-failed = That picture couldn’t be pasted.
+compose-paste-file-failed = A copied file couldn’t be read.
 
 # The bottom row: what is happening, and its buttons.
 compose-status-sending = Sending…
@@ -88,3 +117,27 @@ compose-editor-signature-add = Add signature
 compose-editor-signature-edited = Edited
 compose-editor-quote-tip = Show the quoted message
 compose-editor-link-placeholder = Paste or type a link, then press Return
+compose-smime-sign = Sign with your certificate
+compose-smime-signed = Signed with your certificate
+compose-smime-encrypt = Encrypt
+compose-smime-encrypted = Encrypted for its recipients
+compose-smime-no-certificate = This message asks to be signed or encrypted, but this account has no certificate on this { -device }. Turn both off, or import the certificate in Settings.
+compose-smime-missing =
+    { $count ->
+        [one] Can’t encrypt for { $addresses }: there is no certificate for them yet. A signed message from them brings one.
+       *[other] Can’t encrypt for { $addresses }: there are no certificates for them yet. A signed message from each brings one.
+    }
+# Under a link the cursor is in: where it goes (the address follows), and its buttons.
+compose-editor-link-go = Go to link:
+compose-editor-link-change = Change
+compose-editor-link-remove = Remove
+
+# The reminder when Send finds an attachment mentioned and nothing attached.
+# { $word } is the word it found, as written in the list below.
+compose-forgot-attachment = You wrote “{ $word }”, but nothing is attached. Did you mean to attach files?
+compose-send-anyway = Send anyway
+# Words and phrases that say a file comes with the message, separated by commas, matched
+# as whole words in any case. Keep it short and sure: a word that often means something
+# else asks for nothing. End a word with * to match it as a stem (anhäng* for angehängt is
+# not a stem: write the forms people use). English is always checked too.
+compose-attachment-words = attached, attachment, attachments, attach, see attached, I've attached, included the file

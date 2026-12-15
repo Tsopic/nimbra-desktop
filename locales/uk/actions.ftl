@@ -215,3 +215,4 @@ actions-swipe-button-star = Зірочка
 actions-swipe-button-star-tip = Позначити зірочкою
 actions-swipe-button-unstar = Без зірочки
 actions-swipe-button-unstar-tip = Зняти зірочку
+actions-menu-send-now = Надіслати зараз

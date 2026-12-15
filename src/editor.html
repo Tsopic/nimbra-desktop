@@ -12,9 +12,15 @@ body { font: 15px/1.6 Geist, -apple-system, BlinkMacSystemFont, sans-serif; -web
 #wrap { box-sizing: border-box; max-width: var(--max); margin: 0 auto; padding: var(--pad) var(--side, 20px) 28px; }
 #editor { outline: none; overflow-wrap: break-word; caret-color: var(--accent); }
 #editor:empty::before { content: attr(data-placeholder); color: var(--dim); pointer-events: none; }
-#editor a { color: var(--accent); }
-#editor blockquote { margin: 0 0 0 2px; padding-left: 12px; border-left: 2px solid var(--line); color: var(--dim); }
+#editor a, #quote a { color: var(--link, var(--accent)); }
+/* Highlighted text reads dark on its colour, as it does for whoever gets it. */
+#editor [style*="background-color"], #signature [style*="background-color"] { color: #202124; }
+/* What is being written in a colour the page all but hides (black on the dark theme):
+   drawn in the page's text colour, only on screen. */
+#editor [data-nimbra-dim], #signature [data-nimbra-dim] { color: var(--text) !important; }
+#editor blockquote:not([style]), #editor blockquote[style*="border-left"] { margin: 0 0 0 2px; padding-left: 12px; border-left: 2px solid var(--line); color: var(--dim); }
 #editor ul, #editor ol { padding-left: 24px; margin: 4px 0; }
+#editor img { max-width: 100%; height: auto; border-radius: 4px; vertical-align: middle; }
 #editor .sig { color: var(--dim); }
 ::selection { background: color-mix(in srgb, var(--accent) 35%, transparent); }
 #source { display: none; outline: none; min-height: 160px; white-space: pre-wrap; overflow-wrap: anywhere; caret-color: var(--accent); font: 12.5px/1.6 ui-monospace, SFMono-Regular, Menlo, monospace; tab-size: 2; }
@@ -43,10 +49,9 @@ body { font: 15px/1.6 Geist, -apple-system, BlinkMacSystemFont, sans-serif; -web
 #signature { outline: none; overflow-wrap: break-word; color: var(--text); caret-color: var(--accent); }
 #sigchip .edited { display: none; }
 #sigchip.edited .edited { display: inline; opacity: .75; }
-/* In the page's colours, as the message and Settings' signature editor show it: its own
-   could be unreadable here. Links are the message's: the accent, underlined. */
-#signature, #signature * { color: var(--text) !important; background-color: transparent !important; border-color: var(--line) !important; }
-#signature a { color: var(--accent) !important; }
+/* In its own colours, as it is sent (one the page all but hides is drawn in the page's,
+   `readable`). Links without a colour of their own are the message's. */
+#signature a { color: var(--link, var(--accent)); }
 #signature table { border-collapse: collapse; }
 #signature img { display: none; }
 /* At the size its width and height give it, as it is sent; its own size without them. */
@@ -57,10 +62,43 @@ body { font: 15px/1.6 Geist, -apple-system, BlinkMacSystemFont, sans-serif; -web
 @media (prefers-reduced-motion: reduce) { #more { transition: none; } }
 #quote { display: none; outline: none; caret-color: var(--accent); margin-top: 10px; color: var(--dim); font-size: 14px; line-height: 22px; overflow-wrap: break-word; }
 #quote.open { display: block; }
-#quote [data-nimbra-dim] { color: var(--dim) !important; }
-#quote a[data-nimbra-dim] { color: var(--accent) !important; }
+[data-nimbra-dim] { color: var(--dim) !important; }
+a[data-nimbra-dim] { color: var(--link, var(--accent)) !important; }
 #linkbar { position: fixed; display: none; gap: 6px; align-items: center; padding: 6px; border: 1px solid var(--line); border-radius: 10px; background: var(--bg); box-shadow: 0 14px 36px -6px var(--shadow); }
 #linkbar.open { display: flex; }
+/* Under a link the cursor is in: where it goes, and Change or Remove (Gmail's). */
+#linkpop { position: fixed; display: none; align-items: center; gap: 8px; max-width: calc(100vw - 16px); padding: 5px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); box-shadow: 0 8px 24px -6px var(--shadow); font: 13px/18px Geist, -apple-system, sans-serif; color: var(--dim); white-space: nowrap; }
+#linkpop.open { display: flex; }
+#linkpop a, #linkpop button { border: 0; padding: 0; background: none; font: inherit; color: var(--link, var(--accent)); cursor: pointer; text-decoration: none; }
+#linkpop a { overflow: hidden; text-overflow: ellipsis; }
+#linkpop a:hover, #linkpop button:hover { text-decoration: underline; }
+#linkpop .sep { color: var(--line); }
+/* The toolbar's menus (font, size, colours, alignment), dropped just under it. */
+.menu { position: fixed; top: 4px; display: none; max-height: calc(100vh - 8px); overflow-y: auto; padding: 6px; border: 1px solid var(--line); border-radius: 10px; background: var(--bg); box-shadow: 0 14px 36px -6px var(--shadow); color: var(--text); font: 15px/1.4 Geist, -apple-system, sans-serif; z-index: 2; }
+.menu.open { display: block; }
+.menu button { display: flex; align-items: center; gap: 8px; width: 100%; padding: 6px 14px 6px 8px; border: 0; border-radius: 6px; background: none; color: inherit; font: inherit; text-align: left; white-space: nowrap; cursor: pointer; }
+.menu button:hover { background: color-mix(in srgb, var(--text) 8%, transparent); }
+/* Lucide's check, as everywhere else in the app, in the text's colour. */
+.menu button::before { content: ''; flex: none; width: 16px; height: 16px; }
+.menu button.on::before { background: currentColor; -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E") center / 16px no-repeat; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E") center / 16px no-repeat; }
+#alignmenu button { padding: 6px 8px; }
+#alignmenu button::before { display: none; }
+#alignmenu button.on { background: color-mix(in srgb, var(--text) 12%, transparent); }
+#alignmenu svg { width: 16px; height: 16px; }
+#colormenu.open { display: flex; gap: 16px; padding: 10px 12px; }
+#colormenu .title { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 6px; color: var(--dim); font-size: 12px; }
+#colormenu .grid { display: grid; grid-template-columns: repeat(8, 16px); gap: 2px; }
+/* The message's own colour again. */
+#colormenu .reset { width: auto; padding: 2px; color: var(--dim); }
+#colormenu .reset:hover { color: var(--text); }
+#colormenu .reset svg { display: block; width: 14px; height: 14px; }
+#colormenu .reset::before { display: none; }
+#colormenu .grid button { width: 16px; height: 16px; padding: 0; border-radius: 3px; box-shadow: inset 0 0 0 1px var(--line); }
+#colormenu .grid button::before { display: none; }
+/* The greys and the bright colours stand apart from the shades, as in Gmail. */
+#colormenu .grid button:nth-child(-n+16) { margin-bottom: 5px; }
+#colormenu .grid button:hover { outline: 2px solid var(--text); outline-offset: 0; }
+#colormenu .grid button.on { outline: 2px solid var(--link, var(--accent)); }
 #url { width: 280px; border: 0; outline: none; background: transparent; color: var(--text); font: 13px Geist, -apple-system, sans-serif; padding: 4px 6px; }
 </style>
 </head>
@@ -72,6 +110,29 @@ body { font: 15px/1.6 Geist, -apple-system, BlinkMacSystemFont, sans-serif; -web
   <div id="sigbox"><div id="signature" contenteditable="true" spellcheck="true" autocorrect="off" writingsuggestions="false"></div><button id="sigchip" title="__SIGNATURE_TIP__"><span class="name"></span><span class="edited">__SIGNATURE_EDITED__</span><svg viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M2 3.5 5 6.5 8 3.5"/></svg></button></div>
   <button id="more" title="__QUOTE_TIP__">•••</button>
   <div id="quote" contenteditable="true" spellcheck="true" autocorrect="off" writingsuggestions="false"></div>
+</div>
+<div id="linkpop"><span>__LINK_GO__</span><a id="linkurl" href="#"></a><span class="sep">|</span><button id="linkchange">__LINK_CHANGE__</button><span class="sep">|</span><button id="linkremove">__LINK_REMOVE__</button></div>
+<div id="fontmenu" class="menu">
+  <button data-font="Arial, Helvetica, sans-serif" style="font-family: Arial, Helvetica, sans-serif">__FONT_SANS__</button>
+  <button data-font="'Times New Roman', Times, serif" style="font-family: 'Times New Roman', Times, serif">__FONT_SERIF__</button>
+  <button data-font="'Courier New', Courier, monospace" style="font-family: 'Courier New', Courier, monospace">__FONT_FIXED__</button>
+  <button data-font="'Arial Black', Arial, sans-serif" style="font-family: 'Arial Black', Arial, sans-serif">__FONT_WIDE__</button>
+  <button data-font="'Arial Narrow', Arial, sans-serif" style="font-family: 'Arial Narrow', Arial, sans-serif">__FONT_NARROW__</button>
+</div>
+<div id="sizemenu" class="menu">
+  <button data-size="1" style="font-size: x-small">__SIZE_SMALL__</button>
+  <button data-size="3" style="font-size: 15px">__SIZE_NORMAL__</button>
+  <button data-size="4" style="font-size: large">__SIZE_LARGE__</button>
+  <button data-size="6" style="font-size: xx-large; line-height: 1.2">__SIZE_HUGE__</button>
+</div>
+<div id="colormenu" class="menu">
+  <div><div class="title">__COLOR_BACK__<button class="reset" data-reset="hiliteColor" title="__COLOR_DEFAULT__"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M22 2 2 22"/></svg></button></div><div class="grid" data-command="hiliteColor"></div></div>
+  <div><div class="title">__COLOR_TEXT__<button class="reset" data-reset="foreColor" title="__COLOR_DEFAULT__"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M22 2 2 22"/></svg></button></div><div class="grid" data-command="foreColor"></div></div>
+</div>
+<div id="alignmenu" class="menu">
+  <button data-align="justifyLeft" title="__ALIGN_LEFT__"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M21 5H3M15 12H3M17 19H3"/></svg></button>
+  <button data-align="justifyCenter" title="__ALIGN_CENTER__"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M21 5H3M17 12H7M19 19H5"/></svg></button>
+  <button data-align="justifyRight" title="__ALIGN_RIGHT__"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M21 5H3M21 12H9M21 19H7"/></svg></button>
 </div>
 <div id="linkbar"><input id="url" placeholder="__LINK_PLACEHOLDER__" autocomplete="off" spellcheck="false"></div>
 <script nonce="__NONCE__">
@@ -90,6 +151,12 @@ body { font: 15px/1.6 Geist, -apple-system, BlinkMacSystemFont, sans-serif; -web
   // Tab out of the editor (Settings' signature): at the top level Tab goes to the next
   // control instead of typing a tab.
   let tabLeaves = false;
+  // Inline pasted images are enabled only in the message composer, never in Settings'
+  // signature text editor (which strips non-remote images on save).
+  let allowImages = false;
+  const images = new Map();
+  const DATA_IMG = /^data:image\/(png|jpeg|jpg|gif|webp);base64,[A-Za-z0-9+\/=]+$/i;
+  const REF_IMG = /^nimbra-img:([a-z0-9_-]{1,64})$/i;
   let saved = null;
   // Where the toolbar and the link bar act: the message, or the signature (edited for this
   // message) when the cursor was last there.
@@ -131,8 +198,22 @@ body { font: 15px/1.6 Geist, -apple-system, BlinkMacSystemFont, sans-serif; -web
 
   // Only plain formatting survives, whatever is loaded or pasted: no styles, classes,
   // images, scripts, frames or forms. Links keep http, https and mailto targets only.
-  const KEEP = new Set(['P', 'DIV', 'BR', 'B', 'STRONG', 'I', 'EM', 'U', 'S', 'A', 'UL', 'OL', 'LI',
-    'BLOCKQUOTE', 'H1', 'H2', 'H3', 'PRE', 'CODE']);
+  const KEEP = new Set(['P', 'DIV', 'BR', 'B', 'STRONG', 'I', 'EM', 'U', 'S', 'STRIKE', 'DEL', 'A',
+    'UL', 'OL', 'LI', 'BLOCKQUOTE', 'H1', 'H2', 'H3', 'PRE', 'CODE', 'SPAN', 'FONT']);
+  // The toolbar's formatting, kept from inline styles: colours, font, size, alignment and
+  // indents. Nothing that could load (a url) is.
+  const STYLE = /^(color|background-color|font-(family|size|weight|style)|text-align|text-decoration(-line)?|(margin|padding)(-(top|right|bottom|left))?|border(-(top|right|bottom|left))?(-(width|style|color))?)$/;
+  function keepStyle(from, to) {
+    for (const name of Array.from(from.style || [])) {
+      const value = from.style.getPropertyValue(name);
+      if (STYLE.test(name) && !/url\(|expression|image-set|\\/i.test(value)) to.style.setProperty(name, value);
+    }
+    if (to.tagName !== 'FONT') return;
+    const [face, size, color] = ['face', 'size', 'color'].map((a) => from.getAttribute(a));
+    if (face && /^[\w ,'"-]+$/.test(face)) to.setAttribute('face', face);
+    if (size && /^[1-7]$/.test(size)) to.setAttribute('size', size);
+    if (color && /^#?\w+$/.test(color)) to.setAttribute('color', color);
+  }
   const DROP = new Set(['SCRIPT', 'STYLE', 'HEAD', 'TITLE', 'META', 'LINK', 'TEMPLATE', 'IFRAME',
     'OBJECT', 'EMBED', 'SVG', 'MATH', 'NOSCRIPT', 'IMG', 'VIDEO', 'AUDIO', 'CANVAS', 'FORM',
     'INPUT', 'BUTTON', 'SELECT', 'TEXTAREA']);
@@ -149,6 +230,28 @@ body { font: 15px/1.6 Geist, -apple-system, BlinkMacSystemFont, sans-serif; -web
       for (const node of Array.from(from.childNodes)) {
         if (node.nodeType === 3) {
           into.appendChild(document.createTextNode(node.textContent));
+        } else if (node.nodeType === 1 && node.tagName === 'IMG' && allowImages) {
+          const rawSrc = (node.getAttribute('src') || '').trim();
+          const refMatch = rawSrc.match(REF_IMG);
+          const refId = (node.getAttribute('data-nimbra-img') || (refMatch && refMatch[1]) || '').trim();
+          let resolved = null;
+          let keptId = null;
+          if (refId && images.has(refId)) {
+            resolved = images.get(refId);
+            keptId = refId;
+          } else if (DATA_IMG.test(rawSrc)) {
+            resolved = rawSrc;
+          }
+          if (resolved) {
+            const img = document.createElement('img');
+            img.setAttribute('src', resolved);
+            if (keptId) img.setAttribute('data-nimbra-img', keptId);
+            for (const attr of ['alt', 'width', 'height']) {
+              const val = node.getAttribute(attr);
+              if (val) img.setAttribute(attr, val);
+            }
+            into.appendChild(img);
+          }
         } else if (node.nodeType === 1 && !DROP.has(node.tagName)) {
           const href = node.tagName === 'A' ? safeHref(node.getAttribute('href')) : null;
           // A link to anywhere else keeps its text but stops being a link.
@@ -156,6 +259,7 @@ body { font: 15px/1.6 Geist, -apple-system, BlinkMacSystemFont, sans-serif; -web
             const el = document.createElement(node.tagName);
             if (href) el.setAttribute('href', href);
             if (node.tagName === 'DIV' && node.classList.contains('sig')) el.className = 'sig';
+            keepStyle(node, el);
             walk(node, el);
             into.appendChild(el);
           } else {
@@ -183,21 +287,88 @@ body { font: 15px/1.6 Geist, -apple-system, BlinkMacSystemFont, sans-serif; -web
     }
     return parseRgb(getComputedStyle(document.body).backgroundColor);
   };
-  function readable() {
-    quote.querySelectorAll(`[${DIM}]`).forEach((el) => el.removeAttribute(DIM));
-    for (const el of quote.querySelectorAll('*')) {
+  // In what is being written only a colour that all but vanishes is (a black chosen on the
+  // dark theme): a red stays red.
+  function readable(root = quote, least = root === quote ? 3 : 1.5) {
+    root.querySelectorAll(`[${DIM}]`).forEach((el) => el.removeAttribute(DIM));
+    for (const el of root.querySelectorAll('*')) {
       const [one, two] = [lum(parseRgb(getComputedStyle(el).color)), lum(backOf(el))];
-      if ((Math.max(one, two) + 0.05) / (Math.min(one, two) + 0.05) < 3) el.setAttribute(DIM, '');
+      if ((Math.max(one, two) + 0.05) / (Math.min(one, two) + 0.05) < least) el.setAttribute(DIM, '');
     }
   }
-  // The quote as sent, without what `readable` put in.
-  const quoteChanged = () => {
-    const copy = quote.cloneNode(true);
+  // What is sent, without what `readable` put in.
+  const bare = (root) => {
+    if (!root.querySelector(`[${DIM}]`)) return root.innerHTML;
+    const copy = root.cloneNode(true);
     copy.querySelectorAll(`[${DIM}]`).forEach((el) => el.removeAttribute(DIM));
-    post({ t: 'quote', s: session, html: copy.innerHTML, text: quote.innerText });
+    return copy.innerHTML;
   };
+  const quoteChanged = () => post({ t: 'quote', s: session, html: bare(quote), text: quote.innerText });
 
-  const changed = () => post({ t: 'change', s: session, html: editor.innerHTML, text: editor.innerText });
+  // What was written as it is sent: the editor copies the page's own colours and font into
+  // what it formats (a list, a colour beside one), which would send the theme's light text
+  // to a white page. Those are taken out, so the reader's own default shows; quotes get
+  // Gmail's quote bar, which a mail client draws only when told.
+  const QUOTE_STYLE = 'margin:0 0 0 .8ex;border-left:1px solid #ccc;padding-left:1ex';
+  function written() {
+    const copy = document.createElement('div');
+    copy.innerHTML = bare(editor);
+    // Pasted pictures go back to their `nimbra-img:<id>` placeholders: the app keeps their
+    // bytes, so typing never sends megabytes of base64 over the bridge on every keystroke.
+    for (const img of copy.querySelectorAll('img[data-nimbra-img]')) {
+      const id = img.getAttribute('data-nimbra-img');
+      if (id) img.setAttribute('src', 'nimbra-img:' + id);
+    }
+    return sendable(copy).innerHTML;
+  }
+  // `copy` (a detached copy of the editor's content) as it is sent or copied.
+  function sendable(copy) {
+    copy.querySelectorAll(`[${DIM}]`).forEach((el) => el.removeAttribute(DIM));
+    const page = getComputedStyle(editor);
+    const same = (a, b) => a.replace(/\s/g, '') === b.replace(/\s/g, '');
+    for (const el of Array.from(copy.querySelectorAll('[style]'))) {
+      if (el.style.color && same(el.style.color, page.color)) el.style.removeProperty('color');
+      if (el.style.backgroundColor && same(el.style.backgroundColor, getComputedStyle(document.body).backgroundColor)) el.style.removeProperty('background-color');
+      if (/geist/i.test(el.style.fontFamily)) el.style.removeProperty('font-family');
+      if (el.style.fontSize && same(el.style.fontSize, page.fontSize)) el.style.removeProperty('font-size');
+      if (!el.getAttribute('style').trim()) el.removeAttribute('style');
+    }
+    for (const el of Array.from(copy.querySelectorAll('span:not([style]), font:not([face]):not([size]):not([color])'))) {
+      if (!el.attributes.length) el.replaceWith(...el.childNodes);
+    }
+    copy.querySelectorAll('blockquote:not([style])').forEach((q) => q.setAttribute('style', QUOTE_STYLE));
+    return copy;
+  }
+
+  // Copied (or cut) from the message: its formatting goes with it, as it is sent, so not
+  // the theme's text colour or page. The formatting the selection sits in (a colour, a
+  // font, a link) is wrapped around it.
+  function copied(event) {
+    const selection = window.getSelection();
+    if (!selection.rangeCount || selection.isCollapsed) return;
+    const range = selection.getRangeAt(0);
+    const into = [editor, quote, sig].find((f) => f.contains(range.commonAncestorContainer));
+    if (!into) return;
+    let content = range.cloneContents();
+    for (let at = range.commonAncestorContainer; at && at !== into; at = at.parentNode) {
+      if (at.nodeType !== 1 || !(at.tagName === 'A' || INLINE.has(at.tagName))) continue;
+      const wrap = at.cloneNode(false);
+      wrap.appendChild(content);
+      content = wrap;
+    }
+    const box = document.createElement('div');
+    box.appendChild(content);
+    event.preventDefault();
+    event.clipboardData.setData('text/html', sendable(box).innerHTML);
+    event.clipboardData.setData('text/plain', selection.toString());
+    if (event.type === 'cut') {
+      document.execCommand('delete');
+      edited();
+    }
+  }
+  document.addEventListener('copy', copied);
+  document.addEventListener('cut', copied);
+  const changed = () => post({ t: 'change', s: session, html: written(), text: editor.innerText });
   const state = () => post({
     t: 'state',
     s: session,
@@ -206,6 +377,9 @@ body { font: 15px/1.6 Geist, -apple-system, BlinkMacSystemFont, sans-serif; -web
     u: document.queryCommandState('underline'),
     ul: document.queryCommandState('insertUnorderedList'),
     ol: document.queryCommandState('insertOrderedList'),
+    st: document.queryCommandState('strikeThrough'),
+    un: document.queryCommandEnabled('undo'),
+    re: document.queryCommandEnabled('redo'),
   });
 
   // Back from Settings' Preview: the signature can be edited again.
@@ -247,7 +421,7 @@ body { font: 15px/1.6 Geist, -apple-system, BlinkMacSystemFont, sans-serif; -web
     const before = document.createRange();
     before.selectNodeContents(editor);
     before.setEnd(selection.anchorNode, selection.anchorOffset);
-    return before.toString().length === 0 && !before.cloneContents().querySelector('br, div, p, li');
+    return before.toString().length === 0 && !before.cloneContents().querySelector('br, div, p, li, img');
   }
 
   // A key the editor has nothing to do with goes back to the app, which would type it in as
@@ -323,10 +497,13 @@ body { font: 15px/1.6 Geist, -apple-system, BlinkMacSystemFont, sans-serif; -web
       ? selection.anchorNode : selection.anchorNode.parentElement).closest('a');
     editing = anchor && target().contains(anchor) ? anchor : null;
     url.value = anchor ? anchor.getAttribute('href') || '' : '';
-    const rect = caretLine(selection);
+    // From the link pop-up (Change), the field takes its place.
+    const from = pop.classList.contains('open') ? pop.getBoundingClientRect() : null;
+    const rect = from || caretLine(selection);
     bar.style.left = Math.max(8, Math.min(rect.left, window.innerWidth - 310)) + 'px';
-    bar.style.top = Math.min(rect.bottom + 8, window.innerHeight - 50) + 'px';
+    bar.style.top = (from ? from.top : Math.min(rect.bottom + 8, window.innerHeight - 50)) + 'px';
     bar.classList.add('open');
+    pop.classList.remove('open');
     url.focus();
     url.select();
   }
@@ -370,8 +547,262 @@ body { font: 15px/1.6 Geist, -apple-system, BlinkMacSystemFont, sans-serif; -web
     editing = null;
   }
 
-  const COMMANDS = new Set(['bold', 'italic', 'underline', 'insertUnorderedList',
+  const COMMANDS = new Set(['bold', 'italic', 'underline', 'strikeThrough', 'insertUnorderedList',
     'insertOrderedList', 'removeFormat', 'outdent', 'indent']);
+
+  // Clear formatting takes everything off the selected text, as Gmail's does: what the
+  // editor's own command leaves (colours, fonts, sizes, strikethrough) too, and the
+  // alignment and indents of the lines it covers. Links and lists stay; the rest of the
+  // message is untouched. Only the editor's command is undone by Undo; the rest changes
+  // the page directly.
+  const INLINE = new Set(['SPAN', 'FONT', 'B', 'STRONG', 'I', 'EM', 'U', 'S', 'STRIKE', 'DEL']);
+  function clearFormat() {
+    const selection = window.getSelection();
+    if (!selection.rangeCount || selection.isCollapsed) return;
+    document.execCommand('removeFormat', false, null);
+    const range = selection.getRangeAt(0);
+    const into = target();
+    const inside = (el) => {
+      const whole = document.createRange();
+      whole.selectNodeContents(el);
+      return range.compareBoundaryPoints(Range.START_TO_START, whole) <= 0
+        && range.compareBoundaryPoints(Range.END_TO_END, whole) >= 0;
+    };
+    for (const el of Array.from(into.querySelectorAll('*')).reverse()) {
+      if (!range.intersectsNode(el)) continue;
+      const block = !INLINE.has(el.tagName);
+      if (!block && inside(el)) el.replaceWith(...el.childNodes);
+      else if (el.tagName === 'BLOCKQUOTE' && /margin/.test(el.getAttribute('style') || '')
+        && !/border-left/.test(el.getAttribute('style'))) el.replaceWith(...el.childNodes);
+      else if (block) {
+        el.style.removeProperty('text-align');
+        if (!(el.getAttribute('style') || '').trim()) el.removeAttribute('style');
+      }
+    }
+    readable(into);
+  }
+
+  // Gmail's link pop-up: with the cursor in a link, where it goes (cut in the middle when
+  // long), and Change or Remove.
+  const pop = document.getElementById('linkpop');
+  const popUrl = document.getElementById('linkurl');
+  let popLink = null;
+  const middle = (text, most = 52) => (text.length <= most ? text
+    : text.slice(0, Math.ceil(most * 0.6)) + '…' + text.slice(text.length - Math.floor(most * 0.4)));
+  function showPop() {
+    const selection = window.getSelection();
+    const at = selection.rangeCount && selection.anchorNode;
+    const link = at && !bar.classList.contains('open')
+      ? (at.nodeType === 1 ? at : at.parentElement).closest('a[href]') : null;
+    popLink = link && [editor, quote, sig].some((f) => f.contains(link) && f.isContentEditable) ? link : null;
+    if (!popLink) { pop.classList.remove('open'); return; }
+    const href = popLink.getAttribute('href');
+    popUrl.textContent = middle(href.replace(/^mailto:/i, ''));
+    popUrl.title = href;
+    pop.classList.add('open');
+    const rect = popLink.getBoundingClientRect();
+    const below = rect.bottom + 6 + pop.offsetHeight > window.innerHeight;
+    pop.style.left = Math.max(8, Math.min(rect.left, window.innerWidth - pop.offsetWidth - 8)) + 'px';
+    pop.style.top = (below ? rect.top - 6 - pop.offsetHeight : rect.bottom + 6) + 'px';
+  }
+  pop.addEventListener('mousedown', (event) => event.preventDefault());
+  popUrl.addEventListener('click', (event) => {
+    event.preventDefault();
+    const href = popLink && safeHref(popLink.getAttribute('href'));
+    if (href) post({ t: 'open', url: href });
+  });
+  document.getElementById('linkchange').addEventListener('click', () => openLink());
+  document.getElementById('linkremove').addEventListener('click', () => {
+    if (!popLink) return;
+    const whole = document.createRange();
+    whole.selectNodeContents(popLink);
+    const selection = window.getSelection();
+    selection.removeAllRanges();
+    selection.addRange(whole);
+    document.execCommand('unlink');
+    selection.collapseToEnd();
+    edited();
+  });
+  window.addEventListener('scroll', () => { if (popLink) showPop(); });
+
+  // The toolbar's menus. Their choices style the selection with inline CSS (spans), as
+  // mail clients read it, through the editing commands. What is tidied after them (a
+  // colour reset, the sizes of whole lines, colours kept readable) changes the page
+  // directly, so Undo does not take that part back.
+  const MENUS = { font: 'fontmenu', size: 'sizemenu', color: 'colormenu', align: 'alignmenu' };
+  const COLORS = ['000000', '444444', '666666', '999999', 'cccccc', 'eeeeee', 'f3f3f3', 'ffffff',
+    'ff0000', 'ff9900', 'ffff00', '00ff00', '00ffff', '0000ff', '9900ff', 'ff00ff',
+    'f4cccc', 'fce5cd', 'fff2cc', 'd9ead3', 'd0e0e3', 'cfe2f3', 'd9d2e9', 'ead1dc',
+    'ea9999', 'f9cb9c', 'ffe599', 'b6d7a8', 'a2c4c9', '9fc5e8', 'b4a7d6', 'd5a6bd',
+    'e06666', 'f6b26b', 'ffd966', '93c47d', '76a5af', '6fa8dc', '8e7cc3', 'c27ba0',
+    'cc0000', 'e69138', 'f1c232', '6aa84f', '45818e', '3d85c6', '674ea7', 'a64d79',
+    '990000', 'b45f06', 'bf9000', '38761d', '134f5c', '0b5394', '351c75', '741b47',
+    '660000', '783f04', '7f6000', '274e13', '0c343d', '073763', '20124d', '4c1130'];
+  for (const grid of document.querySelectorAll('#colormenu .grid')) {
+    for (const hex of COLORS) {
+      const swatch = document.createElement('button');
+      swatch.style.background = '#' + hex;
+      swatch.dataset.color = '#' + hex;
+      grid.appendChild(swatch);
+    }
+  }
+  let menuOpen = null;
+  // A menu closed by the click on its own button (the page lost the focus first) stays
+  // closed, as a second click on a button closes its menu.
+  let menuClosed = { name: null, at: 0 };
+  function closeMenus() {
+    for (const id of Object.values(MENUS)) document.getElementById(id).classList.remove('open');
+    menuOpen = null;
+  }
+  const rgbHex = (css) => {
+    const [r, g, b] = parseRgb(css || '');
+    return r === undefined ? '' : '#' + [r, g, b].map((v) => v.toString(16).padStart(2, '0')).join('');
+  };
+  const family = (name) => (name || '').replace(/["']/g, '').split(',')[0].trim().toLowerCase();
+  function toggleMenu(name, x) {
+    const id = MENUS[name];
+    if (!id) return;
+    const reopen = menuClosed.name === name && Date.now() - menuClosed.at < 400;
+    if (menuOpen === name || reopen) { closeMenus(); return; }
+    closeMenus();
+    restore();
+    const menu = document.getElementById(id);
+    // What is in effect at the cursor is ticked.
+    const font = family(document.queryCommandValue('fontName'));
+    const fonts = Array.from(menu.querySelectorAll('[data-font]'));
+    fonts.forEach((b) => b.classList.toggle('on', family(b.dataset.font) === font));
+    // The message's own font, none chosen: Sans Serif, as it is sent.
+    if (fonts.length && !fonts.some((b) => b.classList.contains('on'))) fonts[0].classList.add('on');
+    // The size at the cursor, against each choice's as drawn here (Normal: the message's
+    // own, whatever the engine calls it).
+    const base = getComputedStyle(target()).fontSize;
+    const at = window.getSelection().anchorNode;
+    const px = parseFloat(getComputedStyle(at && at.nodeType === 1 ? at : (at?.parentElement || target())).fontSize);
+    for (const b of menu.querySelectorAll('[data-size]')) {
+      if (b.dataset.size === '3') b.style.fontSize = base;
+      b.classList.toggle('on', Math.abs(parseFloat(getComputedStyle(b).fontSize) - px) < 0.5);
+    }
+    menu.querySelectorAll('[data-align]').forEach((b) => b.classList.toggle('on', document.queryCommandState(b.dataset.align)));
+    for (const grid of menu.querySelectorAll('.grid')) {
+      const now = rgbHex(document.queryCommandValue(grid.dataset.command === 'foreColor' ? 'foreColor' : 'backColor'));
+      grid.querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.color === now));
+    }
+    menu.classList.add('open');
+    menu.style.left = Math.max(4, Math.min(x, window.innerWidth - menu.offsetWidth - 4)) + 'px';
+    menuOpen = name;
+  }
+  // Lines written straight in the message (its first, before any Return) get a block of
+  // their own, as the rest have, so `lineSizes` can size them. The selection is kept: its
+  // nodes are only moved.
+  const BLOCKS = /^(DIV|P|UL|OL|BLOCKQUOTE|H[1-3]|PRE)$/;
+  function lines(into) {
+    const selection = window.getSelection();
+    const kept = selection.rangeCount && selection.getRangeAt(0).cloneRange();
+    const ends = kept && [kept.startContainer, kept.startOffset, kept.endContainer, kept.endOffset];
+    let run = [];
+    const wrap = () => {
+      if (run.some((n) => n.textContent.trim())) {
+        const line = document.createElement('div');
+        run[0].before(line);
+        line.append(...run);
+      }
+      run = [];
+    };
+    for (const node of Array.from(into.childNodes)) {
+      if (node.nodeType === 1 && BLOCKS.test(node.tagName)) wrap();
+      else {
+        run.push(node);
+        if (node.nodeName === 'BR') wrap();
+      }
+    }
+    wrap();
+    if (ends && ends[0].isConnected && ends[2].isConnected) {
+      const range = document.createRange();
+      range.setStart(ends[0], ends[1]);
+      range.setEnd(ends[2], ends[3]);
+      selection.removeAllRanges();
+      selection.addRange(range);
+      saved = range.cloneRange();
+    }
+  }
+
+  // A line whose text is all in one size takes that size itself, so its height follows
+  // (a line is as tall as its own size asks, however small the text in it).
+  const SIZES = { 1: 'x-small', 4: 'large', 6: 'xx-large' };
+  function lineSizes(into, size) {
+    const selection = window.getSelection();
+    if (!selection.rangeCount) return;
+    const range = selection.getRangeAt(0);
+    for (const line of into.querySelectorAll('div, p, li')) {
+      if (line.querySelector('div, p, li, ul, ol') || !range.intersectsNode(line)) continue;
+      const part = document.createRange();
+      part.selectNodeContents(line);
+      if (range.compareBoundaryPoints(Range.START_TO_START, part) > 0) part.setStart(range.startContainer, range.startOffset);
+      if (range.compareBoundaryPoints(Range.END_TO_END, part) < 0) part.setEnd(range.endContainer, range.endOffset);
+      if (part.toString().trim() !== line.textContent.trim()) continue;
+      if (SIZES[size]) line.style.fontSize = SIZES[size];
+      else line.style.removeProperty('font-size');
+      if (!(line.getAttribute('style') || '').trim()) line.removeAttribute('style');
+    }
+  }
+
+  // Runs an editing command with its styles written as inline CSS.
+  function styled(command, value) {
+    restore();
+    document.execCommand('styleWithCSS', false, true);
+    document.execCommand(command, false, value);
+    document.execCommand('styleWithCSS', false, false);
+  }
+  for (const id of Object.values(MENUS)) {
+    const menu = document.getElementById(id);
+    menu.addEventListener('mousedown', (event) => event.preventDefault());
+    menu.addEventListener('click', (event) => {
+      const button = event.target.closest('button');
+      if (!button) return;
+      const into = target();
+      if (button.dataset.reset) {
+        // The message's own colour: a mark colour put on, then taken off with what it
+        // replaced.
+        const mark = 'rgb(1, 2, 3)';
+        styled(button.dataset.reset, '#010203');
+        const property = button.dataset.reset === 'foreColor' ? 'color' : 'background-color';
+        for (const el of Array.from(into.querySelectorAll('[style]'))) {
+          if (el.style.getPropertyValue(property).replace(/\s/g, '') !== mark.replace(/\s/g, '')) continue;
+          el.style.removeProperty(property);
+          if (el.tagName === 'SPAN' && !el.getAttribute('style').trim()) el.replaceWith(...el.childNodes);
+        }
+        readable(into);
+      } else if (button.dataset.font) styled('fontName', button.dataset.font);
+      else if (button.dataset.align) styled(button.dataset.align, null);
+      else if (button.dataset.color) {
+        styled(button.closest('.grid').dataset.command, button.dataset.color);
+        readable(into);
+      } else if (button.dataset.size) {
+        const size = button.dataset.size;
+        lines(into);
+        styled('fontSize', size);
+        // Normal is no size of its own: the message's.
+        if (size === '3') {
+          for (const el of into.querySelectorAll('[style*="font-size"]')) {
+            if (!['medium', '16px'].includes(el.style.fontSize)) continue;
+            el.style.removeProperty('font-size');
+            if (el.tagName === 'SPAN' && !el.getAttribute('style')) el.replaceWith(...el.childNodes);
+          }
+        }
+        lineSizes(into, size);
+      }
+      closeMenus();
+      edited();
+      state();
+    });
+  }
+  window.addEventListener('blur', () => {
+    if (menuOpen) menuClosed = { name: menuOpen, at: Date.now() };
+    closeMenus();
+  });
+  document.addEventListener('mousedown', (event) => {
+    if (menuOpen && !event.target.closest('.menu')) closeMenus();
+  }, true);
 
   // The signature arrives cleaned by the app (`signature::for_display`). It is parsed
   // inertly all the same, and anything that could run or load is taken out again.
@@ -396,6 +827,7 @@ body { font: 15px/1.6 Geist, -apple-system, BlinkMacSystemFont, sans-serif; -web
     sig.replaceChildren(...Array.from(doc.body.childNodes).map((node) => document.importNode(node, true)));
     const empty = !sig.textContent.trim() && !sig.querySelector('img');
     sigbox.style.display = empty ? 'none' : 'block';
+    readable(sig);
     chip.querySelector('.name').textContent = String(name || '');
     chip.classList.toggle('edited', !!edited);
     handle.classList.toggle('empty', empty);
@@ -426,6 +858,7 @@ body { font: 15px/1.6 Geist, -apple-system, BlinkMacSystemFont, sans-serif; -web
   function signatureHtml() {
     const doc = document.implementation.createHTMLDocument('');
     doc.body.innerHTML = sig.innerHTML;
+    doc.body.querySelectorAll(`[${DIM}]`).forEach((el) => el.removeAttribute(DIM));
     for (const placeholder of Array.from(doc.body.querySelectorAll('span.nimbra-image[data-src]'))) {
       const img = doc.createElement('img');
       img.setAttribute('src', placeholder.dataset.src);
@@ -478,6 +911,37 @@ body { font: 15px/1.6 Geist, -apple-system, BlinkMacSystemFont, sans-serif; -web
     tabLeaves(on) {
       tabLeaves = !!on;
     },
+    allowImages(on) {
+      allowImages = !!on;
+    },
+    clearImages() {
+      images.clear();
+    },
+    putImage(id, src) {
+      if (typeof id === 'string' && typeof src === 'string' && DATA_IMG.test(src)) {
+        images.set(id, src);
+      }
+    },
+    // The app found no picture or file in a paste it was handed: paste it as text.
+    pasteFallback() {
+      const paste = pending;
+      pending = null;
+      if (!paste) return;
+      restore();
+      pasteContent(paste.html, paste.text);
+    },
+    insertImage(id, src) {
+      if (!allowImages || typeof id !== 'string' || typeof src !== 'string' || !DATA_IMG.test(src)) return;
+      images.set(id, src);
+      restore();
+      const img = document.createElement('img');
+      img.setAttribute('src', src);
+      img.setAttribute('data-nimbra-img', id);
+      document.execCommand('insertHTML', false, img.outerHTML);
+      changed();
+      state();
+      keepCaret();
+    },
     load(id, html, quoted, focus) {
       session = id;
       saved = null;
@@ -487,6 +951,7 @@ body { font: 15px/1.6 Geist, -apple-system, BlinkMacSystemFont, sans-serif; -web
       source.style.display = 'none';
       editor.style.display = 'block';
       editor.replaceChildren(clean(html));
+      readable(editor);
       // The quote block as it is sent. Its own styles stay out of the page; nothing in it
       // runs or loads (the Content-Security-Policy).
       const doc = document.implementation.createHTMLDocument('');
@@ -497,7 +962,7 @@ body { font: 15px/1.6 Geist, -apple-system, BlinkMacSystemFont, sans-serif; -web
       quote.classList.remove('open');
       more.style.display = quoted ? 'inline-block' : 'none';
       window.scrollTo(0, 0);
-      post({ t: 'loaded', s: session, html: editor.innerHTML, text: editor.innerText });
+      post({ t: 'loaded', s: session, html: written(), text: editor.innerText });
       // Drawn once the next frame is: only then does the app show the view, so its blank
       // first frames never flash over the composer.
       requestAnimationFrame(() => requestAnimationFrame(() => post({ t: 'painted' })));
@@ -562,12 +1027,28 @@ body { font: 15px/1.6 Geist, -apple-system, BlinkMacSystemFont, sans-serif; -web
     },
     exec(command) {
       if (command === 'link') return openLink();
+      // A menu under the toolbar ("menu:font:120": which, and the button's left edge).
+      if (command.startsWith('menu:')) {
+        const [, name, x] = command.split(':');
+        return toggleMenu(name, Number(x) || 0);
+      }
+      closeMenus();
+      if (command === 'undo' || command === 'redo') {
+        restore();
+        document.execCommand(command);
+        edited();
+        state();
+        return;
+      }
       // A signature takes inline formatting only: lists and quotes are the message's.
-      if (target() === sig && !['bold', 'italic', 'underline', 'removeFormat'].includes(command)) return;
+      if (target() === sig && !['bold', 'italic', 'underline', 'strikeThrough', 'removeFormat'].includes(command)) return;
       if (command === 'blockquote') {
         restore();
-        const inQuote = window.getSelection().anchorNode?.parentElement?.closest('blockquote');
+        const inQuote = window.getSelection().anchorNode?.parentElement?.closest('blockquote:not([style]), blockquote[style*="border-left"]');
         document.execCommand('formatBlock', false, inQuote ? 'div' : 'blockquote');
+      } else if (command === 'removeFormat') {
+        restore();
+        clearFormat();
       } else if (COMMANDS.has(command)) {
         restore();
         document.execCommand(command, false, null);
@@ -610,6 +1091,7 @@ body { font: 15px/1.6 Geist, -apple-system, BlinkMacSystemFont, sans-serif; -web
   quote.addEventListener('paste', pasteText);
   quote.addEventListener('input', () => { quoteChanged(); state(); });
   document.addEventListener('selectionchange', () => {
+    showPop();
     const selection = window.getSelection();
     const at = selection.rangeCount && selection.anchorNode;
     const into = at && [editor, sig, quote].find((f) => f.contains(at));
@@ -630,16 +1112,50 @@ body { font: 15px/1.6 Geist, -apple-system, BlinkMacSystemFont, sans-serif; -web
   document.documentElement.addEventListener('pointerleave', () => point(false));
 
   editor.addEventListener('input', keepCaret);
-  editor.addEventListener('paste', (event) => {
-    event.preventDefault();
-    const html = event.clipboardData.getData('text/html');
+  // Pastes the clipboard's HTML (cleaned) or, without it, its text.
+  const pasteContent = (html, text) => {
     if (html) {
       const box = document.createElement('div');
       box.appendChild(clean(html));
       document.execCommand('insertHTML', false, box.innerHTML);
     } else {
-      document.execCommand('insertText', false, event.clipboardData.getData('text/plain'));
+      document.execCommand('insertText', false, text || '');
     }
+  };
+  // Whether HTML shows any text (not just an <img>, styles or comments).
+  const htmlHasText = (html) => {
+    const body = new DOMParser().parseFromString(html, 'text/html').body;
+    if (!body) return false;
+    for (const node of body.querySelectorAll('style, script, title')) node.remove();
+    return body.textContent.replace(/ /g, ' ').trim() !== '';
+  };
+  const LONE_URL = /^(https?:\/\/|file:|data:)\S*$/i;
+  // A paste the app handed back (pasteFallback) when it found no picture or file.
+  let pending = null;
+  editor.addEventListener('paste', (event) => {
+    event.preventDefault();
+    const data = event.clipboardData;
+    const html = (data && data.getData('text/html')) || '';
+    const text = (data && data.getData('text/plain')) || '';
+    // The app takes a paste with pictures or files, by the rule paste_media.rs's
+    // is_text_paste follows too: Word, Excel and iWork put a picture of the selection
+    // beside its HTML or text, so a file item alone is not enough. It is a picture or file
+    // paste when there are copied file URLs, or when there is no HTML with visible text and
+    // no plain text other than a lone URL (browsers' "Copy Image" adds the address).
+    const hasFile = allowImages && data && (
+      (data.files && data.files.length > 0) ||
+      Array.from(data.items || []).some((item) => item.kind === 'file')
+    );
+    const fileUrls = (data && data.getData('text/uri-list')) || '';
+    const copiedFiles = fileUrls.split(/\r?\n/).some((line) => /^file:/i.test(line.trim()));
+    const isText = (html && htmlHasText(html)) || (text.trim() !== '' && !LONE_URL.test(text.trim()));
+    if (hasFile && (copiedFiles || !isText)) {
+      pending = { html, text };
+      post({ t: 'paste', s: session });
+      return;
+    }
+    pending = null;
+    pasteContent(html, text);
   });
   // Dropped text or markup goes through the same filter as a paste.
   editor.addEventListener('drop', (event) => {
@@ -673,6 +1189,7 @@ body { font: 15px/1.6 Geist, -apple-system, BlinkMacSystemFont, sans-serif; -web
     else if (is(event, 'italic')) run('italic');
     else if (is(event, 'underline')) run('underline');
     else if (is(event, 'link')) run('link');
+    else if (mod && event.shiftKey && pressed(event) === 'x') run('strikeThrough');
     // By the key's place, as `is` reads keys: with Shift, ⇧7 types "&" on most layouts.
     else if (mod && event.shiftKey && pressed(event) === '7') run('insertOrderedList');
     else if (mod && event.shiftKey && pressed(event) === '8') run('insertUnorderedList');
@@ -680,6 +1197,7 @@ body { font: 15px/1.6 Geist, -apple-system, BlinkMacSystemFont, sans-serif; -web
       event.preventDefault();
       document.execCommand(event.shiftKey ? 'redo' : 'undo');
       changed();
+      state();
     } else if (event.key === 'Tab') {
       event.preventDefault();
       // In a list Tab nests the item and Shift-Tab takes a nested one back out. Anywhere
@@ -714,6 +1232,11 @@ body { font: 15px/1.6 Geist, -apple-system, BlinkMacSystemFont, sans-serif; -web
       const by = SCROLL[event.key];
       if (Math.abs(by) === Infinity) page.scrollTo({ top: by > 0 ? page.scrollHeight : 0 });
       else page.scrollBy({ top: by * window.innerHeight });
+    } else if (event.key === 'Escape' && (menuOpen || popLink)) {
+      event.preventDefault();
+      closeMenus();
+      pop.classList.remove('open');
+      popLink = null;
     } else if (event.key === 'Escape') {
       event.preventDefault();
       post({ t: 'key', k: 'esc' });
@@ -729,7 +1252,7 @@ body { font: 15px/1.6 Geist, -apple-system, BlinkMacSystemFont, sans-serif; -web
     else if (event.key === 'Enter') { event.preventDefault(); closeLink(true); }
     else if (event.key === 'Escape') { event.preventDefault(); closeLink(false); }
   });
-  url.addEventListener('blur', () => { if (bar.classList.contains('open')) bar.classList.remove('open'); });
+  url.addEventListener('blur', () => { if (bar.classList.contains('open')) bar.classList.remove('open'); showPop(); });
 
   post({ t: 'ready' });
 })();

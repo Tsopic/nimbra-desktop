@@ -109,6 +109,8 @@ pub(super) struct AccountSheet {
     /// The outgoing server signs in with its own user name and password
     /// (`Server::username`), typed in the two fields this shows.
     smtp_login: bool,
+    /// The security switches' stops (incoming, outgoing), each after its port.
+    security: [FocusHandle; 2],
     /// The switch for `smtp_login`: a Tab stop after the outgoing server.
     smtp_login_switch: FocusHandle,
     smtp_username: Entity<TextInput>,
@@ -131,6 +133,9 @@ pub(super) struct AccountSheet {
     /// The link under the form (Use a password instead, Use Google sign-in): the last Tab
     /// stop, when it shows.
     other_way: FocusHandle,
+    /// Cancel, Help and Add: Tab stops in Settings, as its own buttons are (over the main
+    /// window, Return in a field adds and Escape cancels).
+    buttons: [FocusHandle; 3],
     /// Tells a finished check apart from one for an older attempt.
     attempt: u64,
     _subscriptions: Vec<gpui::Subscription>,
@@ -238,12 +243,16 @@ impl Nimbra {
     ) {
         self.menu = None;
         let t = self.theme();
-        // Stops in a window's Tab order (Settings' reaches the form from its back link), the
-        // form keeping its own order between them.
+        // Stops in a window's Tab order: in Settings, Tab moves on through the window's, as
+        // on every page there; over the main window the sheet keeps its own.
         let field = |cx: &mut Context<Self>, hint: &str| {
             cx.new(|cx| {
                 let mut input = TextInput::new(cx, hint, t.faint, t.violet);
-                input.make_tab_stop();
+                if in_settings {
+                    input.tab_moves_focus();
+                } else {
+                    input.make_tab_stop();
+                }
                 input
             })
         };
@@ -381,7 +390,11 @@ impl Nimbra {
             smtp_port,
             smtp_security: security.1,
             smtp_login,
-            smtp_login_switch: cx.focus_handle(),
+            security: [
+                cx.focus_handle().tab_stop(true),
+                cx.focus_handle().tab_stop(true),
+            ],
+            smtp_login_switch: cx.focus_handle().tab_stop(true),
             smtp_username,
             smtp_password,
             certificates,
@@ -389,9 +402,14 @@ impl Nimbra {
             slid: [(None, 0); 2],
             microsoft: false,
             error: None,
-            how: cx.focus_handle(),
-            steps: cx.focus_handle(),
-            other_way: cx.focus_handle(),
+            how: cx.focus_handle().tab_stop(true),
+            steps: cx.focus_handle().tab_stop(true),
+            other_way: cx.focus_handle().tab_stop(true),
+            buttons: [
+                cx.focus_handle().tab_stop(true),
+                cx.focus_handle().tab_stop(true),
+                cx.focus_handle().tab_stop(true),
+            ],
             attempt: 0,
             _subscriptions: subscriptions,
         });
@@ -416,62 +434,43 @@ impl Nimbra {
         cx.notify();
     }
 
-    /// Tab: the keyboard goes to the next field shown, then the app-password links when
-    /// they are shown (from the last, back to the first).
+    /// Tab over the main window: the keyboard goes round the cards, or round the form's
+    /// fields shown, then its links when they are shown (from the last, back to the first).
+    /// In Settings it goes on through the window's own order, as on every page there.
     fn account_sheet_tab(&mut self, from: &FocusHandle, back: bool, cx: &mut Context<Self>) {
         let footer = self.footer_link_shown(cx);
-        let Some(sheet) = &mut self.account_sheet else {
+        let choices = self.account_choices();
+        let Some(sheet) = &self.account_sheet else {
             return;
         };
-        let mut inputs = vec![&sheet.password];
-        if sheet.conversion.is_none() {
-            inputs.insert(0, &sheet.email);
+        if sheet.in_settings {
+            cx.propagate();
+            return;
         }
-        if sheet.manual {
-            inputs.extend([
-                &sheet.username,
-                &sheet.imap_host,
-                &sheet.imap_port,
-                &sheet.smtp_host,
-                &sheet.smtp_port,
-            ]);
-        }
-        let mut order: Vec<FocusHandle> = inputs
-            .into_iter()
-            .map(|input| input.read(cx).focus_handle(cx))
-            .collect();
-        if sheet.manual {
-            order.push(sheet.smtp_login_switch.clone());
-            if sheet.smtp_login {
-                order.extend(
-                    [&sheet.smtp_username, &sheet.smtp_password]
-                        .map(|input| input.read(cx).focus_handle(cx)),
-                );
-            }
-        }
-        if sheet.gmail {
-            order.extend([sheet.how.clone(), sheet.steps.clone()]);
-        } else if (sheet.jmap && sheet.fastmail)
-            || sheet.app_password().is_some()
-            || sheet.certificate_fix().is_some()
-        {
-            order.push(sheet.how.clone());
-        }
-        if footer {
-            order.push(sheet.other_way.clone());
-        }
+        let order = if sheet.choosing {
+            sheet.card_order(&choices)
+        } else {
+            sheet.form_order(footer, cx)
+        };
+        self.account_sheet_step(&order, from, back, cx);
+    }
+
+    /// The stop after `from` in `order` (`back`: the one before), round from the last to
+    /// the first, takes the keyboard.
+    fn account_sheet_step(
+        &mut self,
+        order: &[FocusHandle],
+        from: &FocusHandle,
+        back: bool,
+        cx: &mut Context<Self>,
+    ) {
         let Some(at) = order.iter().position(|focus| focus == from) else {
             return;
         };
-        // Shift-Tab (`back`) goes to the field before, round from the first to the last.
         let step = if back { order.len() - 1 } else { 1 };
-        let next = order[(at + step) % order.len()].clone();
-        // The window the form is in takes it (see `focus`).
-        if sheet.in_settings {
-            sheet.focus = Some(next);
-        } else {
-            self.pending_focus = Some(next);
-        }
+        // Its ring shows, as Settings' do, until a click.
+        crate::ui::set_keyboard_focus(true);
+        self.account_sheet_focus(order[(at + step) % order.len()].clone());
         cx.notify();
     }
 
@@ -1220,6 +1219,11 @@ impl Nimbra {
             .justify_center()
             .bg(t.scrim)
             .occlude()
+            .capture_any_mouse_down(cx.listener(|_, _, _, cx| {
+                if crate::ui::set_keyboard_focus(false) {
+                    cx.notify();
+                }
+            }))
             .on_mouse_down(
                 MouseButton::Left,
                 cx.listener(|this, _, _, cx| this.close_account_sheet(cx)),
@@ -1386,34 +1390,9 @@ impl Nimbra {
                         .text_color(if value == choice { t.text } else { t.text3 })
                         .child(label)
                         .on_click(cx.listener(move |this, _, _, cx| {
-                            let Some(sheet) = &mut this.account_sheet else {
-                                return;
-                            };
-                            let which = usize::from(!imap);
-                            let (slot, port, defaults) = if imap {
-                                (&mut sheet.imap_security, &sheet.imap_port, ("993", "143"))
-                            } else {
-                                (&mut sheet.smtp_security, &sheet.smtp_port, ("465", "587"))
-                            };
-                            if *slot == choice {
-                                return;
-                            }
-                            *slot = choice;
-                            sheet.slid[which] =
-                                (Some(std::time::Instant::now()), sheet.slid[which].1 + 1);
-                            // The usual port follows, unless one of the others was typed.
-                            let typed = port.read(cx).text();
-                            if typed.is_empty() || typed == defaults.0 || typed == defaults.1 {
-                                let next = if choice == Security::Tls {
-                                    defaults.0
-                                } else {
-                                    defaults.1
-                                };
-                                port.update(cx, |input, cx| {
-                                    input.set(next.to_string(), usize::MAX, cx)
-                                });
-                            }
-                            cx.notify();
+                            // The switch's own click (`keyed`) would flip it again.
+                            cx.stop_propagation();
+                            this.set_security(imap, choice, cx);
                         }))
                 };
             // The highlight: under the option chosen, sliding there right after a change.
@@ -1458,27 +1437,57 @@ impl Nimbra {
             } else {
                 pill.left(dp(3. + to)).into_any_element()
             };
+            // One stop: ← and → pick an option, Space or Return the other one.
+            let focus = &sheet.security[usize::from(!imap)];
+            let switch = div()
+                .id(id)
+                .relative()
+                .flex()
+                .gap(dp(2.))
+                .w(dp(SWITCH_W))
+                .h(dp(BOX_H))
+                .p(dp(3.))
+                .rounded(dp(10.))
+                .bg(t.hover)
+                .border_1()
+                .border_color(t.border)
+                .child(pill)
+                .child(option(0, Security::Tls, "SSL/TLS", cx))
+                .child(option(1, Security::StartTls, "STARTTLS", cx))
+                .child(super::settings_keys::ring(focus, 10., t));
             div()
+                .key_context("AccountSecurity")
+                .on_action(cx.listener(move |this, _: &SecurityTls, _, cx| {
+                    this.set_security(imap, Security::Tls, cx)
+                }))
+                .on_action(cx.listener(move |this, _: &SecurityStartTls, _, cx| {
+                    this.set_security(imap, Security::StartTls, cx)
+                }))
                 .flex()
                 .flex_col()
                 .gap(dp(6.))
                 .child(meta(t!("accounts-security"), t.text3))
-                .child(
-                    div()
-                        .relative()
-                        .flex()
-                        .gap(dp(2.))
-                        .w(dp(SWITCH_W))
-                        .h(dp(BOX_H))
-                        .p(dp(3.))
-                        .rounded(dp(10.))
-                        .bg(t.hover)
-                        .border_1()
-                        .border_color(t.border)
-                        .child(pill)
-                        .child(option(0, Security::Tls, "SSL/TLS", cx))
-                        .child(option(1, Security::StartTls, "STARTTLS", cx)),
-                )
+                .child(keyed(
+                    switch,
+                    focus,
+                    move |this, cx| {
+                        let Some(sheet) = &this.account_sheet else {
+                            return;
+                        };
+                        let now = if imap {
+                            sheet.imap_security
+                        } else {
+                            sheet.smtp_security
+                        };
+                        let other = if now == Security::Tls {
+                            Security::StartTls
+                        } else {
+                            Security::Tls
+                        };
+                        this.set_security(imap, other, cx)
+                    },
+                    cx,
+                ))
         };
         let server_row = |label: &str,
                           host: &Entity<TextInput>,
@@ -1606,18 +1615,30 @@ impl Nimbra {
                 .into_any_element()
                 .into(),
             })
-            .child(
+            .child({
+                // In Settings, its own buttons' stops, with their rings.
+                let stop = |button: Stateful<Div>, at: usize| {
+                    let focus = sheet.in_settings.then(|| &sheet.buttons[at]);
+                    button.when_some(focus, |d, focus| {
+                        d.track_focus(focus)
+                            .relative()
+                            .child(super::settings_keys::ring(focus, 9., t))
+                    })
+                };
                 // Back (or Cancel) on the left, framed; Help and Add on the right.
                 crate::ui::dialog_buttons(
                     // In Settings, the page's back link goes back instead.
                     (asking_again || !sheet.in_settings).then(|| {
                         if asking_again {
-                            button(t, ButtonKind::Secondary, &t!("app-cancel"), None)
-                                .id("account-cancel")
-                                .press_soft()
-                                .on_click(
-                                    cx.listener(|this, _, _, cx| this.close_account_sheet(cx)),
-                                )
+                            stop(
+                                button(t, ButtonKind::Secondary, &t!("app-cancel"), None)
+                                    .id("account-cancel")
+                                    .press_soft()
+                                    .on_click(
+                                        cx.listener(|this, _, _, cx| this.close_account_sheet(cx)),
+                                    ),
+                                0,
+                            )
                         } else {
                             button(t, ButtonKind::Secondary, &t!("accounts-back"), None)
                                 .id("account-back")
@@ -1636,67 +1657,77 @@ impl Nimbra {
                                 &sheet.email.read(cx).text(),
                                 sheet.jmap && sheet.fastmail,
                             );
-                            button(t, ButtonKind::Ghost, &t!("accounts-help"), None)
-                                .id("account-help")
-                                .press_soft()
-                                .on_click(move |_, _, cx| cx.open_url(&url))
-                                .into_any_element()
-                        }),
-                        Some(if sheet.busy {
-                            // Dimmed, with no hover or press, until the check is done.
-                            button(t, ButtonKind::Primary, &t!("accounts-checking"), Some("↵"))
-                                .id("account-continue")
-                                .opacity(0.5)
-                                .cursor_default()
-                                .into_any_element()
-                        } else {
-                            crate::ui::glow(
-                                button(
-                                    t,
-                                    ButtonKind::Primary,
-                                    &if sheet.conversion.is_some() {
-                                        t!("accounts-convert-jmap")
-                                    } else if asking_again {
-                                        t!("app-status-sign-in")
-                                    } else {
-                                        t!("accounts-add")
-                                    },
-                                    Some("↵"),
-                                )
-                                .id("account-continue")
-                                .press_soft()
-                                .on_click(
-                                    cx.listener(|this, _, _, cx| this.account_sheet_continue(cx)),
-                                ),
-                                "account-continue",
-                                true,
+                            stop(
+                                button(t, ButtonKind::Ghost, &t!("accounts-help"), None)
+                                    .id("account-help")
+                                    .press_soft()
+                                    .on_click(move |_, _, cx| cx.open_url(&url)),
+                                1,
                             )
                             .into_any_element()
                         }),
+                        Some(
+                            stop(
+                                if sheet.busy {
+                                    // Dimmed, with no hover or press, until the check is done.
+                                    button(
+                                        t,
+                                        ButtonKind::Primary,
+                                        &t!("accounts-checking"),
+                                        Some("↵"),
+                                    )
+                                    .id("account-continue")
+                                    .opacity(0.5)
+                                    .cursor_default()
+                                } else {
+                                    crate::ui::glow(
+                                        button(
+                                            t,
+                                            ButtonKind::Primary,
+                                            &if sheet.conversion.is_some() {
+                                                t!("accounts-convert-jmap")
+                                            } else if asking_again {
+                                                t!("app-status-sign-in")
+                                            } else {
+                                                t!("accounts-add")
+                                            },
+                                            Some("↵"),
+                                        )
+                                        .id("account-continue")
+                                        .press_soft()
+                                        .on_click(
+                                            cx.listener(|this, _, _, cx| {
+                                                this.account_sheet_continue(cx)
+                                            }),
+                                        ),
+                                        "account-continue",
+                                        true,
+                                    )
+                                },
+                                2,
+                            )
+                            .into_any_element(),
+                        ),
                     ]
                     .into_iter()
                     .flatten(),
-                ),
-            )
+                )
+            })
     }
 
-    /// "Use a different login for the outgoing server (SMTP)": a Tab stop,
-    /// flipped with Space or Return (in the sheet's links' context), or a click.
+    /// "Use a different login for the outgoing server (SMTP)": a stop flipped with Space or
+    /// Return, or a click (`keyed`).
     fn smtp_login_switch(&self, t: &Theme, cx: &mut Context<Self>) -> AnyElement {
         let Some(sheet) = &self.account_sheet else {
             return div().into_any_element();
         };
         let focus = &sheet.smtp_login_switch;
-        let (next, prev) = (focus.clone(), focus.clone());
-        let halo = shadow(t.violet.opacity(0.45), 0., 0., 3.);
-        div()
+        let row = div()
             .id("account-smtp-login")
-            .key_context("AccountLink")
             .flex()
             .items_center()
             .justify_between()
             .gap(dp(12.))
-            .cursor_pointer()
             // The words wrap onto more lines before the switch is pushed out of the sheet.
             .child(
                 div()
@@ -1707,22 +1738,42 @@ impl Nimbra {
                     .child(t!("accounts-smtp-own-login")),
             )
             .child(
+                // Settings' own focus ring round it, once the keyboard moves to it.
                 super::settings_window::switch(t, sheet.smtp_login)
                     .flex_none()
-                    .track_focus(focus)
-                    .focus(move |s| s.shadow(vec![halo.clone()])),
-            )
-            .on_action(cx.listener(|this, _: &LinkOpen, _, cx| this.flip_smtp_login(cx)))
-            .on_action(cx.listener(move |this, _: &LinkNext, _, cx| {
-                this.account_sheet_tab(&next, false, cx)
-            }))
-            .on_action(
-                cx.listener(move |this, _: &LinkPrev, _, cx| {
-                    this.account_sheet_tab(&prev, true, cx)
-                }),
-            )
-            .on_click(cx.listener(|this, _, _, cx| this.flip_smtp_login(cx)))
-            .into_any_element()
+                    .relative()
+                    .child(super::settings_keys::ring(focus, 10.5, t)),
+            );
+        keyed(row, focus, |this, cx| this.flip_smtp_login(cx), cx).into_any_element()
+    }
+
+    /// The incoming (`imap`) or outgoing server's security, picked on its switch: the
+    /// highlight slides there, and the usual port follows unless another was typed.
+    fn set_security(&mut self, imap: bool, choice: Security, cx: &mut Context<Self>) {
+        let Some(sheet) = &mut self.account_sheet else {
+            return;
+        };
+        let which = usize::from(!imap);
+        let (slot, port, defaults) = if imap {
+            (&mut sheet.imap_security, &sheet.imap_port, ("993", "143"))
+        } else {
+            (&mut sheet.smtp_security, &sheet.smtp_port, ("465", "587"))
+        };
+        if *slot == choice {
+            return;
+        }
+        *slot = choice;
+        sheet.slid[which] = (Some(std::time::Instant::now()), sheet.slid[which].1 + 1);
+        let typed = port.read(cx).text();
+        if typed.is_empty() || typed == defaults.0 || typed == defaults.1 {
+            let next = if choice == Security::Tls {
+                defaults.0
+            } else {
+                defaults.1
+            };
+            port.update(cx, |input, cx| input.set(next.to_string(), usize::MAX, cx));
+        }
+        cx.notify();
     }
 
     /// Turns the outgoing server's own login on (the keyboard goes to its user name) or off.
@@ -2227,51 +2278,59 @@ fn key_callout(t: &Theme, title: &str, body: &str, actions: Option<AnyElement>) 
         .into_any_element()
 }
 
-/// Makes `element` a link the keyboard reaches: a Tab stop in the sheet's order, opened
-/// with Space or Return (GPUI clicks a focused element on either), or a click, in the
-/// browser.
+/// Makes `element` a stop the keyboard reaches, `press` doing what it does. Return or
+/// Space presses it, bound in the sheet's own context (the deepest, so the key goes no
+/// further, to page the reader or send the form); the binding takes the key before GPUI
+/// would click the focused element, so a keyboard click is never counted, and a click is
+/// the pointer's alone. Tab goes round the sheet over the main window and through Settings'
+/// order there (`Nimbra::account_sheet_tab`).
+fn keyed(
+    element: Stateful<Div>,
+    focus: &FocusHandle,
+    press: impl Fn(&mut Nimbra, &mut Context<Nimbra>) + 'static,
+    cx: &mut Context<Nimbra>,
+) -> Stateful<Div> {
+    let press = std::rc::Rc::new(press);
+    let click = press.clone();
+    let (next, prev) = (focus.clone(), focus.clone());
+    element
+        .key_context("AccountLink")
+        .track_focus(focus)
+        .cursor_pointer()
+        .on_action(cx.listener(move |this, _: &LinkOpen, _, cx| press(this, cx)))
+        .on_action(
+            cx.listener(move |this, _: &LinkNext, _, cx| this.account_sheet_tab(&next, false, cx)),
+        )
+        .on_action(
+            cx.listener(move |this, _: &LinkPrev, _, cx| this.account_sheet_tab(&prev, true, cx)),
+        )
+        .on_click(cx.listener(move |this, event: &gpui::ClickEvent, _, cx| {
+            if !event.is_keyboard() {
+                click(this, cx)
+            }
+        }))
+}
+
+/// A link that opens `url` in the browser (`keyed`).
 fn as_link(
     element: Stateful<Div>,
     url: String,
     focus: &FocusHandle,
     cx: &mut Context<Nimbra>,
 ) -> AnyElement {
-    let (next, prev) = (focus.clone(), focus.clone());
-    element
-        .key_context("AccountLink")
-        .track_focus(focus)
-        .cursor_pointer()
-        .on_action(|_: &LinkOpen, _, _| {})
-        .on_action(
-            cx.listener(move |this, _: &LinkNext, _, cx| this.account_sheet_tab(&next, false, cx)),
-        )
-        .on_action(
-            cx.listener(move |this, _: &LinkPrev, _, cx| this.account_sheet_tab(&prev, true, cx)),
-        )
-        .on_click(move |_, _, cx| cx.open_url(&url))
-        .into_any_element()
+    keyed(element, focus, move |_, cx| cx.open_url(&url), cx).into_any_element()
 }
 
 /// The link under a form (Use a password instead, Use Google sign-in): the last stop in
-/// the sheet's Tab order, underlined while it has the focus; Space or Return presses it.
+/// the sheet's Tab order, underlined while it has the focus (`keyed`).
 fn footer_link(
     element: Stateful<Div>,
     focus: &FocusHandle,
     bright: Hsla,
+    press: impl Fn(&mut Nimbra, &mut Context<Nimbra>) + 'static,
     cx: &mut Context<Nimbra>,
 ) -> Stateful<Div> {
-    let (next, prev) = (focus.clone(), focus.clone());
-    element
-        .key_context("AccountLink")
-        .track_focus(focus)
-        .focus(move |s| s.text_color(bright).underline())
-        .on_action(|_: &LinkOpen, _, _| {})
-        .on_action(
-            cx.listener(move |this, _: &LinkNext, _, cx| this.account_sheet_tab(&next, false, cx)),
-        )
-        .on_action(
-            cx.listener(move |this, _: &LinkPrev, _, cx| this.account_sheet_tab(&prev, true, cx)),
-        )
+    keyed(element, focus, press, cx).focus(move |s| s.text_color(bright).underline())
 }
 
 /// A small framed button that opens `url` in the browser, with the arrow that says so.
@@ -2318,8 +2377,7 @@ fn fix_button(
     cx: &mut Context<Nimbra>,
 ) -> AnyElement {
     let (lit, strong, accent) = (t.selected, t.border_strong, t.violet);
-    let (next, prev) = (focus.clone(), focus.clone());
-    div()
+    let button = div()
         .id("account-certificate-fix")
         .flex()
         .flex_none()
@@ -2337,19 +2395,8 @@ fn fix_button(
         .hover(move |s| s.bg(lit))
         .active(|s| s.opacity(0.72))
         .focus(move |s| s.border_color(accent))
-        .child(label)
-        .key_context("AccountLink")
-        .track_focus(focus)
-        .cursor_pointer()
-        .on_action(|_: &LinkOpen, _, _| {})
-        .on_action(
-            cx.listener(move |this, _: &LinkNext, _, cx| this.account_sheet_tab(&next, false, cx)),
-        )
-        .on_action(
-            cx.listener(move |this, _: &LinkPrev, _, cx| this.account_sheet_tab(&prev, true, cx)),
-        )
-        .on_click(cx.listener(|this, _, _, cx| this.apply_certificate_fix(cx)))
-        .into_any_element()
+        .child(label);
+    keyed(button, focus, |this, cx| this.apply_certificate_fix(cx), cx).into_any_element()
 }
 
 /// A link in text, in the accent: underlined on hover and when the keyboard is on it.
@@ -2461,8 +2508,8 @@ fn provider_fan(t: &Theme) -> AnyElement {
 }
 
 /// A way to add an account: its logo on a tile, its name and what it covers, and a
-/// chevron (turning while it signs in). A Tab stop, chosen with Return or Space; the one
-/// with the keyboard looks as the one under the pointer does.
+/// chevron (turning while it signs in). A stop chosen with Return or Space (`keyed`); the
+/// one with the keyboard looks as the one under the pointer does.
 #[allow(clippy::too_many_arguments)]
 fn provider_card(
     t: &Theme,
@@ -2483,10 +2530,8 @@ fn provider_card(
     } else {
         icon("next", 15., t.text3).into_any_element()
     };
-    div()
+    let card = div()
         .id(("account-choice", choice.index()))
-        .key_context("AccountChoice")
-        .track_focus(focus)
         .flex()
         .items_center()
         .gap(dp(14.))
@@ -2540,18 +2585,14 @@ fn provider_card(
                 .flex()
                 .justify_center()
                 .child(end),
-        )
-        .on_click(cx.listener(move |this, _, _, cx| this.choose_account(choice, cx)))
-        // Return and Space are taken here and go no further; GPUI presses the focused card
-        // (its click) as the key comes up, so it is chosen once.
-        .on_action(|_: &ChoicePick, _, _| {})
-        .on_action(cx.listener(move |this, _: &ChoiceNext, _, cx| {
-            this.account_choice_step(choice, false, cx)
-        }))
-        .on_action(cx.listener(move |this, _: &ChoicePrev, _, cx| {
-            this.account_choice_step(choice, true, cx)
-        }))
-        .into_any_element()
+        );
+    keyed(
+        card,
+        focus,
+        move |this, cx| this.choose_account(choice, cx),
+        cx,
+    )
+    .into_any_element()
 }
 
 actions!(
@@ -2561,14 +2602,18 @@ actions!(
         LinkNext,
         /// Shift-Tab on it: the field before.
         LinkPrev,
-        /// Space or Return on it: taken here, so the key goes no further (to page the reader
-        /// or send the form); GPUI presses the focused link itself as the key comes up.
+        /// Space or Return on it: pressed (`keyed`).
         LinkOpen,
+        /// ← on a security switch: SSL/TLS.
+        SecurityTls,
+        /// → on it: STARTTLS.
+        SecurityStartTls,
     ]
 );
 
-/// The keys of the Add account sheet's links, in its own context (the deepest, so
-/// Space and Return open it rather than page the reader or send the form).
+/// The keys of the Add account sheet's stops, in their own context (the deepest, so Space
+/// and Return press them rather than page the reader or send the form), and the cards' and
+/// security switches' arrows.
 pub(crate) fn link_bindings() -> Vec<gpui::KeyBinding> {
     let context = Some("AccountLink");
     let cards = Some("AccountChoice");
@@ -2577,12 +2622,10 @@ pub(crate) fn link_bindings() -> Vec<gpui::KeyBinding> {
         gpui::KeyBinding::new("shift-tab", LinkPrev, context),
         gpui::KeyBinding::new("space", LinkOpen, context),
         gpui::KeyBinding::new("enter", LinkOpen, context),
-        gpui::KeyBinding::new("tab", ChoiceNext, cards),
         gpui::KeyBinding::new("down", ChoiceNext, cards),
-        gpui::KeyBinding::new("shift-tab", ChoicePrev, cards),
         gpui::KeyBinding::new("up", ChoicePrev, cards),
-        gpui::KeyBinding::new("space", ChoicePick, cards),
-        gpui::KeyBinding::new("enter", ChoicePick, cards),
+        gpui::KeyBinding::new("left", SecurityTls, Some("AccountSecurity")),
+        gpui::KeyBinding::new("right", SecurityStartTls, Some("AccountSecurity")),
     ]
 }
 
@@ -2676,13 +2719,10 @@ impl Choice {
 actions!(
     account_choice,
     [
-        /// Tab or ↓ on an Add account card: the next one.
+        /// ↓ on an Add account card: the next one.
         ChoiceNext,
-        /// Shift-Tab or ↑ on it: the one before.
+        /// ↑ on it: the one before.
         ChoicePrev,
-        /// Return or Space on it: taken, so it goes no further; the card's click chooses it
-        /// as the key comes up.
-        ChoicePick,
     ]
 );
 
@@ -2833,19 +2873,16 @@ impl Nimbra {
         cx.notify();
     }
 
-    /// Tab, Shift-Tab and the arrows on the cards: the next or the one before, round.
-    fn account_choice_step(&mut self, from: Choice, back: bool, cx: &mut Context<Self>) {
+    /// ↓ and ↑ on the cards, in either window: the next card or the one before, round.
+    fn account_choice_step(&mut self, back: bool, window: &Window, cx: &mut Context<Self>) {
         let choices = self.account_choices();
         let Some(sheet) = &self.account_sheet else {
             return;
         };
-        let Some(at) = choices.iter().position(|&c| c == from) else {
-            return;
-        };
-        let step = if back { choices.len() - 1 } else { 1 };
-        let next = sheet.choices[choices[(at + step) % choices.len()].index()].clone();
-        self.account_sheet_focus(next);
-        cx.notify();
+        let order = sheet.card_order(&choices);
+        if let Some(from) = order.iter().find(|focus| focus.is_focused(window)).cloned() {
+            self.account_sheet_step(&order, &from, back, cx);
+        }
     }
 
     /// The cards, with what goes wrong or is waited for under them: the same over the
@@ -2927,6 +2964,13 @@ impl Nimbra {
             None => None,
         };
         div()
+            .key_context("AccountChoice")
+            .on_action(cx.listener(|this, _: &ChoiceNext, window, cx| {
+                this.account_choice_step(false, window, cx)
+            }))
+            .on_action(cx.listener(|this, _: &ChoicePrev, window, cx| {
+                this.account_choice_step(true, window, cx)
+            }))
             .flex()
             .flex_col()
             .gap(dp(10.))
@@ -3153,19 +3197,25 @@ impl Nimbra {
                 .child(
                     div()
                         .id("account-sign-in-switch")
-                        .map(|d| footer_link(d, &sheet.other_way, bright, cx))
+                        .map(|d| {
+                            footer_link(
+                                d,
+                                &sheet.other_way,
+                                bright,
+                                move |this, cx| {
+                                    if token {
+                                        this.use_token_instead(cx)
+                                    } else {
+                                        this.use_password_instead(cx)
+                                    }
+                                },
+                                cx,
+                            )
+                        })
                         .font_weight(FontWeight::MEDIUM)
                         .text_color(t.violet)
-                        .cursor_pointer()
                         .hover(move |s| s.text_color(bright).underline())
-                        .child(label)
-                        .on_click(cx.listener(move |this, _, _, cx| {
-                            if token {
-                                this.use_token_instead(cx)
-                            } else {
-                                this.use_password_instead(cx)
-                            }
-                        })),
+                        .child(label),
                 )
                 .into_any_element(),
         )
@@ -3194,13 +3244,19 @@ impl Nimbra {
                 .child(
                     div()
                         .id("account-google-sign-in")
-                        .map(|d| footer_link(d, &sheet.other_way, bright, cx))
+                        .map(|d| {
+                            footer_link(
+                                d,
+                                &sheet.other_way,
+                                bright,
+                                |this, cx| this.use_google_sign_in(cx),
+                                cx,
+                            )
+                        })
                         .font_weight(FontWeight::MEDIUM)
                         .text_color(t.violet)
-                        .cursor_pointer()
                         .hover(move |s| s.text_color(bright).underline())
-                        .child(t!("app-use-google-sign-in"))
-                        .on_click(cx.listener(|this, _, _, cx| this.use_google_sign_in(cx))),
+                        .child(t!("app-use-google-sign-in")),
                 )
                 .into_any_element(),
         )
@@ -3208,6 +3264,51 @@ impl Nimbra {
 }
 
 impl AccountSheet {
+    /// The cards' stops, in the order shown.
+    fn card_order(&self, choices: &[Choice]) -> Vec<FocusHandle> {
+        choices
+            .iter()
+            .map(|choice| self.choices[choice.index()].clone())
+            .collect()
+    }
+
+    /// The form's stops over the main window, in order: the fields shown, then the links
+    /// (`footer`: the one under the form shows).
+    fn form_order(&self, footer: bool, cx: &App) -> Vec<FocusHandle> {
+        let focus = |input: &Entity<TextInput>| input.read(cx).focus_handle(cx);
+        let mut order = vec![focus(&self.password)];
+        if self.conversion.is_none() {
+            order.insert(0, focus(&self.email));
+        }
+        if self.manual {
+            order.extend([
+                focus(&self.username),
+                focus(&self.imap_host),
+                focus(&self.imap_port),
+                self.security[0].clone(),
+                focus(&self.smtp_host),
+                focus(&self.smtp_port),
+                self.security[1].clone(),
+                self.smtp_login_switch.clone(),
+            ]);
+            if self.smtp_login {
+                order.extend([focus(&self.smtp_username), focus(&self.smtp_password)]);
+            }
+        }
+        if self.gmail {
+            order.extend([self.how.clone(), self.steps.clone()]);
+        } else if (self.jmap && self.fastmail)
+            || self.app_password().is_some()
+            || self.certificate_fix().is_some()
+        {
+            order.push(self.how.clone());
+        }
+        if footer {
+            order.push(self.other_way.clone());
+        }
+        order
+    }
+
     /// Turns the form into the JMAP one (`fastmail`: Fastmail's, with the API token in the
     /// password field). The address typed stays; a password typed goes for Fastmail and
     /// stays for any other server, which takes it.

@@ -209,3 +209,4 @@ actions-swipe-button-star = Speciale
 actions-swipe-button-star-tip = Aggiungi a Speciali
 actions-swipe-button-unstar = Togli
 actions-swipe-button-unstar-tip = Rimuovi da Speciali
+actions-menu-send-now = Invia ora

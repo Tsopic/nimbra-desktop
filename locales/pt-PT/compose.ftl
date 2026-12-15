@@ -46,6 +46,8 @@ compose-files-fold = Mostrar uma linha
 compose-files-unfold = Mostrar todos os anexos
 compose-no-folders = Não é possível anexar pastas. Comprima-as primeiro.
 compose-too-large = Os anexos podem ter 25 MB no total.
+compose-paste-picture-failed = Não foi possível colar a imagem.
+compose-paste-file-failed = Não foi possível ler um ficheiro copiado.
 
 # The bottom row: what is happening, and its buttons.
 compose-status-sending = A enviar…
@@ -88,3 +90,43 @@ compose-editor-signature-add = Adicionar assinatura
 compose-editor-signature-edited = Editada
 compose-editor-quote-tip = Mostrar a mensagem citada
 compose-editor-link-placeholder = Cole ou escreva uma ligação e prima Return
+compose-smime-sign = Assinar com o seu certificado
+compose-smime-signed = Assinado com o seu certificado
+compose-smime-encrypt = Encriptar
+compose-smime-encrypted = Encriptado para os destinatários
+compose-smime-no-certificate = Esta mensagem pede para ser assinada ou encriptada, mas esta conta não tem certificado neste { -device }. Desative as duas opções ou importe o certificado nas Definições.
+compose-smime-missing =
+    { $count ->
+        [one] Não é possível encriptar para { $addresses }: ainda não existe certificado para este endereço. Uma mensagem assinada enviada desse endereço traz um.
+       *[other] Não é possível encriptar para { $addresses }: ainda não existem certificados para estes endereços. Uma mensagem assinada enviada de cada um traz um.
+    }
+compose-format-undo = Anular
+compose-format-redo = Refazer
+compose-format-font = Tipo de letra
+compose-format-size = Tamanho
+compose-format-strikethrough = Rasurado
+compose-format-color = Cor do texto
+compose-format-align = Alinhar
+compose-format-outdent = Diminuir avanço
+compose-format-indent = Aumentar avanço
+compose-font-sans = Sans Serif
+compose-font-serif = Serif
+compose-font-fixed = Largura fixa
+compose-font-wide = Largo
+compose-font-narrow = Estreito
+compose-size-small = Pequeno
+compose-size-normal = Normal
+compose-size-large = Grande
+compose-size-huge = Enorme
+compose-color-background = Cor de fundo
+compose-color-text = Cor do texto
+compose-color-default = Cor predefinida
+compose-align-left = Alinhar à esquerda
+compose-align-center = Centrar
+compose-align-right = Alinhar à direita
+compose-editor-link-go = Ir para a ligação:
+compose-editor-link-change = Alterar
+compose-editor-link-remove = Remover
+compose-forgot-attachment = Escreveu “{ $word }”, mas nada está anexado. Queria anexar ficheiros?
+compose-send-anyway = Enviar mesmo assim
+compose-attachment-words = anexo, anexos, anexado, anexada, em anexo, segue em anexo

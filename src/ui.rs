@@ -321,23 +321,9 @@ fn key_label(key: &str, color: Hsla) -> Div {
     let mut row = div().flex().flex_none().items_center().gap(dp(1.5));
     let mut run = String::new();
     for ch in crate::shortcuts::shown(key).chars() {
-        let name = match ch {
-            '⌘' => "key-command",
-            '⇧' => "key-shift",
-            '⌥' => "key-option",
-            '⌃' => "up",
-            '↵' => "key-enter",
-            '⌫' => "key-backspace",
-            '⌦' => "key-delete",
-            '⇥' => "key-tab",
-            '↑' => "key-up",
-            '↓' => "key-down",
-            '←' => "key-left",
-            '→' => "key-right",
-            _ => {
-                run.push(ch);
-                continue;
-            }
+        let Some(name) = key_symbol(ch) else {
+            run.push(ch);
+            continue;
         };
         if !run.is_empty() {
             row = row.child(mono(std::mem::take(&mut run), color));
@@ -352,6 +338,25 @@ fn key_label(key: &str, color: Hsla) -> Div {
         row = row.child(mono(run, color));
     }
     row
+}
+
+/// The icon a key hint draws for a key symbol (`key_label`), if `ch` is one.
+pub fn key_symbol(ch: char) -> Option<&'static str> {
+    Some(match ch {
+        '⌘' => "key-command",
+        '⇧' => "key-shift",
+        '⌥' => "key-option",
+        '⌃' => "up",
+        '↵' => "key-enter",
+        '⌫' => "key-backspace",
+        '⌦' => "key-delete",
+        '⇥' => "key-tab",
+        '↑' => "key-up",
+        '↓' => "key-down",
+        '←' => "key-left",
+        '→' => "key-right",
+        _ => return None,
+    })
 }
 
 pub fn avatar(tone: Tone, initials: &str, size: f32) -> Div {

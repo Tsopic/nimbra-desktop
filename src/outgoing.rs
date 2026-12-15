@@ -5,6 +5,7 @@
 use super::*;
 
 use crate::outbox::{CaughtUp, Stuck, TRIES, catch_up, with_caught_up};
+use std::{cell::Cell, rc::Rc};
 
 /// Send, while From is changing and the files are still being read from the old account.
 fn moving_attachments() -> SharedString {
@@ -336,16 +337,40 @@ impl Nimbra {
     }
 
     fn send_job(&self, job: Arc<Job>, cx: &mut Context<Self>) {
+        // The server took it: its pill says Sent now, not once it is filed in Sent too
+        // (seconds later on an IMAP account).
+        let (taken, delivered) = futures::channel::oneshot::channel::<()>();
+        let said = Rc::new(Cell::new(false));
+        let saying = said.clone();
+        let serial = job.composer;
+        cx.spawn(async move |this, cx| {
+            if delivered.await.is_ok() {
+                this.update(cx, |this, cx| {
+                    if serial.is_some_and(|serial| this.show_sent(serial, cx)) {
+                        saying.set(true);
+                    }
+                })
+                .ok();
+            }
+        })
+        .detach();
         cx.spawn(async move |this, cx| {
             let sender = job.clone();
             let result = cx
                 .background_executor()
-                .spawn(async move { sender.send() })
+                .spawn(async move {
+                    let mut taken = Some(taken);
+                    sender.send_then(move || {
+                        if let Some(taken) = taken.take() {
+                            let _ = taken.send(());
+                        }
+                    })
+                })
                 .await;
             let Some(result) = result else {
                 return;
             };
-            this.update(cx, |this, cx| this.send_ended(job, result, cx))
+            this.update(cx, |this, cx| this.send_ended(job, result, said.get(), cx))
                 .ok();
         })
         .detach();
@@ -402,7 +427,13 @@ impl Nimbra {
 
     /// Gmail answered a send, or could not be reached. Its account may not be the one
     /// shown, and may not have been when it was sent.
-    fn send_ended(&mut self, job: Arc<Job>, result: anyhow::Result<()>, cx: &mut Context<Self>) {
+    fn send_ended(
+        &mut self,
+        job: Arc<Job>,
+        result: anyhow::Result<()>,
+        said: bool,
+        cx: &mut Context<Self>,
+    ) {
         let serial = job.composer;
         let shown = job.account == self.account_id;
         let subject = short(&job.subject(), 40);
@@ -432,8 +463,10 @@ impl Nimbra {
                 // A count asked for while it was on its way may still have its draft.
                 self.tally.touch(&job.account);
                 match serial {
+                    // Its sending pill said it already, when the server took it.
+                    Some(_) if said => {}
                     // Its sending pill says it, if it's still there.
-                    Some(_) if self.show_sent(cx) => {}
+                    Some(serial) if self.show_sent(serial, cx) => {}
                     Some(_) => self.notice = Some(t!("sending-sent")),
                     None => self.notice = Some(t!("sending-sent-waiting", subject = subject)),
                 }
@@ -455,7 +488,7 @@ impl Nimbra {
             Err(error) => error,
         };
         // Not sent: the sending pill makes way for what happened instead.
-        if self.undo_sending {
+        if self.undo_sending.is_some() {
             self.close_undo(cx);
         }
         let offline = error.is::<mail::Offline>();
@@ -860,6 +893,7 @@ impl Nimbra {
     pub(super) fn schedule_send(&mut self, at: i64, cx: &mut Context<Self>) {
         let demo = self.connection.is_none();
         let nowhere_to_keep = self.store.is_none();
+        let remind = self.settings.attachment_reminder;
         let Some(composer) = &mut self.compose else {
             return;
         };
@@ -881,6 +915,10 @@ impl Nimbra {
         let outgoing = composer.outgoing(cx);
         if let Err(error) = outgoing.recipients() {
             composer.error = Some(error.to_string().into());
+            cx.notify();
+            return;
+        }
+        if composer.forgot_attachment(remind, Some(at), cx) {
             cx.notify();
             return;
         }
@@ -1087,6 +1125,7 @@ impl Nimbra {
         let client = self.client_for(from.as_deref());
         let account = from.unwrap_or_else(|| self.account_id.clone());
         let store = self.store.clone().filter(|_| account == self.account_id);
+        let remind = self.settings.attachment_reminder;
         let Some(composer) = &mut self.compose else {
             return;
         };
@@ -1105,6 +1144,20 @@ impl Nimbra {
                 crate::outbox::NotReady::Empty => t!("sending-empty"),
                 crate::outbox::NotReady::TooLarge => t!("sending-too-large"),
             });
+            cx.notify();
+            return;
+        }
+        if let Some(problem) = self.protection_problem(&account, &outgoing) {
+            if let Some(composer) = &mut self.compose {
+                composer.error = Some(problem);
+            }
+            cx.notify();
+            return;
+        }
+        let Some(composer) = &mut self.compose else {
+            return;
+        };
+        if composer.forgot_attachment(remind, None, cx) {
             cx.notify();
             return;
         }
@@ -1152,7 +1205,8 @@ impl Nimbra {
         if hold.is_zero() {
             self.finish_parked(serial, cx);
         } else {
-            self.offer_undo_for(t!("sending-sending"), Some(hold), cx);
+            self.offer_undo_for(t!("sending-sending"), Some((serial, hold)), cx);
+            self.update_sending_toast(serial, |toast| toast.send_now = true, cx);
             self.finish_parked_later(serial, hold, cx);
         }
         cx.notify();
@@ -1162,28 +1216,6 @@ impl Nimbra {
 /// Serials of messages assistants send (`mcp`): far from any composer's, which count up
 /// from 0.
 const ASSISTANT_SERIALS: u64 = u64::MAX / 2;
-
-/// A saved draft as it is sent: what it says, as Nimbra just showed it.
-fn outgoing_of_draft(draft: &mail::Draft) -> mail::Outgoing {
-    let mut body = draft.body.clone();
-    if let Some(quoted) = &draft.quoted {
-        body.push_str("\n\n");
-        body.push_str(quoted);
-    }
-    mail::Outgoing {
-        to: draft.to.clone(),
-        cc: draft.cc.clone(),
-        bcc: draft.bcc.clone(),
-        subject: draft.subject.clone(),
-        body,
-        html: draft.html.clone(),
-        files: Vec::new(),
-        kept: draft.attachments.clone(),
-        reply: draft.reply.clone(),
-        from: draft.from.clone(),
-        reply_to: None,
-    }
-}
 
 /// What the notice says once the connection is back and nothing waits (`CaughtUp`): first
 /// a message not sent by itself (`kept`: its subject, whether it may have arrived, whether
@@ -1376,6 +1408,7 @@ impl Nimbra {
             quoted: d.quoted.clone(),
             html: d.html.clone(),
             reply: d.reply.clone(),
+            protection: d.protection,
         };
         self.edit_draft(draft, Some(send.account.clone()), cx);
     }
@@ -1393,7 +1426,7 @@ impl Nimbra {
         } else {
             self.other_stores.get(&send.account).cloned()
         };
-        let outgoing = outgoing_of_draft(&send.draft);
+        let outgoing = mail::Outgoing::from(&send.draft);
         if let Err(not_ready) = crate::outbox::ready(&outgoing) {
             return answer(match not_ready {
                 crate::outbox::NotReady::Recipients(error) => error.to_string(),
@@ -1432,7 +1465,7 @@ impl Nimbra {
         self.assistant_held = Some(serial);
         self.offer_undo_for(
             t!("app-assistant-sending", name = short(&send.client, 30)),
-            Some(hold),
+            Some((serial, hold)),
             cx,
         );
         cx.spawn(async move |this, cx| {
@@ -1442,7 +1475,7 @@ impl Nimbra {
                     return; // undone
                 }
                 this.assistant_held = None;
-                this.update_sending_toast(|toast| toast.can_undo = false, cx);
+                this.update_sending_toast(serial, |toast| toast.can_undo = false, cx);
                 this.send_job(job, cx);
             })
             .ok();
@@ -1464,6 +1497,20 @@ impl Nimbra {
         self.notice = Some(t!("app-assistant-unsent"));
         cx.notify();
         true
+    }
+
+    /// Send now, on the pill of a message being sent: that message goes without waiting
+    /// out the rest of Settings' Undo send delay.
+    pub(super) fn send_now(&mut self, cx: &mut Context<Self>) {
+        let Some(serial) = self.undo_sending.filter(|serial| {
+            self.parked
+                .iter()
+                .any(|(kind, c)| matches!(kind, Parked::Sending) && c.serial == *serial)
+        }) else {
+            return;
+        };
+        self.parked_due.remove(&serial);
+        self.finish_parked(serial, cx);
     }
 
     /// Something an assistant sent can still be undone.
@@ -1620,12 +1667,13 @@ mod tests {
             quoted: quoted.map(Into::into),
             html: None,
             reply: None,
+            protection: Default::default(),
         }
     }
 
     #[test]
     fn a_saved_draft_is_sent_with_its_quote_below_a_blank_line() {
-        let sent = outgoing_of_draft(&draft(Some("> Are you free?")));
+        let sent = mail::Outgoing::from(&draft(Some("> Are you free?")));
         assert_eq!(sent.body, "See you then.\n\n> Are you free?");
         assert_eq!(
             (sent.to.as_str(), sent.cc.as_str(), sent.bcc.as_str()),
@@ -1633,7 +1681,7 @@ mod tests {
         );
         assert_eq!(sent.subject, "Plans");
         assert!(sent.files.is_empty() && sent.reply_to.is_none());
-        assert_eq!(outgoing_of_draft(&draft(None)).body, "See you then.");
+        assert_eq!(mail::Outgoing::from(&draft(None)).body, "See you then.");
     }
 
     fn scheduled(draft_id: &str, at_ms: i64) -> Scheduled {

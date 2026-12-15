@@ -153,6 +153,7 @@ pub fn outgoing(
         reply,
         from,
         reply_to: None,
+        protection: Default::default(),
     })
 }
 
@@ -208,6 +209,7 @@ pub fn rewritten(
         reply: draft.reply.clone(),
         from,
         reply_to: None,
+        protection: draft.protection,
     }
 }
 

@@ -46,6 +46,8 @@ compose-files-fold = Εμφάνιση μίας γραμμής
 compose-files-unfold = Εμφάνιση όλων των συνημμένων
 compose-no-folders = Δεν μπορείτε να επισυνάψετε φακέλους. Συμπιέστε τους πρώτα σε zip.
 compose-too-large = Τα συνημμένα μπορούν να είναι έως 25 MB συνολικά.
+compose-paste-picture-failed = Δεν ήταν δυνατή η επικόλληση της εικόνας.
+compose-paste-file-failed = Δεν ήταν δυνατή η ανάγνωση ενός αντιγραμμένου αρχείου.
 
 # The bottom row: what is happening, and its buttons.
 compose-status-sending = Αποστολή…
@@ -88,3 +90,43 @@ compose-editor-signature-add = Προσθήκη υπογραφής
 compose-editor-signature-edited = Επεξεργασμένη
 compose-editor-quote-tip = Εμφάνιση του μηνύματος σε παράθεση
 compose-editor-link-placeholder = Επικολλήστε ή πληκτρολογήστε σύνδεσμο και πατήστε Return
+compose-smime-sign = Υπογραφή με το πιστοποιητικό σας
+compose-smime-signed = Υπογεγραμμένο με το πιστοποιητικό σας
+compose-smime-encrypt = Κρυπτογράφηση
+compose-smime-encrypted = Κρυπτογραφημένο για τους παραλήπτες
+compose-smime-no-certificate = Αυτό το μήνυμα πρέπει να υπογραφεί ή να κρυπτογραφηθεί, αλλά ο λογαριασμός δεν έχει πιστοποιητικό σε αυτόν τον { -device }. Απενεργοποιήστε και τα δύο ή εισαγάγετε το πιστοποιητικό στις Ρυθμίσεις.
+compose-smime-missing =
+    { $count ->
+        [one] Δεν είναι δυνατή η κρυπτογράφηση για { $addresses }: δεν υπάρχει ακόμα πιστοποιητικό για αυτή τη διεύθυνση. Ένα υπογεγραμμένο μήνυμα από αυτή φέρνει ένα.
+       *[other] Δεν είναι δυνατή η κρυπτογράφηση για { $addresses }: δεν υπάρχουν ακόμα πιστοποιητικά για αυτές τις διευθύνσεις. Ένα υπογεγραμμένο μήνυμα από την καθεμία φέρνει ένα.
+    }
+compose-format-undo = Αναίρεση
+compose-format-redo = Επανάληψη
+compose-format-font = Γραμματοσειρά
+compose-format-size = Μέγεθος
+compose-format-strikethrough = Διακριτή διαγραφή
+compose-format-color = Χρώμα κειμένου
+compose-format-align = Στοίχιση
+compose-format-outdent = Μείωση εσοχής
+compose-format-indent = Αύξηση εσοχής
+compose-font-sans = Sans Serif
+compose-font-serif = Serif
+compose-font-fixed = Σταθερό πλάτος
+compose-font-wide = Φαρδιά
+compose-font-narrow = Στενή
+compose-size-small = Μικρό
+compose-size-normal = Κανονικό
+compose-size-large = Μεγάλο
+compose-size-huge = Τεράστιο
+compose-color-background = Χρώμα φόντου
+compose-color-text = Χρώμα κειμένου
+compose-color-default = Προεπιλεγμένο χρώμα
+compose-align-left = Στοίχιση αριστερά
+compose-align-center = Στο κέντρο
+compose-align-right = Στοίχιση δεξιά
+compose-editor-link-go = Μετάβαση στον σύνδεσμο:
+compose-editor-link-change = Αλλαγή
+compose-editor-link-remove = Αφαίρεση
+compose-forgot-attachment = Γράψατε «{ $word }», αλλά δεν υπάρχει συνημμένο. Θέλατε να επισυνάψετε αρχεία;
+compose-send-anyway = Αποστολή ούτως ή άλλως
+compose-attachment-words = συνημμένο, συνημμένα, επισυνάπτω, επισυνάπτεται, επισυνάπτονται

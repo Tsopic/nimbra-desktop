@@ -46,6 +46,8 @@ compose-files-fold = Shfaq një rresht
 compose-files-unfold = Shfaq të gjitha bashkëngjitjet
 compose-no-folders = Dosjet nuk mund të bashkëngjiten. Ngjeshini fillimisht në ZIP.
 compose-too-large = Bashkëngjitjet mund të jenë gjithsej deri në 25 MB.
+compose-paste-picture-failed = Imazhi nuk mund të ngjitej.
+compose-paste-file-failed = Një skedar i kopjuar nuk mund të lexohej.
 
 # The bottom row: what is happening, and its buttons.
 compose-status-sending = Po dërgohet…
@@ -88,3 +90,43 @@ compose-editor-signature-add = Shto nënshkrim
 compose-editor-signature-edited = E ndryshuar
 compose-editor-quote-tip = Shfaq mesazhin e cituar
 compose-editor-link-placeholder = Ngjitni ose shkruani një lidhje, pastaj shtypni Enter
+compose-smime-sign = Nënshkruaje me certifikatën tuaj
+compose-smime-signed = I nënshkruar me certifikatën tuaj
+compose-smime-encrypt = Enkripto
+compose-smime-encrypted = I enkriptuar për marrësit
+compose-smime-no-certificate = Ky mesazh kërkon të nënshkruhet ose të enkriptohet, por kjo llogari nuk ka certifikatë në këtë { -device }. Çaktivizoni të dyja, ose importoni certifikatën te Preferencat.
+compose-smime-missing =
+    { $count ->
+        [one] Nuk mund të enkriptohet për { $addresses }: ende nuk ka certifikatë për këtë adresë. Një mesazh i nënshkruar prej saj sjell një të tillë.
+       *[other] Nuk mund të enkriptohet për { $addresses }: ende nuk ka certifikata për këto adresa. Një mesazh i nënshkruar prej secilës sjell një të tillë.
+    }
+compose-format-undo = Zhbëj
+compose-format-redo = Ribëj
+compose-format-font = Shkronja
+compose-format-size = Madhësia
+compose-format-strikethrough = Vijëzim
+compose-format-color = Ngjyra e tekstit
+compose-format-align = Rreshto
+compose-format-outdent = Zvogëlo dhëmbëzimin
+compose-format-indent = Rrit dhëmbëzimin
+compose-font-sans = Sans Serif
+compose-font-serif = Serif
+compose-font-fixed = Gjerësi fikse
+compose-font-wide = E gjerë
+compose-font-narrow = E ngushtë
+compose-size-small = E vogël
+compose-size-normal = Normale
+compose-size-large = E madhe
+compose-size-huge = Shumë e madhe
+compose-color-background = Ngjyra e sfondit
+compose-color-text = Ngjyra e tekstit
+compose-color-default = Ngjyra e parazgjedhur
+compose-align-left = Rreshto majtas
+compose-align-center = Në qendër
+compose-align-right = Rreshto djathtas
+compose-editor-link-go = Shko te lidhja:
+compose-editor-link-change = Ndrysho
+compose-editor-link-remove = Hiq
+compose-forgot-attachment = Shkruat “{ $word }”, por nuk ka asgjë bashkëngjitur. Donit të bashkëngjitni skedarë?
+compose-send-anyway = Dërgo gjithsesi
+compose-attachment-words = bashkëngjitur, bashkëngjitje, bashkëngjitjen, bashkëngjis

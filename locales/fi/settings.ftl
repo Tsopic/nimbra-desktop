@@ -642,3 +642,38 @@ settings-sidebar = Sivupalkki
 settings-sidebar-inbox-stays = Yhdellä tilillä tämä on tie saapuneisiin, joten se pysyy.
 settings-sidebar-hidden-row = Näytä rivi piilotetuille postilaatikoille
 settings-sidebar-hidden-row-detail = Päättää osion rivillä ”4 piilotettu”, jotta voit näyttää ne hetkeksi. Kun tämä on pois, ota ne takaisin käyttöön täällä.
+settings-smime = S/MIME
+settings-smime-certificate = Varmenne
+settings-smime-certificate-detail = Allekirjoita viestisi ja lue sinulle salattuja viestejä. Tuo varmenteesi .p12- tai .pfx-tiedostona.
+settings-smime-import = Tuo…
+settings-smime-import-prompt = Tuo
+settings-smime-import-button = Tuo
+settings-smime-cancel = Peruuta
+settings-smime-password = Tiedoston { $file } salasana
+settings-smime-password-detail = Salasana, jolla tiedosto vietiin. Nimbra säilyttää varmenteen { $os ->
+        [macos] Avainnipussa
+        [windows] Windowsin Tunnistetietojen hallinnassa
+       *[linux] kirjautumisavainnipussa
+    }, ei koskaan tiedostoa tai sen salasanaa.
+settings-smime-password-placeholder = Salasana
+settings-smime-issued = Myöntäjä { $issuer }, voimassa { $date } asti
+settings-smime-remove = Poista
+settings-smime-remove-ask = Poistetaanko osoitteen { $address } varmenne?
+settings-smime-remove-detail = Sille salatut viestit eivät aukea tässä { -device }, ennen kuin tuot sen uudelleen.
+settings-smime-sign = Allekirjoita uudet viestit
+settings-smime-sign-detail = Vastaanottajat näkevät, että viesti on sinulta eikä sitä ole muutettu.
+settings-smime-encrypt = Salaa uudet viestit
+settings-smime-encrypt-detail = Vain vastaanottajat, joilla on varmenne, voivat lukea ne. Nimbra saa vastaanottajan varmenteen, kun hän lähettää sinulle allekirjoitetun viestin.
+settings-smime-unreadable = Tiedostoa ei voitu lukea.
+settings-smime-wrong-password = Salasana ei avaa tiedostoa.
+settings-smime-no-key = Tiedostossa on varmenne mutta ei yksityistä avainta. Vie se uudelleen avaimen kanssa.
+settings-smime-not-for-mail = Tätä varmennetta ei ole tarkoitettu viestien allekirjoittamiseen tai salaamiseen.
+settings-smime-not-for-address = Tämä varmenne on eri osoitteelle kuin tämän tilin.
+settings-smime-expired = Tämän varmenteen voimassaolo on päättynyt.
+settings-smime-keychain = Varmennetta ei voitu tallentaa { $os ->
+        [macos] Avainnipussa
+        [windows] Windowsin Tunnistetietojen hallinnassa
+       *[linux] kirjautumisavainnipussa
+    }.
+settings-attachment-reminder = Liitemuistutus
+settings-attachment-reminder-detail = Kysyy ennen lähettämistä, jos viesti mainitsee liitteen mutta siinä ei ole sitä.

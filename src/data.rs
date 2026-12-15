@@ -2,9 +2,9 @@ use std::ops::{Deref, DerefMut};
 
 use gpui::SharedString;
 
-use crate::mail;
 use crate::rich::{self, Block};
 use crate::theme::{Accent, Tone};
+use crate::{mail, smime};
 
 // The stored rows are the engine's: both apps list and keep the same ones.
 pub use nimbra_core::listing::{Earlier, Header, Row};
@@ -388,6 +388,20 @@ fn sample_threads() -> Vec<Mail> {
                 own_copy: false,
                 delivered_to: Vec::new(),
                 bin: None,
+                // Signed, so the sample shows S/MIME's badge.
+                security: smime::Security {
+                    signature: Some(smime::Signature {
+                        verdict: smime::Verdict::Trusted,
+                        signer: Some(smime::Certificate {
+                            name: "Mira Kovač".into(),
+                            addresses: vec!["mira@northwind.studio".into()],
+                            issuer: "Northwind Certificate Authority".into(),
+                            expires_ms: 1_830_297_600_000,
+                            fingerprint: "3A:7F:0C:91:5E:D2:44:B8".into(),
+                        }),
+                    }),
+                    encryption: smime::Encryption::None,
+                },
             };
             m.participants = "Mira, Jonah and you · 3 messages".into();
             m.sample = vec![(Tone::Mint, "Yesterday"), (Tone::Violet, "Tue")];
@@ -685,6 +699,17 @@ fn sample_threads() -> Vec<Mail> {
 
 /// The sample data's scheduled messages (Scheduled's rows with NIMBRA_DEMO=1): each draft,
 /// in how many days it sends and at what hour.
+/// The sample account's S/MIME certificate, so the composer shows Sign and Encrypt.
+pub fn sample_certificate() -> smime::Certificate {
+    smime::Certificate {
+        name: "Luan Gjokaj".into(),
+        addresses: vec!["luan@example.com".into()],
+        issuer: "Northwind Certificate Authority".into(),
+        expires_ms: 1_830_297_600_000,
+        fingerprint: "9C:21:E4:07:B3:5A:18:6F".into(),
+    }
+}
+
 pub fn sample_scheduled() -> Vec<(mail::Draft, i64, u32)> {
     let draft = |id: &str, to: &str, subject: &str, body: &str| mail::Draft {
         id: id.into(),
@@ -699,6 +724,7 @@ pub fn sample_scheduled() -> Vec<(mail::Draft, i64, u32)> {
         quoted: None,
         html: None,
         reply: None,
+        protection: Default::default(),
     };
     vec![
         (

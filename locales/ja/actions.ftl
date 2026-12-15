@@ -205,3 +205,4 @@ actions-swipe-button-star = スター
 actions-swipe-button-star-tip = スターを付ける
 actions-swipe-button-unstar = スター解除
 actions-swipe-button-unstar-tip = スターを外す
+actions-menu-send-now = 今すぐ送信

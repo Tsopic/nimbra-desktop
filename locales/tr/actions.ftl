@@ -209,3 +209,4 @@ actions-swipe-button-star = Yıldızla
 actions-swipe-button-star-tip = Yıldızla
 actions-swipe-button-unstar = Yıldızı kaldır
 actions-swipe-button-unstar-tip = Yıldızı kaldır
+actions-menu-send-now = Şimdi gönder

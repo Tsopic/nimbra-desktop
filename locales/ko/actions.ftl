@@ -205,3 +205,4 @@ actions-swipe-button-star = 별표
 actions-swipe-button-star-tip = 별표 표시
 actions-swipe-button-unstar = 별표 해제
 actions-swipe-button-unstar-tip = 별표 제거
+actions-menu-send-now = 지금 보내기

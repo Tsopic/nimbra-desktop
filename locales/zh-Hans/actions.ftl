@@ -205,3 +205,4 @@ actions-swipe-button-star = 星标
 actions-swipe-button-star-tip = 加星标
 actions-swipe-button-unstar = 取消星标
 actions-swipe-button-unstar-tip = 移除星标
+actions-menu-send-now = 立即发送

@@ -209,3 +209,4 @@ actions-swipe-button-star = Stjärna
 actions-swipe-button-star-tip = Stjärnmärk
 actions-swipe-button-unstar = Ingen stjärna
 actions-swipe-button-unstar-tip = Ta bort stjärna
+actions-menu-send-now = Skicka nu

@@ -661,3 +661,38 @@ settings-sidebar = Боковая панель
 settings-sidebar-inbox-stays = С одним аккаунтом это путь во входящие, поэтому он остаётся.
 settings-sidebar-hidden-row = Показывать строку скрытых ящиков
 settings-sidebar-hidden-row-detail = Завершает раздел строкой «Скрыто: 4», чтобы на время их показать. Если выключено, включите их снова здесь.
+settings-smime = S/MIME
+settings-smime-certificate = Сертификат
+settings-smime-certificate-detail = Подписывайте свои письма и читайте письма, зашифрованные для вас. Импортируйте сертификат в виде файла .p12 или .pfx.
+settings-smime-import = Импорт…
+settings-smime-import-prompt = Импортировать
+settings-smime-import-button = Импортировать
+settings-smime-cancel = Отменить
+settings-smime-password = Пароль для { $file }
+settings-smime-password-detail = Пароль, с которым был экспортирован файл. Nimbra хранит сертификат { $os ->
+        [macos] в связке ключей
+        [windows] в диспетчере учетных данных Windows
+       *[linux] в связке ключей входа
+    }, но никогда не хранит сам файл или его пароль.
+settings-smime-password-placeholder = Пароль
+settings-smime-issued = Выдан: { $issuer }, действителен до { $date }
+settings-smime-remove = Удалить
+settings-smime-remove-ask = Удалить сертификат для { $address }?
+settings-smime-remove-detail = Письма, зашифрованные для него, не откроются на этом { -device }, пока вы снова его не импортируете.
+settings-smime-sign = Подписывать новые письма
+settings-smime-sign-detail = Получатели увидят, что письмо от вас и не было изменено.
+settings-smime-encrypt = Шифровать новые письма
+settings-smime-encrypt-detail = Прочитать их смогут только получатели с сертификатом. Сертификат получателя появляется в Nimbra, когда он присылает вам подписанное письмо.
+settings-smime-unreadable = Не удалось прочитать этот файл.
+settings-smime-wrong-password = Этот пароль не открывает файл.
+settings-smime-no-key = В файле есть сертификат, но нет закрытого ключа. Экспортируйте его снова вместе с ключом.
+settings-smime-not-for-mail = Этот сертификат не предназначен для подписи или шифрования почты.
+settings-smime-not-for-address = Этот сертификат выдан для другого адреса, а не для адреса этого аккаунта.
+settings-smime-expired = Срок действия этого сертификата истёк.
+settings-smime-keychain = Не удалось сохранить сертификат { $os ->
+        [macos] в связке ключей
+        [windows] в диспетчере учетных данных Windows
+       *[linux] в связке ключей входа
+    }.
+settings-attachment-reminder = Напоминание о вложении
+settings-attachment-reminder-detail = Перед отправкой спрашивает, если письмо упоминает вложение, но его нет.

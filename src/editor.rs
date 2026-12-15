@@ -27,10 +27,11 @@ pub enum EditorEvent {
         text: String,
         edited: bool,
     },
-    /// The formatting at the cursor: bold, italic, underline, bullets, numbers.
+    /// The formatting at the cursor: bold, italic, underline, bullets, numbers,
+    /// strikethrough; then whether there is something to undo, and to redo.
     Format {
         session: u64,
-        state: [bool; 5],
+        state: [bool; 8],
     },
     /// The loaded content has been drawn: the view can be shown without a blank frame.
     Painted,
@@ -52,6 +53,11 @@ pub enum EditorEvent {
     ToggleFull,
     /// ⇧⌘V or ⌥⇧⌘V: paste the clipboard's text without formatting (`insert_plain`).
     PastePlain,
+    /// Paste with image or file items on the clipboard: handled by the app so images go
+    /// inline and non-image files become attachments.
+    Paste {
+        session: u64,
+    },
     /// Files dropped on the editor, to attach (the Mac's and Windows' web views; on Linux
     /// the app takes drops itself).
     #[cfg_attr(target_os = "linux", allow(dead_code))]
@@ -82,6 +88,8 @@ pub enum EditorEvent {
     /// The pointer went onto one of the page's buttons (`true`) or off it: the app shows the
     /// pointing hand there, since on the Mac its window sets the cursor over the view too.
     Pointer(bool),
+    /// Go to link, in the pop-up under a link: an http, https or mailto address.
+    OpenLink(String),
 }
 
 /// The largest message the page may send back (HTML of what the user wrote).
@@ -108,6 +116,12 @@ enum Raw {
         u: bool,
         ul: bool,
         ol: bool,
+        #[serde(default)]
+        st: bool,
+        #[serde(default)]
+        un: bool,
+        #[serde(default)]
+        re: bool,
     },
     Painted,
     Focus,
@@ -135,6 +149,12 @@ enum Raw {
         html: String,
         text: String,
     },
+    Open {
+        url: String,
+    },
+    Paste {
+        s: u64,
+    },
 }
 
 /// Turns a message from the page into an event; anything unexpected is dropped.
@@ -156,9 +176,19 @@ fn parse(body: &str) -> Option<EditorEvent> {
             text,
             edited: false,
         },
-        Raw::State { s, b, i, u, ul, ol } => EditorEvent::Format {
+        Raw::State {
+            s,
+            b,
+            i,
+            u,
+            ul,
+            ol,
+            st,
+            un,
+            re,
+        } => EditorEvent::Format {
             session: s,
-            state: [b, i, u, ul, ol],
+            state: [b, i, u, ul, ol, st, un, re],
         },
         Raw::Painted => EditorEvent::Painted,
         Raw::Focus => EditorEvent::Focused,
@@ -191,6 +221,14 @@ fn parse(body: &str) -> Option<EditorEvent> {
             html,
             text,
         },
+        Raw::Open { url } => {
+            let lower = url.to_ascii_lowercase();
+            let web = ["http://", "https://", "mailto:"]
+                .iter()
+                .any(|scheme| lower.starts_with(scheme));
+            (web && url.len() <= 8192).then_some(EditorEvent::OpenLink(url))?
+        }
+        Raw::Paste { s } => EditorEvent::Paste { session: s },
     })
 }
 
@@ -264,6 +302,24 @@ fn page(nonce: &str) -> String {
             "__LINK_PLACEHOLDER__",
             t!("compose-editor-link-placeholder"),
         ),
+        ("__LINK_GO__", t!("compose-editor-link-go")),
+        ("__LINK_CHANGE__", t!("compose-editor-link-change")),
+        ("__LINK_REMOVE__", t!("compose-editor-link-remove")),
+        ("__FONT_SANS__", t!("compose-font-sans")),
+        ("__FONT_SERIF__", t!("compose-font-serif")),
+        ("__FONT_FIXED__", t!("compose-font-fixed")),
+        ("__FONT_WIDE__", t!("compose-font-wide")),
+        ("__FONT_NARROW__", t!("compose-font-narrow")),
+        ("__SIZE_SMALL__", t!("compose-size-small")),
+        ("__SIZE_NORMAL__", t!("compose-size-normal")),
+        ("__SIZE_LARGE__", t!("compose-size-large")),
+        ("__SIZE_HUGE__", t!("compose-size-huge")),
+        ("__COLOR_BACK__", t!("compose-color-background")),
+        ("__COLOR_TEXT__", t!("compose-color-text")),
+        ("__COLOR_DEFAULT__", t!("compose-color-default")),
+        ("__ALIGN_LEFT__", t!("compose-align-left")),
+        ("__ALIGN_CENTER__", t!("compose-align-center")),
+        ("__ALIGN_RIGHT__", t!("compose-align-right")),
     ];
     let page = include_str!("editor.html")
         .replace("__NONCE__", nonce)
@@ -414,6 +470,34 @@ mod platform {
             self.call("insertPlain", &[text.into()]);
         }
 
+        /// Allows inline `data:` image pasting and loading (true in the composer, false in
+        /// Settings' signature editor).
+        pub fn allow_images(&self, on: bool) {
+            self.call("allowImages", &[on.into()]);
+        }
+
+        /// Drops any previously registered inline images from the page's cache.
+        pub fn clear_images(&self) {
+            self.call("clearImages", &[]);
+        }
+
+        /// Registers an inline image's `data:` URI under `id` before `load` resolves its
+        /// placeholder.
+        pub fn put_image(&self, id: &str, data_uri: &str) {
+            self.call("putImage", &[id.into(), data_uri.into()]);
+        }
+
+        /// Inserts an inline image at the cursor, backed by `id` for lightweight IPC.
+        pub fn insert_image(&self, id: &str, data_uri: &str) {
+            self.call("insertImage", &[id.into(), data_uri.into()]);
+        }
+
+        /// Pastes the last paste the page handed over (`EditorEvent::Paste`) as it pastes
+        /// any text, formatting kept: the clipboard held no picture or file after all.
+        pub fn paste_fallback(&self) {
+            self.call("pasteFallback", &[]);
+        }
+
         /// One of the page's formatting commands ("bold", "link", …).
         pub fn exec(&self, command: &str) {
             self.take_keyboard();
@@ -511,6 +595,11 @@ mod platform {
         pub fn placeholder(&self, _: &str) {}
         pub fn exec(&self, _: &str) {}
         pub fn insert_plain(&self, _: &str) {}
+        pub fn allow_images(&self, _: bool) {}
+        pub fn clear_images(&self) {}
+        pub fn put_image(&self, _: &str, _: &str) {}
+        pub fn insert_image(&self, _: &str, _: &str) {}
+        pub fn paste_fallback(&self) {}
         pub fn theme(&self, _: serde_json::Value) {}
         pub fn tab_leaves(&self) {}
         pub fn focus(&self) {}
@@ -603,6 +692,26 @@ mod drawn {
 
         pub fn insert_plain(&self, text: &str) {
             self.call("insertPlain", &[text.into()]);
+        }
+
+        pub fn allow_images(&self, on: bool) {
+            self.call("allowImages", &[on.into()]);
+        }
+
+        pub fn clear_images(&self) {
+            self.call("clearImages", &[]);
+        }
+
+        pub fn put_image(&self, id: &str, data_uri: &str) {
+            self.call("putImage", &[id.into(), data_uri.into()]);
+        }
+
+        pub fn insert_image(&self, id: &str, data_uri: &str) {
+            self.call("insertImage", &[id.into(), data_uri.into()]);
+        }
+
+        pub fn paste_fallback(&self) {
+            self.call("pasteFallback", &[]);
         }
 
         pub fn exec(&self, command: &str) {
@@ -699,6 +808,20 @@ mod tests {
     #[test]
     fn page_messages_are_checked() {
         assert!(matches!(
+            parse(r#"{"t":"open","url":"https://example.com/a"}"#),
+            Some(EditorEvent::OpenLink(url)) if url == "https://example.com/a"
+        ));
+        assert!(parse(r#"{"t":"open","url":"javascript:alert(1)"}"#).is_none());
+        assert!(matches!(
+            parse(
+                r#"{"t":"state","s":1,"b":true,"i":false,"u":false,"ul":false,"ol":false,"st":true}"#
+            ),
+            Some(EditorEvent::Format {
+                state: [true, false, false, false, false, true, false, false],
+                ..
+            })
+        ));
+        assert!(matches!(
             parse(r#"{"t":"ready"}"#),
             Some(EditorEvent::Ready)
         ));
@@ -743,6 +866,10 @@ mod tests {
         assert!(matches!(
             parse(r#"{"t":"quote","s":4,"html":"<div>x</div>","text":"x"}"#),
             Some(EditorEvent::Quoted { session: 4, .. })
+        ));
+        assert!(matches!(
+            parse(r#"{"t":"paste","s":7}"#),
+            Some(EditorEvent::Paste { session: 7 })
         ));
         assert!(parse(r#"{"t":"navigate","to":"https://x"}"#).is_none());
         assert!(parse("not json").is_none());

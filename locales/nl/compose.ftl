@@ -46,6 +46,8 @@ compose-files-fold = Toon één regel
 compose-files-unfold = Toon alle bijlagen
 compose-no-folders = Mappen kunnen niet worden bijgevoegd. Comprimeer ze eerst.
 compose-too-large = Bijlagen mogen samen 25 MB zijn.
+compose-paste-picture-failed = De afbeelding kon niet worden geplakt.
+compose-paste-file-failed = Een gekopieerd bestand kon niet worden gelezen.
 
 # The bottom row: what is happening, and its buttons.
 compose-status-sending = Versturen…
@@ -88,3 +90,43 @@ compose-editor-signature-add = Voeg handtekening toe
 compose-editor-signature-edited = Bewerkt
 compose-editor-quote-tip = Toon het geciteerde bericht
 compose-editor-link-placeholder = Plak of typ een link en druk op Return
+compose-smime-sign = Ondertekenen met je certificaat
+compose-smime-signed = Ondertekend met je certificaat
+compose-smime-encrypt = Versleutelen
+compose-smime-encrypted = Versleuteld voor de ontvangers
+compose-smime-no-certificate = Dit bericht moet worden ondertekend of versleuteld, maar dit account heeft geen certificaat op deze { -device }. Zet beide uit, of importeer het certificaat in Instellingen.
+compose-smime-missing =
+    { $count ->
+        [one] Kan niet versleutelen voor { $addresses }: er is nog geen certificaat voor dit adres. Een ondertekend bericht van dit adres levert er een op.
+       *[other] Kan niet versleutelen voor { $addresses }: er zijn nog geen certificaten voor deze adressen. Een ondertekend bericht van elk adres levert er een op.
+    }
+compose-format-undo = Ongedaan maken
+compose-format-redo = Opnieuw
+compose-format-font = Lettertype
+compose-format-size = Grootte
+compose-format-strikethrough = Doorhalen
+compose-format-color = Tekstkleur
+compose-format-align = Uitlijnen
+compose-format-outdent = Inspringing verkleinen
+compose-format-indent = Inspringing vergroten
+compose-font-sans = Sans Serif
+compose-font-serif = Serif
+compose-font-fixed = Vaste breedte
+compose-font-wide = Breed
+compose-font-narrow = Smal
+compose-size-small = Klein
+compose-size-normal = Normaal
+compose-size-large = Groot
+compose-size-huge = Enorm
+compose-color-background = Achtergrondkleur
+compose-color-text = Tekstkleur
+compose-color-default = Standaardkleur
+compose-align-left = Links uitlijnen
+compose-align-center = Centreren
+compose-align-right = Rechts uitlijnen
+compose-editor-link-go = Naar link:
+compose-editor-link-change = Wijzigen
+compose-editor-link-remove = Verwijderen
+compose-forgot-attachment = Je schreef ‘{ $word }’, maar er is niets bijgevoegd. Wilde je bestanden bijvoegen?
+compose-send-anyway = Toch verzenden
+compose-attachment-words = bijgevoegd, bijlage, bijlagen, in de bijlage, bijgaand, voeg ik bij

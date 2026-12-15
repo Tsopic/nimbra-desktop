@@ -528,6 +528,16 @@ impl Theme {
         gpui::white()
     }
 
+    /// Links in what is being written: the accent, or with a grey one (Mono, a custom set
+    /// made from it), a plain link blue, so a link reads as one.
+    pub fn link(&self) -> Hsla {
+        match (self.mono || self.violet.s < 0.2, self.dark) {
+            (true, true) => c(0x8ab4f8, 1.),
+            (true, false) => c(0x1a73e8, 1.),
+            _ => self.violet,
+        }
+    }
+
     /// A label's colour: the one it was given (`#rrggbb`, `label_colors`), else the tint of
     /// its place in the label list. Mono keeps its plain colour for every label.
     pub fn label_tint(&self, color: Option<&str>, index: usize) -> Hsla {

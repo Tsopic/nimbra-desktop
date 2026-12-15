@@ -46,6 +46,8 @@ compose-files-fold = Tek satır göster
 compose-files-unfold = Tüm ekleri göster
 compose-no-folders = Klasörler eklenemez. Önce sıkıştırın.
 compose-too-large = Eklerin toplamı en fazla 25 MB olabilir.
+compose-paste-picture-failed = Resim yapıştırılamadı.
+compose-paste-file-failed = Kopyalanan bir dosya okunamadı.
 
 # The bottom row: what is happening, and its buttons.
 compose-status-sending = Gönderiliyor…
@@ -88,3 +90,43 @@ compose-editor-signature-add = İmza ekle
 compose-editor-signature-edited = Düzenlendi
 compose-editor-quote-tip = Alıntılanan iletiyi göster
 compose-editor-link-placeholder = Bir bağlantı yapıştırın veya yazın, sonra Return tuşuna basın
+compose-smime-sign = Sertifikanızla imzala
+compose-smime-signed = Sertifikanızla imzalandı
+compose-smime-encrypt = Şifrele
+compose-smime-encrypted = Alıcıları için şifrelendi
+compose-smime-no-certificate = Bu iletinin imzalanması veya şifrelenmesi isteniyor, ancak bu hesabın bu { -device } üzerinde sertifikası yok. İkisini de kapatın ya da sertifikayı Ayarlar’da içe aktarın.
+compose-smime-missing =
+    { $count ->
+        [one] { $addresses } için şifrelenemiyor: bu adres için henüz sertifika yok. Bu adresten gelen imzalı bir ileti sertifikayı getirir.
+       *[other] { $addresses } için şifrelenemiyor: bu adresler için henüz sertifika yok. Her birinden gelen imzalı bir ileti birer sertifika getirir.
+    }
+compose-format-undo = Geri al
+compose-format-redo = Yinele
+compose-format-font = Yazı tipi
+compose-format-size = Boyut
+compose-format-strikethrough = Üstü çizili
+compose-format-color = Metin rengi
+compose-format-align = Hizala
+compose-format-outdent = Girintiyi azalt
+compose-format-indent = Girintiyi artır
+compose-font-sans = Sans Serif
+compose-font-serif = Serif
+compose-font-fixed = Sabit genişlik
+compose-font-wide = Geniş
+compose-font-narrow = Dar
+compose-size-small = Küçük
+compose-size-normal = Normal
+compose-size-large = Büyük
+compose-size-huge = Çok büyük
+compose-color-background = Arka plan rengi
+compose-color-text = Metin rengi
+compose-color-default = Varsayılan renk
+compose-align-left = Sola hizala
+compose-align-center = Ortala
+compose-align-right = Sağa hizala
+compose-editor-link-go = Bağlantıya git:
+compose-editor-link-change = Değiştir
+compose-editor-link-remove = Kaldır
+compose-forgot-attachment = “{ $word }” yazdınız ama ek yok. Dosya eklemek mi istediniz?
+compose-send-anyway = Yine de gönder
+compose-attachment-words = ekte, ek dosya, ekli, ekteki, ekledim, ekte bulabilirsiniz

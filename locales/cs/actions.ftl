@@ -217,3 +217,4 @@ actions-swipe-button-star = Hvězdička
 actions-swipe-button-star-tip = Označit hvězdičkou
 actions-swipe-button-unstar = Bez hvězdičky
 actions-swipe-button-unstar-tip = Odebrat hvězdičku
+actions-menu-send-now = Odeslat hned

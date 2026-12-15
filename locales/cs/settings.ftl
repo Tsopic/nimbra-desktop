@@ -706,3 +706,42 @@ settings-sidebar = Postranní panel
 settings-sidebar-inbox-stays = S jedním účtem je to cesta k doručené poště, proto zůstává.
 settings-sidebar-hidden-row = Zobrazit řádek se skrytými schránkami
 settings-sidebar-hidden-row-detail = Na konci sekce ukáže „Skryté: 4“, abyste je mohli dočasně zobrazit. Když je to vypnuté, zapnete je znovu zde.
+settings-smime = S/MIME
+settings-smime-certificate = Certifikát
+settings-smime-certificate-detail = Podepisuj svou poštu a čti poštu zašifrovanou pro tebe. Importuj svůj certifikát jako soubor .p12 nebo .pfx.
+settings-smime-import = Importovat…
+settings-smime-import-prompt = Importovat
+settings-smime-import-button = Importovat
+settings-smime-cancel = Zrušit
+settings-smime-password = Heslo k souboru { $file }
+settings-smime-password-detail = Heslo, se kterým byl soubor exportován. Nimbra uchovává certifikát { $os ->
+        [macos] v Klíčence
+        [windows] ve Správci pověření Windows
+       *[linux] v přihlašovací klíčence
+    }, nikdy soubor ani jeho heslo.
+settings-smime-password-placeholder = Heslo
+settings-smime-issued = Vydal { $issuer }, platí do { $date }
+settings-smime-remove = Odebrat
+settings-smime-remove-ask = Odebrat certifikát pro { $address }?
+settings-smime-remove-detail = Pošta pro něj zašifrovaná se na { $os ->
+        [macos] tomto Macu
+        [windows] tomto PC
+       *[linux] tomto počítači
+    } neotevře, dokud ho znovu neimportuješ.
+settings-smime-sign = Podepisovat nové zprávy
+settings-smime-sign-detail = Příjemci uvidí, že zpráva je od tebe a nezměnila se.
+settings-smime-encrypt = Šifrovat nové zprávy
+settings-smime-encrypt-detail = Číst je mohou jen příjemci s certifikátem. Nimbra má certifikát příjemce, jakmile ti pošle podepsanou poštu.
+settings-smime-unreadable = Ten soubor nešel přečíst.
+settings-smime-wrong-password = Tímto heslem soubor nejde otevřít.
+settings-smime-no-key = Soubor obsahuje certifikát, ale ne soukromý klíč. Exportuj ho znovu i s klíčem.
+settings-smime-not-for-mail = Tento certifikát není určen k podepisování ani šifrování pošty.
+settings-smime-not-for-address = Tento certifikát patří k jiné adrese, než je adresa tohoto účtu.
+settings-smime-expired = Platnost tohoto certifikátu vypršela.
+settings-smime-keychain = Certifikát se nepodařilo uložit { $os ->
+        [macos] v Klíčence
+        [windows] ve Správci pověření Windows
+       *[linux] v přihlašovací klíčence
+    }.
+settings-attachment-reminder = Připomínka přílohy
+settings-attachment-reminder-detail = Před odesláním se zeptá, když zpráva zmiňuje přílohu, ale žádnou nemá.

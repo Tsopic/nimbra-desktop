@@ -46,6 +46,8 @@ compose-files-fold = Pokaż jeden wiersz
 compose-files-unfold = Pokaż wszystkie załączniki
 compose-no-folders = Nie można załączać folderów. Najpierw je spakuj.
 compose-too-large = Załączniki mogą mieć łącznie 25 MB.
+compose-paste-picture-failed = Nie udało się wkleić obrazu.
+compose-paste-file-failed = Nie udało się odczytać skopiowanego pliku.
 
 # The bottom row: what is happening, and its buttons.
 compose-status-sending = Wysyłanie…
@@ -91,3 +93,45 @@ compose-editor-link-placeholder = Wklej lub wpisz link i naciśnij { $os ->
         [macos] Return
        *[other] Enter
     }
+compose-smime-sign = Podpisz swoim certyfikatem
+compose-smime-signed = Podpisano twoim certyfikatem
+compose-smime-encrypt = Zaszyfruj
+compose-smime-encrypted = Zaszyfrowano dla odbiorców
+compose-smime-no-certificate = Ta wiadomość ma być podpisana lub zaszyfrowana, ale to konto nie ma certyfikatu na tym { -device }. Wyłącz obie opcje albo zaimportuj certyfikat w Ustawieniach.
+compose-smime-missing =
+    { $count ->
+        [one] Nie można zaszyfrować dla { $addresses }: nie ma jeszcze certyfikatu dla tego adresu. Przyniesie go podpisana wiadomość z tego adresu.
+        [few] Nie można zaszyfrować dla { $addresses }: nie ma jeszcze certyfikatów dla tych adresów. Przyniesie je podpisana wiadomość z każdego z nich.
+        [many] Nie można zaszyfrować dla { $addresses }: nie ma jeszcze certyfikatów dla tych adresów. Przyniesie je podpisana wiadomość z każdego z nich.
+       *[other] Nie można zaszyfrować dla { $addresses }: nie ma jeszcze certyfikatów dla tych adresów. Przyniesie je podpisana wiadomość z każdego z nich.
+    }
+compose-format-undo = Cofnij
+compose-format-redo = Ponów
+compose-format-font = Czcionka
+compose-format-size = Rozmiar
+compose-format-strikethrough = Przekreślenie
+compose-format-color = Kolor tekstu
+compose-format-align = Wyrównaj
+compose-format-outdent = Zmniejsz wcięcie
+compose-format-indent = Zwiększ wcięcie
+compose-font-sans = Sans Serif
+compose-font-serif = Serif
+compose-font-fixed = Stała szerokość
+compose-font-wide = Szeroka
+compose-font-narrow = Wąska
+compose-size-small = Mały
+compose-size-normal = Normalny
+compose-size-large = Duży
+compose-size-huge = Ogromny
+compose-color-background = Kolor tła
+compose-color-text = Kolor tekstu
+compose-color-default = Kolor domyślny
+compose-align-left = Wyrównaj do lewej
+compose-align-center = Wyśrodkuj
+compose-align-right = Wyrównaj do prawej
+compose-editor-link-go = Przejdź do linku:
+compose-editor-link-change = Zmień
+compose-editor-link-remove = Usuń
+compose-forgot-attachment = Napisano „{ $word }”, ale nic nie jest załączone. Czy chcesz załączyć pliki?
+compose-send-anyway = Wyślij mimo to
+compose-attachment-words = w załączniku, załącznik, załączniki, załączam, załączony, załączona

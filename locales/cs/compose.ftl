@@ -46,6 +46,8 @@ compose-files-fold = Zobrazit jeden řádek
 compose-files-unfold = Zobrazit všechny přílohy
 compose-no-folders = Složky nelze přiložit. Nejdřív je zabal do ZIP.
 compose-too-large = Přílohy mohou mít celkem 25 MB.
+compose-paste-picture-failed = Obrázek se nepodařilo vložit.
+compose-paste-file-failed = Zkopírovaný soubor se nepodařilo přečíst.
 
 # The bottom row: what is happening, and its buttons.
 compose-status-sending = Odesílání…
@@ -92,3 +94,49 @@ compose-editor-signature-add = Přidat podpis
 compose-editor-signature-edited = Upraveno
 compose-editor-quote-tip = Zobrazit citovanou zprávu
 compose-editor-link-placeholder = Vlož nebo napiš odkaz a stiskni Enter
+compose-smime-sign = Podepsat tvým certifikátem
+compose-smime-signed = Podepsáno tvým certifikátem
+compose-smime-encrypt = Šifrovat
+compose-smime-encrypted = Zašifrováno pro příjemce
+compose-smime-no-certificate = Tato zpráva má být podepsaná nebo zašifrovaná, ale tento účet nemá na { $os ->
+        [macos] tomto Macu
+        [windows] tomto PC
+       *[linux] tomto počítači
+    } žádný certifikát. Vypni obojí, nebo importuj certifikát v Nastavení.
+compose-smime-missing =
+    { $count ->
+        [one] Pro { $addresses } nelze šifrovat: pro tuto adresu zatím není žádný certifikát. Přinese ho podepsaná zpráva z této adresy.
+        [few] Pro { $addresses } nelze šifrovat: pro tyto adresy zatím nejsou žádné certifikáty. Přinese je podepsaná zpráva z každé z nich.
+        [many] Pro { $addresses } nelze šifrovat: pro tyto adresy zatím nejsou žádné certifikáty. Přinese je podepsaná zpráva z každé z nich.
+       *[other] Pro { $addresses } nelze šifrovat: pro tyto adresy zatím nejsou žádné certifikáty. Přinese je podepsaná zpráva z každé z nich.
+    }
+compose-format-undo = Zpět
+compose-format-redo = Znovu
+compose-format-font = Písmo
+compose-format-size = Velikost
+compose-format-strikethrough = Přeškrtnutí
+compose-format-color = Barva textu
+compose-format-align = Zarovnání
+compose-format-outdent = Zmenšit odsazení
+compose-format-indent = Zvětšit odsazení
+compose-font-sans = Bezpatkové
+compose-font-serif = Patkové
+compose-font-fixed = Pevná šířka
+compose-font-wide = Široké
+compose-font-narrow = Úzké
+compose-size-small = Malé
+compose-size-normal = Normální
+compose-size-large = Velké
+compose-size-huge = Obrovské
+compose-color-background = Barva pozadí
+compose-color-text = Barva textu
+compose-color-default = Výchozí barva
+compose-align-left = Zarovnat vlevo
+compose-align-center = Na střed
+compose-align-right = Zarovnat vpravo
+compose-editor-link-go = Přejít na odkaz:
+compose-editor-link-change = Změnit
+compose-editor-link-remove = Odstranit
+compose-forgot-attachment = Napsali jste „{ $word }“, ale nic není přiloženo. Chtěli jste přiložit soubory?
+compose-send-anyway = Přesto odeslat
+compose-attachment-words = v příloze, přiložen*, přikládám, příloha, přílohu, přílohy, attached, attachment

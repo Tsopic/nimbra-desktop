@@ -46,6 +46,8 @@ compose-files-fold = Показать одну строку
 compose-files-unfold = Показать все вложения
 compose-no-folders = Папки нельзя вложить. Сначала сожмите их в ZIP.
 compose-too-large = Вложения могут занимать не более 25 МБ в сумме.
+compose-paste-picture-failed = Не удалось вставить изображение.
+compose-paste-file-failed = Не удалось прочитать скопированный файл.
 
 # The bottom row: what is happening, and its buttons.
 compose-status-sending = Отправка…
@@ -88,3 +90,45 @@ compose-editor-signature-add = Добавить подпись
 compose-editor-signature-edited = Изменена
 compose-editor-quote-tip = Показать цитируемое письмо
 compose-editor-link-placeholder = Вставьте или введите ссылку и нажмите Return
+compose-smime-sign = Подписать вашим сертификатом
+compose-smime-signed = Подписано вашим сертификатом
+compose-smime-encrypt = Зашифровать
+compose-smime-encrypted = Зашифровано для получателей
+compose-smime-no-certificate = Это письмо нужно подписать или зашифровать, но у этого аккаунта нет сертификата на этом { -device }. Отключите оба параметра или импортируйте сертификат в Настройках.
+compose-smime-missing =
+    { $count ->
+        [one] Нельзя зашифровать для { $addresses }: для этого адреса ещё нет сертификата. Его принесёт подписанное письмо с этого адреса.
+        [few] Нельзя зашифровать для { $addresses }: для этих адресов ещё нет сертификатов. Их принесёт подписанное письмо с каждого из них.
+        [many] Нельзя зашифровать для { $addresses }: для этих адресов ещё нет сертификатов. Их принесёт подписанное письмо с каждого из них.
+       *[other] Нельзя зашифровать для { $addresses }: для этих адресов ещё нет сертификатов. Их принесёт подписанное письмо с каждого из них.
+    }
+compose-format-undo = Отменить
+compose-format-redo = Повторить
+compose-format-font = Шрифт
+compose-format-size = Размер
+compose-format-strikethrough = Зачёркнутый
+compose-format-color = Цвет текста
+compose-format-align = Выравнивание
+compose-format-outdent = Уменьшить отступ
+compose-format-indent = Увеличить отступ
+compose-font-sans = Sans Serif
+compose-font-serif = Serif
+compose-font-fixed = Моноширинный
+compose-font-wide = Широкий
+compose-font-narrow = Узкий
+compose-size-small = Мелкий
+compose-size-normal = Обычный
+compose-size-large = Крупный
+compose-size-huge = Огромный
+compose-color-background = Цвет фона
+compose-color-text = Цвет текста
+compose-color-default = Цвет по умолчанию
+compose-align-left = По левому краю
+compose-align-center = По центру
+compose-align-right = По правому краю
+compose-editor-link-go = Перейти по ссылке:
+compose-editor-link-change = Изменить
+compose-editor-link-remove = Удалить
+compose-forgot-attachment = Вы написали «{ $word }», но ничего не вложено. Хотели прикрепить файлы?
+compose-send-anyway = Всё равно отправить
+compose-attachment-words = во вложении, вложение, вложения, прикрепил, прикрепила, прикрепляю, прилагаю

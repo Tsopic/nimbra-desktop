@@ -215,3 +215,4 @@ actions-swipe-button-star = Пометить
 actions-swipe-button-star-tip = Пометить
 actions-swipe-button-unstar = Снять
 actions-swipe-button-unstar-tip = Снять пометку
+actions-menu-send-now = Отправить сейчас

@@ -217,3 +217,4 @@ actions-swipe-button-star = Gwiazdka
 actions-swipe-button-star-tip = Oznacz gwiazdką
 actions-swipe-button-unstar = Bez gwiazdki
 actions-swipe-button-unstar-tip = Usuń gwiazdkę
+actions-menu-send-now = Wyślij teraz

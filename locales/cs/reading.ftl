@@ -247,3 +247,28 @@ reading-size-kb = { $size } kB
 reading-size-mb = { $size } MB
 reading-size-gb = { $size } GB
 reading-size-tb = { $size } TB
+reading-smime-signed = Podepsáno
+reading-smime-signed-encrypted = Podepsáno a zašifrováno
+reading-smime-unverified = Podpis neověřen
+reading-smime-mismatch = Podepisující nesouhlasí
+reading-smime-invalid = Neplatný podpis
+reading-smime-encrypted = Zašifrováno
+reading-smime-locked = Nelze dešifrovat
+reading-smime-trusted-detail = Podpis je platný a jeho certifikát je důvěryhodný. Zpráva se od podepsání nezměnila.
+reading-smime-unverified-detail = Podpis je platný, ale jeho certifikát pochází od autority, která na { $os ->
+        [macos] tomto Macu
+        [windows] tomto PC
+       *[linux] tomto počítači
+    } není důvěryhodná.
+reading-smime-mismatch-detail = Podpis je platný, ale jeho certifikát patří k jiné adrese, než je adresa odesílatele.
+reading-smime-invalid-detail = Zpráva se po podepsání změnila, nebo je podpis poškozený.
+reading-smime-encrypted-detail = Tato zpráva byla zašifrována pro tebe a dešifrována na { $os ->
+        [macos] tomto Macu
+        [windows] tomto PC
+       *[linux] tomto počítači
+    }.
+reading-smime-locked-detail = Tato zpráva je zašifrovaná pro certifikát, který na { $os ->
+        [macos] tomto Macu
+        [windows] tomto PC
+       *[linux] tomto počítači
+    } není. Importuj ho v Nastavení a zprávu si přečteš.

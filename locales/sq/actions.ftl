@@ -209,3 +209,4 @@ actions-swipe-button-star = Yll
 actions-swipe-button-star-tip = Vendos yll
 actions-swipe-button-unstar = Pa yll
 actions-swipe-button-unstar-tip = Hiq yllin
+actions-menu-send-now = Dërgo tani

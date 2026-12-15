@@ -206,3 +206,4 @@ actions-swipe-button-star = 星號
 actions-swipe-button-star-tip = 加上星號
 actions-swipe-button-unstar = 取消星號
 actions-swipe-button-unstar-tip = 移除星號
+actions-menu-send-now = 立即傳送

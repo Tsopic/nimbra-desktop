@@ -46,6 +46,8 @@ compose-files-fold = Näytä yksi rivi
 compose-files-unfold = Näytä kaikki liitteet
 compose-no-folders = Kansioita ei voi liittää. Pakkaa ne ensin zip-tiedostoksi.
 compose-too-large = Liitteiden enimmäiskoko on yhteensä 25 Mt.
+compose-paste-picture-failed = Kuvaa ei voitu sijoittaa.
+compose-paste-file-failed = Kopioitua tiedostoa ei voitu lukea.
 
 # The bottom row: what is happening, and its buttons.
 compose-status-sending = Lähetetään…
@@ -88,3 +90,43 @@ compose-editor-signature-add = Lisää allekirjoitus
 compose-editor-signature-edited = Muokattu
 compose-editor-quote-tip = Näytä lainattu viesti
 compose-editor-link-placeholder = Liitä tai kirjoita linkki ja paina rivinvaihtoa
+compose-smime-sign = Allekirjoita varmenteellasi
+compose-smime-signed = Allekirjoitettu varmenteellasi
+compose-smime-encrypt = Salaa
+compose-smime-encrypted = Salattu vastaanottajille
+compose-smime-no-certificate = Tämä viesti pitäisi allekirjoittaa tai salata, mutta tällä tilillä ei ole varmennetta tässä { -device }. Poista molemmat käytöstä tai tuo varmenne Asetuksissa.
+compose-smime-missing =
+    { $count ->
+        [one] Salaus ei onnistu osoitteelle { $addresses }: sille ei ole vielä varmennetta. Allekirjoitettu viesti siitä osoitteesta tuo sellaisen.
+       *[other] Salaus ei onnistu osoitteille { $addresses }: niille ei ole vielä varmenteita. Allekirjoitettu viesti kustakin osoitteesta tuo sellaisen.
+    }
+compose-format-undo = Kumoa
+compose-format-redo = Tee uudelleen
+compose-format-font = Fontti
+compose-format-size = Koko
+compose-format-strikethrough = Yliviivaus
+compose-format-color = Tekstin väri
+compose-format-align = Tasaa
+compose-format-outdent = Vähennä sisennystä
+compose-format-indent = Lisää sisennystä
+compose-font-sans = Sans Serif
+compose-font-serif = Serif
+compose-font-fixed = Tasalevyinen
+compose-font-wide = Leveä
+compose-font-narrow = Kapea
+compose-size-small = Pieni
+compose-size-normal = Normaali
+compose-size-large = Suuri
+compose-size-huge = Valtava
+compose-color-background = Taustaväri
+compose-color-text = Tekstin väri
+compose-color-default = Oletusväri
+compose-align-left = Tasaa vasemmalle
+compose-align-center = Keskitä
+compose-align-right = Tasaa oikealle
+compose-editor-link-go = Siirry linkkiin:
+compose-editor-link-change = Muuta
+compose-editor-link-remove = Poista
+compose-forgot-attachment = Kirjoitit ”{ $word }”, mutta mitään ei ole liitetty. Oliko tarkoitus liittää tiedostoja?
+compose-send-anyway = Lähetä silti
+compose-attachment-words = liitteenä, liite, liitteet, liitteessä, liitin

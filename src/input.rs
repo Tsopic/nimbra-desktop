@@ -263,12 +263,12 @@ impl TextInput {
     /// An offset in the text, as an offset in the text as drawn.
     fn shown_offset(&self, offset: usize) -> usize {
         if self.secret {
-            self.content[..offset.min(self.content.len())]
+            self.content[..clamp_boundary(&self.content, offset)]
                 .chars()
                 .count()
                 * SECRET_DOT.len()
         } else {
-            offset
+            clamp_boundary(&self.content, offset)
         }
     }
 
@@ -579,18 +579,7 @@ impl TextInput {
     }
 
     fn offset_from_utf16(&self, offset: usize) -> usize {
-        let mut utf8_offset = 0;
-        let mut utf16_count = 0;
-
-        for ch in self.content.chars() {
-            if utf16_count >= offset {
-                break;
-            }
-            utf16_count += ch.len_utf16();
-            utf8_offset += ch.len_utf8();
-        }
-
-        utf8_offset
+        offset_from_utf16_in(&self.content, offset)
     }
 
     fn offset_to_utf16(&self, offset: usize) -> usize {
@@ -640,7 +629,7 @@ impl EntityInputHandler for TextInput {
         _window: &mut Window,
         _cx: &mut Context<Self>,
     ) -> Option<String> {
-        let range = self.range_from_utf16(&range_utf16);
+        let range = clamp_range(&self.content, self.range_from_utf16(&range_utf16));
         actual_range.replace(self.range_to_utf16(&range));
         Some(self.content[range].to_string())
     }
@@ -683,11 +672,13 @@ impl EntityInputHandler for TextInput {
             .map(|range_utf16| self.range_from_utf16(range_utf16))
             .or(self.marked_range.clone())
             .unwrap_or(self.selected_range.clone());
+        let range = clamp_range(&self.content, range);
 
         self.content =
             (self.content[0..range.start].to_owned() + new_text + &self.content[range.end..])
                 .into();
         self.selected_range = range.start + new_text.len()..range.start + new_text.len();
+        self.selection_reversed = false;
         self.marked_range.take();
         self.hold_cursor(cx);
         cx.notify();
@@ -708,19 +699,16 @@ impl EntityInputHandler for TextInput {
             .or(self.marked_range.clone())
             .unwrap_or(self.selected_range.clone());
 
-        self.content =
-            (self.content[0..range.start].to_owned() + new_text + &self.content[range.end..])
-                .into();
-        if !new_text.is_empty() {
-            self.marked_range = Some(range.start..range.start + new_text.len());
-        } else {
-            self.marked_range = None;
-        }
-        self.selected_range = new_selected_range_utf16
-            .as_ref()
-            .map(|range_utf16| self.range_from_utf16(range_utf16))
-            .map(|new_range| new_range.start + range.start..new_range.end + range.end)
-            .unwrap_or_else(|| range.start + new_text.len()..range.start + new_text.len());
+        let (updated, marked, selected) = apply_marked_replace(
+            &self.content,
+            range,
+            new_text,
+            new_selected_range_utf16.as_ref(),
+        );
+        self.content = updated.into();
+        self.marked_range = marked;
+        self.selected_range = selected;
+        self.selection_reversed = false;
 
         self.hold_cursor(cx);
         cx.notify();
@@ -763,6 +751,59 @@ impl EntityInputHandler for TextInput {
         let utf8_index = self.text_offset(last_layout.index_for_x(line_point.x + self.scroll_x)?);
         Some(self.offset_to_utf16(utf8_index))
     }
+}
+
+fn clamp_boundary(text: &str, offset: usize) -> usize {
+    let mut at = offset.min(text.len());
+    while at > 0 && !text.is_char_boundary(at) {
+        at -= 1;
+    }
+    at
+}
+
+fn clamp_range(text: &str, range: Range<usize>) -> Range<usize> {
+    let start = clamp_boundary(text, range.start);
+    let end = clamp_boundary(text, range.end).max(start);
+    start..end
+}
+
+fn offset_from_utf16_in(text: &str, offset: usize) -> usize {
+    let mut utf8_offset = 0;
+    let mut utf16_count = 0;
+    for ch in text.chars() {
+        if utf16_count >= offset {
+            break;
+        }
+        utf16_count += ch.len_utf16();
+        utf8_offset += ch.len_utf8();
+    }
+    utf8_offset
+}
+
+fn range_from_utf16_in(text: &str, range_utf16: &Range<usize>) -> Range<usize> {
+    offset_from_utf16_in(text, range_utf16.start)..offset_from_utf16_in(text, range_utf16.end)
+}
+
+/// Applies an IME marked-text replacement cleanly.
+///
+/// `new_selected_utf16` is relative to `new_text` (matching macOS `setMarkedText` and GPUI's
+/// `EntityInputHandler::replace_and_mark_text_in_range`), so both ends are converted against
+/// `new_text` and offset from `range.start` (not the old `range.end`).
+fn apply_marked_replace(
+    content: &str,
+    range: Range<usize>,
+    new_text: &str,
+    new_selected_utf16: Option<&Range<usize>>,
+) -> (String, Option<Range<usize>>, Range<usize>) {
+    let range = clamp_range(content, range);
+    let updated = content[0..range.start].to_owned() + new_text + &content[range.end..];
+    let marked = (!new_text.is_empty()).then_some(range.start..range.start + new_text.len());
+    let selected = new_selected_utf16
+        .map(|range_utf16| range_from_utf16_in(new_text, range_utf16))
+        .map(|new_range| range.start + new_range.start..range.start + new_range.end)
+        .unwrap_or_else(|| range.start + new_text.len()..range.start + new_text.len());
+    let selected = clamp_range(&updated, selected);
+    (updated, marked, selected)
 }
 
 struct TextElement {
@@ -839,6 +880,7 @@ impl Element for TextElement {
         };
         let runs = if let Some(marked_range) = input.marked_range.as_ref().filter(|_| !input.secret)
         {
+            let marked_range = clamp_range(&display_text, marked_range.clone());
             vec![
                 TextRun {
                     len: marked_range.start,
@@ -1565,5 +1607,34 @@ mod tests {
         assert_eq!(extend(0..6, true, 3), (3..6, true));
         assert_eq!(extend(3..6, true, 9), (6..9, false));
         assert_eq!(extend(6..9, false, 6), (6..6, false));
+    }
+
+    #[test]
+    fn ime_marked_replace_shortening_text_keeps_selection_in_bounds() {
+        // Simulates macOS Pinyin IME shortening marked "nihao" (0..5) to "ni" with caret at UTF-16 2.
+        let (content, marked, selected) = apply_marked_replace("nihao", 0..5, "ni", Some(&(2..2)));
+        assert_eq!(content, "ni");
+        assert_eq!(marked, Some(0..2));
+        assert_eq!(selected, 2..2);
+
+        // Multi-byte UTF-8 prefix before the IME composition ("你好" = 6 bytes, 2 UTF-16 units).
+        let prefix = "你好";
+        let initial = format!("{prefix}shijie");
+        let (content, marked, selected) =
+            apply_marked_replace(&initial, prefix.len()..initial.len(), "shi", Some(&(3..3)));
+        assert_eq!(content, "你好shi");
+        assert_eq!(marked, Some(6..9));
+        assert_eq!(selected, 9..9);
+        assert!(content.is_char_boundary(selected.start));
+        assert!(content.is_char_boundary(selected.end));
+
+        // Replacing marked Pinyin with a shorter Chinese character keeps selection on a UTF-8 boundary.
+        let (content, marked, selected) = apply_marked_replace(&content, 6..9, "世", Some(&(1..1)));
+        assert_eq!(content, "你好世");
+        assert_eq!(marked, Some(6..9));
+        assert_eq!(selected, 9..9);
+
+        // Clamping protects against any out-of-bounds or mid-character byte indices.
+        assert_eq!(clamp_range("你好", 1..99), 0..6);
     }
 }

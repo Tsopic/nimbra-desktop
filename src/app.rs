@@ -54,6 +54,8 @@ pub(crate) use settings_keys::bindings as settings_key_bindings;
 mod settings_window;
 use settings_window::SettingsWindow;
 
+#[path = "certificates.rs"]
+mod certificates;
 #[path = "composer.rs"]
 mod composer;
 pub(crate) use composer::pill_bindings as compose_pill_bindings;
@@ -129,7 +131,6 @@ mod swiping;
 
 #[path = "desk.rs"]
 mod desk;
-use desk::desk_key_of;
 
 #[path = "reading.rs"]
 pub(crate) mod reading;
@@ -840,6 +841,9 @@ pub struct Nimbra {
     editor: Option<std::rc::Rc<crate::editor::EditorView>>,
     /// No editor on this system: composers use the plain line fields.
     editor_failed: bool,
+    /// The S/MIME certificate of each account that has one on this device
+    /// (`load_certificates`).
+    certificates: std::collections::HashMap<String, crate::smime::Certificate>,
     /// The editor's page has loaded.
     editor_ready: bool,
     /// The editor page has drawn content since it was made: until then it stays hidden
@@ -880,9 +884,6 @@ pub struct Nimbra {
     /// Where a composer in a window of its own goes back to: the message window it came
     /// from, or the main window (None).
     compose_home: Option<gpui::AnyWindowHandle>,
-    /// The formatting button under the mouse: its name and keys, shown in the toolbar (a
-    /// tooltip would open under the editor, which is a native view and covers it).
-    format_hint: Option<(&'static str, &'static str)>,
     /// The window showing the composer when it is not the main one (a message window it
     /// was started from, or a window of its own).
     compose_host: Option<gpui::AnyWindowHandle>,
@@ -1238,9 +1239,10 @@ pub struct Nimbra {
     prefetching: bool,
     /// The encrypted on-disk mail store, once opened (real mail only).
     store: Option<Arc<crate::store::Store>>,
-    /// Where the new-mail check reads Gmail's change feed from; `None` until its first
-    /// look, which only takes stock and notifies about nothing.
-    notify_from: Option<String>,
+    /// Per account id: where the new-mail check last read its change feed from. Kept across
+    /// account switches so switching accounts never opens a notification blind window; an
+    /// account is absent only until its first baseline look, or after clearing/signing out.
+    notify_feeds: HashMap<String, String>,
     /// Per mailbox (by store record name): the change-feed point its listing is current
     /// to, so a refresh only fetches what changed since.
     synced_to: HashMap<String, String>,
@@ -1299,8 +1301,9 @@ pub struct Nimbra {
     /// The "Undo" pill shown after a thread is removed, in a window of its own so it
     /// floats above the email's web view; `undo_gen` restarts its timer.
     undo_window: Option<menus::Floating<UndoToast>>,
-    /// The pill in `undo_window` is a message's being sent: it turns into "Sent".
-    undo_sending: bool,
+    /// The pill in `undo_window` is that message's being sent (its composer's serial):
+    /// it turns into "Sent" once that one is.
+    undo_sending: Option<u64>,
     undo_gen: usize,
     /// The main window's frame, kept from the last draw, to place pop-ups without a window.
     frame: Option<gpui::Bounds<gpui::Pixels>>,
@@ -1898,6 +1901,7 @@ impl Nimbra {
             move_targets: Vec::new(),
             editor: None,
             editor_failed: false,
+            certificates: Default::default(),
             editor_ready: false,
             editor_painted: false,
             editor_shown: None,
@@ -1925,7 +1929,6 @@ impl Nimbra {
             desks: Vec::new(),
             desk_watch: Vec::new(),
             desk_depth: 0,
-            format_hint: None,
             compose_detached: false,
             compose_home: None,
             compose_ask: false,
@@ -1972,7 +1975,7 @@ impl Nimbra {
             display: None,
             pending: Default::default(),
             store: None,
-            notify_from: None,
+            notify_feeds: HashMap::new(),
             synced_to: HashMap::new(),
             counts: HashMap::new(),
             labels: Vec::new(),
@@ -2022,7 +2025,7 @@ impl Nimbra {
                 _ => None,
             },
             undo_window: None,
-            undo_sending: false,
+            undo_sending: None,
             undo_gen: 0,
             frame: None,
             window_frames: HashMap::new(),
@@ -2326,6 +2329,7 @@ impl Nimbra {
                     quoted: Some("---------- Forwarded message ---------\nFrom: Stripe\nSubject: Billing problem\n\nYour last payment could not be processed.".into()),
                     html: None,
                     reply: None,
+                    protection: Default::default(),
                 },
                 None,
                 cx,
@@ -2506,6 +2510,14 @@ impl Nimbra {
         // NIMBRA_SCREEN=finder: the search panel open (holding NIMBRA_SEARCH, if given).
         if screen == "finder" {
             this.focus_search(cx);
+        }
+        // The sample's account has a certificate; a real one's is in the keychain.
+        if sample {
+            let account = this.account_id.clone();
+            this.certificates
+                .insert(account, crate::data::sample_certificate());
+        } else {
+            this.load_certificates(cx);
         }
         this
     }

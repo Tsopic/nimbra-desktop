@@ -209,3 +209,4 @@ actions-swipe-button-star = Αστέρι
 actions-swipe-button-star-tip = Αστέρι
 actions-swipe-button-unstar = Χωρίς αστέρι
 actions-swipe-button-unstar-tip = Αφαίρεση αστεριού
+actions-menu-send-now = Αποστολή τώρα

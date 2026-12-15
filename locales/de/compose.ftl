@@ -46,6 +46,8 @@ compose-files-fold = Eine Zeile zeigen
 compose-files-unfold = Alle Anhänge zeigen
 compose-no-folders = Ordner können nicht angehängt werden. Komprimiere sie zuerst als ZIP.
 compose-too-large = Anhänge dürfen insgesamt 25 MB groß sein.
+compose-paste-picture-failed = Das Bild konnte nicht eingesetzt werden.
+compose-paste-file-failed = Eine kopierte Datei konnte nicht gelesen werden.
 
 # The bottom row: what is happening, and its buttons.
 compose-status-sending = Wird gesendet …
@@ -88,3 +90,43 @@ compose-editor-signature-add = Signatur hinzufügen
 compose-editor-signature-edited = Bearbeitet
 compose-editor-quote-tip = Zitierte Nachricht zeigen
 compose-editor-link-placeholder = Link einfügen oder eingeben, dann die Eingabetaste drücken
+compose-smime-sign = Mit deinem Zertifikat signieren
+compose-smime-signed = Mit deinem Zertifikat signiert
+compose-smime-encrypt = Verschlüsseln
+compose-smime-encrypted = Für die Empfänger verschlüsselt
+compose-smime-no-certificate = Diese Nachricht soll signiert oder verschlüsselt werden, aber für dieses Konto gibt es auf diesem { -device } kein Zertifikat. Schalte beides aus oder importiere das Zertifikat in den Einstellungen.
+compose-smime-missing =
+    { $count ->
+        [one] Für { $addresses } kann nicht verschlüsselt werden: Für diese Adresse gibt es noch kein Zertifikat. Eine signierte Nachricht von ihr bringt eines mit.
+       *[other] Für { $addresses } kann nicht verschlüsselt werden: Für diese Adressen gibt es noch keine Zertifikate. Eine signierte Nachricht von jeder Adresse bringt eines mit.
+    }
+compose-format-undo = Rückgängig
+compose-format-redo = Wiederholen
+compose-format-font = Schriftart
+compose-format-size = Größe
+compose-format-strikethrough = Durchgestrichen
+compose-format-color = Textfarbe
+compose-format-align = Ausrichten
+compose-format-outdent = Einzug verkleinern
+compose-format-indent = Einzug vergrößern
+compose-font-sans = Sans Serif
+compose-font-serif = Serif
+compose-font-fixed = Feste Breite
+compose-font-wide = Breit
+compose-font-narrow = Schmal
+compose-size-small = Klein
+compose-size-normal = Normal
+compose-size-large = Groß
+compose-size-huge = Riesig
+compose-color-background = Hintergrundfarbe
+compose-color-text = Textfarbe
+compose-color-default = Standardfarbe
+compose-align-left = Linksbündig
+compose-align-center = Zentriert
+compose-align-right = Rechtsbündig
+compose-editor-link-go = Zum Link:
+compose-editor-link-change = Ändern
+compose-editor-link-remove = Entfernen
+compose-forgot-attachment = Du hast „{ $word }“ geschrieben, aber nichts ist angehängt. Wolltest du Dateien anhängen?
+compose-send-anyway = Trotzdem senden
+compose-attachment-words = angehängt, anbei, Anhang, im Anhang, angehängte, hänge ich an

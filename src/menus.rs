@@ -1164,6 +1164,8 @@ pub(super) struct UndoToast {
     pub(super) can_undo: bool,
     /// What happened, in place of `label`, with the bar full (`show_sent`).
     pub(super) sent: Option<SharedString>,
+    /// A message of the composer's on its way: Send now skips the rest of its delay.
+    pub(super) send_now: bool,
 }
 
 impl Render for UndoToast {
@@ -1216,6 +1218,41 @@ impl Render for UndoToast {
                                     .overflow_hidden()
                                     .child(self.sent.clone().unwrap_or_else(|| self.label.clone())),
                             )
+                            .when(self.send_now, |d| {
+                                let can_undo = self.can_undo;
+                                let owner = self.owner.clone();
+                                d.child(
+                                    button(
+                                        &t,
+                                        ButtonKind::Ghost,
+                                        &t!("actions-menu-send-now"),
+                                        None,
+                                    )
+                                    .id("send-now")
+                                    // Close to Undo: the two go together.
+                                    .mr(dp(-10.))
+                                    .press_soft()
+                                    .when(!can_undo, |b| b.invisible())
+                                    .on_hover(move |hovered, _, _| {
+                                        crate::popup::pointing_cursor(*hovered && can_undo)
+                                    })
+                                    .on_click(
+                                        move |_, _, cx| {
+                                            cx.stop_propagation();
+                                            // After this click: sending changes this pill, whose
+                                            // window can't be changed while it handles it.
+                                            if can_undo {
+                                                let owner = owner.clone();
+                                                cx.defer(move |cx| {
+                                                    owner
+                                                        .update(cx, |owner, cx| owner.send_now(cx))
+                                                        .ok();
+                                                });
+                                            }
+                                        },
+                                    ),
+                                )
+                            })
                             // Kept in place but hidden once Undo can't stop it, so the words don't move.
                             .child({
                                 let can_undo = self.can_undo;
@@ -1250,7 +1287,8 @@ impl Render for UndoToast {
                             .h(dp(4.))
                             .rounded_full()
                             .bg(t.hover)
-                            .child(if self.sent.is_some() {
+                            // Full once it is on its way (its delay over, or Send now).
+                            .child(if self.sent.is_some() || !self.can_undo {
                                 fill.w_full().into_any_element()
                             } else {
                                 fill.with_animation(
@@ -2838,15 +2876,16 @@ impl Nimbra {
         self.offer_undo_for(label, None, cx);
     }
 
-    /// `offer_undo`, with a bar that fills for `countdown` (and the pill shown as long), as
-    /// the update's progress bar does: for a message being sent, the time left to take it
-    /// back.
+    /// `offer_undo`, for the message being sent by the composer `sending` names (its
+    /// serial), with a bar that fills for its countdown (and the pill shown as long), as
+    /// the update's progress bar does: the time left to take it back.
     pub(super) fn offer_undo_for(
         &mut self,
         label: impl Into<SharedString>,
-        countdown: Option<Duration>,
+        sending: Option<(u64, Duration)>,
         cx: &mut Context<Self>,
     ) {
+        let countdown = sending.map(|(_, countdown)| countdown);
         // Something else to undo now: Z no longer schedules a cancelled message again.
         self.undo_unscheduled = None;
         // A message being sent stays until it is sent (`show_sent`); this is in case it
@@ -2854,8 +2893,10 @@ impl Nimbra {
         let shown = countdown.map_or(Duration::from_secs(6), |c| c + Duration::from_secs(60));
         let label: SharedString = label.into();
         // Wide enough for the label, the Undo button and the padding; 300 at least.
-        let width = (text_width(&label, 13., crate::theme::SANS, cx) + 150.)
-            .clamp(300., 460.)
+        // A message's has Send now beside Undo.
+        let buttons = if countdown.is_some() { 250. } else { 150. };
+        let width = (text_width(&label, 13., crate::theme::SANS, cx) + buttons)
+            .clamp(300., 560.)
             .ceil();
         // Room for the bar under the label and the button.
         let size = (width, if countdown.is_some() { 62. } else { 44. });
@@ -2928,6 +2969,7 @@ impl Nimbra {
                         countdown,
                         can_undo: true,
                         sent: None,
+                        send_now: false,
                     }
                 })
             },
@@ -2937,7 +2979,7 @@ impl Nimbra {
         };
         self.undo_window = Some(floating);
         cx.notify();
-        self.undo_sending = countdown.is_some();
+        self.undo_sending = sending.map(|(serial, _)| serial);
         self.undo_gen += 1;
         let shown_gen = self.undo_gen;
         cx.spawn(async move |this, cx| {
@@ -3162,20 +3204,26 @@ impl Nimbra {
     }
 
     pub(super) fn close_undo(&mut self, cx: &mut Context<Self>) {
-        self.undo_sending = false;
+        self.undo_sending = None;
         if let Some(floating) = self.undo_window.take() {
             floating.remove(cx);
             cx.notify();
         }
     }
 
-    /// Changes the pill of a message being sent, if it is on screen.
+    /// Changes the pill of the message composer `serial` is sending, if it is on screen
+    /// (not another message's, sent after it).
     pub(super) fn update_sending_toast(
         &mut self,
+        serial: u64,
         change: impl FnOnce(&mut UndoToast),
         cx: &mut Context<Self>,
     ) -> bool {
-        let Some(floating) = self.undo_window.as_ref().filter(|_| self.undo_sending) else {
+        let Some(floating) = self
+            .undo_window
+            .as_ref()
+            .filter(|_| self.undo_sending == Some(serial))
+        else {
             return false;
         };
         floating
@@ -3186,11 +3234,13 @@ impl Nimbra {
             .is_some()
     }
 
-    /// The message went: its pill says "Sent" in place of a notice of its own, then goes
-    /// by itself. False when there is no pill to say it (the caller says it another way).
-    pub(super) fn show_sent(&mut self, cx: &mut Context<Self>) -> bool {
+    /// The message composer `serial` sent went: its pill says "Sent" in place of a notice
+    /// of its own, then goes by itself. False when its pill is not the one shown (the
+    /// caller says it another way).
+    pub(super) fn show_sent(&mut self, serial: u64, cx: &mut Context<Self>) -> bool {
         const SHOWN: Duration = Duration::from_millis(2800);
         let said = self.update_sending_toast(
+            serial,
             |toast| {
                 toast.can_undo = false;
                 toast.sent = Some(t!("actions-menu-sent"));

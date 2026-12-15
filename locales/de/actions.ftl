@@ -209,3 +209,4 @@ actions-swipe-button-star = Stern
 actions-swipe-button-star-tip = Mit Stern markieren
 actions-swipe-button-unstar = Kein Stern
 actions-swipe-button-unstar-tip = Stern entfernen
+actions-menu-send-now = Jetzt senden

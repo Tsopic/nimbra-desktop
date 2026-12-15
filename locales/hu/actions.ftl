@@ -209,3 +209,4 @@ actions-swipe-button-star = Csillag
 actions-swipe-button-star-tip = Csillagozás
 actions-swipe-button-unstar = Csillag le
 actions-swipe-button-unstar-tip = Csillag eltávolítása
+actions-menu-send-now = Küldés most

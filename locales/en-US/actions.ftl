@@ -39,6 +39,8 @@ actions-menu-checking = Checking Nimbra { $version }…
 actions-menu-dismiss = Dismiss
 actions-menu-undo = Undo
 actions-menu-undo-key = { -mod }Z
+# In the pill of a message being sent: send it without waiting out the Undo send delay.
+actions-menu-send-now = Send now
 # In the Undo pill once a message went.
 actions-menu-sent = Sent
 

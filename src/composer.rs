@@ -57,6 +57,8 @@ pub(super) struct Composer {
     pub(super) suggest: Option<Suggest>,
     /// Files picked or dropped in.
     pub(super) files: Vec<mail::OutgoingFile>,
+    /// Signed and/or encrypted with the account's S/MIME certificate.
+    pub(super) protection: crate::smime::Protection,
     /// The attachment row shows every line of chips, not only the first.
     pub(super) files_open: bool,
     pub(super) files_fold: std::rc::Rc<FilesFold>,
@@ -77,6 +79,8 @@ pub(super) struct Composer {
     /// The editor's content, as HTML and as plain text.
     pub(super) html: String,
     pub(super) text: String,
+    /// Inline pasted or reopened draft images keyed by placeholder id (`nimbra-img:<id>`).
+    pub(super) inline_images: HashMap<String, crate::paste_media::InlineImage>,
     /// The signature under what is written, kept apart from it: its id (empty for one a
     /// draft was saved with that Settings no longer has) and its cleaned HTML. `None`: no
     /// signature. Only a formatted message has one.
@@ -86,7 +90,12 @@ pub(super) struct Composer {
     /// Content still to be put into the editor.
     pub(super) load: Option<String>,
     /// Bold, italic, underline, bullets, numbers at the cursor.
-    pub(super) format: [bool; 5],
+    pub(super) format: [bool; 8],
+    /// Send (`None`) or Send later (at that time) found an attachment mentioned and none
+    /// attached: the word it found, shown in the reminder above the buttons.
+    pub(super) forgot: Option<(String, Option<i64>)>,
+    /// Send anyway was chosen in that reminder: the next send doesn't ask again.
+    pub(super) attach_checked: bool,
     /// Put the keyboard in the message body once the editor shows it.
     pub(super) focus_body: bool,
     pub(super) subject: Entity<TextInput>,
@@ -432,17 +441,33 @@ impl Composer {
             .filter(|t| !t.is_empty())
     }
 
+    /// Total bytes already used by attachments and referenced inline images.
+    pub(super) fn used_attachment_bytes(&self) -> u64 {
+        self.files
+            .iter()
+            .map(|f| f.bytes.len() as u64)
+            .sum::<u64>()
+            .saturating_add(self.kept.iter().map(|a| a.size).sum::<u64>())
+            .saturating_add(crate::paste_media::referenced_image_bytes(
+                &self.html,
+                &self.inline_images,
+            ))
+    }
+
     /// The message as it would be saved or sent.
     pub(super) fn outgoing(&self, cx: &App) -> mail::Outgoing {
-        let html = self.rich.then(|| match &self.quoted_html {
-            Some(quote) => {
-                crate::editor::message_html_quoting(&self.html, self.signature_html(), quote)
+        let html = self.rich.then(|| {
+            let written = crate::paste_media::expand_inline_images(&self.html, &self.inline_images);
+            match &self.quoted_html {
+                Some(quote) => {
+                    crate::editor::message_html_quoting(&written, self.signature_html(), quote)
+                }
+                None => crate::editor::message_html(
+                    &written,
+                    self.signature_html(),
+                    self.quoted.as_deref(),
+                ),
             }
-            None => crate::editor::message_html(
-                &self.html,
-                self.signature_html(),
-                self.quoted.as_deref(),
-            ),
         });
         mail::Outgoing {
             to: self.recipients(Field::To, cx),
@@ -457,7 +482,25 @@ impl Composer {
             from: self.from.clone(),
             // Filled in as it goes (`sent_as`).
             reply_to: None,
+            protection: self.protection,
         }
+    }
+
+    /// Asks before it goes (Settings › Composing › Attachment reminder) when what was
+    /// written mentions an attachment and nothing is attached: true, with the word found
+    /// kept for the reminder (`forgot`). Send anyway lets the next try through.
+    pub(super) fn forgot_attachment(&mut self, on: bool, at: Option<i64>, cx: &App) -> bool {
+        if std::mem::take(&mut self.attach_checked)
+            || !on
+            || !self.files.is_empty()
+            || !self.kept.is_empty()
+        {
+            return false;
+        }
+        // Only what was typed: a signature or a quoted message that speaks of attachments
+        // (a disclaimer) must not ask on every send.
+        self.forgot = mentions_attachment(&self.typed(cx)).map(|word| (word, at));
+        self.forgot.is_some()
     }
 
     /// The quote block as it is sent (`outgoing`), which the editor shows and edits.
@@ -468,9 +511,10 @@ impl Composer {
         })
     }
 
-    /// Anything typed or attached.
+    /// Anything typed, pasted or attached.
     pub(super) fn has_content(&self, cx: &App) -> bool {
-        (self.rich && !self.text.trim().is_empty())
+        (self.rich
+            && (!self.text.trim().is_empty() || crate::paste_media::has_inline_images(&self.html)))
             || self.chips.iter().any(|c| !c.is_empty())
             || !self.files.is_empty()
             || !self.kept.is_empty()
@@ -484,10 +528,9 @@ impl Composer {
         self.edits != self.saved_edits
     }
 
-    /// The whole message text: the edited lines, the signature after the usual "-- "
-    /// line, then the quoted earlier message.
-    pub(super) fn body(&self, cx: &App) -> String {
-        let mut body = if self.rich {
+    /// What was typed, without the signature or the quoted earlier message.
+    fn typed(&self, cx: &App) -> String {
+        if self.rich {
             self.text.trim_end().to_string()
         } else {
             self.lines
@@ -495,7 +538,13 @@ impl Composer {
                 .map(|line| line.read(cx).text())
                 .collect::<Vec<_>>()
                 .join("\n")
-        };
+        }
+    }
+
+    /// The whole message text: the edited lines, the signature after the usual "-- "
+    /// line, then the quoted earlier message.
+    pub(super) fn body(&self, cx: &App) -> String {
+        let mut body = self.typed(cx);
         if let Some(signature) = self.signature_html() {
             let text = crate::signature::to_text(signature);
             if !text.is_empty() {
@@ -690,6 +739,7 @@ impl Nimbra {
             chips: Default::default(),
             suggest: None,
             files: Vec::new(),
+            protection: Default::default(),
             files_open: false,
             files_fold: Default::default(),
             kept: Vec::new(),
@@ -700,10 +750,13 @@ impl Nimbra {
             rich: !self.editor_failed,
             html: String::new(),
             text: String::new(),
+            inline_images: HashMap::new(),
             signature: None,
             show_signature: true,
             load: None,
-            format: [false; 5],
+            format: [false; 8],
+            forgot: None,
+            attach_checked: false,
             focus_body: false,
             subject,
             lines: vec![line],
@@ -750,6 +803,11 @@ impl Nimbra {
             _subscriptions: vec![s1, s2, s3, s4, s5],
         };
         let mut focus = composer.to.read(cx).focus_handle(cx);
+        // An answer to mail that came encrypted goes encrypted, as it came.
+        let answers_encrypted = kind != ComposeKind::New
+            && source.as_ref().is_some_and(|source| {
+                source.header.security.encryption == crate::smime::Encryption::Decrypted
+            });
         if kind != ComposeKind::New
             && let Some(source) = source
         {
@@ -854,6 +912,14 @@ impl Nimbra {
             focus = self.editor_focus.clone();
         }
         self.pending_focus = Some(focus);
+        let home = composer
+            .account
+            .clone()
+            .unwrap_or_else(|| self.account_id.clone());
+        composer.protection = self.new_protection(&home);
+        if answers_encrypted && self.certificate_of(&home).is_some() {
+            composer.protection.encrypt = true;
+        }
         self.compose = Some(composer);
         // Shown in the window it is written in (`desk.rs`), floating there.
         self.compose_host = self.desk_at;
@@ -994,6 +1060,7 @@ impl Nimbra {
                 "--text": css(t.text),
                 "--dim": css(t.text3),
                 "--accent": css(t.violet),
+                "--link": css(t.link()),
                 "--line": css(t.border_strong),
                 "--shadow": css(t.shadow),
                 "--max": match column {
@@ -1012,10 +1079,16 @@ impl Nimbra {
         };
         let focus = std::mem::take(&mut composer.focus_body);
         if shown != Some(serial) || composer.load.is_some() {
-            let html = composer
+            let raw = composer
                 .load
                 .take()
                 .unwrap_or_else(|| composer.html.clone());
+            let html = crate::paste_media::ingest_data_images(&raw, &mut composer.inline_images);
+            editor.allow_images(true);
+            editor.clear_images();
+            for (id, img) in &composer.inline_images {
+                editor.put_image(id, &img.data_uri);
+            }
             editor.load(
                 serial,
                 &html,
@@ -1112,6 +1185,7 @@ impl Nimbra {
                     self.composer_changed(cx);
                 }
             }
+            EditorEvent::OpenLink(url) => cx.open_url(&url),
             EditorEvent::Pointer(on) => {
                 if let Some(composer) = &mut self.compose
                     && composer.pointing != on
@@ -1136,6 +1210,8 @@ impl Nimbra {
                 let Some(composer) = self.composer_mut(session) else {
                     return;
                 };
+                let html =
+                    crate::paste_media::ingest_data_images(&html, &mut composer.inline_images);
                 let differs = composer.html != html;
                 composer.html = html;
                 composer.text = text;
@@ -1192,6 +1268,7 @@ impl Nimbra {
                     editor.insert_plain(&text);
                 }
             }
+            EditorEvent::Paste { session } => self.paste_into_composer(session, cx),
             EditorEvent::SignatureMenu { session, at } => {
                 if self.compose.as_ref().is_some_and(|c| c.serial == session) {
                     self.open_signature_menu(at, cx);
@@ -1493,6 +1570,7 @@ impl Nimbra {
             editor.blur();
         }
         self.editor_shown = None;
+        self.keep_up(cx);
         let detached = std::mem::take(&mut self.compose_detached);
         let Some(host) = self.compose_host.take() else {
             return;
@@ -2455,6 +2533,9 @@ impl Nimbra {
             .from
             .as_ref()
             .and_then(|from| draft_alias(self.account_ref(&home), from));
+        // As it was saved, even without the certificate here: sending then says so, rather
+        // than letting a message meant to be encrypted go out in the clear.
+        composer.protection = draft.protection;
         composer
             .to
             .update(cx, |input, cx| input.set(draft.to, usize::MAX, cx));
@@ -2575,8 +2656,11 @@ impl Nimbra {
         composer.edits += 1;
         composer.saved = false;
         let (serial, edits) = (composer.serial, composer.edits);
-        // Attachments make every save an upload, so those wait longer.
-        let pause = if composer.files.is_empty() && composer.kept.is_empty() {
+        // Attachments and inline images make every save an upload, so those wait longer.
+        let pause = if composer.files.is_empty()
+            && composer.kept.is_empty()
+            && !crate::paste_media::has_inline_images(&composer.html)
+        {
             2500
         } else {
             10_000
@@ -3231,7 +3315,7 @@ impl Nimbra {
                     self.draft_used(&account, &id, cx);
                 }
                 // On its way: Undo can't stop it any more, and the pill waits for "Sent".
-                self.update_sending_toast(|toast| toast.can_undo = false, cx);
+                self.update_sending_toast(serial, |toast| toast.can_undo = false, cx);
                 self.dispatch(composer, cx);
             }
             Parked::Discarded => {
@@ -3466,18 +3550,94 @@ impl Nimbra {
         .detach();
     }
 
+    /// A paste the editor handed over because the clipboard holds pictures or files:
+    /// pictures go inline, other copied files are attached. Reading and converting happen
+    /// on the background executor. When the clipboard turns out to hold neither (text with
+    /// a picture of it beside, see `paste_media::is_text_paste`), the editor pastes it as
+    /// it pastes any text.
+    fn paste_into_composer(&mut self, session: u64, cx: &mut Context<Self>) {
+        use crate::paste_media::{self as media, ClipboardMedia};
+        let Some(composer) = self.compose.as_ref().filter(|c| c.serial == session) else {
+            return;
+        };
+        let used = composer.used_attachment_bytes();
+        match media::read_clipboard(cx) {
+            Some(ClipboardMedia::Files(paths)) => {
+                cx.spawn(async move |this, cx| {
+                    let prepared = cx
+                        .background_executor()
+                        .spawn(async move { media::prepare_pasted_files(paths, used) })
+                        .await;
+                    this.update(cx, |this, cx| match prepared {
+                        Ok(pasted) => {
+                            this.apply_pasted_images(session, Ok(pasted.images), cx);
+                            if !pasted.attach.is_empty()
+                                && this.compose.as_ref().is_some_and(|c| c.serial == session)
+                            {
+                                this.attach_files(pasted.attach, cx);
+                            }
+                        }
+                        Err(error) => this.apply_pasted_images(session, Err(error), cx),
+                    })
+                    .ok();
+                })
+                .detach();
+            }
+            Some(ClipboardMedia::Image(bytes)) => {
+                cx.spawn(async move |this, cx| {
+                    let prepared = cx
+                        .background_executor()
+                        .spawn(async move {
+                            media::prepare_pasted_image(&bytes, used).map(|img| vec![img])
+                        })
+                        .await;
+                    this.update(cx, |this, cx| {
+                        this.apply_pasted_images(session, prepared, cx);
+                    })
+                    .ok();
+                })
+                .detach();
+            }
+            None => {
+                if let Some(editor) = &self.editor {
+                    editor.paste_fallback();
+                }
+            }
+        }
+    }
+
+    /// Inserts prepared pictures at the editor's cursor, or shows why they were not.
+    fn apply_pasted_images(
+        &mut self,
+        session: u64,
+        result: Result<Vec<crate::paste_media::InlineImage>, crate::paste_media::PasteError>,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(composer) = self.compose.as_mut().filter(|c| c.serial == session) else {
+            return;
+        };
+        match result {
+            Ok(images) => {
+                composer.error = None;
+                for img in images {
+                    if let Some(editor) = &self.editor {
+                        editor.insert_image(&img.id, &img.data_uri);
+                    }
+                    composer.inline_images.insert(img.id.clone(), img);
+                }
+            }
+            Err(error) => composer.error = Some(error.message()),
+        }
+        cx.notify();
+    }
+
     /// Reads picked or dropped files into the composer, within Gmail's 25 MB limit.
     fn attach_files(&mut self, paths: Vec<std::path::PathBuf>, cx: &mut Context<Self>) {
         let Some(composer) = &self.compose else {
             return;
         };
         let serial = composer.serial;
-        let used = composer
-            .files
-            .iter()
-            .map(|f| f.bytes.len() as u64)
-            .sum::<u64>()
-            + composer.kept.iter().map(|a| a.size).sum::<u64>();
+        let used = composer.used_attachment_bytes();
         cx.spawn(async move |this, cx| {
             let result = cx
                 .background_executor()
@@ -3960,10 +4120,13 @@ impl Nimbra {
         }
         let old = self.compose_from();
         let old_client = self.client_for(old.as_deref());
+        let protection = self.new_protection(&id);
         let Some(composer) = &mut self.compose else {
             return;
         };
         composer.account = Some(id.clone());
+        // The new account's certificate and what its mail asks for.
+        composer.protection = protection;
         if composer.from != alias {
             composer.from = alias;
             composer.edits += 1;
@@ -4806,7 +4969,7 @@ impl Nimbra {
                 let tool = |id: usize,
                             name: &'static str,
                             label: &'static str,
-                            key: &'static str,
+                            key: SharedString,
                             command: &'static str,
                             active: bool| {
                     let hover = t.hover;
@@ -4823,18 +4986,7 @@ impl Nimbra {
                         .hover(move |s| s.bg(hover))
                         .when(active, |d| d.bg(t.hover).border_1().border_color(t.border))
                         .child(icon(name, 15., if active { t.text } else { t.text2 }))
-                        .on_hover(cx.listener(move |this, hovered: &bool, window, cx| {
-                            // Hovered in a window without the keyboard too: its own hint.
-                            let desk = desk_key_of(window);
-                            this.on_desk(desk, cx, |this, cx| {
-                                if *hovered {
-                                    this.format_hint = Some((label, key));
-                                } else if this.format_hint.is_some_and(|(l, _)| l == label) {
-                                    this.format_hint = None;
-                                }
-                                cx.notify();
-                            });
-                        }))
+                        .tooltip(tip(t.dark, crate::i18n::lookup(label, None), key))
                         .on_click(cx.listener(move |this, _, _, cx| {
                             if let Some(editor) = &this.editor {
                                 editor.exec(command);
@@ -4843,8 +4995,44 @@ impl Nimbra {
                             cx.notify();
                         }))
                 };
+                // A button whose menu (font, size, colours, alignment) the page drops under
+                // it: the page is told where the button starts.
+                let menu_origin = self.editor_origin.clone();
+                let menu_tool =
+                    |id: usize, name: &'static str, label: &'static str, menu: &'static str| {
+                        let origin = menu_origin.clone();
+                        let hover = t.hover;
+                        div()
+                            .id(("format", id))
+                            .press(t)
+                            .flex()
+                            .flex_none()
+                            .items_center()
+                            .justify_center()
+                            .gap(dp(1.))
+                            .h(dp(28.))
+                            .px(dp(5.))
+                            .rounded(dp(7.))
+                            .cursor_pointer()
+                            .hover(move |s| s.bg(hover))
+                            .child(icon(name, 15., t.text2))
+                            .child(icon("down", 10., t.text3))
+                            .tooltip(tip(t.dark, crate::i18n::lookup(label, None), ""))
+                            .on_click(cx.listener(move |this, event: &gpui::ClickEvent, _, cx| {
+                                // Window points, as the page's are; a little left of the
+                                // pointer, about where the button starts.
+                                let x = f32::from(event.position().x) - origin.get().0 - 12.;
+                                if let Some(editor) = &this.editor {
+                                    editor.exec(&format!("menu:{menu}:{}", x.max(0.).round()));
+                                }
+                                this.pending_focus = Some(this.editor_focus.clone());
+                                cx.notify();
+                            }))
+                    };
                 let f = composer.format;
                 let gap = || div().w(dp(1.)).h(dp(16.)).mx(dp(4.)).bg(t.border);
+                // Nothing to undo (or redo) yet: shown, but faded.
+                let dim = |d: Stateful<Div>| d.opacity(0.35).cursor_default();
                 d.child(
                     div()
                         .flex()
@@ -4854,77 +5042,131 @@ impl Nimbra {
                         .child(
                             column(div())
                                 .flex()
+                                // A narrow composer takes them on two lines.
+                                .flex_wrap()
                                 .items_center()
                                 .gap(dp(2.))
                                 .px(dp(icons))
                                 .py(dp(5.))
-                                .child(tool(0, "bold", "compose-format-bold", "⌘B", "bold", f[0]))
+                                .child(menu_tool(2, "font", "compose-format-font", "font"))
+                                .child(menu_tool(3, "text-size", "compose-format-size", "size"))
+                                .child(gap())
                                 .child(tool(
-                                    1,
+                                    4,
+                                    "bold",
+                                    "compose-format-bold",
+                                    crate::shortcuts::label("bold"),
+                                    "bold",
+                                    f[0],
+                                ))
+                                .child(tool(
+                                    5,
                                     "italic",
                                     "compose-format-italic",
-                                    "⌘I",
+                                    crate::shortcuts::label("italic"),
                                     "italic",
                                     f[1],
                                 ))
                                 .child(tool(
-                                    2,
+                                    6,
                                     "underline",
                                     "compose-format-underline",
-                                    "⌘U",
+                                    crate::shortcuts::label("underline"),
                                     "underline",
                                     f[2],
                                 ))
-                                .child(gap())
-                                .child(tool(3, "link", "compose-format-link", "⌘K", "link", false))
+                                .child(tool(
+                                    7,
+                                    "strikethrough",
+                                    "compose-format-strikethrough",
+                                    "⇧⌘X".into(),
+                                    "strikeThrough",
+                                    f[5],
+                                ))
+                                .child(menu_tool(8, "text-color", "compose-format-color", "color"))
                                 .child(gap())
                                 .child(tool(
-                                    4,
+                                    9,
+                                    "link",
+                                    "compose-format-link",
+                                    crate::shortcuts::label("link"),
+                                    "link",
+                                    false,
+                                ))
+                                .child(gap())
+                                .child(menu_tool(10, "align-left", "compose-format-align", "align"))
+                                .child(tool(
+                                    11,
                                     "bullets",
                                     "compose-format-bullets",
-                                    "⇧⌘8",
+                                    "⇧⌘8".into(),
                                     "insertUnorderedList",
                                     f[3],
                                 ))
                                 .child(tool(
-                                    5,
+                                    12,
                                     "numbers",
                                     "compose-format-numbers",
-                                    "⇧⌘7",
+                                    "⇧⌘7".into(),
                                     "insertOrderedList",
                                     f[4],
                                 ))
                                 .child(tool(
-                                    6,
+                                    13,
+                                    "outdent",
+                                    "compose-format-outdent",
+                                    "".into(),
+                                    "outdent",
+                                    false,
+                                ))
+                                .child(tool(
+                                    14,
+                                    "indent",
+                                    "compose-format-indent",
+                                    "".into(),
+                                    "indent",
+                                    false,
+                                ))
+                                .child(tool(
+                                    15,
                                     "quote",
                                     "compose-format-quote",
-                                    "",
+                                    "".into(),
                                     "blockquote",
                                     false,
                                 ))
                                 .child(gap())
                                 .child(tool(
-                                    7,
+                                    16,
                                     "clear-format",
                                     "compose-format-clear",
-                                    "",
+                                    "".into(),
                                     "removeFormat",
                                     false,
                                 ))
-                                .child(div().flex_1())
-                                .when_some(self.format_hint, |d, (label, key)| {
-                                    d.child(
-                                        div()
-                                            .flex()
-                                            .items_center()
-                                            .gap(dp(8.))
-                                            .text_size(dp(12.))
-                                            .text_color(t.text2)
-                                            // The hint keeps the message's key.
-                                            .child(crate::i18n::lookup(label, None))
-                                            .when(!key.is_empty(), |d| d.child(kbd(t, key))),
+                                .child(gap())
+                                .child(
+                                    tool(
+                                        17,
+                                        "undo",
+                                        "compose-format-undo",
+                                        "⌘Z".into(),
+                                        "undo",
+                                        false,
                                     )
-                                }),
+                                    .when(!f[6], dim),
+                                )
+                                .child(
+                                    tool(
+                                        18,
+                                        "redo",
+                                        "compose-format-redo",
+                                        "⇧⌘Z".into(),
+                                        "redo",
+                                        false,
+                                    )
+                                    .when(!f[7], dim),
+                                ),
                         ),
                 )
                 // The editor is a web view: this element reserves its space and tells it
@@ -5270,6 +5512,59 @@ impl Nimbra {
                         ),
                 )
             })
+            // Send found an attachment mentioned and none attached: attach, or send anyway.
+            .when_some(
+                composer
+                    .forgot
+                    .clone()
+                    .filter(|_| composer.files.is_empty() && composer.kept.is_empty()),
+                |d, (word, at)| {
+                    let buttons = div()
+                        .flex()
+                        .gap(dp(8.))
+                        .pt(dp(10.))
+                        .child(
+                            button(t, ButtonKind::Secondary, &t!("compose-attach-files"), None)
+                                .id("forgot-attach")
+                                .press_soft()
+                                .on_click(cx.listener(|this, _, _, cx| {
+                                    if let Some(composer) = &mut this.compose {
+                                        composer.forgot = None;
+                                    }
+                                    this.pick_files(cx);
+                                })),
+                        )
+                        .child(
+                            button(t, ButtonKind::Primary, &t!("compose-send-anyway"), None)
+                                .id("forgot-send")
+                                .press_soft()
+                                .on_click(cx.listener(move |this, _, _, cx| {
+                                    if let Some(composer) = &mut this.compose {
+                                        composer.forgot = None;
+                                        composer.attach_checked = true;
+                                    }
+                                    match at {
+                                        Some(at) => this.schedule_send(at, cx),
+                                        None => this.send_mail(cx),
+                                    }
+                                })),
+                        );
+                    d.child(
+                        div()
+                            .flex()
+                            .justify_center()
+                            .border_t_1()
+                            .border_color(t.border)
+                            .child(column(div()).px(dp(icons)).pt(dp(12.)).child(
+                                crate::ui::warning_callout(
+                                    t,
+                                    &t!("compose-forgot-attachment", word = word),
+                                    Some(buttons.into_any_element()),
+                                ),
+                            )),
+                    )
+                },
+            )
             // What went wrong, across the composer above its buttons.
             .when_some(composer.error.clone(), |d, error| {
                 d.child(
@@ -5318,6 +5613,7 @@ impl Nimbra {
                                     ))
                                     .on_click(cx.listener(|this, _, _, cx| this.pick_files(cx))),
                             )
+                            .children(self.protection_switches(t, composer.protection, cx))
                             .child(
                                 div()
                                     .flex_1()
@@ -5836,9 +6132,69 @@ fn edited_signature_with(shown: &str, kept: &str, copy: impl Fn(&str) -> Option<
     crate::signature::clean(&html)
 }
 
+/// The first of the words that say a file comes with a message (the language's, then
+/// English) in what was written: whole words, any case, quoted lines ("> ") left out. A
+/// word ending in "*" is a stem (it matches "attach*" in "attaching").
+pub(super) fn mentions_attachment(written: &str) -> Option<String> {
+    let text: String = written
+        .lines()
+        .filter(|line| !line.trim_start().starts_with('>'))
+        .collect::<Vec<_>>()
+        .join("\n")
+        .replace('’', "'")
+        .to_lowercase();
+    let lists = [
+        crate::i18n::lookup("compose-attachment-words", None),
+        crate::i18n::lookup_in(crate::i18n::Language::English, "compose-attachment-words")
+            .unwrap_or_default(),
+    ];
+    lists
+        .iter()
+        .flat_map(|list| list.split(','))
+        .map(str::trim)
+        .filter(|word| !word.is_empty())
+        .find(|word| {
+            let lower = word.replace('’', "'").to_lowercase();
+            let (stem, open) = match lower.strip_suffix('*') {
+                Some(stem) => (stem.to_string(), true),
+                None => (lower, false),
+            };
+            text.match_indices(&stem).any(|(at, _)| {
+                let before = text[..at].chars().next_back();
+                let after = text[at + stem.len()..].chars().next();
+                let edge = |inner: Option<char>, outer: Option<char>| {
+                    // Scripts written without spaces between words have no edges to keep to.
+                    !inner.is_some_and(spaced) || !outer.is_some_and(char::is_alphanumeric)
+                };
+                edge(stem.chars().next(), before) && (open || edge(stem.chars().next_back(), after))
+            })
+        })
+        .map(|word| word.trim_end_matches('*').to_string())
+}
+
+/// A letter of a script that puts spaces between words (not Chinese, Japanese or Korean).
+fn spaced(c: char) -> bool {
+    c.is_alphanumeric()
+        && !matches!(c as u32, 0x3040..=0x30FF | 0x3400..=0x9FFF | 0xAC00..=0xD7AF | 0xF900..=0xFAFF)
+}
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn an_attachment_is_noticed_only_when_written_of() {
+        let found = |text: &str| mentions_attachment(text);
+        assert_eq!(found("See attached for the plan."), Some("attached".into()));
+        assert_eq!(found("I’ve ATTACHED the file"), Some("attached".into()));
+        assert_eq!(
+            found("The attachments are below"),
+            Some("attachments".into())
+        );
+        // Whole words only, and never in the quoted message.
+        assert_eq!(found("I'm attaching nothing, just detached."), None);
+        assert_eq!(found("Thanks!\n> I attached the report"), None);
+        assert_eq!(found("Lunch tomorrow?"), None);
+    }
 
     #[test]
     fn an_edited_quote_stays_quoted() {

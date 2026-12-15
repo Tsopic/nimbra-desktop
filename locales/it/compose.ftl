@@ -46,6 +46,8 @@ compose-files-fold = Mostra una riga
 compose-files-unfold = Mostra tutti gli allegati
 compose-no-folders = Non si possono allegare cartelle. Comprimile prima in uno zip.
 compose-too-large = Gli allegati possono essere al massimo 25 MB in totale.
+compose-paste-picture-failed = Impossibile incollare l’immagine.
+compose-paste-file-failed = Impossibile leggere un file copiato.
 
 # The bottom row: what is happening, and its buttons.
 compose-status-sending = Invio…
@@ -88,3 +90,43 @@ compose-editor-signature-add = Aggiungi firma
 compose-editor-signature-edited = Modificata
 compose-editor-quote-tip = Mostra il messaggio citato
 compose-editor-link-placeholder = Incolla o scrivi un link, poi premi Invio
+compose-smime-sign = Firma con il tuo certificato
+compose-smime-signed = Firmato con il tuo certificato
+compose-smime-encrypt = Cifra
+compose-smime-encrypted = Cifrato per i destinatari
+compose-smime-no-certificate = Questo messaggio va firmato o cifrato, ma questo account non ha un certificato su questo { -device }. Disattiva entrambe le opzioni o importa il certificato in Impostazioni.
+compose-smime-missing =
+    { $count ->
+        [one] Impossibile cifrare per { $addresses }: non c’è ancora un certificato per questo indirizzo. Un messaggio firmato da questo indirizzo ne porta uno.
+       *[other] Impossibile cifrare per { $addresses }: non ci sono ancora certificati per questi indirizzi. Un messaggio firmato da ciascuno ne porta uno.
+    }
+compose-format-undo = Annulla
+compose-format-redo = Ripeti
+compose-format-font = Carattere
+compose-format-size = Dimensione
+compose-format-strikethrough = Barrato
+compose-format-color = Colore testo
+compose-format-align = Allinea
+compose-format-outdent = Riduci rientro
+compose-format-indent = Aumenta rientro
+compose-font-sans = Sans Serif
+compose-font-serif = Serif
+compose-font-fixed = Larghezza fissa
+compose-font-wide = Largo
+compose-font-narrow = Stretto
+compose-size-small = Piccolo
+compose-size-normal = Normale
+compose-size-large = Grande
+compose-size-huge = Enorme
+compose-color-background = Colore sfondo
+compose-color-text = Colore testo
+compose-color-default = Colore predefinito
+compose-align-left = Allinea a sinistra
+compose-align-center = Centra
+compose-align-right = Allinea a destra
+compose-editor-link-go = Vai al link:
+compose-editor-link-change = Modifica
+compose-editor-link-remove = Rimuovi
+compose-forgot-attachment = Hai scritto «{ $word }», ma non c’è nessun allegato. Volevi allegare dei file?
+compose-send-anyway = Invia comunque
+compose-attachment-words = allegato, allegati, allegata, allego, in allegato, vedi allegato

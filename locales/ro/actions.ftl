@@ -213,3 +213,4 @@ actions-swipe-button-star = Stea
 actions-swipe-button-star-tip = Adaugă stea
 actions-swipe-button-unstar = Fără stea
 actions-swipe-button-unstar-tip = Elimină steaua
+actions-menu-send-now = Trimite acum

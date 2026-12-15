@@ -34,7 +34,6 @@ pub(super) struct Desk {
     editor_keys: bool,
     editor_window: Option<gpui::AnyWindowHandle>,
     editor_origin: std::rc::Rc<std::cell::Cell<(f32, f32)>>,
-    format_hint: Option<(&'static str, &'static str)>,
     signature_choices: Vec<SignatureChoice>,
     from_choices: Vec<super::menus::FromChoice>,
 }
@@ -67,18 +66,10 @@ impl Desk {
             editor_keys: false,
             editor_window: None,
             editor_origin: Default::default(),
-            format_hint: None,
             signature_choices: Vec::new(),
             from_choices: Vec::new(),
         }
     }
-}
-
-/// The desk key of `window`: `None` for the main window.
-pub(super) fn desk_key_of(window: &Window) -> Option<gpui::AnyWindowHandle> {
-    let handle = window.window_handle();
-    let main = crate::MAIN_WINDOW.with(|main| main.get());
-    (main != Some(handle)).then_some(handle)
 }
 
 impl Nimbra {
@@ -104,7 +95,6 @@ impl Nimbra {
         swap(&mut self.editor_keys, &mut desk.editor_keys);
         swap(&mut self.editor_window, &mut desk.editor_window);
         swap(&mut self.editor_origin, &mut desk.editor_origin);
-        swap(&mut self.format_hint, &mut desk.format_hint);
         swap(&mut self.signature_choices, &mut desk.signature_choices);
         swap(&mut self.from_choices, &mut desk.from_choices);
     }

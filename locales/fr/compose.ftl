@@ -46,6 +46,8 @@ compose-files-fold = Afficher une ligne
 compose-files-unfold = Afficher toutes les pièces jointes
 compose-no-folders = Impossible de joindre des dossiers. Compressez-les d’abord.
 compose-too-large = Les pièces jointes sont limitées à 25 Mo au total.
+compose-paste-picture-failed = Impossible de coller cette image.
+compose-paste-file-failed = Impossible de lire un fichier copié.
 
 # The bottom row: what is happening, and its buttons.
 compose-status-sending = Envoi…
@@ -88,3 +90,43 @@ compose-editor-signature-add = Ajouter une signature
 compose-editor-signature-edited = Modifiée
 compose-editor-quote-tip = Afficher le message cité
 compose-editor-link-placeholder = Collez ou saisissez un lien, puis appuyez sur Entrée
+compose-smime-sign = Signer avec votre certificat
+compose-smime-signed = Signé avec votre certificat
+compose-smime-encrypt = Chiffrer
+compose-smime-encrypted = Chiffré pour ses destinataires
+compose-smime-no-certificate = Ce message doit être signé ou chiffré, mais ce compte n’a pas de certificat sur votre { -device }. Désactivez les deux, ou importez le certificat dans Réglages.
+compose-smime-missing =
+    { $count ->
+        [one] Impossible de chiffrer pour { $addresses } : il n’existe pas encore de certificat pour cette adresse. Un message signé de sa part en apporte un.
+       *[other] Impossible de chiffrer pour { $addresses } : il n’existe pas encore de certificats pour ces adresses. Un message signé de chacune en apporte un.
+    }
+compose-format-undo = Annuler
+compose-format-redo = Rétablir
+compose-format-font = Police
+compose-format-size = Taille
+compose-format-strikethrough = Barré
+compose-format-color = Couleur du texte
+compose-format-align = Aligner
+compose-format-outdent = Diminuer le retrait
+compose-format-indent = Augmenter le retrait
+compose-font-sans = Sans Serif
+compose-font-serif = Serif
+compose-font-fixed = Largeur fixe
+compose-font-wide = Large
+compose-font-narrow = Étroite
+compose-size-small = Petite
+compose-size-normal = Normale
+compose-size-large = Grande
+compose-size-huge = Énorme
+compose-color-background = Couleur de fond
+compose-color-text = Couleur du texte
+compose-color-default = Couleur par défaut
+compose-align-left = Aligner à gauche
+compose-align-center = Centrer
+compose-align-right = Aligner à droite
+compose-editor-link-go = Accéder au lien :
+compose-editor-link-change = Modifier
+compose-editor-link-remove = Supprimer
+compose-forgot-attachment = Vous avez écrit « { $word } », mais rien n’est joint. Vouliez-vous joindre des fichiers ?
+compose-send-anyway = Envoyer quand même
+compose-attachment-words = pièce jointe, pièces jointes, ci-joint, ci-jointe, en pièce jointe, je joins

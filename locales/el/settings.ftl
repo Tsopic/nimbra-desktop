@@ -642,3 +642,38 @@ settings-sidebar = Πλαϊνή στήλη
 settings-sidebar-inbox-stays = Με έναν λογαριασμό, αυτός είναι ο δρόμος προς τα εισερχόμενά σας, γι’ αυτό μένει.
 settings-sidebar-hidden-row = Εμφάνιση γραμμής για κρυμμένα γραμματοκιβώτια
 settings-sidebar-hidden-row-detail = Κλείνει μια ενότητα με «Κρυμμένα: 4», για να τα εμφανίσετε προσωρινά. Όταν είναι ανενεργό, τα ενεργοποιείτε ξανά εδώ.
+settings-smime = S/MIME
+settings-smime-certificate = Πιστοποιητικό
+settings-smime-certificate-detail = Υπογράφετε την αλληλογραφία σας και διαβάζετε μηνύματα κρυπτογραφημένα για εσάς. Εισαγάγετε το πιστοποιητικό σας ως αρχείο .p12 ή .pfx.
+settings-smime-import = Εισαγωγή…
+settings-smime-import-prompt = Εισαγωγή
+settings-smime-import-button = Εισαγωγή
+settings-smime-cancel = Ακύρωση
+settings-smime-password = Συνθηματικό για { $file }
+settings-smime-password-detail = Το συνθηματικό με το οποίο εξήχθη το αρχείο. Το Nimbra φυλάσσει το πιστοποιητικό { $os ->
+        [macos] στην Κλειδοθήκη
+        [windows] στη Διαχείριση διαπιστευτηρίων των Windows
+       *[linux] στην κλειδοθήκη σύνδεσης
+    }, ποτέ το αρχείο ή το συνθηματικό του.
+settings-smime-password-placeholder = Συνθηματικό
+settings-smime-issued = Εκδόθηκε από { $issuer }, ισχύει έως { $date }
+settings-smime-remove = Αφαίρεση
+settings-smime-remove-ask = Αφαίρεση του πιστοποιητικού για { $address };
+settings-smime-remove-detail = Τα μηνύματα που κρυπτογραφήθηκαν για αυτό δεν θα ανοίγουν σε αυτόν τον { -device } μέχρι να το εισαγάγετε ξανά.
+settings-smime-sign = Υπογραφή νέων μηνυμάτων
+settings-smime-sign-detail = Οι παραλήπτες βλέπουν ότι το μήνυμα είναι από εσάς και ότι δεν έχει αλλάξει.
+settings-smime-encrypt = Κρυπτογράφηση νέων μηνυμάτων
+settings-smime-encrypt-detail = Μόνο παραλήπτες με πιστοποιητικό μπορούν να τα διαβάσουν. Το Nimbra έχει το πιστοποιητικό ενός παραλήπτη μόλις σας στείλει υπογεγραμμένο μήνυμα.
+settings-smime-unreadable = Δεν ήταν δυνατή η ανάγνωση του αρχείου.
+settings-smime-wrong-password = Αυτό το συνθηματικό δεν ανοίγει το αρχείο.
+settings-smime-no-key = Το αρχείο έχει πιστοποιητικό αλλά όχι ιδιωτικό κλειδί. Εξαγάγετέ το ξανά μαζί με το κλειδί του.
+settings-smime-not-for-mail = Αυτό το πιστοποιητικό δεν προορίζεται για υπογραφή ή κρυπτογράφηση αλληλογραφίας.
+settings-smime-not-for-address = Αυτό το πιστοποιητικό είναι για άλλη διεύθυνση από αυτή του λογαριασμού.
+settings-smime-expired = Αυτό το πιστοποιητικό έχει λήξει.
+settings-smime-keychain = Δεν ήταν δυνατή η αποθήκευση του πιστοποιητικού { $os ->
+        [macos] στην Κλειδοθήκη
+        [windows] στη Διαχείριση διαπιστευτηρίων των Windows
+       *[linux] στην κλειδοθήκη σύνδεσης
+    }.
+settings-attachment-reminder = Υπενθύμιση συνημμένου
+settings-attachment-reminder-detail = Πριν την αποστολή, ρωτά όταν το μήνυμα αναφέρει συνημμένο αλλά δεν έχει.

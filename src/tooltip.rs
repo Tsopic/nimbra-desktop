@@ -101,7 +101,23 @@ impl Tip {
         let (tail, height) = if self.key.is_empty() {
             (10., 28.)
         } else {
-            let key = measure(self.key.clone(), crate::theme::MONO, 11.).ceil() + 1.;
+            // As `ui::kbd` draws it: its symbols as 11pt icons, the rest as text, a hair
+            // between each.
+            let (mut key, mut parts, mut run) = (0., 0., String::new());
+            for ch in self.key.chars().chain(['\0']) {
+                let symbol = crate::ui::key_symbol(ch).is_some();
+                if (symbol || ch == '\0') && !run.is_empty() {
+                    key += measure(std::mem::take(&mut run).into(), crate::theme::MONO, 11.);
+                    parts += 1.;
+                }
+                if symbol {
+                    key += 11.;
+                    parts += 1.;
+                } else if ch != '\0' {
+                    run.push(ch);
+                }
+            }
+            let key = (key + 1.5 * (parts - 1f32).max(0.)).ceil() + 1.;
             // The key is mono 11 at medium, in 5pt of padding and a border, at least 18 wide.
             (8. + (key + 12.).max(18.) + 6., 32.)
         };

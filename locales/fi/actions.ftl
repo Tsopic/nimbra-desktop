@@ -209,3 +209,4 @@ actions-swipe-button-star = Tähti
 actions-swipe-button-star-tip = Lisää tähti
 actions-swipe-button-unstar = Ei tähteä
 actions-swipe-button-unstar-tip = Poista tähti
+actions-menu-send-now = Lähetä nyt

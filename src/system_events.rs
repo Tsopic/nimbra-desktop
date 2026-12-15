@@ -463,7 +463,11 @@ impl Nimbra {
     fn on_system_event(&mut self, event: Event, cx: &mut Context<Self>) {
         match event {
             Event::Tray(crate::tray::Clicked::Open) => {}
-            Event::Tray(crate::tray::Clicked::Check) => self.refresh(cx),
+            Event::Tray(crate::tray::Clicked::Check) => {
+                self.reset_watches();
+                crate::integration::end_pauses();
+                self.refresh(cx);
+            }
             // As Ctrl+Q: what has to be finished first still is (`finish_before_quit`).
             Event::Tray(crate::tray::Clicked::Quit) => cx.quit(),
             Event::OpenUrls(urls) => {
@@ -747,16 +751,29 @@ impl Nimbra {
         }
     }
 
-    /// The Mac woke or the network came back: once that has settled, mail is checked and
-    /// anything waiting for the connection is sent, instead of at the next pause's end.
+    /// Drops idle push connections and wakes any in-flight `wait_for_change` on every
+    /// connected account so the next look checks the server afresh.
+    pub(super) fn reset_watches(&self) {
+        if let Some(client) = &self.connection {
+            client.reset_watch();
+        }
+        for client in self.others.values() {
+            client.reset_watch();
+        }
+    }
+
+    /// The Mac woke or the network came back: once that has settled, stale push connections
+    /// are reset, mail is checked and anything waiting for the connection is sent, instead of
+    /// waiting for the next pause's end.
     fn check_when_settled(&mut self, cx: &mut Context<Self>) {
         let turn = SETTLING.with(|n| {
             n.set(n.get() + 1);
             n.get()
         });
-        cx.spawn(async move |_, cx| {
+        cx.spawn(async move |this, cx| {
             cx.background_executor().timer(SETTLE).await;
             if SETTLING.with(|n| n.get()) == turn {
+                this.update(cx, |this, _| this.reset_watches()).ok();
                 crate::integration::end_pauses();
             }
         })

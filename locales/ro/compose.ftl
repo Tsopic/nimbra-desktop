@@ -46,6 +46,8 @@ compose-files-fold = Afișează un singur rând
 compose-files-unfold = Afișează toate atașamentele
 compose-no-folders = Dosarele nu pot fi atașate. Arhivați-le mai întâi ca ZIP.
 compose-too-large = Atașamentele pot avea în total 25 MB.
+compose-paste-picture-failed = Imaginea nu a putut fi lipită.
+compose-paste-file-failed = Un fișier copiat nu a putut fi citit.
 
 # The bottom row: what is happening, and its buttons.
 compose-status-sending = Se trimite…
@@ -88,3 +90,44 @@ compose-editor-signature-add = Adaugă semnătura
 compose-editor-signature-edited = Editată
 compose-editor-quote-tip = Afișează mesajul citat
 compose-editor-link-placeholder = Lipiți sau scrieți un link, apoi apăsați Enter
+compose-smime-sign = Semnează cu certificatul dvs.
+compose-smime-signed = Semnat cu certificatul dvs.
+compose-smime-encrypt = Criptează
+compose-smime-encrypted = Criptat pentru destinatari
+compose-smime-no-certificate = Acest mesaj trebuie semnat sau criptat, dar contul nu are niciun certificat pe acest { -device }. Dezactivați ambele opțiuni sau importați certificatul în Setări.
+compose-smime-missing =
+    { $count ->
+        [one] Nu se poate cripta pentru { $addresses }: încă nu există un certificat pentru această adresă. Un mesaj semnat de la ea aduce unul.
+        [few] Nu se poate cripta pentru { $addresses }: încă nu există certificate pentru aceste adrese. Un mesaj semnat de la fiecare aduce unul.
+       *[other] Nu se poate cripta pentru { $addresses }: încă nu există certificate pentru aceste adrese. Un mesaj semnat de la fiecare aduce unul.
+    }
+compose-format-undo = Anulează
+compose-format-redo = Refă
+compose-format-font = Font
+compose-format-size = Dimensiune
+compose-format-strikethrough = Tăiat
+compose-format-color = Culoarea textului
+compose-format-align = Aliniere
+compose-format-outdent = Micșorează indentarea
+compose-format-indent = Mărește indentarea
+compose-font-sans = Sans Serif
+compose-font-serif = Serif
+compose-font-fixed = Lățime fixă
+compose-font-wide = Lat
+compose-font-narrow = Îngust
+compose-size-small = Mic
+compose-size-normal = Normal
+compose-size-large = Mare
+compose-size-huge = Uriaș
+compose-color-background = Culoarea fundalului
+compose-color-text = Culoarea textului
+compose-color-default = Culoare implicită
+compose-align-left = Aliniază la stânga
+compose-align-center = Centrat
+compose-align-right = Aliniază la dreapta
+compose-editor-link-go = Mergi la link:
+compose-editor-link-change = Modifică
+compose-editor-link-remove = Elimină
+compose-forgot-attachment = Ai scris „{ $word }”, dar nu este nimic atașat. Voiai să atașezi fișiere?
+compose-send-anyway = Trimite oricum
+compose-attachment-words = atașat, atașată, atașez, atașament, atașamentul, în atașament

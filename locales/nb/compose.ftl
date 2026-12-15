@@ -46,6 +46,8 @@ compose-files-fold = Vis én linje
 compose-files-unfold = Vis alle vedlegg
 compose-no-folders = Mapper kan ikke legges ved. Komprimer dem først.
 compose-too-large = Vedlegg kan være på 25 MB til sammen.
+compose-paste-picture-failed = Bildet kunne ikke limes inn.
+compose-paste-file-failed = En kopiert fil kunne ikke leses.
 
 # The bottom row: what is happening, and its buttons.
 compose-status-sending = Sender…
@@ -88,3 +90,43 @@ compose-editor-signature-add = Legg til signatur
 compose-editor-signature-edited = Redigert
 compose-editor-quote-tip = Vis den siterte meldingen
 compose-editor-link-placeholder = Lim inn eller skriv en lenke, og trykk så på returtasten
+compose-smime-sign = Signer med sertifikatet ditt
+compose-smime-signed = Signert med sertifikatet ditt
+compose-smime-encrypt = Krypter
+compose-smime-encrypted = Kryptert for mottakerne
+compose-smime-no-certificate = Denne meldingen skal signeres eller krypteres, men kontoen har ikke noe sertifikat på denne { -device }. Slå av begge, eller importer sertifikatet i Innstillinger.
+compose-smime-missing =
+    { $count ->
+        [one] Kan ikke kryptere for { $addresses }: det finnes ikke noe sertifikat for adressen ennå. En signert melding derfra gir deg et.
+       *[other] Kan ikke kryptere for { $addresses }: det finnes ingen sertifikater for adressene ennå. En signert melding fra hver av dem gir deg et.
+    }
+compose-format-undo = Angre
+compose-format-redo = Gjør om
+compose-format-font = Skrift
+compose-format-size = Størrelse
+compose-format-strikethrough = Gjennomstreking
+compose-format-color = Tekstfarge
+compose-format-align = Juster
+compose-format-outdent = Reduser innrykk
+compose-format-indent = Øk innrykk
+compose-font-sans = Sans Serif
+compose-font-serif = Serif
+compose-font-fixed = Fast bredde
+compose-font-wide = Bred
+compose-font-narrow = Smal
+compose-size-small = Liten
+compose-size-normal = Normal
+compose-size-large = Stor
+compose-size-huge = Enorm
+compose-color-background = Bakgrunnsfarge
+compose-color-text = Tekstfarge
+compose-color-default = Standardfarge
+compose-align-left = Venstrejuster
+compose-align-center = Midtstill
+compose-align-right = Høyrejuster
+compose-editor-link-go = Gå til lenke:
+compose-editor-link-change = Endre
+compose-editor-link-remove = Fjern
+compose-forgot-attachment = Du skrev «{ $word }», men ingenting er vedlagt. Ville du legge ved filer?
+compose-send-anyway = Send likevel
+compose-attachment-words = vedlagt, vedlegg, vedlegget, legger ved, se vedlagt

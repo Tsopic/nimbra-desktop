@@ -81,7 +81,8 @@ fn read() -> Option<Read> {
             gmail::stored_refresh_token(&account.id).map(|token| {
                 token.map(|token| {
                     crate::contacts::wrap(
-                        gmail::Client::new(config, token, account.id.clone()),
+                        gmail::Client::new(config, token, account.id.clone())
+                            .with_address(&account.email),
                         if account.email.contains('@') {
                             &account.email
                         } else {

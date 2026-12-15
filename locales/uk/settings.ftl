@@ -664,3 +664,38 @@ settings-sidebar = Бічна панель
 settings-sidebar-inbox-stays = З одним обліковим записом це шлях до вхідних, тому він лишається.
 settings-sidebar-hidden-row = Показувати рядок прихованих скриньок
 settings-sidebar-hidden-row-detail = Завершує розділ рядком «Приховано: 4», щоб тимчасово їх показати. Якщо вимкнено, увімкніть їх знову тут.
+settings-smime = S/MIME
+settings-smime-certificate = Сертифікат
+settings-smime-certificate-detail = Підписуйте свою пошту й читайте пошту, зашифровану для вас. Імпортуйте свій сертифікат як файл .p12 або .pfx.
+settings-smime-import = Імпортувати…
+settings-smime-import-prompt = Імпортувати
+settings-smime-import-button = Імпортувати
+settings-smime-cancel = Скасувати
+settings-smime-password = Пароль для { $file }
+settings-smime-password-detail = Пароль, з яким файл було експортовано. Nimbra зберігає сертифікат { $os ->
+        [macos] у Зв’язці ключів
+        [windows] у Диспетчері облікових даних Windows
+       *[linux] у в’язці ключів входу
+    }, але ніколи не зберігає сам файл чи його пароль.
+settings-smime-password-placeholder = Пароль
+settings-smime-issued = Видавець: { $issuer }, дійсний до { $date }
+settings-smime-remove = Вилучити
+settings-smime-remove-ask = Вилучити сертифікат для { $address }?
+settings-smime-remove-detail = Пошта, зашифрована для нього, не відкриється на цьому { -device }, доки ви знову його не імпортуєте.
+settings-smime-sign = Підписувати нові листи
+settings-smime-sign-detail = Одержувачі бачитимуть, що лист від вас і його не змінено.
+settings-smime-encrypt = Шифрувати нові листи
+settings-smime-encrypt-detail = Прочитати їх зможуть лише одержувачі із сертифікатом. Сертифікат одержувача з’являється в Nimbra, коли він надсилає вам підписаний лист.
+settings-smime-unreadable = Не вдалося прочитати цей файл.
+settings-smime-wrong-password = Цей пароль не відкриває файл.
+settings-smime-no-key = У файлі є сертифікат, але немає закритого ключа. Експортуйте його знову разом із ключем.
+settings-smime-not-for-mail = Цей сертифікат не призначений для підпису чи шифрування пошти.
+settings-smime-not-for-address = Цей сертифікат видано для іншої адреси, а не для адреси цього облікового запису.
+settings-smime-expired = Термін дії цього сертифіката минув.
+settings-smime-keychain = Не вдалося зберегти сертифікат { $os ->
+        [macos] у Зв’язці ключів
+        [windows] у Диспетчері облікових даних Windows
+       *[linux] у в’язці ключів входу
+    }.
+settings-attachment-reminder = Нагадування про вкладення
+settings-attachment-reminder-detail = Перед надсиланням питає, якщо лист згадує вкладення, але його немає.

@@ -46,6 +46,8 @@ compose-files-fold = 한 줄로 보기
 compose-files-unfold = 모든 첨부 파일 보기
 compose-no-folders = 폴더는 첨부할 수 없습니다. 먼저 압축하십시오.
 compose-too-large = 첨부 파일은 총 25MB까지 가능합니다.
+compose-paste-picture-failed = 이미지를 붙여넣을 수 없습니다.
+compose-paste-file-failed = 복사한 파일을 읽을 수 없습니다.
 
 # The bottom row: what is happening, and its buttons.
 compose-status-sending = 보내는 중…
@@ -88,3 +90,42 @@ compose-editor-signature-add = 서명 추가
 compose-editor-signature-edited = 편집됨
 compose-editor-quote-tip = 인용된 메시지 보기
 compose-editor-link-placeholder = 링크를 붙여넣거나 입력한 다음 Return 키를 누르십시오
+compose-smime-sign = 인증서로 서명
+compose-smime-signed = 인증서로 서명됨
+compose-smime-encrypt = 암호화
+compose-smime-encrypted = 수신자용으로 암호화됨
+compose-smime-no-certificate = 이 메시지는 서명하거나 암호화해야 하지만, 이 { -device }에 이 계정의 인증서가 없습니다. 둘 다 끄거나 설정에서 인증서를 가져오십시오.
+compose-smime-missing =
+    { $count ->
+       *[other] { $addresses }에 대해 암호화할 수 없습니다. 아직 인증서가 없습니다. 각 주소에서 서명된 메시지를 받으면 인증서가 생깁니다.
+    }
+compose-format-undo = 실행 취소
+compose-format-redo = 다시 실행
+compose-format-font = 글꼴
+compose-format-size = 크기
+compose-format-strikethrough = 취소선
+compose-format-color = 글자 색
+compose-format-align = 정렬
+compose-format-outdent = 내어쓰기
+compose-format-indent = 들여쓰기
+compose-font-sans = Sans Serif
+compose-font-serif = Serif
+compose-font-fixed = 고정 폭
+compose-font-wide = 넓게
+compose-font-narrow = 좁게
+compose-size-small = 작게
+compose-size-normal = 보통
+compose-size-large = 크게
+compose-size-huge = 아주 크게
+compose-color-background = 배경색
+compose-color-text = 글자 색
+compose-color-default = 기본 색
+compose-align-left = 왼쪽 정렬
+compose-align-center = 가운데 정렬
+compose-align-right = 오른쪽 정렬
+compose-editor-link-go = 링크로 이동:
+compose-editor-link-change = 변경
+compose-editor-link-remove = 삭제
+compose-forgot-attachment = “{ $word }”라고 썼지만 첨부된 파일이 없습니다. 파일을 첨부하시겠어요?
+compose-send-anyway = 그래도 보내기
+compose-attachment-words = 첨부, 첨부파일, 첨부 파일, 첨부합니다, 첨부했습니다

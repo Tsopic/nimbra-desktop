@@ -642,3 +642,38 @@ settings-sidebar = Oldalsáv
 settings-sidebar-inbox-stays = Egy fióknál ez az út a bejövő levelekhez, ezért marad.
 settings-sidebar-hidden-row = Sor a rejtett postafiókoknak
 settings-sidebar-hidden-row-detail = A szakasz végén „4 rejtett” sort mutat, hogy egy időre megjelenítsd őket. Kikapcsolva itt kapcsolhatod vissza őket.
+settings-smime = S/MIME
+settings-smime-certificate = Tanúsítvány
+settings-smime-certificate-detail = Írja alá a leveleit, és olvassa el az Önnek titkosított leveleket. Importálja a tanúsítványát .p12 vagy .pfx fájlként.
+settings-smime-import = Importálás…
+settings-smime-import-prompt = Importálás
+settings-smime-import-button = Importálás
+settings-smime-cancel = Mégsem
+settings-smime-password = Jelszó ehhez: { $file }
+settings-smime-password-detail = A jelszó, amellyel a fájlt exportálták. A Nimbra a tanúsítványt { $os ->
+        [macos] a kulcskarikában
+        [windows] a Windows Hitelesítőadat-kezelőben
+       *[linux] a bejelentkezési kulcstartóban
+    } tárolja, a fájlt és a jelszavát soha.
+settings-smime-password-placeholder = Jelszó
+settings-smime-issued = Kiállító: { $issuer }, érvényes eddig: { $date }
+settings-smime-remove = Eltávolítás
+settings-smime-remove-ask = Eltávolítja ennek a címnek a tanúsítványát: { $address }?
+settings-smime-remove-detail = Az ehhez titkosított levelek nem nyílnak meg ezen a { -device }, amíg újra nem importálja.
+settings-smime-sign = Új üzenetek aláírása
+settings-smime-sign-detail = A címzettek láthatják, hogy az üzenet Öntől származik, és nem változott.
+settings-smime-encrypt = Új üzenetek titkosítása
+settings-smime-encrypt-detail = Csak a tanúsítvánnyal rendelkező címzettek olvashatják el őket. A Nimbra akkor kapja meg egy címzett tanúsítványát, amikor az aláírt levelet küld Önnek.
+settings-smime-unreadable = A fájlt nem sikerült beolvasni.
+settings-smime-wrong-password = Ez a jelszó nem nyitja meg a fájlt.
+settings-smime-no-key = A fájlban van tanúsítvány, de nincs privát kulcs. Exportálja újra a kulccsal együtt.
+settings-smime-not-for-mail = Ez a tanúsítvány nem levelek aláírására vagy titkosítására szolgál.
+settings-smime-not-for-address = Ez a tanúsítvány nem ennek a fióknak a címéhez tartozik.
+settings-smime-expired = Ez a tanúsítvány lejárt.
+settings-smime-keychain = A tanúsítványt nem sikerült menteni { $os ->
+        [macos] a kulcskarikában
+        [windows] a Windows Hitelesítőadat-kezelőben
+       *[linux] a bejelentkezési kulcstartóban
+    }.
+settings-attachment-reminder = Csatolmány-emlékeztető
+settings-attachment-reminder-detail = Küldés előtt rákérdez, ha az üzenet csatolmányt említ, de nincs benne.

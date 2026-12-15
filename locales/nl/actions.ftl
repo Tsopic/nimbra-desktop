@@ -209,3 +209,4 @@ actions-swipe-button-star = Ster
 actions-swipe-button-star-tip = Markeer met ster
 actions-swipe-button-unstar = Geen ster
 actions-swipe-button-unstar-tip = Verwijder ster
+actions-menu-send-now = Nu verzenden

@@ -468,6 +468,11 @@ pub fn lookup(key: &str, args: Option<&FluentArgs>) -> SharedString {
     SharedString::from(key.to_string())
 }
 
+/// The message `key` in `language` itself, without falling back to another.
+pub fn lookup_in(language: Language, key: &str) -> Option<SharedString> {
+    format(language, key, None)
+}
+
 fn format(language: Language, key: &str, args: Option<&FluentArgs>) -> Option<SharedString> {
     let bundle = BUNDLES[language as usize].get_or_init(|| bundle(language, Os::CURRENT));
     let pattern = bundle.get_message(key)?.value()?;

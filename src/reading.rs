@@ -3400,6 +3400,11 @@ impl Nimbra {
                                             .font_weight(FontWeight::SEMIBOLD)
                                             .child(sender),
                                     )
+                                    .children(super::certificates::security_seal(
+                                        t,
+                                        &header.security,
+                                        index,
+                                    ))
                                     .when(!header.from.address.is_empty(), |d| {
                                         d.child(
                                             // Cut to fit with "…": GPUI's own truncation lays
@@ -3619,6 +3624,11 @@ impl Nimbra {
                         .when(original, |card| card.mb(dp(ORIGINAL_SIDE - ORIGINAL_GAP))),
                 )
             })
+            // Encrypted to a certificate that is not here: why there is nothing to read.
+            .when(
+                header.security.encryption == crate::smime::Encryption::Locked,
+                |d| d.child(div().mt(dp(12.)).child(super::certificates::locked_note(t))),
+            )
     }
 
     /// A details chip was hovered or left: its copy button opens or closes (`copy_button`).
