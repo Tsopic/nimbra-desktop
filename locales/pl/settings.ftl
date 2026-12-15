@@ -673,3 +673,21 @@ settings-sidebar = Pasek boczny
 settings-sidebar-inbox-stays = Przy jednym koncie to droga do odebranych, więc zostaje.
 settings-sidebar-hidden-row = Pokazuj wiersz z ukrytymi skrzynkami
 settings-sidebar-hidden-row-detail = Kończy sekcję wierszem „Ukryte: 4”, by na chwilę je pokazać. Gdy jest wyłączone, włącz je ponownie tutaj.
+
+settings-sync-limit = Pobieranie wątków
+settings-sync-demand = Na żądanie
+settings-sync-unlimited = Wszystkie
+settings-history-default = Domyślnie ({ $value })
+settings-keep-days = { $n ->
+    [one] { $n } dzień
+    [few] { $n } dni
+    [many] { $n } dni
+   *[other] { $n } dnia
+}
+settings-cache-budget = Limit miejsca na konto
+settings-local-limit = Limit miejsca
+settings-cache-unlimited = Bez limitu
+settings-background-push = Aktualizacje na bieżąco w tle
+settings-mail-timestamps = Godziny wiadomości
+settings-time-minutes = Godziny i minuty
+settings-time-seconds = Godziny, minuty i sekundy

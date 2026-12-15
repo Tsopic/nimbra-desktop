@@ -167,3 +167,5 @@ accounts-certificate-local = { $which ->
 accounts-certificate-use-host = { $name } を使う
 # The button under accounts-certificate-local.
 accounts-certificate-trust = この証明書を信頼
+
+accounts-credential-busy = アカウントの更新が完了してから、再試行してください。

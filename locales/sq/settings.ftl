@@ -653,3 +653,19 @@ settings-sidebar = Shiriti anësor
 settings-sidebar-inbox-stays = Me një llogari, kjo është rruga për te kutia hyrëse, ndaj mbetet.
 settings-sidebar-hidden-row = Shfaq një rresht për kutitë e fshehura
 settings-sidebar-hidden-row-detail = Mbyll një seksion me “4 të fshehura”, për t’i shfaqur për pak. Kur është çaktivizuar, aktivizoji përsëri këtu.
+
+settings-sync-limit = Shkarko bisedat
+settings-sync-demand = Sipas kërkesës
+settings-sync-unlimited = Të gjitha
+settings-history-default = Parazgjedhja ({ $value })
+settings-keep-days = { $n ->
+    [one] { $n } ditë
+   *[other] { $n } ditë
+}
+settings-cache-budget = Kufiri i hapësirës për llogari
+settings-local-limit = Kufiri i hapësirës
+settings-cache-unlimited = Pa kufi
+settings-background-push = Përditësime të drejtpërdrejta në sfond
+settings-mail-timestamps = Orët e mesazheve
+settings-time-minutes = Orë dhe minuta
+settings-time-seconds = Orë, minuta dhe sekonda

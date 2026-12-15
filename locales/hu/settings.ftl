@@ -650,3 +650,19 @@ settings-sidebar = Oldalsáv
 settings-sidebar-inbox-stays = Egy fióknál ez az út a bejövő levelekhez, ezért marad.
 settings-sidebar-hidden-row = Sor a rejtett postafiókoknak
 settings-sidebar-hidden-row-detail = A szakasz végén „4 rejtett” sort mutat, hogy egy időre megjelenítsd őket. Kikapcsolva itt kapcsolhatod vissza őket.
+
+settings-sync-limit = Beszélgetések letöltése
+settings-sync-demand = Igény szerint
+settings-sync-unlimited = Mind
+settings-history-default = Alapértelmezett ({ $value })
+settings-keep-days = { $n ->
+    [one] { $n } nap
+   *[other] { $n } nap
+}
+settings-cache-budget = Fiókonkénti tárhelykorlát
+settings-local-limit = Tárhelykorlát
+settings-cache-unlimited = Korlátlan
+settings-background-push = Élő frissítések a háttérben
+settings-mail-timestamps = Üzenetek időpontja
+settings-time-minutes = Óra és perc
+settings-time-seconds = Óra, perc és másodperc

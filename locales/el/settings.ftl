@@ -650,3 +650,19 @@ settings-sidebar = Πλαϊνή στήλη
 settings-sidebar-inbox-stays = Με έναν λογαριασμό, αυτός είναι ο δρόμος προς τα εισερχόμενά σας, γι’ αυτό μένει.
 settings-sidebar-hidden-row = Εμφάνιση γραμμής για κρυμμένα γραμματοκιβώτια
 settings-sidebar-hidden-row-detail = Κλείνει μια ενότητα με «Κρυμμένα: 4», για να τα εμφανίσετε προσωρινά. Όταν είναι ανενεργό, τα ενεργοποιείτε ξανά εδώ.
+
+settings-sync-limit = Λήψη συζητήσεων
+settings-sync-demand = Κατ’ απαίτηση
+settings-sync-unlimited = Όλες
+settings-history-default = Προεπιλογή ({ $value })
+settings-keep-days = { $n ->
+    [one] { $n } ημέρα
+   *[other] { $n } ημέρες
+}
+settings-cache-budget = Όριο χώρου ανά λογαριασμό
+settings-local-limit = Όριο χώρου αποθήκευσης
+settings-cache-unlimited = Χωρίς όριο
+settings-background-push = Ζωντανές ενημερώσεις στο παρασκήνιο
+settings-mail-timestamps = Ώρα μηνυμάτων
+settings-time-minutes = Ώρες και λεπτά
+settings-time-seconds = Ώρες, λεπτά και δευτερόλεπτα

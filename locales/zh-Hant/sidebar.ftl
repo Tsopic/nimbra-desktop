@@ -88,3 +88,14 @@ sidebar-downloading = 正在下載郵件
 sidebar-downloading-percent = { $percent }%
 sidebar-downloading-tip = 正在將郵件儲存到這部電腦，不需伺服器也能開啟和搜尋
 sidebar-downloaded = 郵件已下載
+
+sidebar-polling = 輪詢
+sidebar-push-connecting = 正在連線
+sidebar-push-retrying = 正在重新連線
+sidebar-ws-listening = 正在經由 WebSocket 監聽新郵件
+sidebar-sse-listening = 正在經由 SSE 監聽新郵件
+sidebar-last-inbox-push = 上次收到新郵件推播：{ $time }
+sidebar-sync-starting = 正在同步
+sidebar-sync-count = { $n ->
+   *[other] 已同步 { $count } 個對話
+}

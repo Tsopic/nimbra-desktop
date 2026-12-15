@@ -122,30 +122,30 @@ folder in [`locales/`](locales/), with one [Fluent](https://projectfluent.org) f
 | Language | Translated | Coverage |
 | --- | --- | --- |
 | English (`en-US`) | 2281 of 2281 | 100% |
-| Deutsch (`de`) | 2032 of 2281 | 89% |
-| Français (`fr`) | 2032 of 2281 | 89% |
-| Español (`es`) | 2032 of 2281 | 89% |
-| Italiano (`it`) | 2032 of 2281 | 89% |
-| Português (Brasil) (`pt-BR`) | 2032 of 2281 | 89% |
-| Português (Portugal) (`pt-PT`) | 2032 of 2281 | 89% |
-| Shqip (`sq`) | 2032 of 2281 | 89% |
-| Nederlands (`nl`) | 2032 of 2281 | 89% |
-| Dansk (`da`) | 2032 of 2281 | 89% |
-| Svenska (`sv`) | 2032 of 2281 | 89% |
-| Norsk bokmål (`nb`) | 2032 of 2281 | 89% |
-| Polski (`pl`) | 2032 of 2281 | 89% |
-| Čeština (`cs`) | 2032 of 2281 | 89% |
-| Türkçe (`tr`) | 2032 of 2281 | 89% |
-| Русский (`ru`) | 2032 of 2281 | 89% |
-| Українська (`uk`) | 2032 of 2281 | 89% |
-| 日本語 (`ja`) | 2032 of 2281 | 89% |
-| 한국어 (`ko`) | 2032 of 2281 | 89% |
-| 简体中文 (`zh-Hans`) | 2032 of 2281 | 89% |
-| 繁體中文 (`zh-Hant`) | 2032 of 2281 | 89% |
-| Suomi (`fi`) | 2032 of 2281 | 89% |
-| Magyar (`hu`) | 2032 of 2281 | 89% |
-| Română (`ro`) | 2032 of 2281 | 89% |
-| Ελληνικά (`el`) | 2032 of 2281 | 89% |
+| Deutsch (`de`) | 2281 of 2281 | 100% |
+| Français (`fr`) | 2281 of 2281 | 100% |
+| Español (`es`) | 2281 of 2281 | 100% |
+| Italiano (`it`) | 2281 of 2281 | 100% |
+| Português (Brasil) (`pt-BR`) | 2281 of 2281 | 100% |
+| Português (Portugal) (`pt-PT`) | 2281 of 2281 | 100% |
+| Shqip (`sq`) | 2281 of 2281 | 100% |
+| Nederlands (`nl`) | 2281 of 2281 | 100% |
+| Dansk (`da`) | 2281 of 2281 | 100% |
+| Svenska (`sv`) | 2281 of 2281 | 100% |
+| Norsk bokmål (`nb`) | 2281 of 2281 | 100% |
+| Polski (`pl`) | 2281 of 2281 | 100% |
+| Čeština (`cs`) | 2281 of 2281 | 100% |
+| Türkçe (`tr`) | 2281 of 2281 | 100% |
+| Русский (`ru`) | 2281 of 2281 | 100% |
+| Українська (`uk`) | 2281 of 2281 | 100% |
+| 日本語 (`ja`) | 2281 of 2281 | 100% |
+| 한국어 (`ko`) | 2281 of 2281 | 100% |
+| 简体中文 (`zh-Hans`) | 2281 of 2281 | 100% |
+| 繁體中文 (`zh-Hant`) | 2281 of 2281 | 100% |
+| Suomi (`fi`) | 2281 of 2281 | 100% |
+| Magyar (`hu`) | 2281 of 2281 | 100% |
+| Română (`ro`) | 2281 of 2281 | 100% |
+| Ελληνικά (`el`) | 2281 of 2281 | 100% |
 <!-- i18n:end -->
 
 - **Changing app text?** Translate every new or changed message in every supported language in the same pull
@@ -170,8 +170,8 @@ folder in [`locales/`](locales/), with one [Fluent](https://projectfluent.org) f
   the original: a change to `README.md` can land without them, and a translation that falls behind is fixed in a
   later pull request.
 
-`cargo test` checks every language against English: no message English lacks, the same `{ $variables }` in each,
-every message drawn without an error on every system, and every key the code draws present in English.
+`cargo test` checks that every language defines the same keys and variables as English. It renders the messages
+on every supported system and checks that every key the code uses exists in English.
 
 ## Testing
 

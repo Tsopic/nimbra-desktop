@@ -714,3 +714,21 @@ settings-sidebar = Postranní panel
 settings-sidebar-inbox-stays = S jedním účtem je to cesta k doručené poště, proto zůstává.
 settings-sidebar-hidden-row = Zobrazit řádek se skrytými schránkami
 settings-sidebar-hidden-row-detail = Na konci sekce ukáže „Skryté: 4“, abyste je mohli dočasně zobrazit. Když je to vypnuté, zapnete je znovu zde.
+
+settings-sync-limit = Stahovat konverzace
+settings-sync-demand = Na vyžádání
+settings-sync-unlimited = Všechny
+settings-history-default = Výchozí ({ $value })
+settings-keep-days = { $n ->
+    [one] { $n } den
+    [few] { $n } dny
+    [many] { $n } dne
+   *[other] { $n } dní
+}
+settings-cache-budget = Limit úložiště na účet
+settings-local-limit = Limit úložiště
+settings-cache-unlimited = Neomezeně
+settings-background-push = Průběžné aktualizace na pozadí
+settings-mail-timestamps = Časy zpráv
+settings-time-minutes = Hodiny a minuty
+settings-time-seconds = Hodiny, minuty a sekundy

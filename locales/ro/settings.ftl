@@ -659,3 +659,20 @@ settings-sidebar = Bara laterală
 settings-sidebar-inbox-stays = Cu un singur cont, acesta este drumul spre inbox, așa că rămâne.
 settings-sidebar-hidden-row = Afișează un rând pentru căsuțele ascunse
 settings-sidebar-hidden-row-detail = Încheie o secțiune cu „Ascunse: 4”, ca să le afișați pentru moment. Când este dezactivat, le reactivați de aici.
+
+settings-sync-limit = Descarcă conversații
+settings-sync-demand = La cerere
+settings-sync-unlimited = Toate
+settings-history-default = Implicit ({ $value })
+settings-keep-days = { $n ->
+    [one] { $n } zi
+    [few] { $n } zile
+   *[other] { $n } de zile
+}
+settings-cache-budget = Limită de stocare per cont
+settings-local-limit = Limită de stocare
+settings-cache-unlimited = Nelimitat
+settings-background-push = Actualizări în timp real în fundal
+settings-mail-timestamps = Orele mesajelor
+settings-time-minutes = Ore și minute
+settings-time-seconds = Ore, minute și secunde

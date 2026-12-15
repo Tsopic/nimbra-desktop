@@ -89,3 +89,15 @@ sidebar-downloading = Ladataan postia
 sidebar-downloading-percent = { $percent } %
 sidebar-downloading-tip = Posti tallennetaan tälle tietokoneelle, jotta sen voi avata ja siitä voi hakea ilman palvelinta
 sidebar-downloaded = Posti ladattu
+
+sidebar-polling = Säännöllinen tarkistus
+sidebar-push-connecting = Yhdistetään
+sidebar-push-retrying = Yhdistetään uudelleen
+sidebar-ws-listening = Odotetaan uusia viestejä WebSocket-yhteydellä
+sidebar-sse-listening = Odotetaan uusia viestejä SSE-yhteydellä
+sidebar-last-inbox-push = Viimeisin push-ilmoitus uusista viesteistä { $time }
+sidebar-sync-starting = Synkronoidaan
+sidebar-sync-count = { $n ->
+    [one] { $count } keskustelu synkronoitu
+   *[other] { $count } keskustelua synkronoitu
+}

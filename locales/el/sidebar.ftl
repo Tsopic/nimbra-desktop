@@ -89,3 +89,15 @@ sidebar-downloading = Λήψη αλληλογραφίας
 sidebar-downloading-percent = { $percent }%
 sidebar-downloading-tip = Η αλληλογραφία σας αποθηκεύεται σε αυτόν τον υπολογιστή, ώστε να ανοίγει και να αναζητείται χωρίς τον διακομιστή
 sidebar-downloaded = Η αλληλογραφία λήφθηκε
+
+sidebar-polling = Περιοδικός έλεγχος
+sidebar-push-connecting = Σύνδεση
+sidebar-push-retrying = Επανασύνδεση
+sidebar-ws-listening = Αναμονή νέων μηνυμάτων μέσω WebSocket
+sidebar-sse-listening = Αναμονή νέων μηνυμάτων μέσω SSE
+sidebar-last-inbox-push = Τελευταία ειδοποίηση ώθησης για νέα μηνύματα: { $time }
+sidebar-sync-starting = Συγχρονισμός
+sidebar-sync-count = { $n ->
+    [one] Συγχρονίστηκε { $count } συζήτηση
+   *[other] Συγχρονίστηκαν { $count } συζητήσεις
+}

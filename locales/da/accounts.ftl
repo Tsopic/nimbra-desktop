@@ -167,3 +167,5 @@ accounts-certificate-local = { $which ->
 accounts-certificate-use-host = Brug { $name }
 # The button under accounts-certificate-local.
 accounts-certificate-trust = Stol på dette certifikat
+
+accounts-credential-busy = Vent, til kontoopdateringen er færdig, og prøv igen.

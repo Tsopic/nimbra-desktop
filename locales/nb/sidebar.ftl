@@ -89,3 +89,15 @@ sidebar-downloading = Laster ned e-post
 sidebar-downloading-percent = { $percent } %
 sidebar-downloading-tip = E-posten lagres på denne datamaskinen, så den kan åpnes og søkes i uten serveren
 sidebar-downloaded = E-post lastet ned
+
+sidebar-polling = Regelmessig kontroll
+sidebar-push-connecting = Kobler til
+sidebar-push-retrying = Kobler til på nytt
+sidebar-ws-listening = Venter på ny e-post via WebSocket
+sidebar-sse-listening = Venter på ny e-post via SSE
+sidebar-last-inbox-push = Siste push med ny e-post { $time }
+sidebar-sync-starting = Synkroniserer
+sidebar-sync-count = { $n ->
+    [one] { $count } samtale synkronisert
+   *[other] { $count } samtaler synkronisert
+}

@@ -167,3 +167,5 @@ accounts-certificate-local = { $which ->
 accounts-certificate-use-host = Χρήση του { $name }
 # The button under accounts-certificate-local.
 accounts-certificate-trust = Εμπιστοσύνη σε αυτό το πιστοποιητικό
+
+accounts-credential-busy = Περιμένετε να ολοκληρωθεί η ενημέρωση του λογαριασμού και δοκιμάστε ξανά.

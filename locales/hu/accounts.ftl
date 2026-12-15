@@ -167,3 +167,5 @@ accounts-certificate-local = { $which ->
 accounts-certificate-use-host = { $name } használata
 # The button under accounts-certificate-local.
 accounts-certificate-trust = A tanúsítvány elfogadása
+
+accounts-credential-busy = Várja meg a fiók frissítésének végét, majd próbálja újra.

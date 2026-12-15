@@ -645,3 +645,18 @@ settings-sidebar = 边栏
 settings-sidebar-inbox-stays = 只有一个账户时，这是通往收件箱的路，所以会保留。
 settings-sidebar-hidden-row = 显示已隐藏邮箱的行
 settings-sidebar-hidden-row-detail = 在分区末尾显示“4 个已隐藏”，以便暂时显示它们。关闭后，可在这里重新打开。
+
+settings-sync-limit = 下载对话
+settings-sync-demand = 按需
+settings-sync-unlimited = 全部
+settings-history-default = 默认（{ $value }）
+settings-keep-days = { $n ->
+   *[other] { $n } 天
+}
+settings-cache-budget = 每个账户的存储上限
+settings-local-limit = 存储上限
+settings-cache-unlimited = 不限
+settings-background-push = 在后台实时更新
+settings-mail-timestamps = 邮件时间
+settings-time-minutes = 时和分
+settings-time-seconds = 时、分和秒

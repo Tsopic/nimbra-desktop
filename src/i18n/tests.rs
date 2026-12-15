@@ -84,17 +84,18 @@ fn english_has_every_message_on_every_system() {
 }
 
 #[test]
-fn no_language_has_a_message_english_lacks_or_fills_in_other_things() {
+fn every_language_has_the_same_keys_and_variables_as_english() {
     for os in Os::ALL {
         let english = entries(Language::English, os);
         for language in Language::ALL {
             let messages = entries(language, os);
-            // Rendering can succeed through English fallback. Require the guide and
-            // notification controls in the locale itself.
-            for key in english.keys().filter(|id| {
-                id.starts_with("settings-guide-") || id.starts_with("settings-notification-")
-            }) {
-                assert!(messages.contains_key(key), "{} lacks {key}", language.id());
+            // The runtime fallback can mask a missing translation.
+            for key in english.keys() {
+                assert!(
+                    messages.contains_key(key),
+                    "{} lacks {key} ({os:?})",
+                    language.id()
+                );
             }
             for (id, variables) in messages {
                 let Some(theirs) = english.get(&id) else {
@@ -132,9 +133,9 @@ fn every_message_draws_without_an_error_in_every_language_on_every_system() {
                 if id.starts_with('-') {
                     continue;
                 }
-                let Some(message) = bundle.get_message(id) else {
-                    continue; // drawn in English
-                };
+                let message = bundle
+                    .get_message(id)
+                    .unwrap_or_else(|| panic!("{} lacks {id} ({os:?})", language.id()));
                 let Some(pattern) = message.value() else {
                     continue;
                 };
@@ -160,6 +161,54 @@ fn every_message_draws_without_an_error_in_every_language_on_every_system() {
                     );
                     assert!(!text.trim().is_empty(), "{} {id} is empty", language.id());
                 }
+            }
+        }
+    }
+}
+
+// Numeric samples only exercise the default branch of a delivery status.
+// A missing branch must not make a confirmed result look like an unknown one.
+#[test]
+fn scheduled_mail_distinguishes_each_delivery_outcome() {
+    for language in Language::ALL {
+        let bundle = bundle(language, Os::CURRENT);
+        for (key, selector, states) in [
+            (
+                "jmap-submission-state",
+                "state",
+                &[
+                    "pending",
+                    "final",
+                    "canceled",
+                    "unavailable",
+                    "notSubmitted",
+                    "unknown",
+                ][..],
+            ),
+            (
+                "jmap-submission-recipient",
+                "delivered",
+                &["yes", "no", "queued", "unknown"][..],
+            ),
+        ] {
+            let pattern = bundle.get_message(key).unwrap().value().unwrap();
+            let mut labels = BTreeSet::new();
+            for state in states {
+                let mut args = FluentArgs::new();
+                args.set(selector, *state);
+                args.set("recipient", "reader@example.com");
+                let mut errors = Vec::new();
+                let text = bundle.format_pattern(pattern, Some(&args), &mut errors);
+                assert!(
+                    errors.is_empty(),
+                    "{} {key} {state}: {errors:?}",
+                    language.id()
+                );
+                assert!(
+                    labels.insert(text),
+                    "{} {key} repeats a result at {state}",
+                    language.id()
+                );
             }
         }
     }

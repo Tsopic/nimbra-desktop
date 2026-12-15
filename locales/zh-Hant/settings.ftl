@@ -647,3 +647,18 @@ settings-sidebar = 側邊欄
 settings-sidebar-inbox-stays = 只有一個帳號時，這是通往收件匣的路，所以會保留。
 settings-sidebar-hidden-row = 顯示已隱藏信箱的列
 settings-sidebar-hidden-row-detail = 在區段末尾顯示「4 個已隱藏」，以便暫時顯示它們。關閉後，可在這裡重新開啟。
+
+settings-sync-limit = 下載對話
+settings-sync-demand = 視需要下載
+settings-sync-unlimited = 全部
+settings-history-default = 預設（{ $value }）
+settings-keep-days = { $n ->
+   *[other] { $n } 天
+}
+settings-cache-budget = 每個帳號的儲存上限
+settings-local-limit = 儲存上限
+settings-cache-unlimited = 不限
+settings-background-push = 在背景即時更新
+settings-mail-timestamps = 郵件時間
+settings-time-minutes = 時和分
+settings-time-seconds = 時、分和秒

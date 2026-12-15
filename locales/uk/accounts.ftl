@@ -167,3 +167,5 @@ accounts-certificate-local = { $which ->
 accounts-certificate-use-host = Використати { $name }
 # The button under accounts-certificate-local.
 accounts-certificate-trust = Довіряти цьому сертифікату
+
+accounts-credential-busy = Дочекайтеся завершення оновлення облікового запису й повторіть спробу.

@@ -650,3 +650,19 @@ settings-sidebar = Seitenleiste
 settings-sidebar-inbox-stays = Mit einem Konto ist das der Weg zu deinem Posteingang, deshalb bleibt er.
 settings-sidebar-hidden-row = Zeile für ausgeblendete Postfächer zeigen
 settings-sidebar-hidden-row-detail = Beendet einen Abschnitt mit „4 ausgeblendet“, um sie kurz zu zeigen. Ist das aus, blendest du sie hier wieder ein.
+
+settings-sync-limit = Unterhaltungen herunterladen
+settings-sync-demand = Bei Bedarf
+settings-sync-unlimited = Alle
+settings-history-default = Standard ({ $value })
+settings-keep-days = { $n ->
+    [one] { $n } Tag
+   *[other] { $n } Tage
+}
+settings-cache-budget = Speicherlimit pro Konto
+settings-local-limit = Speicherlimit
+settings-cache-unlimited = Unbegrenzt
+settings-background-push = Live-Aktualisierungen im Hintergrund
+settings-mail-timestamps = Nachrichtenzeiten
+settings-time-minutes = Stunden und Minuten
+settings-time-seconds = Stunden, Minuten und Sekunden

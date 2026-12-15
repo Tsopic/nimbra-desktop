@@ -672,3 +672,21 @@ settings-sidebar = Бічна панель
 settings-sidebar-inbox-stays = З одним обліковим записом це шлях до вхідних, тому він лишається.
 settings-sidebar-hidden-row = Показувати рядок прихованих скриньок
 settings-sidebar-hidden-row-detail = Завершує розділ рядком «Приховано: 4», щоб тимчасово їх показати. Якщо вимкнено, увімкніть їх знову тут.
+
+settings-sync-limit = Завантаження розмов
+settings-sync-demand = На вимогу
+settings-sync-unlimited = Усі
+settings-history-default = За замовчуванням ({ $value })
+settings-keep-days = { $n ->
+    [one] { $n } день
+    [few] { $n } дні
+    [many] { $n } днів
+   *[other] { $n } дня
+}
+settings-cache-budget = Ліміт сховища на обліковий запис
+settings-local-limit = Ліміт сховища
+settings-cache-unlimited = Без обмежень
+settings-background-push = Миттєві оновлення у фоні
+settings-mail-timestamps = Час листів
+settings-time-minutes = Години та хвилини
+settings-time-seconds = Години, хвилини та секунди

@@ -167,3 +167,5 @@ accounts-certificate-local = { $which ->
 accounts-certificate-use-host = { $name } gebruiken
 # The button under accounts-certificate-local.
 accounts-certificate-trust = Dit certificaat vertrouwen
+
+accounts-credential-busy = Wacht tot het account is bijgewerkt en probeer het opnieuw.

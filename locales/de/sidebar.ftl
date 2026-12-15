@@ -89,3 +89,15 @@ sidebar-downloading = E-Mails werden geladen
 sidebar-downloading-percent = { $percent } %
 sidebar-downloading-tip = E-Mails werden auf diesem Computer gespeichert, damit sie sich ohne Server öffnen und durchsuchen lassen
 sidebar-downloaded = E-Mails geladen
+
+sidebar-polling = Regelmäßiger Abruf
+sidebar-push-connecting = Verbindung wird hergestellt
+sidebar-push-retrying = Verbindung wird wiederhergestellt
+sidebar-ws-listening = Warten auf neue E-Mails über WebSocket
+sidebar-sse-listening = Warten auf neue E-Mails über SSE
+sidebar-last-inbox-push = Letzter Push mit neuen E-Mails: { $time }
+sidebar-sync-starting = Wird synchronisiert
+sidebar-sync-count = { $n ->
+    [one] { $count } Unterhaltung synchronisiert
+   *[other] { $count } Unterhaltungen synchronisiert
+}

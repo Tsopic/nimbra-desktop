@@ -89,3 +89,15 @@ sidebar-downloading = Hämtar e-post
 sidebar-downloading-percent = { $percent } %
 sidebar-downloading-tip = E-posten sparas på den här datorn så att den kan öppnas och sökas i utan servern
 sidebar-downloaded = E-post hämtad
+
+sidebar-polling = Regelbunden kontroll
+sidebar-push-connecting = Ansluter
+sidebar-push-retrying = Återansluter
+sidebar-ws-listening = Väntar på ny e-post via WebSocket
+sidebar-sse-listening = Väntar på ny e-post via SSE
+sidebar-last-inbox-push = Senaste push med ny e-post { $time }
+sidebar-sync-starting = Synkroniserar
+sidebar-sync-count = { $n ->
+    [one] { $count } konversation synkroniserad
+   *[other] { $count } konversationer synkroniserade
+}

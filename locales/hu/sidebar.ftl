@@ -89,3 +89,15 @@ sidebar-downloading = Levelek letöltése
 sidebar-downloading-percent = { $percent }%
 sidebar-downloading-tip = A levelek erre a számítógépre mentődnek, hogy szerver nélkül is megnyithatók és kereshetők legyenek
 sidebar-downloaded = Levelek letöltve
+
+sidebar-polling = Időszakos lekérdezés
+sidebar-push-connecting = Kapcsolódás
+sidebar-push-retrying = Újracsatlakozás
+sidebar-ws-listening = Új levelek figyelése WebSocketen keresztül
+sidebar-sse-listening = Új levelek figyelése SSE-n keresztül
+sidebar-last-inbox-push = Utolsó push-értesítés új levéllel: { $time }
+sidebar-sync-starting = Szinkronizálás
+sidebar-sync-count = { $n ->
+    [one] { $count } beszélgetés szinkronizálva
+   *[other] { $count } beszélgetés szinkronizálva
+}

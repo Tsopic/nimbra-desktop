@@ -167,3 +167,5 @@ accounts-certificate-local = { $which ->
 accounts-certificate-use-host = { $name } adını kullan
 # The button under accounts-certificate-local.
 accounts-certificate-trust = Bu sertifikaya güven
+
+accounts-credential-busy = Hesap güncellemesinin bitmesini bekleyin, sonra yeniden deneyin.

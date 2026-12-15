@@ -657,3 +657,19 @@ settings-sidebar = Barra laterale
 settings-sidebar-inbox-stays = Con un solo account è la strada per la posta in arrivo, quindi resta.
 settings-sidebar-hidden-row = Mostra una riga per le caselle nascoste
 settings-sidebar-hidden-row-detail = Chiude una sezione con “4 nascoste”, per mostrarle per un momento. Se è disattivato, riattivale qui.
+
+settings-sync-limit = Scarica conversazioni
+settings-sync-demand = Su richiesta
+settings-sync-unlimited = Tutte
+settings-history-default = Predefinito ({ $value })
+settings-keep-days = { $n ->
+    [one] { $n } giorno
+   *[other] { $n } giorni
+}
+settings-cache-budget = Limite di spazio per account
+settings-local-limit = Limite di spazio
+settings-cache-unlimited = Illimitato
+settings-background-push = Aggiornamenti in tempo reale in background
+settings-mail-timestamps = Orari dei messaggi
+settings-time-minutes = Ore e minuti
+settings-time-seconds = Ore, minuti e secondi

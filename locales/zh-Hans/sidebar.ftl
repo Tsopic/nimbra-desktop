@@ -88,3 +88,14 @@ sidebar-downloading = 正在下载邮件
 sidebar-downloading-percent = { $percent }%
 sidebar-downloading-tip = 正在将邮件保存到这台电脑，以便无需服务器也能打开和搜索
 sidebar-downloaded = 邮件已下载
+
+sidebar-polling = 轮询
+sidebar-push-connecting = 正在连接
+sidebar-push-retrying = 正在重新连接
+sidebar-ws-listening = 正在通过 WebSocket 监听新邮件
+sidebar-sse-listening = 正在通过 SSE 监听新邮件
+sidebar-last-inbox-push = 上次收到新邮件推送：{ $time }
+sidebar-sync-starting = 正在同步
+sidebar-sync-count = { $n ->
+   *[other] 已同步 { $count } 个对话
+}

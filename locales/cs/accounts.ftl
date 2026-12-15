@@ -187,3 +187,5 @@ accounts-certificate-local = { $which ->
 accounts-certificate-use-host = Použít { $name }
 # The button under accounts-certificate-local.
 accounts-certificate-trust = Důvěřovat tomuto certifikátu
+
+accounts-credential-busy = Počkej na dokončení aktualizace účtu a zkus to znovu.

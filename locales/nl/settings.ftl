@@ -650,3 +650,19 @@ settings-sidebar = Navigatiekolom
 settings-sidebar-inbox-stays = Met één account is dit de weg naar je inbox, dus die blijft.
 settings-sidebar-hidden-row = Rij tonen voor verborgen mailboxen
 settings-sidebar-hidden-row-detail = Sluit een sectie af met ‘4 verborgen’, om ze even te tonen. Staat dit uit, zet ze dan hier weer aan.
+
+settings-sync-limit = Download gesprekken
+settings-sync-demand = Op aanvraag
+settings-sync-unlimited = Alle
+settings-history-default = Standaard ({ $value })
+settings-keep-days = { $n ->
+    [one] { $n } dag
+   *[other] { $n } dagen
+}
+settings-cache-budget = Opslaglimiet per account
+settings-local-limit = Opslaglimiet
+settings-cache-unlimited = Onbeperkt
+settings-background-push = Live-updates op de achtergrond
+settings-mail-timestamps = Berichttijden
+settings-time-minutes = Uren en minuten
+settings-time-seconds = Uren, minuten en seconden

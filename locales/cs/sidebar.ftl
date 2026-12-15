@@ -91,3 +91,17 @@ sidebar-downloading = Stahování pošty
 sidebar-downloading-percent = { $percent } %
 sidebar-downloading-tip = Pošta se ukládá do tohoto počítače, aby šla otevřít a prohledat bez serveru
 sidebar-downloaded = Pošta stažena
+
+sidebar-polling = Pravidelné dotazování
+sidebar-push-connecting = Připojování
+sidebar-push-retrying = Opětovné připojování
+sidebar-ws-listening = Čekání na novou poštu přes WebSocket
+sidebar-sse-listening = Čekání na novou poštu přes SSE
+sidebar-last-inbox-push = Poslední push oznámení s novou poštou { $time }
+sidebar-sync-starting = Synchronizace
+sidebar-sync-count = { $n ->
+    [one] Synchronizována { $count } konverzace
+    [few] Synchronizovány { $count } konverzace
+    [many] Synchronizováno { $count } konverzace
+   *[other] Synchronizováno { $count } konverzací
+}

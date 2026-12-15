@@ -669,3 +669,21 @@ settings-sidebar = Боковая панель
 settings-sidebar-inbox-stays = С одним аккаунтом это путь во входящие, поэтому он остаётся.
 settings-sidebar-hidden-row = Показывать строку скрытых ящиков
 settings-sidebar-hidden-row-detail = Завершает раздел строкой «Скрыто: 4», чтобы на время их показать. Если выключено, включите их снова здесь.
+
+settings-sync-limit = Загрузка цепочек
+settings-sync-demand = По запросу
+settings-sync-unlimited = Все
+settings-history-default = По умолчанию ({ $value })
+settings-keep-days = { $n ->
+    [one] { $n } день
+    [few] { $n } дня
+    [many] { $n } дней
+   *[other] { $n } дня
+}
+settings-cache-budget = Лимит хранилища на аккаунт
+settings-local-limit = Лимит хранилища
+settings-cache-unlimited = Без ограничений
+settings-background-push = Мгновенные обновления в фоне
+settings-mail-timestamps = Время писем
+settings-time-minutes = Часы и минуты
+settings-time-seconds = Часы, минуты и секунды

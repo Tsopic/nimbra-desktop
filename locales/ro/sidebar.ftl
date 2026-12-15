@@ -90,3 +90,16 @@ sidebar-downloading = Se descarcă e-mailurile
 sidebar-downloading-percent = { $percent }%
 sidebar-downloading-tip = E-mailurile se salvează pe acest computer, ca să poată fi deschise și căutate fără server
 sidebar-downloaded = E-mailuri descărcate
+
+sidebar-polling = Verificare periodică
+sidebar-push-connecting = Se conectează
+sidebar-push-retrying = Se reconectează
+sidebar-ws-listening = Se așteaptă e-mailuri noi prin WebSocket
+sidebar-sse-listening = Se așteaptă e-mailuri noi prin SSE
+sidebar-last-inbox-push = Ultima notificare push cu e-mailuri noi: { $time }
+sidebar-sync-starting = Se sincronizează
+sidebar-sync-count = { $n ->
+    [one] { $count } conversație sincronizată
+    [few] { $count } conversații sincronizate
+   *[other] { $count } de conversații sincronizate
+}

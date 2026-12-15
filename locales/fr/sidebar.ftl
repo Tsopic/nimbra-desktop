@@ -93,3 +93,15 @@ sidebar-downloading = Téléchargement du courrier
 sidebar-downloading-percent = { $percent } %
 sidebar-downloading-tip = Votre courrier est enregistré sur cet ordinateur pour s’ouvrir et se rechercher sans le serveur
 sidebar-downloaded = Courrier téléchargé
+
+sidebar-polling = Interrogation périodique
+sidebar-push-connecting = Connexion
+sidebar-push-retrying = Reconnexion
+sidebar-ws-listening = En attente de nouveaux messages via WebSocket
+sidebar-sse-listening = En attente de nouveaux messages via SSE
+sidebar-last-inbox-push = Dernière notification push avec du nouveau courrier : { $time }
+sidebar-sync-starting = Synchronisation
+sidebar-sync-count = { $n ->
+    [one] { $count } conversation synchronisée
+   *[other] { $count } conversations synchronisées
+}

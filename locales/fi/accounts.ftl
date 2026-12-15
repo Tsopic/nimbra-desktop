@@ -167,3 +167,5 @@ accounts-certificate-local = { $which ->
 accounts-certificate-use-host = Käytä nimeä { $name }
 # The button under accounts-certificate-local.
 accounts-certificate-trust = Luota tähän varmenteeseen
+
+accounts-credential-busy = Odota, että tilin päivitys valmistuu, ja yritä uudelleen.

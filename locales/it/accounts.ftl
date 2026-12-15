@@ -167,3 +167,5 @@ accounts-certificate-local = { $which ->
 accounts-certificate-use-host = Usa { $name }
 # The button under accounts-certificate-local.
 accounts-certificate-trust = Fidati di questo certificato
+
+accounts-credential-busy = Attendi il completamento dell’aggiornamento dell’account, poi riprova.

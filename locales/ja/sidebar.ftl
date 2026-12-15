@@ -88,3 +88,14 @@ sidebar-downloading = メールをダウンロード中
 sidebar-downloading-percent = { $percent }%
 sidebar-downloading-tip = サーバーなしでも開いたり検索したりできるよう、メールをこのコンピュータに保存しています
 sidebar-downloaded = メールのダウンロード完了
+
+sidebar-polling = 定期確認中
+sidebar-push-connecting = 接続中
+sidebar-push-retrying = 再接続中
+sidebar-ws-listening = WebSocketで新着メールを待機中
+sidebar-sse-listening = SSEで新着メールを待機中
+sidebar-last-inbox-push = 新着メールを含む最終プッシュ通知：{ $time }
+sidebar-sync-starting = 同期中
+sidebar-sync-count = { $n ->
+   *[other] { $count }件の会話を同期済み
+}

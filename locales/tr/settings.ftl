@@ -650,3 +650,19 @@ settings-sidebar = Kenar çubuğu
 settings-sidebar-inbox-stays = Tek hesapla bu, gelen kutunuza giden yol olduğu için yerinde kalır.
 settings-sidebar-hidden-row = Gizli posta kutuları için bir satır göster
 settings-sidebar-hidden-row-detail = Bir bölümü “4 gizli” satırıyla bitirir, böylece onları kısa süreliğine gösterebilirsiniz. Kapalıyken onları buradan yeniden açın.
+
+settings-sync-limit = Görüşmeleri indir
+settings-sync-demand = Gerektiğinde
+settings-sync-unlimited = Tümü
+settings-history-default = Varsayılan ({ $value })
+settings-keep-days = { $n ->
+    [one] { $n } gün
+   *[other] { $n } gün
+}
+settings-cache-budget = Hesap başına depolama sınırı
+settings-local-limit = Depolama sınırı
+settings-cache-unlimited = Sınırsız
+settings-background-push = Arka planda canlı güncellemeler
+settings-mail-timestamps = İleti zamanları
+settings-time-minutes = Saat ve dakika
+settings-time-seconds = Saat, dakika ve saniye

@@ -91,3 +91,17 @@ sidebar-downloading = Загрузка почты
 sidebar-downloading-percent = { $percent } %
 sidebar-downloading-tip = Почта сохраняется на этом компьютере, чтобы её можно было открывать и искать без сервера
 sidebar-downloaded = Почта загружена
+
+sidebar-polling = Периодическая проверка
+sidebar-push-connecting = Подключение
+sidebar-push-retrying = Переподключение
+sidebar-ws-listening = Ожидание новой почты через WebSocket
+sidebar-sse-listening = Ожидание новой почты через SSE
+sidebar-last-inbox-push = Последнее push-уведомление с новой почтой: { $time }
+sidebar-sync-starting = Синхронизация
+sidebar-sync-count = { $n ->
+    [one] Синхронизирована { $count } цепочка
+    [few] Синхронизированы { $count } цепочки
+    [many] Синхронизировано { $count } цепочек
+   *[other] Синхронизировано { $count } цепочки
+}

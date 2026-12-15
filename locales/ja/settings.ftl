@@ -641,3 +641,18 @@ settings-sidebar = サイドバー
 settings-sidebar-inbox-stays = アカウントが1つの場合は受信ボックスへの入り口なので、表示されたままです。
 settings-sidebar-hidden-row = 非表示のメールボックスの行を表示
 settings-sidebar-hidden-row-detail = セクションの最後に「4件を非表示」を表示し、一時的に表示できます。オフにした場合は、ここで再び表示できます。
+
+settings-sync-limit = 会話をダウンロード
+settings-sync-demand = 必要に応じて
+settings-sync-unlimited = すべて
+settings-history-default = デフォルト（{ $value }）
+settings-keep-days = { $n ->
+   *[other] { $n }日
+}
+settings-cache-budget = アカウントごとのストレージ上限
+settings-local-limit = ストレージ上限
+settings-cache-unlimited = 無制限
+settings-background-push = バックグラウンドでリアルタイム更新
+settings-mail-timestamps = メッセージの時刻
+settings-time-minutes = 時・分
+settings-time-seconds = 時・分・秒

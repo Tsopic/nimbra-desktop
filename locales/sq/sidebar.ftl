@@ -89,3 +89,15 @@ sidebar-downloading = Po shkarkohet posta
 sidebar-downloading-percent = { $percent }%
 sidebar-downloading-tip = Posta po ruhet në këtë kompjuter, që të hapet dhe të kërkohet pa serverin
 sidebar-downloaded = Posta u shkarkua
+
+sidebar-polling = Kontroll periodik
+sidebar-push-connecting = Po lidhet
+sidebar-push-retrying = Po rilidhet
+sidebar-ws-listening = Në pritje të postës së re përmes WebSocket
+sidebar-sse-listening = Në pritje të postës së re përmes SSE
+sidebar-last-inbox-push = Njoftimi i fundit push me postë të re { $time }
+sidebar-sync-starting = Po sinkronizohet
+sidebar-sync-count = { $n ->
+    [one] U sinkronizua { $count } bisedë
+   *[other] U sinkronizuan { $count } biseda
+}

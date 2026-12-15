@@ -167,3 +167,5 @@ accounts-certificate-local = { $which ->
 accounts-certificate-use-host = 使用 { $name }
 # The button under accounts-certificate-local.
 accounts-certificate-trust = 信任此憑證
+
+accounts-credential-busy = 請等帳號更新完成後再試。

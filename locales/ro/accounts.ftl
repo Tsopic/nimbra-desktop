@@ -167,3 +167,5 @@ accounts-certificate-local = { $which ->
 accounts-certificate-use-host = Folosiți { $name }
 # The button under accounts-certificate-local.
 accounts-certificate-trust = Aveți încredere în acest certificat
+
+accounts-credential-busy = Așteaptă finalizarea actualizării contului, apoi încearcă din nou.

@@ -88,3 +88,14 @@ sidebar-downloading = 메일 다운로드 중
 sidebar-downloading-percent = { $percent }%
 sidebar-downloading-tip = 서버 없이도 열고 검색할 수 있도록 메일을 이 컴퓨터에 저장하는 중
 sidebar-downloaded = 메일 다운로드 완료
+
+sidebar-polling = 주기적 확인 중
+sidebar-push-connecting = 연결 중
+sidebar-push-retrying = 다시 연결 중
+sidebar-ws-listening = WebSocket으로 새 메일 대기 중
+sidebar-sse-listening = SSE로 새 메일 대기 중
+sidebar-last-inbox-push = 새 메일이 포함된 마지막 푸시 { $time }
+sidebar-sync-starting = 동기화 중
+sidebar-sync-count = { $n ->
+   *[other] 대화 { $count }개 동기화됨
+}

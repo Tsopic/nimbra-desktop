@@ -167,3 +167,5 @@ accounts-certificate-local = { $which ->
 accounts-certificate-use-host = Përdor { $name }
 # The button under accounts-certificate-local.
 accounts-certificate-trust = Besoji kësaj certifikate
+
+accounts-credential-busy = Prisni të përfundojë përditësimi i llogarisë, pastaj riprovoni.

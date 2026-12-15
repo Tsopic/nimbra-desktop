@@ -650,3 +650,19 @@ settings-sidebar = Sidepanel
 settings-sidebar-inbox-stays = Med én konto er dette veien til innboksen din, så den blir.
 settings-sidebar-hidden-row = Vis en rad for skjulte postbokser
 settings-sidebar-hidden-row-detail = Avslutter en del med «4 skjult», så du kan vise dem en stund. Når det er av, slår du dem på igjen her.
+
+settings-sync-limit = Last ned samtaler
+settings-sync-demand = Ved behov
+settings-sync-unlimited = Alle
+settings-history-default = Standard ({ $value })
+settings-keep-days = { $n ->
+    [one] { $n } dag
+   *[other] { $n } dager
+}
+settings-cache-budget = Lagringsgrense per konto
+settings-local-limit = Lagringsgrense
+settings-cache-unlimited = Ubegrenset
+settings-background-push = Sanntidsoppdateringer i bakgrunnen
+settings-mail-timestamps = Meldingstidspunkter
+settings-time-minutes = Timer og minutter
+settings-time-seconds = Timer, minutter og sekunder

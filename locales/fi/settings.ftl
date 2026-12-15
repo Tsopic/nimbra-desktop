@@ -650,3 +650,19 @@ settings-sidebar = Sivupalkki
 settings-sidebar-inbox-stays = Yhdellä tilillä tämä on tie saapuneisiin, joten se pysyy.
 settings-sidebar-hidden-row = Näytä rivi piilotetuille postilaatikoille
 settings-sidebar-hidden-row-detail = Päättää osion rivillä ”4 piilotettu”, jotta voit näyttää ne hetkeksi. Kun tämä on pois, ota ne takaisin käyttöön täällä.
+
+settings-sync-limit = Lataa keskusteluja
+settings-sync-demand = Tarvittaessa
+settings-sync-unlimited = Kaikki
+settings-history-default = Oletus ({ $value })
+settings-keep-days = { $n ->
+    [one] { $n } päivä
+   *[other] { $n } päivää
+}
+settings-cache-budget = Tilikohtainen tallennusraja
+settings-local-limit = Tallennusraja
+settings-cache-unlimited = Rajaton
+settings-background-push = Reaaliaikaiset päivitykset taustalla
+settings-mail-timestamps = Viestien ajat
+settings-time-minutes = Tunnit ja minuutit
+settings-time-seconds = Tunnit, minuutit ja sekunnit

@@ -89,3 +89,15 @@ sidebar-downloading = Henter mail
 sidebar-downloading-percent = { $percent } %
 sidebar-downloading-tip = Din mail gemmes på denne computer, så den kan åbnes og søges i uden serveren
 sidebar-downloaded = Mail hentet
+
+sidebar-polling = Regelmæssig hentning
+sidebar-push-connecting = Opretter forbindelse
+sidebar-push-retrying = Genopretter forbindelse
+sidebar-ws-listening = Venter på ny mail via WebSocket
+sidebar-sse-listening = Venter på ny mail via SSE
+sidebar-last-inbox-push = Seneste push med ny mail: { $time }
+sidebar-sync-starting = Synkroniserer
+sidebar-sync-count = { $n ->
+    [one] { $count } samtale synkroniseret
+   *[other] { $count } samtaler synkroniseret
+}

@@ -89,3 +89,15 @@ sidebar-downloading = Posta indiriliyor
 sidebar-downloading-percent = %{ $percent }
 sidebar-downloading-tip = Postanız, sunucu olmadan açılıp aranabilmesi için bu bilgisayara kaydediliyor
 sidebar-downloaded = Posta indirildi
+
+sidebar-polling = Düzenli kontrol
+sidebar-push-connecting = Bağlanıyor
+sidebar-push-retrying = Yeniden bağlanıyor
+sidebar-ws-listening = WebSocket üzerinden yeni posta bekleniyor
+sidebar-sse-listening = SSE üzerinden yeni posta bekleniyor
+sidebar-last-inbox-push = Yeni posta içeren son anlık bildirim: { $time }
+sidebar-sync-starting = Eşitleniyor
+sidebar-sync-count = { $n ->
+    [one] { $count } görüşme eşitlendi
+   *[other] { $count } görüşme eşitlendi
+}

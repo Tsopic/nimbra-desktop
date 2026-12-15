@@ -641,3 +641,18 @@ settings-sidebar = 사이드바
 settings-sidebar-inbox-stays = 계정이 하나일 때는 받은 편지함으로 가는 길이라 그대로 남아 있습니다.
 settings-sidebar-hidden-row = 숨긴 메일함 행 표시
 settings-sidebar-hidden-row-detail = 섹션 끝에 “4개 숨겨짐”을 표시해 잠시 볼 수 있습니다. 끄면 여기에서 다시 켜세요.
+
+settings-sync-limit = 대화 다운로드
+settings-sync-demand = 필요할 때
+settings-sync-unlimited = 모두
+settings-history-default = 기본값({ $value })
+settings-keep-days = { $n ->
+   *[other] { $n }일
+}
+settings-cache-budget = 계정별 저장 공간 제한
+settings-local-limit = 저장 공간 제한
+settings-cache-unlimited = 무제한
+settings-background-push = 백그라운드 실시간 업데이트
+settings-mail-timestamps = 메시지 시간
+settings-time-minutes = 시와 분
+settings-time-seconds = 시, 분, 초
