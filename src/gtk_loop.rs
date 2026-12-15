@@ -49,6 +49,20 @@ pub fn install(cx: &mut gpui::App) {
         eprintln!("nimbra: GTK did not start ({error}); emails show in Nimbra's own reader");
         return;
     }
+    // GTK at 1: the views are zoomed to GPUI's scale (`zoom_for_scales`), and WebKit zoomed
+    // below 1 (GTK at 2, as GDK_SCALE sets it on some desktops, on a monitor at 1) left the
+    // email's text too large.
+    if let Some(display) = gtk::gdk::Display::default()
+        .and_then(|display| gtk::prelude::Cast::downcast::<gdkx11::X11Display>(display).ok())
+    {
+        display.set_window_scale(1);
+    }
+    // Keys a web view gets without having the keyboard go to the window that has it.
+    gtk::gdk::Event::set_handler(Some(|event: &mut gtk::gdk::Event| {
+        if !pass_key_on(event) {
+            gtk::main_do_event(event);
+        }
+    }));
     // SAFETY: the default context, taken by the main thread for good: only this thread runs
     // GLib's work from here on.
     let context = unsafe { glib::g_main_context_default() };
@@ -379,6 +393,19 @@ pub fn fit(webview: &webkit2gtk::WebView, width: i32, height: i32) {
 /// drawn what is around the view in its new place. Dragged, the composer's body trailed
 /// behind its card.
 pub fn move_now(webview: &webkit2gtk::WebView, x: i32, y: i32) {
+    ignoring_x_errors(|| {
+        move_unsent(webview, x, y);
+        with_xlib(|xlib, display| {
+            // SAFETY: GDK's display, alive while GTK is.
+            unsafe { (xlib.XFlush)(display) };
+        })
+    });
+}
+
+/// The same move, only queued: it goes to X with what is sent next, in the same batch, so
+/// that X never shows the window moved without the shape that goes with its new place
+/// (`HtmlView::apply`). Inside `ignoring_x_errors`.
+pub fn move_unsent(webview: &webkit2gtk::WebView, x: i32, y: i32) {
     use gtk::prelude::*;
     let Some(xid) = webview
         .toplevel()
@@ -388,14 +415,9 @@ pub fn move_now(webview: &webkit2gtk::WebView, x: i32, y: i32) {
     else {
         return;
     };
-    ignoring_x_errors(|| {
-        with_xlib(|xlib, display| {
-            // SAFETY: GDK's display and a window of it, alive while GTK is.
-            unsafe {
-                (xlib.XMoveWindow)(display, xid, x, y);
-                (xlib.XFlush)(display);
-            }
-        })
+    with_xlib(|xlib, display| {
+        // SAFETY: GDK's display and a window of it, alive while GTK is.
+        unsafe { (xlib.XMoveWindow)(display, xid, x, y) };
     });
 }
 
@@ -645,6 +667,67 @@ fn keyboard_within(webview: &webkit2gtk::WebView) -> bool {
     };
     // As in `keyboard_to_window`.
     ignoring_x_errors(|| focus_now().is_some_and(|focus| focus == outer || descends(focus, outer)))
+}
+
+/// Passes a key that came to a web view's window without it having the keyboard to the
+/// window that has it, and says whether it did. X11 sends keys to the focus window's child
+/// under the pointer: with GPUI's window focused and the pointer over an email or the
+/// message editor (a window inside it), keys went to the web view, which dropped them, and
+/// nothing could be typed or pressed until a click put the pointer and the keyboard
+/// together again (as after coming back to Nimbra from another window with the keyboard).
+/// A key for a web view that has the keyboard (`focus_toplevel`) goes to it as before.
+fn pass_key_on(event: &gtk::gdk::Event) -> bool {
+    use gtk::gdk::EventType;
+    use gtk::prelude::Cast as _;
+    use x11_dl::xlib::{KeyPress, KeyPressMask, KeyRelease, KeyReleaseMask, XEvent, XKeyEvent};
+    let pressed = match event.event_type() {
+        EventType::KeyPress => true,
+        EventType::KeyRelease => false,
+        _ => return false,
+    };
+    let Some(key) = event.downcast_ref::<gtk::gdk::EventKey>() else {
+        return false;
+    };
+    let Some(view) = event
+        .window()
+        .map(|window| window.toplevel())
+        .and_then(|window| window.downcast::<gdkx11::X11Window>().ok())
+        .map(|window| window.xid())
+    else {
+        return false;
+    };
+    ignoring_x_errors(|| {
+        // The window with the keyboard, when it is one this view sits in (GPUI's).
+        let Some(focus) = focus_now().filter(|&focus| focus > 1 && descends(view, focus)) else {
+            return false;
+        };
+        with_xlib(|xlib, display| {
+            let group = u32::from(key.group()) << 13;
+            // SAFETY: GDK's live X display; the event is a local, filled in as a key event
+            // for `focus` (one of this app's windows), and sent to it alone.
+            unsafe {
+                let mut sent: XKeyEvent = std::mem::zeroed();
+                sent.type_ = if pressed { KeyPress } else { KeyRelease };
+                sent.display = display;
+                sent.window = focus;
+                sent.root = (xlib.XDefaultRootWindow)(display);
+                sent.time = key.time() as _;
+                sent.same_screen = 1;
+                sent.keycode = u32::from(key.hardware_keycode());
+                sent.state = (key.state().bits() & 0x1fff) | group;
+                let mut sent = XEvent { key: sent };
+                let mask = if pressed {
+                    KeyPressMask
+                } else {
+                    KeyReleaseMask
+                };
+                (xlib.XSendEvent)(display, focus, 0, mask, &mut sent);
+                (xlib.XFlush)(display);
+            }
+            true
+        })
+        .unwrap_or(false)
+    })
 }
 
 /// Whether X11's window `window` is inside `ancestor`, however deep.

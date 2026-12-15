@@ -227,3 +227,14 @@ app-downloads = { $os ->
 
 app-loading-slow = 郵件伺服器需要一些時間回應：大型信箱首次載入可能需要幾分鐘。Nimbra 會自動持續嘗試，你不需要做任何事。
 app-loading-rate-limited = 郵件服務要求 Nimbra 暫時放慢速度。它會自動持續嘗試，你不需要做任何事。
+
+# The card at the bottom of the window while an account's mail service holds it back for
+# asking too much (Gmail's bandwidth limit). { $account } is its address.
+app-cooldown-card = { $account } 的同步已暫停：已達到郵件服務的限制
+# Beside it: when it is checked again. { $time } is minutes and seconds ("4:07").
+app-cooldown-left = { $time } 後重試
+# The same, once the wait is over and it is being checked.
+app-cooldown-now = 正在重試…
+# The notification when that starts.
+app-cooldown-title = 同步已暫停
+app-cooldown-body = { $account } 已達到其郵件服務的限制。Nimbra 會在 { $time } 後自動重試。

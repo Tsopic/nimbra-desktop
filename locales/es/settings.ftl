@@ -78,6 +78,19 @@ settings-save-ask = Preguntar siempre
 settings-save-choose = Elegir
 # { $folder } is the folder's name.
 settings-save-ask-detail = Pregunta por cada archivo, empezando en { $folder }.
+# Nimbra's icon in the tray (the menu bar on a Mac), and closing the window leaving it running.
+settings-tray =
+    { $os ->
+        [macos] Mostrar Nimbra en la barra de menús
+       *[other] Mantener Nimbra en el área de notificación
+    }
+settings-tray-detail =
+    { $os ->
+        [macos] Abre Nimbra, comprueba el correo o sal desde su icono en la barra de menús.
+       *[other] Al cerrar la ventana, Nimbra sigue funcionando en el área de notificación, comprobando el correo y avisándote. Para salir, usa el menú de su icono.
+    }
+# Linux, on a desktop with no tray (GNOME without an extension).
+settings-tray-none = Tu escritorio no tiene área de notificación donde dejar Nimbra, así que cerrar la ventana cierra Nimbra.
 settings-auto-update = Actualizar automáticamente
 # What the update check does: where it looks differs (the Mac's feed is on nimbra.me,
 # Windows' on Nimbra's GitHub releases, Linux's package source).
@@ -368,6 +381,45 @@ settings-shortcuts-preset-detail =
 settings-notify = Avisarme del correo nuevo
 # Under a switch the system's settings keep from working.
 settings-notifications-blocked = Desactivadas para Nimbra en { -notification-settings }.
+# Setup in the macOS Notifications pane. Allow Notifications is the system switch.
+settings-notification-test = Notificación de prueba
+settings-notification-send-test = Enviar prueba
+settings-notification-testing = Esperando al sistema…
+settings-notification-accepted = Enviada. ¿No ves el aviso? Comprueba los modos de concentración y No molestar.
+settings-notification-open = Abrir ajustes
+settings-notification-failed = No se pudo enviar una notificación. Revisa los ajustes del sistema.
+settings-guide-setup = Configurar avisos
+settings-guide-back = Volver a Nimbra
+settings-guide-close = Cerrar la guía de notificaciones
+settings-guide-switch = Activa «Permitir notificaciones»
+settings-guide-banners = Elige «Tiras» o «Alertas»
+settings-guide-location = Notificaciones › Nimbra
+settings-guide-ask = Permitir avisos de correo nuevo
+settings-guide-ask-detail = Tu { -device } preguntará si Nimbra puede enviarte notificaciones.
+settings-guide-allow = Pedir permiso
+settings-guide-prompt = Esperando el permiso
+settings-guide-prompt-detail = Elige «Permitir» en la solicitud de { -os }.
+settings-guide-checking = Comprobando los ajustes de notificaciones…
+settings-guide-bundle = Abre Nimbra.app para configurar las notificaciones.
+settings-guide-unavailable = No se pudo acceder a los ajustes de notificaciones
+settings-guide-manual = Abre Ajustes del Sistema › Notificaciones › Nimbra y vuelve aquí.
+settings-guide-blocked = Las notificaciones de Nimbra están desactivadas en este { -device }
+settings-guide-still-blocked = Las notificaciones siguen desactivadas en Ajustes del Sistema
+settings-guide-still-quiet = Las tiras siguen desactivadas en Ajustes del Sistema
+settings-guide-allow-detail = En Ajustes del Sistema › Notificaciones › Nimbra, activa «Permitir notificaciones». Vuelve aquí para probar.
+settings-guide-quiet = Las tiras están desactivadas
+settings-guide-banner-detail = En Ajustes del Sistema › Notificaciones › Nimbra, elige «Tiras» o «Alertas». Vuelve aquí para probar.
+settings-guide-open = Abrir Ajustes del Sistema
+settings-guide-check = Comprobar de nuevo
+settings-guide-ready = Las notificaciones están permitidas
+settings-guide-sample = Esta es una notificación de prueba de Nimbra.
+settings-guide-test-detail = Envía una tira de prueba sin usar tu correo.
+settings-guide-confirm = ¿Has visto la tira de prueba?
+settings-guide-seen = Sí, la he visto
+settings-guide-not-seen = No
+settings-guide-done = Las notificaciones funcionan
+settings-guide-missing = Revisa Concentración y las tiras
+settings-guide-focus = En el centro de control, comprueba si un modo de concentración silencia Nimbra. En Ajustes del Sistema › Notificaciones › Nimbra, elige «Tiras» o «Alertas». Luego inténtalo de nuevo.
 settings-notify-about = Avisar de
 settings-notify-inbox = Recibidos
 settings-notify-all-folders = Todas las carpetas

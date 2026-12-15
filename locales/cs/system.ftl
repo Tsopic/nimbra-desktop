@@ -106,3 +106,8 @@ system-about-changelog = Seznam změn
 
 # A mailbox that took more than a minute to load.
 system-checking-too-slow = Poštovní server odpovídal příliš dlouho. Načti znovu a zkus to ještě jednou.
+
+## The tray icon's menu (Windows, Linux) and the menu bar icon's (macOS).
+tray-open = Otevřít Nimbru
+tray-check = Zkontrolovat poštu
+tray-quit = Ukončit Nimbru

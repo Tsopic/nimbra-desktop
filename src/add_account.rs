@@ -1642,12 +1642,10 @@ impl Nimbra {
                 .into(),
             })
             .child(
-                div()
-                    .flex()
-                    .justify_end()
-                    .gap(dp(8.))
+                // Back (or Cancel) on the left, framed; Help and Add on the right.
+                crate::ui::dialog_buttons(
                     // In Settings, the page's back link goes back instead.
-                    .children((asking_again || !sheet.in_settings).then(|| {
+                    (asking_again || !sheet.in_settings).then(|| {
                         if asking_again {
                             button(t, ButtonKind::Secondary, &t!("app-cancel"), None)
                                 .id("account-cancel")
@@ -1663,52 +1661,57 @@ impl Nimbra {
                                     cx.listener(|this, _, _, cx| this.back_to_account_choices(cx)),
                                 )
                         }
-                    }))
-                    // Back (or Cancel) on the left, framed; Help and Add on the right.
-                    .child(div().flex_1())
-                    // Next to Add, help with app passwords: on the section for the
-                    // address's provider, when it is one the page covers.
-                    .when(!sheet.microsoft && sheet.conversion.is_none(), |row| {
-                        let url =
-                            help_for(&sheet.email.read(cx).text(), sheet.jmap && sheet.fastmail);
-                        row.child(
+                        .into_any_element()
+                    }),
+                    [
+                        // Next to Add, help with app passwords: on the section for the
+                        // address's provider, when it is one the page covers.
+                        (!sheet.microsoft && sheet.conversion.is_none()).then(|| {
+                            let url = help_for(
+                                &sheet.email.read(cx).text(),
+                                sheet.jmap && sheet.fastmail,
+                            );
                             button(t, ButtonKind::Ghost, &t!("accounts-help"), None)
                                 .id("account-help")
                                 .press_soft()
-                                .on_click(move |_, _, cx| cx.open_url(&url)),
-                        )
-                    })
-                    .child(if sheet.busy {
-                        // Dimmed, with no hover or press, until the check is done.
-                        button(t, ButtonKind::Primary, &t!("accounts-checking"), Some("↵"))
-                            .id("account-continue")
-                            .opacity(0.5)
-                            .cursor_default()
-                            .into_any_element()
-                    } else {
-                        crate::ui::glow(
-                            button(
-                                t,
-                                ButtonKind::Primary,
-                                &if sheet.conversion.is_some() {
-                                    t!("accounts-convert-jmap")
-                                } else if asking_again {
-                                    t!("app-status-sign-in")
-                                } else {
-                                    t!("accounts-add")
-                                },
-                                Some("↵"),
+                                .on_click(move |_, _, cx| cx.open_url(&url))
+                                .into_any_element()
+                        }),
+                        Some(if sheet.busy {
+                            // Dimmed, with no hover or press, until the check is done.
+                            button(t, ButtonKind::Primary, &t!("accounts-checking"), Some("↵"))
+                                .id("account-continue")
+                                .opacity(0.5)
+                                .cursor_default()
+                                .into_any_element()
+                        } else {
+                            crate::ui::glow(
+                                button(
+                                    t,
+                                    ButtonKind::Primary,
+                                    &if sheet.conversion.is_some() {
+                                        t!("accounts-convert-jmap")
+                                    } else if asking_again {
+                                        t!("app-status-sign-in")
+                                    } else {
+                                        t!("accounts-add")
+                                    },
+                                    Some("↵"),
+                                )
+                                .id("account-continue")
+                                .press_soft()
+                                .on_click(
+                                    cx.listener(|this, _, _, cx| this.account_sheet_continue(cx)),
+                                ),
+                                "account-continue",
+                                true,
                             )
-                            .id("account-continue")
-                            .press_soft()
-                            .on_click(
-                                cx.listener(|this, _, _, cx| this.account_sheet_continue(cx)),
-                            ),
-                            "account-continue",
-                            true,
-                        )
-                        .into_any_element()
-                    }),
+                            .into_any_element()
+                        }),
+                    ]
+                    .into_iter()
+                    .flatten(),
+                ),
             )
     }
 }

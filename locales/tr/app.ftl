@@ -229,3 +229,14 @@ app-downloads = İndirilenler
 
 app-loading-slow = Posta sunucusunun yanıtı biraz zaman alıyor: büyük bir posta kutusu ilk seferde birkaç dakika sürebilir. Nimbra kendiliğinden denemeye devam eder; sizin bir şey yapmanız gerekmez.
 app-loading-rate-limited = Posta hizmeti, Nimbra’dan bir süre yavaşlamasını istedi. Kendiliğinden denemeye devam eder; sizin bir şey yapmanız gerekmez.
+
+# The card at the bottom of the window while an account's mail service holds it back for
+# asking too much (Gmail's bandwidth limit). { $account } is its address.
+app-cooldown-card = { $account } için eşitleme duraklatıldı: posta hizmetinin sınırına ulaşıldı
+# Beside it: when it is checked again. { $time } is minutes and seconds ("4:07").
+app-cooldown-left = { $time } sonra yeniden denenecek
+# The same, once the wait is over and it is being checked.
+app-cooldown-now = Yeniden deneniyor…
+# The notification when that starts.
+app-cooldown-title = Eşitleme duraklatıldı
+app-cooldown-body = { $account } posta hizmetinin sınırına ulaştı. Nimbra { $time } sonra kendiliğinden yeniden dener.

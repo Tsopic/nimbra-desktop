@@ -131,6 +131,9 @@ mod list;
 use list::*;
 
 // Two-finger swipes on the list's rows (`swipe.rs` decides, this draws and runs them).
+#[cfg(test)]
+#[path = "app_tests.rs"]
+mod app_tests;
 #[path = "swiping.rs"]
 mod swiping;
 
@@ -752,6 +755,8 @@ pub struct Nimbra {
     dbs: HashMap<String, Arc<nimbra_core::mailstore::MailStore>>,
     /// The background fill of each account's older mail, while it runs.
     fills: HashMap<String, nimbra_core::mailstore::Backfill>,
+    /// Gmail-over-IMAP accounts whose fill runs at `GMAIL_IMAP_PACE` (`repace_fills`).
+    paced_fills: HashSet<String>,
     /// A mailbox was checked from the kept mail this session: the fills may start.
     fill_ready: bool,
     /// The sidebar and Settings are redrawn now and then while a fill is under way
@@ -894,7 +899,7 @@ pub struct Nimbra {
     editor_origin: std::rc::Rc<std::cell::Cell<(f32, f32)>>,
     /// A picture of the editor, drawn in its place while the card is moved and the editor
     /// itself is set aside (`composer::lift_editor`).
-    editor_picture: Option<Arc<gpui::RenderImage>>,
+    editor_picture: Option<(Arc<gpui::RenderImage>, (f32, f32))>,
     /// Pictures of the editor let go, for the window to drop at its next frame: GPUI keeps
     /// a picture it drew until told.
     editor_pictures_dropped: Vec<Arc<gpui::RenderImage>>,
@@ -1044,6 +1049,12 @@ pub struct Nimbra {
     busy_tries: u32,
     busy_since: Option<(std::time::Instant, std::time::Instant)>,
     busy_slow: bool,
+    /// Accounts a limit holds back, by id: limits hit in a row, and when the next check
+    /// is (`first_sync::cool_down`).
+    cooldowns: HashMap<String, (u32, std::time::Instant)>,
+    /// The card's countdown is ticking (`first_sync::count_down`): one loop for every
+    /// account's cooldown.
+    counting_down: bool,
     /// A newly added account still waiting for its first listing.
     first_sync: Option<String>,
     /// One low-frequency observer for all active background downloads.
@@ -1273,7 +1284,7 @@ pub struct Nimbra {
     menu_at: (f32, f32),
     row_actions: Vec<RowAction>,
     /// How wide each message header's sender address could be when last drawn, by
-    /// thread and message, so the address is cut with "…" to fit.
+    /// window, thread and message, so the address is cut with "…" to fit.
     address_room: std::rc::Rc<std::cell::RefCell<HashMap<String, f32>>>,
     /// Sidebar sections showing their hidden mailboxes for now.
     revealing: Vec<&'static str>,
@@ -1321,9 +1332,14 @@ pub struct Nimbra {
         HashMap<gpui::AnyWindowHandle, (gpui::Bounds<gpui::Pixels>, Option<gpui::DisplayId>)>,
     /// The toolbar menu's own window, while it is open.
     menu_window: Option<gpui::WindowHandle<MenuPopup>>,
-    /// The menu drawn in the main window on Linux, and where (design points), in place of
-    /// `menu_window` (`menus::NOTICES_IN_WINDOW`).
-    menu_inline: Option<(gpui::Entity<MenuPopup>, menus::Bounds4)>,
+    /// The menu drawn in the window that opened it on Linux (the main one or a message
+    /// window), where (design points), and that window, in place of `menu_window`
+    /// (`menus::NOTICES_IN_WINDOW`).
+    menu_inline: Option<(
+        gpui::Entity<MenuPopup>,
+        menus::Bounds4,
+        gpui::AnyWindowHandle,
+    )>,
     /// Where the keyboard goes back to when that menu goes (its search took it).
     menu_focus_back: Option<FocusHandle>,
     /// The Aa button's popover (`text_size.rs`), while it is open, and the message whose
@@ -1498,6 +1514,8 @@ pub struct Nimbra {
     shortcuts_window: Option<gpui::WindowHandle<ShortcutsSheet>>,
     /// What the conversation is scrolled to, for Space.
     reader_scroll: gpui::ScrollHandle,
+    /// Whether it is scrolling, for its emails (`mail_views::Scrolled`).
+    reader_scrolled: crate::mail_views::Scrolled,
     /// A search opened the conversation: the reader scrolls to the first word it found, once
     /// it is drawn (`reading::found_mark`).
     found_scroll: std::rc::Rc<std::cell::Cell<bool>>,
@@ -1569,13 +1587,37 @@ pub struct Nimbra {
 }
 
 impl Nimbra {
+    /// Lets go of what lives in the main window before it closes to the tray (Linux, where
+    /// a window cannot be hidden, `tray`): a menu, a docked composer (saved to Drafts, as
+    /// its close button does) and the web views. They are made again when the window is
+    /// opened again around this app; the mail, the accounts and their checks go on.
+    #[cfg(target_os = "linux")]
+    pub(crate) fn leave_window(&mut self, cx: &mut Context<Self>) {
+        self.close_menu_window(cx);
+        if self.compose.is_some() {
+            self.close_compose(cx);
+        }
+        self.mail_views.clear();
+        self.editor = None;
+        self.editor_ready = false;
+        self.editor_shown = None;
+    }
+}
+
+impl Nimbra {
     pub fn new(cx: &mut Context<Self>) -> Self {
         let started = std::time::Instant::now();
         // NIMBRA_SCREEN=palette|zero and NIMBRA_THEME=light open the sample data in a given
         // state, which is handy for screenshots. NIMBRA_DEMO=1 forces the sample data.
         let screen = std::env::var("NIMBRA_SCREEN").unwrap_or_default();
         let sample = !screen.is_empty() || std::env::var_os("NIMBRA_DEMO").is_some();
-        let config = if sample { None } else { gmail::Config::load() };
+        // Tests never sign in: `oauth.env` in the home folder must not take them out of the
+        // sample.
+        let config = if sample || cfg!(test) {
+            None
+        } else {
+            gmail::Config::load()
+        };
         // Sample copies show both sign-in buttons, as a release build does: Microsoft's own
         // setting when it is there, otherwise a placeholder (signing in with it fails).
         let microsoft = crate::microsoft::Config::load().or_else(|| {
@@ -1694,6 +1736,7 @@ impl Nimbra {
             other_stores: HashMap::new(),
             dbs: HashMap::new(),
             fills: HashMap::new(),
+            paced_fills: HashSet::new(),
             fill_ready: false,
             bars: HashMap::new(),
             downloaded: None,
@@ -1809,6 +1852,8 @@ impl Nimbra {
             busy_tries: 0,
             busy_since: None,
             busy_slow: false,
+            cooldowns: HashMap::new(),
+            counting_down: false,
             first_sync: None,
             watching_fills: false,
             unlisted_tries: 0,
@@ -2124,6 +2169,7 @@ impl Nimbra {
             reveal_cursor: Default::default(),
             shortcuts_window: None,
             reader_scroll: gpui::ScrollHandle::new(),
+            reader_scrolled: Default::default(),
             found_scroll: Default::default(),
             reload_gen: 0,
             images: HashMap::new(),
@@ -2730,6 +2776,8 @@ impl Nimbra {
                 div()
                     .id("confirm")
                     .w(dp(width))
+                    // A narrow window: narrower, its buttons wrapping (`ui::dialog_buttons`).
+                    .max_w(gpui::relative(0.9))
                     .flex()
                     .flex_col()
                     .gap(dp(12.))
@@ -2749,22 +2797,20 @@ impl Nimbra {
                     .child(div().text_color(t.text2).child(body))
                     .children(picker)
                     .child(
-                        div()
-                            .flex()
-                            .justify_end()
-                            .gap(dp(8.))
-                            .pt(dp(6.))
-                            .child(
-                                button(t, ButtonKind::Ghost, &t!("app-cancel"), Some("esc"))
-                                    .id("confirm-cancel")
-                                    .press_soft()
-                                    .on_click(cx.listener(|this, _, _, cx| {
-                                        this.confirm = None;
-                                        cx.notify();
-                                    })),
-                            )
-                            .when(can_edit, |d| {
-                                d.child(
+                        crate::ui::dialog_buttons(
+                            None,
+                            [
+                                Some(
+                                    button(t, ButtonKind::Ghost, &t!("app-cancel"), Some("esc"))
+                                        .id("confirm-cancel")
+                                        .press_soft()
+                                        .on_click(cx.listener(|this, _, _, cx| {
+                                            this.confirm = None;
+                                            cx.notify();
+                                        }))
+                                        .into_any_element(),
+                                ),
+                                can_edit.then(|| {
                                     button(
                                         t,
                                         ButtonKind::Secondary,
@@ -2773,36 +2819,33 @@ impl Nimbra {
                                     )
                                     .id("confirm-edit")
                                     .press_soft()
-                                    .on_click(cx.listener(
-                                        |this, _, _, cx| {
-                                            if let Some(Ask::SendForAssistant(send)) =
-                                                this.confirm.take()
-                                            {
-                                                this.edit_for_assistant(send, cx);
-                                            }
-                                            cx.notify();
+                                    .on_click(cx.listener(|this, _, _, cx| {
+                                        if let Some(Ask::SendForAssistant(send)) =
+                                            this.confirm.take()
+                                        {
+                                            this.edit_for_assistant(send, cx);
+                                        }
+                                        cx.notify();
+                                    }))
+                                    .into_any_element()
+                                }),
+                                Some(
+                                    button(
+                                        t,
+                                        if sending {
+                                            ButtonKind::Primary
+                                        } else {
+                                            ButtonKind::Secondary
                                         },
-                                    )),
-                                )
-                            })
-                            .child(
-                                button(
-                                    t,
-                                    if sending {
-                                        ButtonKind::Primary
-                                    } else {
-                                        ButtonKind::Secondary
-                                    },
-                                    &yes,
-                                    None,
-                                )
-                                .id("confirm-yes")
-                                .press_soft()
-                                .when(!sending, |d| d.text_color(t.rose))
-                                // Nothing picked: nothing to delete.
-                                .when(none_picked, |d| d.opacity(0.4).cursor_default())
-                                .on_click(cx.listener(
-                                    move |this, _, _, cx| {
+                                        &yes,
+                                        None,
+                                    )
+                                    .id("confirm-yes")
+                                    .press_soft()
+                                    .when(!sending, |d| d.text_color(t.rose))
+                                    // Nothing picked: nothing to delete.
+                                    .when(none_picked, |d| d.opacity(0.4).cursor_default())
+                                    .on_click(cx.listener(move |this, _, _, cx| {
                                         if none_picked {
                                             return;
                                         }
@@ -2835,9 +2878,14 @@ impl Nimbra {
                                             None => {}
                                         }
                                         cx.notify();
-                                    },
-                                )),
-                            ),
+                                    }))
+                                    .into_any_element(),
+                                ),
+                            ]
+                            .into_iter()
+                            .flatten(),
+                        )
+                        .pt(dp(6.)),
                     ),
             )
     }
@@ -3323,7 +3371,7 @@ impl Nimbra {
         } else if self.mails.is_empty() && self.status != Status::Ready {
             self.status = Status::Failed(error_text(&error).into());
         // A rate limit while mail is shown: what asked is tried again later, quietly.
-        } else if !kept::is_busy(&error) {
+        } else if !self.limited(&self.account_id, &error) {
             self.notice = Some(error_text(&error).into());
         }
         cx.notify();
@@ -4342,6 +4390,8 @@ impl Nimbra {
         let shown = self
             .update_progress
             .clone()
+            .map(menus::Pill::Update)
+            .or_else(|| self.cooldown_pill())
             .filter(|_| crate::integration::app_is_active());
         // As big as the notice it turns into once the update is ready, so that notice takes
         // its place exactly.
@@ -4349,7 +4399,11 @@ impl Nimbra {
         // (checking, downloading, ready or up to date) rather than going and coming back.
         let placed = shown.as_ref().map(|p| {
             let room = from_screen(window.bounds().size.width);
-            let ready = system_events::update_notice(&p.version);
+            let ready = match p {
+                menus::Pill::Update(p) => system_events::update_notice(&p.version),
+                // As wide as an update's: the same card in the same place.
+                menus::Pill::Cooldown { .. } => system_events::update_notice("0.0.00"),
+            };
             let ready = Toast::new(&ready, room, window.text_system());
             UpdatePlace {
                 frame: self.popup_frame(window.bounds()),
@@ -4508,7 +4562,9 @@ impl Nimbra {
             )
             .on_action(cx.listener(|this, _: &ToggleOriginal, _, cx| this.toggle_original(cx)))
             .on_action(cx.listener(|this, _: &FocusSearch, _, cx| this.focus_search(cx)))
-            .on_action(cx.listener(|this, _: &ToggleFullCompose, _, cx| this.detach_compose(cx)))
+            .on_action(
+                cx.listener(|this, _: &ToggleFullCompose, _, cx| this.toggle_compose_window(cx)),
+            )
             .on_action(cx.listener(|this, _: &ToggleStar, _, cx| {
                 if this.aim(cx) {
                     this.toggle_star(cx)
@@ -4714,7 +4770,20 @@ impl Nimbra {
             })
             .on_action(cx.listener(|this, _: &Reload, _, cx| this.reload(cx)))
             .on_action(cx.listener(|this, _: &MenuReload, _, cx| this.reload(cx)))
-            .on_action(|_: &HideWindow, window, _| crate::blur::set_visible(window, false))
+            // ⌘W hides the window on a Mac; elsewhere it goes to the tray, when there is one
+            // to bring it back from.
+            .on_action(|_: &HideWindow, window, cx: &mut App| {
+                if cfg!(target_os = "macos") {
+                    crate::blur::set_visible(window, false);
+                } else if crate::tray::keeps(cx) {
+                    let handle = window.window_handle();
+                    cx.defer(move |cx| {
+                        handle
+                            .update(cx, |_, window, cx| crate::tray::put_away(window, cx))
+                            .ok();
+                    });
+                }
+            })
             .on_action(|_: &Minimize, window, _| window.minimize_window())
             .on_action(|_: &Quit, _, cx: &mut App| cx.quit())
             .on_mouse_move(cx.listener(|this, event: &gpui::MouseMoveEvent, _, cx| {
@@ -4870,9 +4939,6 @@ impl Nimbra {
                 .when(self.sidebar_grab.is_some(), |d| {
                     d.child(self.sidebar_drag(cx))
                 })
-                // A press on a row, with Swipe with the mouse on, followed anywhere in the
-                // window (`swiping.rs`).
-                .when(self.swipes.mouse, |d| d.child(self.mouse_swipe_events(cx)))
                 // Deferred: painted after the panes, which would cover its right half.
                 .child(gpui::deferred(
                     div()
@@ -4912,6 +4978,9 @@ impl Nimbra {
                     cx,
                 ))
             })
+            // A press on a row, with Swipe with the mouse on, followed anywhere in the
+            // window (`swiping.rs`). Whether or not the sidebar is on screen.
+            .when(self.swipes.mouse, |d| d.child(self.mouse_swipe_events(cx)))
             .when(self.palette && !empty, |d| d.child(self.palette(&t, cx)))
             .when(
                 self.compose.is_some() && !composing_elsewhere && !self.compose_docked(),
@@ -4930,7 +4999,7 @@ impl Nimbra {
             // On Linux the notices at the bottom are drawn here, over everything else
             // (`menus::NOTICES_IN_WINDOW`).
             .children(self.inline_notice_views(viewport))
-            .children(self.inline_menu_view(cx))
+            .children(self.inline_menu_view(window.window_handle(), cx))
     }
 }
 

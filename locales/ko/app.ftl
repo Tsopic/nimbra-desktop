@@ -224,3 +224,14 @@ app-downloads = 다운로드
 
 app-loading-slow = 메일 서버의 응답이 늦어지고 있습니다. 편지함이 크면 처음에는 몇 분 걸릴 수 있습니다. Nimbra가 자동으로 계속 시도하므로 따로 하실 일은 없습니다.
 app-loading-rate-limited = 메일 서비스에서 Nimbra에 잠시 속도를 늦추도록 요청했습니다. 자동으로 계속 시도하므로 따로 하실 일은 없습니다.
+
+# The card at the bottom of the window while an account's mail service holds it back for
+# asking too much (Gmail's bandwidth limit). { $account } is its address.
+app-cooldown-card = { $account } 동기화 일시 중지됨: 메일 서비스 한도에 도달함
+# Beside it: when it is checked again. { $time } is minutes and seconds ("4:07").
+app-cooldown-left = { $time } 후 다시 시도
+# The same, once the wait is over and it is being checked.
+app-cooldown-now = 다시 시도하는 중…
+# The notification when that starts.
+app-cooldown-title = 동기화 일시 중지됨
+app-cooldown-body = { $account } 계정이 메일 서비스 한도에 도달했습니다. Nimbra가 { $time } 후 자동으로 다시 시도합니다.

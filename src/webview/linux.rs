@@ -119,8 +119,9 @@ pub struct HtmlView {
     view: std::mem::ManuallyDrop<WebView>,
     /// GPUI's window, which the view sits in.
     parent: c_ulong,
-    /// GPUI's scale (X11 pixels per point), read when the view is made.
-    scale: f32,
+    /// GPUI's scale (X11 pixels per point): its window's, which follows the monitor the
+    /// window is on (`set_scale`).
+    scale: Cell<f32>,
     /// Documents handed over that have not started loading (see `navigation`).
     loads: Rc<Cell<u32>>,
     /// The account of the mail shown, for the `mailto:` links in it.
@@ -245,7 +246,7 @@ impl HtmlView {
         Some(Self {
             view: std::mem::ManuallyDrop::new(view),
             parent: parent.id(),
-            scale,
+            scale: Cell::new(scale),
             loads,
             account,
             keyboard,
@@ -379,7 +380,7 @@ impl HtmlView {
     /// less `hole`; all of it with `seen` `None`.
     fn apply(&self, frame: Bounds, seen: Option<Bounds>, hole: Option<Bounds>) {
         self.frame.set(frame);
-        let scale = if self.scale > 0. { self.scale } else { 1. };
+        let scale = self.scale();
         let px = |v: f32| (v * scale).round() as i32;
         let (left, top) = (px(frame.0), px(frame.1));
         let at = (
@@ -411,6 +412,14 @@ impl HtmlView {
             return;
         }
         let was = before.map(|(at, ..)| at);
+        // The move and the shape go to X in one batch (`shape::set` sends them): sent apart,
+        // with the server waiting on the move, XWayland could show a frame of the view
+        // moved with the shape of where it had been, the email over a docked reply or the
+        // toolbar as the conversation scrolled.
+        gtk_loop::ignoring_x_errors(|| self.reshape(at, was, seen, hole, &notches));
+    }
+
+    fn reshape(&self, at: Px, was: Option<Px>, seen: Option<Px>, hole: Option<Px>, notches: &[Px]) {
         if was != Some(at) {
             let size = |at: Px| (at.2 - at.0, at.3 - at.1);
             // GTK is told only of a new size: its move comes at its next layout, a round of
@@ -426,14 +435,16 @@ impl HtmlView {
             // GTK sat the view where it was with the shape of where it was going, the email
             // showing over the subject and the toolbar's row as a conversation scrolled, or
             // not at all.
-            gtk_loop::move_now(&self.view.webview(), at.0, at.1);
+            gtk_loop::move_unsent(&self.view.webview(), at.0, at.1);
         }
+        let scale = self.scale();
+        let px = |v: f32| (v * scale).round() as i32;
         shape::set(
             &self.view.webview(),
             seen,
             hole,
             px(HOLE_RADIUS),
-            &notches,
+            notches,
             px(NOTCH_RADIUS),
             at.2 - at.0,
             at.3 - at.1,
@@ -491,8 +502,31 @@ impl HtmlView {
         let _wake = Waker;
         if self.zoom.replace(zoom) != zoom {
             let webkit = self.view.webview();
-            webkit.set_zoom_level(zoom_for_scales(zoom, self.scale, webkit.scale_factor()));
+            webkit.set_zoom_level(zoom_for_scales(zoom, self.scale(), webkit.scale_factor()));
         }
+    }
+
+    /// GPUI's scale for the view's window, which changes as the window moves to a monitor
+    /// with another: the page is zoomed and the view placed again for it.
+    pub fn set_scale(&self, scale: f32) {
+        if scale <= 0. || self.scale.replace(scale) == scale {
+            return;
+        }
+        let _wake = Waker;
+        let webkit = self.view.webview();
+        webkit.set_zoom_level(zoom_for_scales(
+            self.zoom.get(),
+            scale,
+            webkit.scale_factor(),
+        ));
+        if let Some((full, clip)) = self.last.get() {
+            self.place(full, clip);
+        }
+    }
+
+    fn scale(&self) -> f32 {
+        let scale = self.scale.get();
+        if scale > 0. { scale } else { 1. }
     }
 
     /// Gives the keyboard back to the app's own view. A click in the email gives it to

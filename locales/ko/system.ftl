@@ -106,3 +106,8 @@ system-about-changelog = 변경 사항
 
 # A mailbox that took more than a minute to load.
 system-checking-too-slow = 메일 서버의 응답이 너무 오래 걸렸습니다. 다시 시도하려면 새로 고치십시오.
+
+## The tray icon's menu (Windows, Linux) and the menu bar icon's (macOS).
+tray-open = Nimbra 열기
+tray-check = 새로운 메일 확인
+tray-quit = Nimbra 종료

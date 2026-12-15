@@ -106,3 +106,8 @@ system-about-changelog = Lista zmian
 
 # A mailbox that took more than a minute to load.
 system-checking-too-slow = Serwer poczty zbyt długo nie odpowiadał. Odśwież, aby spróbować ponownie.
+
+## The tray icon's menu (Windows, Linux) and the menu bar icon's (macOS).
+tray-open = Otwórz Nimbrę
+tray-check = Sprawdź pocztę
+tray-quit = Zakończ Nimbrę

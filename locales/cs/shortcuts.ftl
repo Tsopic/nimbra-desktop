@@ -50,7 +50,7 @@ shortcuts-action-send-later = Odeslat později
 shortcuts-action-send-scheduled-now = Odeslat naplánovanou zprávu hned
 shortcuts-action-save-draft = Uložit koncept
 shortcuts-action-attach-files = Přiložit soubory
-shortcuts-action-full-compose = Otevřít ve vlastním okně
+shortcuts-action-full-compose = Otevřít ve vlastním okně, nebo zpět
 shortcuts-action-bold = Tučné
 shortcuts-action-italic = Kurzíva
 shortcuts-action-underline = Podtržené
@@ -74,7 +74,7 @@ shortcuts-action-hide-app = Skrýt Nimbru
 # "⌘Q is { name }, which can't be changed."
 shortcuts-fixed-send-mail = Odeslat
 shortcuts-fixed-save-draft = Uložit koncept
-shortcuts-fixed-toggle-full-compose = Otevřít ve vlastním okně
+shortcuts-fixed-toggle-full-compose = Otevřít ve vlastním okně, nebo zpět
 shortcuts-fixed-undo = Zpět
 shortcuts-fixed-copy = Kopírovat
 shortcuts-fixed-dismiss = Zavřít nebo zpět

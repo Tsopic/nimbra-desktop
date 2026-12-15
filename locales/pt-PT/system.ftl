@@ -110,3 +110,8 @@ system-about-changelog = Registo de alterações
 
 # A mailbox that took more than a minute to load.
 system-checking-too-slow = O servidor de correio demorou demasiado a responder. Recarregue para tentar novamente.
+
+## The tray icon's menu (Windows, Linux) and the menu bar icon's (macOS).
+tray-open = Abrir o Nimbra
+tray-check = Verificar correio
+tray-quit = Sair do Nimbra

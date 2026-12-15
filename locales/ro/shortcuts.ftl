@@ -50,7 +50,7 @@ shortcuts-action-send-later = Trimite mai târziu
 shortcuts-action-send-scheduled-now = Trimite acum un mesaj programat
 shortcuts-action-save-draft = Salvează ciorna
 shortcuts-action-attach-files = Atașează fișiere
-shortcuts-action-full-compose = Deschide în fereastră proprie
+shortcuts-action-full-compose = Deschide în fereastră proprie sau înapoi
 shortcuts-action-bold = Aldin
 shortcuts-action-italic = Cursiv
 shortcuts-action-underline = Subliniat
@@ -74,7 +74,7 @@ shortcuts-action-hide-app = Ascunde Nimbra
 # "⌘Q is { name }, which can't be changed."
 shortcuts-fixed-send-mail = Trimite
 shortcuts-fixed-save-draft = Salvează ciorna
-shortcuts-fixed-toggle-full-compose = Deschide în fereastră proprie
+shortcuts-fixed-toggle-full-compose = Deschide în fereastră proprie sau înapoi
 shortcuts-fixed-undo = Anulează
 shortcuts-fixed-copy = Copiază
 shortcuts-fixed-dismiss = Închide sau înapoi

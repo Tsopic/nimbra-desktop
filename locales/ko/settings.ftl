@@ -78,6 +78,19 @@ settings-save-ask = 매번 묻기
 settings-save-choose = 선택
 # { $folder } is the folder's name.
 settings-save-ask-detail = 파일마다 묻고, { $folder }에서 시작합니다.
+# Nimbra's icon in the tray (the menu bar on a Mac), and closing the window leaving it running.
+settings-tray =
+    { $os ->
+        [macos] 메뉴 막대에 Nimbra 표시
+       *[other] 알림 영역에 Nimbra 유지
+    }
+settings-tray-detail =
+    { $os ->
+        [macos] 메뉴 막대의 아이콘에서 Nimbra를 열거나, 새로운 메일을 확인하거나, 종료할 수 있습니다.
+       *[other] 윈도우를 닫아도 Nimbra는 알림 영역에서 계속 실행되며 새로운 메일을 확인하고 알려 줍니다. 종료하려면 아이콘의 메뉴를 사용하십시오.
+    }
+# Linux, on a desktop with no tray (GNOME without an extension).
+settings-tray-none = 데스크톱에 Nimbra를 둘 알림 영역이 없으므로 윈도우를 닫으면 Nimbra가 종료됩니다.
 settings-auto-update = 자동으로 업데이트
 # What the update check does: where it looks differs (the Mac's feed is on nimbra.me,
 # Windows' on Nimbra's GitHub releases, Linux's package source).
@@ -363,6 +376,45 @@ settings-shortcuts-preset-detail =
 settings-notify = 새로운 메일 알림
 # Under a switch the system's settings keep from working.
 settings-notifications-blocked = { -notification-settings }에서 Nimbra에 대해 꺼져 있습니다.
+# Setup in the macOS Notifications pane. Allow Notifications is the system switch.
+settings-notification-test = 테스트 알림
+settings-notification-send-test = 테스트 보내기
+settings-notification-testing = 시스템을 기다리는 중…
+settings-notification-accepted = 보냈습니다. 배너가 표시되지 않으면 집중 모드나 방해 금지 모드를 확인하세요.
+settings-notification-open = 설정 열기
+settings-notification-failed = 알림을 보낼 수 없습니다. 시스템 설정을 확인하세요.
+settings-guide-setup = 알림 설정
+settings-guide-back = Nimbra로 돌아가기
+settings-guide-close = 알림 가이드 닫기
+settings-guide-switch = ‘알림 허용’을 켜세요
+settings-guide-banners = ‘배너’ 또는 ‘알림’을 선택하세요
+settings-guide-location = 알림 › Nimbra
+settings-guide-ask = 새로운 메일 알림 허용
+settings-guide-ask-detail = { -device }에서 Nimbra가 알림을 보내도 되는지 묻습니다.
+settings-guide-allow = 권한 요청
+settings-guide-prompt = 권한을 기다리는 중
+settings-guide-prompt-detail = { -os } 알림 요청에서 ‘허용’을 선택하세요.
+settings-guide-checking = 알림 설정을 확인하는 중…
+settings-guide-bundle = 알림을 설정하려면 Nimbra.app을 여세요.
+settings-guide-unavailable = 알림 설정에 접근할 수 없습니다
+settings-guide-manual = 시스템 설정 › 알림 › Nimbra를 연 다음 여기로 돌아오세요.
+settings-guide-blocked = 이 { -device }에서 Nimbra 알림이 꺼져 있습니다
+settings-guide-still-blocked = 시스템 설정에서 알림이 아직 꺼져 있습니다
+settings-guide-still-quiet = 시스템 설정에서 배너가 아직 꺼져 있습니다
+settings-guide-allow-detail = 시스템 설정 › 알림 › Nimbra에서 ‘알림 허용’을 켜세요. 테스트하려면 여기로 돌아오세요.
+settings-guide-quiet = 배너가 꺼져 있습니다
+settings-guide-banner-detail = 시스템 설정 › 알림 › Nimbra에서 ‘배너’ 또는 ‘알림’을 선택하세요. 테스트하려면 여기로 돌아오세요.
+settings-guide-open = 시스템 설정 열기
+settings-guide-check = 다시 확인
+settings-guide-ready = 알림이 허용되었습니다
+settings-guide-sample = Nimbra의 테스트 알림입니다.
+settings-guide-test-detail = 메일을 사용하지 않고 테스트 배너를 보냅니다.
+settings-guide-confirm = 테스트 배너가 보였나요?
+settings-guide-seen = 네, 봤습니다
+settings-guide-not-seen = 아니요
+settings-guide-done = 알림이 작동합니다
+settings-guide-missing = 집중 모드와 배너 설정 확인
+settings-guide-focus = 제어 센터에서 집중 모드가 Nimbra를 무음으로 만들고 있는지 확인하세요. 시스템 설정 › 알림 › Nimbra에서 ‘배너’ 또는 ‘알림’을 선택한 다음 다시 시도하세요.
 settings-notify-about = 알림 대상
 settings-notify-inbox = 받은 편지함
 settings-notify-all-folders = 모든 폴더

@@ -22,6 +22,28 @@ const BUSY_NOTE_AFTER: Duration = Duration::from_secs(15);
 const BUSY_FORGOTTEN: Duration = Duration::from_secs(5 * 60);
 /// A server still too slow to answer after this long: the first load says it failed.
 const SLOW_GIVE_UP: Duration = Duration::from_secs(20 * 60);
+/// An account a limit holds back is checked again after this, twice as long each time it
+/// is still held, up to `COOL_LONGEST`. Gmail's IMAP bandwidth limit can hold for hours
+/// (knowledge.workspace.google.com/admin/gmail/gmail-bandwidth-limits).
+const COOL_FIRST: Duration = Duration::from_secs(60);
+const COOL_LONGEST: Duration = Duration::from_secs(15 * 60);
+/// How long past its wait a cooldown the account has not answered (offline, say) is kept:
+/// the card says it is retrying meanwhile, and a limit that comes in that time is the next
+/// in a row. Then it is forgotten, so the card never stays.
+const COOL_ANSWER: Duration = Duration::from_secs(2 * 60);
+
+/// The cooldown after the `strikes`-th limit in a row (1-based): 1, 2, 4, 8, then 15 min.
+pub(super) fn cool_wait(strikes: u32) -> Duration {
+    COOL_FIRST
+        .saturating_mul(1u32 << strikes.saturating_sub(1).min(8))
+        .min(COOL_LONGEST)
+}
+
+/// A wait as the card counts it down: `4:07`.
+fn clock(left: Duration) -> String {
+    let secs = left.as_secs();
+    format!("{}:{:02}", secs / 60, secs % 60)
+}
 
 /// How long to wait before the `tries`-th quiet try (1-based): 5 s, 10 s, 20 s, 40 s,
 /// then a minute each time.
@@ -68,6 +90,9 @@ impl Nimbra {
         }
         self.busy_tries += 1;
         self.busy_slow = slow;
+        if self.limited(&self.account_id, error) {
+            self.cool_down(&self.account_id.clone(), cx);
+        }
         self.status = Status::Loading;
         let wait = busy_wait(self.busy_tries);
         let why = if slow {
@@ -118,6 +143,126 @@ impl Nimbra {
             } else {
                 t!("app-loading-rate-limited")
             }
+        })
+    }
+
+    /// `account` hit a limit: it is left alone for a cooldown, longer each time in a row,
+    /// which the card at the bottom counts down. The first of a run is notified. One that
+    /// comes while a cooldown runs (another request of the same account) changes nothing.
+    pub(super) fn cool_down(&mut self, account: &str, cx: &mut Context<Self>) {
+        let now = std::time::Instant::now();
+        let strikes = match self.cooldowns.get(account) {
+            Some((_, until)) if *until > now => return,
+            Some((strikes, _)) => strikes + 1,
+            None => 1,
+        };
+        let wait = cool_wait(strikes);
+        self.cooldowns
+            .insert(account.to_string(), (strikes, now + wait));
+        eprintln!(
+            "nimbra: an account hit its mail service's limit ({strikes} in a row); checking it again in {} s",
+            wait.as_secs()
+        );
+        if strikes == 1
+            && self.settings.notifications
+            && let Some(email) = self.email_of(account)
+        {
+            // "more": a click opens that account's inbox.
+            crate::notify::show(
+                &format!("acct:{account}:more"),
+                &t!("app-cooldown-title"),
+                &t!("app-cooldown-body", account = email, time = clock(wait)),
+                false,
+            );
+        }
+        // Its fill of older mail waits too.
+        self.tend_fills(cx);
+        self.count_down(cx);
+        cx.notify();
+    }
+
+    /// The card counts down each second while any account has a cooldown: one loop for
+    /// them all. One left unanswered `COOL_ANSWER` past its wait is forgotten.
+    fn count_down(&mut self, cx: &mut Context<Self>) {
+        if self.counting_down {
+            return;
+        }
+        self.counting_down = true;
+        cx.spawn(async move |this, cx| {
+            loop {
+                cx.background_executor().timer(Duration::from_secs(1)).await;
+                let running = this
+                    .update(cx, |this, cx| {
+                        cx.notify();
+                        let now = std::time::Instant::now();
+                        let before = this.cooldowns.len();
+                        this.cooldowns
+                            .retain(|_, (_, until)| now < *until + COOL_ANSWER);
+                        if this.cooldowns.len() < before {
+                            this.tend_fills(cx);
+                        }
+                        this.counting_down = !this.cooldowns.is_empty();
+                        this.counting_down
+                    })
+                    .unwrap_or(false);
+                if !running {
+                    break;
+                }
+            }
+        })
+        .detach();
+    }
+
+    /// A check of `account`'s change feed came back, with `error` if it failed: said in the
+    /// debug log (else never told anywhere), and a limit waited out.
+    pub(super) fn feed_checked(
+        &mut self,
+        account: &str,
+        error: Option<&anyhow::Error>,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(error) = error else {
+            return self.cooled(account, cx);
+        };
+        // ponytail: offline is not logged: it repeats every 30 s while away and says nothing new.
+        if error.is::<mail::Offline>() {
+            // No limit holds it now: the card would wait on nothing.
+            return self.cooled(account, cx);
+        }
+        eprintln!("nimbra: checking for new mail failed: {error:#}");
+        if self.limited(account, error) {
+            self.cool_down(account, cx);
+        }
+    }
+
+    /// `account` answered, or is offline: its cooldown, if any, is over.
+    pub(super) fn cooled(&mut self, account: &str, cx: &mut Context<Self>) {
+        if self.cooldowns.remove(account).is_some() {
+            eprintln!("nimbra: an account held back by a limit is no longer waited on");
+            self.tend_fills(cx);
+            cx.notify();
+        }
+    }
+
+    /// What is left of `account`'s cooldown, while it runs.
+    pub(super) fn cooling_left(&self, account: &str) -> Option<Duration> {
+        let (_, until) = self.cooldowns.get(account)?;
+        Some(until.saturating_duration_since(std::time::Instant::now())).filter(|d| !d.is_zero())
+    }
+
+    /// The card at the bottom of the window while an account is held back by a limit:
+    /// which, and how long until it is checked again (a bar that fills as it nears).
+    // ponytail: one account's card at a time (the first in the list); a card each if several often cool down together.
+    pub(super) fn cooldown_pill(&self) -> Option<menus::Pill> {
+        self.settings.accounts.iter().find_map(|a| {
+            let (strikes, _) = self.cooldowns.get(&a.id)?;
+            let left = self.cooling_left(&a.id);
+            let whole = cool_wait(*strikes).as_secs_f32();
+            Some(menus::Pill::Cooldown {
+                account: a.email.clone(),
+                left: left.map(clock),
+                done: 1. - left.map_or(0., |l| l.as_secs_f32() / whole),
+            })
         })
     }
 
@@ -257,5 +402,13 @@ mod tests {
         assert_eq!(secs, [5, 10, 20, 40, 60, 60, 60]);
         assert_eq!(busy_wait(0).as_secs(), 5);
         assert_eq!(busy_wait(u32::MAX).as_secs(), 60);
+    }
+
+    #[test]
+    fn a_limit_is_waited_out_longer_each_time_up_to_a_quarter_hour() {
+        let mins: Vec<u64> = (1..=6).map(|n| cool_wait(n).as_secs() / 60).collect();
+        assert_eq!(mins, [1, 2, 4, 8, 15, 15]);
+        assert_eq!(cool_wait(u32::MAX).as_secs(), 15 * 60);
+        assert_eq!(clock(Duration::from_secs(247)), "4:07");
     }
 }

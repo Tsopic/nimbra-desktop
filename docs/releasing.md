@@ -18,8 +18,8 @@ Every file a release ships can be traced to the commit it was built from: see [V
 
 ### On your Mac
 
-1. **The GitHub CLI**, signed in: `gh auth login`. The script tags, pushes, follows the build and updates Homebrew
-   with it.
+1. **The GitHub CLI**, signed in: `gh auth login`. The script tags, pushes and follows the build with it (and, for
+   `--local`, updates Homebrew).
 2. **For `--local` only** (building on your Mac instead, see [Building on your Mac](#building-on-your-mac)):
    Xcode 26, the Developer ID Application certificate in the login keychain, a notarytool profile and
    `~/.config/nimbra/build.env` and `oauth.env`, as described there.
@@ -38,6 +38,7 @@ repository secret, so only the job that signs can read it, and only for a releas
 | `macos-release` | `macos.yml` › `sign` | the Developer ID and the notary key (below) |
 | `windows-release` | `windows.yml` › `publish` | `NIMBRA_WINDOWS_UPDATE_KEY` |
 | `linux-release` | `linux.yml` › `publish` | `NIMBRA_APT_SIGNING_KEY`, `NIMBRA_WINDOWS_UPDATE_KEY` |
+| `homebrew-tap` | `macos.yml` › `homebrew` | `HOMEBREW_TAP_DEPLOY_KEY` |
 
 Each has:
 
@@ -45,8 +46,8 @@ Each has:
   [test run](#try-it-first)). A pull request, a branch or a fork can't reach their secrets, even with a changed
   workflow.
 - **Required reviewer:** the maintainer. Each of those jobs waits until you approve it in its run's page (Review
-  deployments). A release asks three times, once per workflow: macOS first, Windows and Linux when their builds are
-  done.
+  deployments). A release asks four times: macOS first, Windows and Linux when their builds are done, and Homebrew
+  once the Mac release is out.
 
 The secrets:
 
@@ -59,6 +60,7 @@ The secrets:
 | `APPLE_API_ISSUER_ID` | macos-release | The issuer ID shown above the keys |
 | `NIMBRA_WINDOWS_UPDATE_KEY` | windows-release, linux-release | The Ed25519 private key (PEM) that signs the Windows installer's and the Linux tarball's and AppImage's update feeds; its public half is `UPDATE_KEY` in `src/update.rs` |
 | `NIMBRA_APT_SIGNING_KEY` | linux-release | The OpenPGP private key (`DFD9 A1F5 CE28 3D88 4C38 6096 E9C5 9CB2 22B3 28D5`) that signs the .rpm packages and the APT, DNF and pacman repositories; its public half is `linux/nimbra-archive-key.asc` |
+| `HOMEBREW_TAP_DEPLOY_KEY` | homebrew-tap | The private half of a deploy key (Ed25519) on [nimbra-mail/homebrew-tap](https://github.com/nimbra-mail/homebrew-tap) with write access, and on no other repository. To replace it, make a new key pair, add the public half to the tap (Settings › Deploy keys, Allow write access), set this secret from the private half and delete the old key |
 
 The maintainer keeps a copy of the last two off the repo, in `~/.config/nimbra/` (`windows-update-key.pem`,
 `apt-signing-key.asc`, mode 600). GitHub never shows a secret again, so that copy is the only way to put one back.
@@ -158,15 +160,16 @@ until the checks pass and the notes are written (the version in `Cargo.toml` is 
    of their own). Once it is out, their `publish` jobs ask for your approval too (windows-release, linux-release:
    open their runs in the Actions tab), then attest and attach their installers, packages and update feeds, and add
    theirs to `SHA256SUMS.txt`, one after the other. The whole Mac build takes about 45 minutes.
-6. **Homebrew.** Once the release is out, sets the new version and the DMG's SHA-256 (from the release's
-   `SHA256SUMS.txt`) in `Casks/nimbra.rb` of [nimbra-mail/homebrew-tap](https://github.com/nimbra-mail/homebrew-tap),
-   commits `chore: nimbra <version>` and pushes it, so `brew install --cask nimbra-mail/tap/nimbra` installs the new
-   version. An alpha or beta is left out. It runs with your own `gh` sign-in; if it fails, the release is still out
-   and the script prints the two lines to set by hand.
+6. **Homebrew.** Once the release is out, the workflow's `homebrew` job (after your approval, homebrew-tap) sets the
+   new version, the DMG's SHA-256 and the oldest macOS in `Casks/nimbra.rb` of
+   [nimbra-mail/homebrew-tap](https://github.com/nimbra-mail/homebrew-tap), commits `chore: nimbra <version>` and
+   pushes it with the tap's deploy key, so `brew install --cask nimbra-mail/tap/nimbra` installs the new version. An
+   alpha or beta is left out. With `--local` the script does it instead, with your own `gh` sign-in; if that fails,
+   the release is still out and it prints the lines to set by hand.
 
-If you close the terminal while it waits, the release still happens: approve the runs on GitHub, and update Homebrew
-by hand afterwards (step 6's two lines). A release isn't complete until all three are approved: without Windows's and
-Linux's, the release has only the Mac files.
+If you close the terminal while it waits, the release still happens: approve the runs on GitHub. A release isn't
+complete until all four are approved: without Windows's and Linux's, the release has only the Mac files, and without
+Homebrew's, `brew` still installs the last version.
 
 ### Try it first
 
@@ -347,6 +350,4 @@ works once there is a stable release.
 
 ## Later
 
-- **Homebrew from the workflow**, with a token for `nimbra-mail/homebrew-tap`, so a release needs nothing on the Mac
-  after the tag.
 - **Attesting nimbra-core's releases** in its own repo, for those who use the engine on its own.

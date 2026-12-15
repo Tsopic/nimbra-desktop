@@ -78,6 +78,19 @@ settings-save-ask = Întreabă de fiecare dată
 settings-save-choose = Alege
 # { $folder } is the folder's name.
 settings-save-ask-detail = Întreabă pentru fiecare fișier, pornind din { $folder }.
+# Nimbra's icon in the tray (the menu bar on a Mac), and closing the window leaving it running.
+settings-tray =
+    { $os ->
+        [macos] Afișează Nimbra în bara de meniuri
+       *[other] Păstrează Nimbra în zona de notificare
+    }
+settings-tray-detail =
+    { $os ->
+        [macos] Deschideți Nimbra, verificați mesajele noi sau ieșiți din pictograma sa din bara de meniuri.
+       *[other] La închiderea ferestrei, Nimbra rămâne pornită în zona de notificare, verifică mesajele noi și vă anunță. Ieșiți din meniul pictogramei.
+    }
+# Linux, on a desktop with no tray (GNOME without an extension).
+settings-tray-none = Desktopul nu are o zonă de notificare în care să rămână Nimbra, așa că închiderea ferestrei închide Nimbra.
 settings-auto-update = Actualizează automat
 # What the update check does: where it looks differs (the Mac's feed is on nimbra.me,
 # Windows' on Nimbra's GitHub releases, Linux's package source).
@@ -373,6 +386,45 @@ settings-shortcuts-preset-detail =
 settings-notify = Notifică-mă despre mesajele noi
 # Under a switch the system's settings keep from working.
 settings-notifications-blocked = Dezactivat pentru Nimbra în { -notification-settings }.
+# Setup in the macOS Notifications pane. Allow Notifications is the system switch.
+settings-notification-test = Notificare de test
+settings-notification-send-test = Trimite test
+settings-notification-testing = Se așteaptă sistemul…
+settings-notification-accepted = Trimisă. Nu apare un banner? Verifică modurile Concentrare și Nu deranjați.
+settings-notification-open = Deschide configurările
+settings-notification-failed = Nu s-a putut trimite o notificare. Verifică configurările sistemului.
+settings-guide-setup = Configurează alertele
+settings-guide-back = Înapoi la Nimbra
+settings-guide-close = Închide ghidul pentru notificări
+settings-guide-switch = Activează „Permite notificările”
+settings-guide-banners = Alege „Bannere” sau „Alerte”
+settings-guide-location = Notificări › Nimbra
+settings-guide-ask = Permite alertele pentru mesaje noi
+settings-guide-ask-detail = { -device } te va întreba dacă Nimbra îți poate trimite notificări.
+settings-guide-allow = Cere permisiunea
+settings-guide-prompt = Se așteaptă permisiunea
+settings-guide-prompt-detail = Alege „Permite” în solicitarea { -os }.
+settings-guide-checking = Se verifică configurările notificărilor…
+settings-guide-bundle = Deschide Nimbra.app pentru a configura notificările.
+settings-guide-unavailable = Nu s-a putut accesa configurarea notificărilor
+settings-guide-manual = Deschide Configurări sistem › Notificări › Nimbra, apoi revino aici.
+settings-guide-blocked = Notificările Nimbra sunt dezactivate pe acest { -device }
+settings-guide-still-blocked = Notificările sunt încă dezactivate în Configurări sistem
+settings-guide-still-quiet = Bannerele sunt încă dezactivate în Configurări sistem
+settings-guide-allow-detail = În Configurări sistem › Notificări › Nimbra, activează „Permite notificările”. Revino aici pentru test.
+settings-guide-quiet = Bannerele sunt dezactivate
+settings-guide-banner-detail = În Configurări sistem › Notificări › Nimbra, alege „Bannere” sau „Alerte”. Revino aici pentru test.
+settings-guide-open = Deschide Configurări sistem
+settings-guide-check = Verifică din nou
+settings-guide-ready = Notificările sunt permise
+settings-guide-sample = Aceasta este o notificare de test de la Nimbra.
+settings-guide-test-detail = Trimite un banner de test fără să folosești mesajele tale.
+settings-guide-confirm = Ai văzut bannerul de test?
+settings-guide-seen = Da, l-am văzut
+settings-guide-not-seen = Nu
+settings-guide-done = Notificările funcționează
+settings-guide-missing = Verifică Concentrarea și bannerele
+settings-guide-focus = În Centrul de control, verifică dacă o concentrare reduce la tăcere Nimbra. În Configurări sistem › Notificări › Nimbra, alege „Bannere” sau „Alerte”. Apoi încearcă din nou.
 settings-notify-about = Notifică pentru
 settings-notify-inbox = Inbox
 settings-notify-all-folders = Toate dosarele

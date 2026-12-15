@@ -50,7 +50,7 @@ shortcuts-action-send-later = Lähetä myöhemmin
 shortcuts-action-send-scheduled-now = Lähetä ajastettu viesti nyt
 shortcuts-action-save-draft = Tallenna luonnos
 shortcuts-action-attach-files = Liitä tiedostoja
-shortcuts-action-full-compose = Avaa omaan ikkunaan
+shortcuts-action-full-compose = Avaa omaan ikkunaan tai takaisin
 shortcuts-action-bold = Lihavointi
 shortcuts-action-italic = Kursivointi
 shortcuts-action-underline = Alleviivaus
@@ -74,7 +74,7 @@ shortcuts-action-hide-app = Kätke Nimbra
 # "⌘Q is { name }, which can't be changed."
 shortcuts-fixed-send-mail = Lähetä
 shortcuts-fixed-save-draft = Tallenna luonnos
-shortcuts-fixed-toggle-full-compose = Avaa omaan ikkunaan
+shortcuts-fixed-toggle-full-compose = Avaa omaan ikkunaan tai takaisin
 shortcuts-fixed-undo = Kumoa
 shortcuts-fixed-copy = Kopioi
 shortcuts-fixed-dismiss = Sulje tai palaa

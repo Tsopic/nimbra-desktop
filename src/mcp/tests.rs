@@ -314,9 +314,23 @@ fn helper() -> std::path::PathBuf {
             if let Some(helper) = find() {
                 return helper;
             }
+            // Into the tests' own target folder (the one above `<profile>/`), not the
+            // default one: `cargo llvm-cov` runs them from `target/llvm-cov-target`.
+            let profile = if cfg!(debug_assertions) {
+                "debug"
+            } else {
+                "release"
+            };
+            let exe = std::env::current_exe().unwrap();
+            let target = exe
+                .ancestors()
+                .find(|dir| dir.file_name().is_some_and(|name| name == profile))
+                .and_then(|dir| dir.parent())
+                .expect("the tests' target folder");
             let mut build = std::process::Command::new(env!("CARGO"));
             build
-                .args(["build", "--bin", "nimbra-mcp"])
+                .args(["build", "--bin", "nimbra-mcp", "--target-dir"])
+                .arg(target)
                 .current_dir(env!("CARGO_MANIFEST_DIR"));
             if !cfg!(debug_assertions) {
                 build.arg("--release");
@@ -451,6 +465,43 @@ async fn the_socket_is_the_users_only() {
     listener.close();
     assert!(!path.exists());
     let _ = std::fs::remove_dir(&dir);
+}
+
+/// Listening leaves the process's umask alone: a folder another thread makes meanwhile can
+/// still be opened (a build started then made folders without the x bit, and failed).
+#[cfg(unix)]
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn listening_leaves_other_threads_folders_openable() {
+    use std::os::unix::fs::PermissionsExt;
+    use std::sync::atomic::{AtomicBool, Ordering};
+    let dir = std::env::temp_dir().join(format!("nmcp-u-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::set_permissions(&dir, std::fs::Permissions::from_mode(0o700)).unwrap();
+    let done = Arc::new(AtomicBool::new(false));
+    let maker = {
+        let (made, done) = (dir.join("made"), done.clone());
+        std::thread::spawn(move || {
+            let mut shut = 0;
+            while !done.load(Ordering::Relaxed) {
+                std::fs::create_dir(&made).unwrap();
+                let mode = std::fs::metadata(&made).unwrap().permissions().mode();
+                if mode & 0o100 == 0 {
+                    shut += 1;
+                }
+                std::fs::remove_dir(&made).unwrap();
+            }
+            shut
+        })
+    };
+    let path = dir.join("mcp.sock");
+    for _ in 0..500 {
+        super::peer::Listener::bind_at(path.clone())
+            .expect("listening")
+            .close();
+    }
+    done.store(true, Ordering::Relaxed);
+    assert_eq!(maker.join().unwrap(), 0, "folders made without the x bit");
+    let _ = std::fs::remove_dir_all(&dir);
 }
 
 /// The helper's signature decides: one signed by Nimbra's team as the helper passes, the

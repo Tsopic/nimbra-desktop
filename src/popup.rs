@@ -93,6 +93,11 @@ mod platform {
         static MAIN: Cell<usize> = const { Cell::new(0) };
     }
 
+    /// A notice belongs to its window here and never shows over another app in full screen.
+    pub fn held_back() -> bool {
+        false
+    }
+
     pub fn note_main(window: &gpui::Window) {
         if let Some(ns_window) = ns_window(window) {
             MAIN.with(|main| main.set(ns_window as usize));
@@ -498,6 +503,23 @@ mod platform {
 
     pub fn stay_on_its_desktop(_window: &gpui::Window) {}
 
+    /// Another app is in front and Windows takes no notifications now (a full-screen game,
+    /// a presentation, Do not disturb).
+    pub fn held_back() -> bool {
+        use windows::Win32::System::Threading::GetCurrentProcessId;
+        use windows::Win32::UI::WindowsAndMessaging::{
+            GetForegroundWindow, GetWindowThreadProcessId,
+        };
+        // SAFETY: plain queries.
+        let ours = unsafe {
+            let front = GetForegroundWindow();
+            let mut process = 0u32;
+            GetWindowThreadProcessId(front, Some(&mut process));
+            process == GetCurrentProcessId()
+        };
+        !ours && !crate::notify::accepts_notifications()
+    }
+
     /// Makes the pop-up Nimbra's (see the module): called for every pop-up as it opens.
     pub fn belong(window: &gpui::Window) {
         let Some(popup) = hwnd(window) else {
@@ -544,6 +566,9 @@ mod platform {
 
 #[cfg(not(any(target_os = "macos", target_os = "windows")))]
 mod platform {
+    pub fn held_back() -> bool {
+        false
+    }
     pub fn note_main(_window: &gpui::Window) {}
     pub fn belong(_window: &gpui::Window) {}
     pub fn screen_number_of(_window: &gpui::Window) -> Option<u32> {
@@ -560,6 +585,15 @@ mod platform {
     pub fn visible_area(_number: u32) -> Option<(f64, f64, f64, f64)> {
         None
     }
+}
+
+/// Whether Nimbra's notices are held back now: on Windows, while another app is in front
+/// and Windows takes no notifications (a full-screen game, a presentation, Do not disturb).
+/// A notice opens as a window of its own there, and even one that never takes the keyboard
+/// shows over a game, first on top of everything and then on top of every ordinary window.
+/// What it says stays where it always is (an update in Settings and the sidebar).
+pub fn held_back() -> bool {
+    platform::held_back()
 }
 
 /// Notes the main window, which the notices are attached to (`enter`). Called as it draws.

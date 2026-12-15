@@ -78,6 +78,19 @@ settings-save-ask = Spørg hver gang
 settings-save-choose = Vælg
 # { $folder } is the folder's name.
 settings-save-ask-detail = Spørger for hver fil og starter i { $folder }.
+# Nimbra's icon in the tray (the menu bar on a Mac), and closing the window leaving it running.
+settings-tray =
+    { $os ->
+        [macos] Vis Nimbra på menulinjen
+       *[other] Behold Nimbra i meddelelsesområdet
+    }
+settings-tray-detail =
+    { $os ->
+        [macos] Åbn Nimbra, tjek for ny mail eller slut fra symbolet på menulinjen.
+       *[other] Når du lukker vinduet, kører Nimbra videre i meddelelsesområdet, tjekker for ny mail og giver dig besked. Slut fra symbolets menu.
+    }
+# Linux, on a desktop with no tray (GNOME without an extension).
+settings-tray-none = Dit skrivebord har intet meddelelsesområde, som Nimbra kan blive i, så Nimbra afsluttes, når du lukker vinduet.
 settings-auto-update = Opdater automatisk
 # What the update check does: where it looks differs (the Mac's feed is on nimbra.me,
 # Windows' on Nimbra's GitHub releases, Linux's package source).
@@ -368,6 +381,45 @@ settings-shortcuts-preset-detail =
 settings-notify = Giv mig besked om ny mail
 # Under a switch the system's settings keep from working.
 settings-notifications-blocked = Slået fra for Nimbra i { -notification-settings }.
+# Setup in the macOS Notifications pane. Allow Notifications is the system switch.
+settings-notification-test = Testnotifikation
+settings-notification-send-test = Send test
+settings-notification-testing = Venter på systemet …
+settings-notification-accepted = Sendt. Intet banner? Tjek Fokus eller Forstyr ikke.
+settings-notification-open = Åbn indstillinger
+settings-notification-failed = Kunne ikke sende en notifikation. Tjek dine systemindstillinger.
+settings-guide-setup = Konfigurer notifikationer
+settings-guide-back = Tilbage til Nimbra
+settings-guide-close = Luk notifikationsguiden
+settings-guide-switch = Slå “Tillad notifikationer” til
+settings-guide-banners = Vælg “Bannere” eller “Advarsler”
+settings-guide-location = Notifikationer › Nimbra
+settings-guide-ask = Tillad notifikationer om ny mail
+settings-guide-ask-detail = Din { -device } spørger, om Nimbra må sende dig notifikationer.
+settings-guide-allow = Bed om tilladelse
+settings-guide-prompt = Venter på tilladelse
+settings-guide-prompt-detail = Vælg “Tillad” i anmodningen fra { -os }.
+settings-guide-checking = Tjekker notifikationsindstillinger …
+settings-guide-bundle = Åbn Nimbra.app for at konfigurere notifikationer.
+settings-guide-unavailable = Kunne ikke få adgang til notifikationsindstillingerne
+settings-guide-manual = Åbn Systemindstillinger › Notifikationer › Nimbra, og vend derefter tilbage hertil.
+settings-guide-blocked = Notifikationer er slået fra for Nimbra på denne { -device }
+settings-guide-still-blocked = Notifikationer er stadig slået fra i Systemindstillinger
+settings-guide-still-quiet = Bannere er stadig slået fra i Systemindstillinger
+settings-guide-allow-detail = Slå “Tillad notifikationer” til i Systemindstillinger › Notifikationer › Nimbra. Vend tilbage hertil for at teste.
+settings-guide-quiet = Bannere er slået fra
+settings-guide-banner-detail = Vælg “Bannere” eller “Advarsler” i Systemindstillinger › Notifikationer › Nimbra. Vend tilbage hertil for at teste.
+settings-guide-open = Åbn Systemindstillinger
+settings-guide-check = Tjek igen
+settings-guide-ready = Notifikationer er tilladt
+settings-guide-sample = Dette er en testnotifikation fra Nimbra.
+settings-guide-test-detail = Send et testbanner uden at bruge din mail.
+settings-guide-confirm = Så du testbanneret?
+settings-guide-seen = Ja, jeg så det
+settings-guide-not-seen = Nej
+settings-guide-done = Notifikationer virker
+settings-guide-missing = Tjek Fokus og bannere
+settings-guide-focus = Tjek i Kontrolcenter, om et fokus gør Nimbra lydløs. Vælg “Bannere” eller “Advarsler” i Systemindstillinger › Notifikationer › Nimbra. Prøv så igen.
 settings-notify-about = Giv besked om
 settings-notify-inbox = Indbakke
 settings-notify-all-folders = Alle mapper

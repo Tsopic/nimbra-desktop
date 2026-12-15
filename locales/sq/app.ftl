@@ -232,3 +232,14 @@ app-downloads = { $os ->
 
 app-loading-slow = Serveri i postës po vonon të përgjigjet: një kuti e madhe mund të zgjasë disa minuta herën e parë. Nimbra vazhdon të provojë vetë; nuk ju duhet të bëni asgjë.
 app-loading-rate-limited = Shërbimi i postës i kërkoi Nimbra-s të ngadalësojë për një çast. Vazhdon të provojë vetë; nuk ju duhet të bëni asgjë.
+
+# The card at the bottom of the window while an account's mail service holds it back for
+# asking too much (Gmail's bandwidth limit). { $account } is its address.
+app-cooldown-card = Sinkronizimi i { $account } u pezullua: u arrit kufiri i shërbimit të postës
+# Beside it: when it is checked again. { $time } is minutes and seconds ("4:07").
+app-cooldown-left = Riprovim pas { $time }
+# The same, once the wait is over and it is being checked.
+app-cooldown-now = Po riprovohet…
+# The notification when that starts.
+app-cooldown-title = Sinkronizimi u pezullua
+app-cooldown-body = { $account } arriti kufirin e shërbimit të vet të postës. Nimbra riprovon vetë pas { $time }.

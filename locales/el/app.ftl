@@ -229,3 +229,14 @@ app-downloads = Λήψεις
 
 app-loading-slow = Ο διακομιστής αλληλογραφίας αργεί να απαντήσει: ένα μεγάλο γραμματοκιβώτιο μπορεί να χρειαστεί μερικά λεπτά την πρώτη φορά. Το Nimbra συνεχίζει να προσπαθεί μόνο του· δεν χρειάζεται να κάνετε τίποτα.
 app-loading-rate-limited = Η υπηρεσία αλληλογραφίας ζήτησε από το Nimbra να επιβραδύνει για λίγο. Συνεχίζει να προσπαθεί μόνο του· δεν χρειάζεται να κάνετε τίποτα.
+
+# The card at the bottom of the window while an account's mail service holds it back for
+# asking too much (Gmail's bandwidth limit). { $account } is its address.
+app-cooldown-card = Ο συγχρονισμός του { $account } σε παύση: εξαντλήθηκε το όριο της υπηρεσίας αλληλογραφίας
+# Beside it: when it is checked again. { $time } is minutes and seconds ("4:07").
+app-cooldown-left = Νέα προσπάθεια σε { $time }
+# The same, once the wait is over and it is being checked.
+app-cooldown-now = Νέα προσπάθεια…
+# The notification when that starts.
+app-cooldown-title = Ο συγχρονισμός σε παύση
+app-cooldown-body = Ο λογαριασμός { $account } έφτασε το όριο της υπηρεσίας αλληλογραφίας του. Το Nimbra θα ξαναπροσπαθήσει μόνο του σε { $time }.

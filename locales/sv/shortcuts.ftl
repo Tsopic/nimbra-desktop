@@ -50,7 +50,7 @@ shortcuts-action-send-later = Skicka senare
 shortcuts-action-send-scheduled-now = Skicka ett schemalagt meddelande nu
 shortcuts-action-save-draft = Spara utkast
 shortcuts-action-attach-files = Bifoga filer
-shortcuts-action-full-compose = Öppna i eget fönster
+shortcuts-action-full-compose = Öppna i eget fönster, eller tillbaka
 shortcuts-action-bold = Fetstil
 shortcuts-action-italic = Kursiv
 shortcuts-action-underline = Understrykning
@@ -74,7 +74,7 @@ shortcuts-action-hide-app = Göm Nimbra
 # "⌘Q is { name }, which can't be changed."
 shortcuts-fixed-send-mail = Skicka
 shortcuts-fixed-save-draft = Spara utkast
-shortcuts-fixed-toggle-full-compose = Öppna i eget fönster
+shortcuts-fixed-toggle-full-compose = Öppna i eget fönster, eller tillbaka
 shortcuts-fixed-undo = Ångra
 shortcuts-fixed-copy = Kopiera
 shortcuts-fixed-dismiss = Stäng eller gå tillbaka

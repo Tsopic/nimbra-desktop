@@ -374,4 +374,54 @@ mod tests {
             .fold(0., f32::max);
         assert_eq!(tallest, TABLE_HEAD + 10. * ROW_H + 2.);
     }
+
+    /// The sheet as a window of GPUI's test app, focused, with no app behind it.
+    fn open_sheet(
+        cx: &mut gpui::TestAppContext,
+    ) -> (Entity<ShortcutsSheet>, &mut gpui::VisualTestContext) {
+        cx.add_window_view(|window, cx| {
+            let focus = cx.focus_handle();
+            window.focus(&focus, cx);
+            ShortcutsSheet {
+                owner: gpui::WeakEntity::new_invalid(),
+                tab: 0,
+                from_tab: 0,
+                switched: None,
+                switches: 0,
+                dark: false,
+                focus,
+            }
+        })
+    }
+
+    #[test]
+    fn number_and_arrow_keys_switch_the_tab() {
+        let mut app = gpui::TestAppContext::single();
+        let (sheet, cx) = open_sheet(&mut app);
+        let tab = |cx: &mut gpui::VisualTestContext| sheet.read_with(cx, |sheet, _| sheet.tab);
+
+        cx.simulate_keystrokes("2");
+        assert_eq!(tab(cx), 1);
+        cx.simulate_keystrokes("right");
+        assert_eq!(tab(cx), 2);
+        cx.simulate_keystrokes("left left left");
+        assert_eq!(tab(cx), 0, "left stops at the first tab");
+        cx.simulate_keystrokes(&SHORTCUT_TABS.len().to_string());
+        assert_eq!(tab(cx), SHORTCUT_TABS.len() - 1);
+        cx.simulate_keystrokes("right");
+        assert_eq!(
+            tab(cx),
+            SHORTCUT_TABS.len() - 1,
+            "right stops at the last tab"
+        );
+    }
+
+    #[test]
+    fn escape_closes_the_window() {
+        let mut app = gpui::TestAppContext::single();
+        let (_, cx) = open_sheet(&mut app);
+        assert_eq!(cx.windows().len(), 1);
+        cx.simulate_keystrokes("escape");
+        assert!(cx.windows().is_empty());
+    }
 }

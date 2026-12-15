@@ -78,6 +78,19 @@ settings-save-ask = Kysy joka kerta
 settings-save-choose = Valitse
 # { $folder } is the folder's name.
 settings-save-ask-detail = Kysyy jokaisen tiedoston kohdalla, alkaen kansiosta { $folder }.
+# Nimbra's icon in the tray (the menu bar on a Mac), and closing the window leaving it running.
+settings-tray =
+    { $os ->
+        [macos] Näytä Nimbra valikkorivillä
+       *[other] Pidä Nimbra ilmaisinalueella
+    }
+settings-tray-detail =
+    { $os ->
+        [macos] Avaa Nimbra, tarkista uudet viestit tai lopeta se valikkorivin kuvakkeesta.
+       *[other] Kun suljet ikkunan, Nimbra jää käyntiin ilmaisinalueelle, tarkistaa uudet viestit ja ilmoittaa sinulle. Lopeta kuvakkeen valikosta.
+    }
+# Linux, on a desktop with no tray (GNOME without an extension).
+settings-tray-none = Työpöydälläsi ei ole ilmaisinaluetta, jolle Nimbra voisi jäädä, joten ikkunan sulkeminen lopettaa Nimbran.
 settings-auto-update = Päivitä automaattisesti
 # What the update check does: where it looks differs (the Mac's feed is on nimbra.me,
 # Windows' on Nimbra's GitHub releases, Linux's package source).
@@ -368,6 +381,45 @@ settings-shortcuts-preset-detail =
 settings-notify = Ilmoita uusista viesteistä
 # Under a switch the system's settings keep from working.
 settings-notifications-blocked = Poistettu käytöstä Nimbralta { -notification-settings }.
+# Setup in the macOS Notifications pane. Allow Notifications is the system switch.
+settings-notification-test = Testi-ilmoitus
+settings-notification-send-test = Lähetä testi
+settings-notification-testing = Odotetaan järjestelmää…
+settings-notification-accepted = Lähetetty. Eikö ilmoitus näy? Tarkista Keskity- ja Älä häiritse -tilat.
+settings-notification-open = Avaa asetukset
+settings-notification-failed = Ilmoitusta ei voitu lähettää. Tarkista järjestelmäasetukset.
+settings-guide-setup = Ota ilmoitukset käyttöön
+settings-guide-back = Takaisin Nimbraan
+settings-guide-close = Sulje ilmoitusopas
+settings-guide-switch = Laita päälle Salli ilmoitukset
+settings-guide-banners = Valitse Bannerit tai Hälytykset
+settings-guide-location = Ilmoitukset › Nimbra
+settings-guide-ask = Salli uusien viestien ilmoitukset
+settings-guide-ask-detail = { -device } kysyy, saako Nimbra lähettää sinulle ilmoituksia.
+settings-guide-allow = Pyydä lupaa
+settings-guide-prompt = Odotetaan lupaa
+settings-guide-prompt-detail = Valitse Salli { -os }-käyttöjärjestelmän pyynnössä.
+settings-guide-checking = Tarkistetaan ilmoitusasetuksia…
+settings-guide-bundle = Avaa Nimbra.app ottaaksesi ilmoitukset käyttöön.
+settings-guide-unavailable = Ilmoitusasetuksia ei voitu avata
+settings-guide-manual = Avaa Järjestelmäasetukset › Ilmoitukset › Nimbra ja palaa sitten tänne.
+settings-guide-blocked = Nimbran ilmoitukset ovat pois päältä tässä laitteessa ({ -device })
+settings-guide-still-blocked = Ilmoitukset ovat yhä pois päältä Järjestelmäasetuksissa
+settings-guide-still-quiet = Bannerit ovat yhä pois päältä Järjestelmäasetuksissa
+settings-guide-allow-detail = Laita kohdassa Järjestelmäasetukset › Ilmoitukset › Nimbra päälle Salli ilmoitukset. Palaa tänne testaamaan.
+settings-guide-quiet = Bannerit ovat pois päältä
+settings-guide-banner-detail = Valitse kohdassa Järjestelmäasetukset › Ilmoitukset › Nimbra Bannerit tai Hälytykset. Palaa tänne testaamaan.
+settings-guide-open = Avaa Järjestelmäasetukset
+settings-guide-check = Tarkista uudelleen
+settings-guide-ready = Ilmoitukset on sallittu
+settings-guide-sample = Tämä on Nimbran testi-ilmoitus.
+settings-guide-test-detail = Lähetä testibanneri käyttämättä viestejäsi.
+settings-guide-confirm = Näitkö testibannerin?
+settings-guide-seen = Kyllä, näin sen
+settings-guide-not-seen = En
+settings-guide-done = Ilmoitukset toimivat
+settings-guide-missing = Tarkista Keskittyminen ja bannerit
+settings-guide-focus = Tarkista Ohjauskeskuksesta, hiljentääkö keskittymistila Nimbran. Valitse kohdassa Järjestelmäasetukset › Ilmoitukset › Nimbra Bannerit tai Hälytykset. Yritä sitten uudelleen.
 settings-notify-about = Ilmoita
 settings-notify-inbox = Saapuneet
 settings-notify-all-folders = Kaikki kansiot

@@ -81,6 +81,19 @@ settings-save-ask = Pyet çdo herë
 settings-save-choose = Zgjidh
 # { $folder } is the folder's name.
 settings-save-ask-detail = Pyet për çdo skedar, duke nisur te { $folder }.
+# Nimbra's icon in the tray (the menu bar on a Mac), and closing the window leaving it running.
+settings-tray =
+    { $os ->
+        [macos] Shfaq Nimbra-n në shiritin e menyve
+       *[other] Mbaje Nimbra-n në zonën e njoftimeve
+    }
+settings-tray-detail =
+    { $os ->
+        [macos] Hapni Nimbra-n, kontrolloni postën ose dilni prej saj nga ikona në shiritin e menyve.
+       *[other] Kur mbyllni dritaren, Nimbra vazhdon të punojë në zonën e njoftimeve, kontrollon postën dhe ju njofton. Dilni prej saj nga menyja e ikonës.
+    }
+# Linux, on a desktop with no tray (GNOME without an extension).
+settings-tray-none = Desktopi juaj nuk ka zonë njoftimesh ku të mbetet Nimbra, ndaj mbyllja e dritares e mbyll Nimbra-n.
 settings-auto-update = Përditëso automatikisht
 # What the update check does: where it looks differs (the Mac's feed is on nimbra.me,
 # Windows' on Nimbra's GitHub releases, Linux's package source).
@@ -371,6 +384,45 @@ settings-shortcuts-preset-detail =
 settings-notify = Më njofto për postë të re
 # Under a switch the system's settings keep from working.
 settings-notifications-blocked = Çaktivizuar për Nimbra te { -notification-settings }.
+# Setup in the macOS Notifications pane. Allow Notifications is the system switch.
+settings-notification-test = Njoftim provë
+settings-notification-send-test = Dërgo provë
+settings-notification-testing = Në pritje të sistemit…
+settings-notification-accepted = U dërgua. Nuk u shfaq banderola? Kontrollo mënyrat Përqendrim dhe Mos shqetëso.
+settings-notification-open = Hap cilësimet
+settings-notification-failed = Njoftimi nuk u dërgua dot. Kontrollo cilësimet e sistemit.
+settings-guide-setup = Rregullo njoftimet
+settings-guide-back = Kthehu te Nimbra
+settings-guide-close = Mbyll udhëzuesin e njoftimeve
+settings-guide-switch = Aktivizo “Allow Notifications”
+settings-guide-banners = Zgjidh “Banners” ose “Alerts”
+settings-guide-location = Notifications › Nimbra
+settings-guide-ask = Lejo njoftimet për postë të re
+settings-guide-ask-detail = { -device } do të pyesë nëse Nimbra mund të të dërgojë njoftime.
+settings-guide-allow = Kërko leje
+settings-guide-prompt = Në pritje të lejes
+settings-guide-prompt-detail = Zgjidh “Allow” në kërkesën e { -os }.
+settings-guide-checking = Po kontrollohen cilësimet e njoftimeve…
+settings-guide-bundle = Hap Nimbra.app për të rregulluar njoftimet.
+settings-guide-unavailable = Cilësimet e njoftimeve nuk u hapën dot
+settings-guide-manual = Hap System Settings › Notifications › Nimbra, pastaj kthehu këtu.
+settings-guide-blocked = Njoftimet për Nimbra janë të çaktivizuara në këtë { -device }
+settings-guide-still-blocked = Njoftimet janë ende të çaktivizuara në System Settings
+settings-guide-still-quiet = Banerat janë ende të çaktivizuar në System Settings
+settings-guide-allow-detail = Te System Settings › Notifications › Nimbra, aktivizo “Allow Notifications”. Kthehu këtu për provë.
+settings-guide-quiet = Banerat janë të çaktivizuar
+settings-guide-banner-detail = Te System Settings › Notifications › Nimbra, zgjidh “Banners” ose “Alerts”. Kthehu këtu për provë.
+settings-guide-open = Hap preferencat e sistemit
+settings-guide-check = Kontrollo përsëri
+settings-guide-ready = Njoftimet lejohen
+settings-guide-sample = Ky është një njoftim prove nga Nimbra.
+settings-guide-test-detail = Dërgo një baner prove pa përdorur postën tënde.
+settings-guide-confirm = E pe banerin e provës?
+settings-guide-seen = Po, e pashë
+settings-guide-not-seen = Jo
+settings-guide-done = Njoftimet funksionojnë
+settings-guide-missing = Kontrollo Focus dhe banerat
+settings-guide-focus = Te Control Center, kontrollo nëse Focus po e hesht Nimbra-n. Te System Settings › Notifications › Nimbra, zgjidh “Banners” ose “Alerts”. Pastaj provo përsëri.
 settings-notify-about = Njofto për
 settings-notify-inbox = Kutia hyrëse
 settings-notify-all-folders = Të gjitha dosjet

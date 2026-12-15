@@ -121,36 +121,39 @@ folder in [`locales/`](locales/), with one [Fluent](https://projectfluent.org) f
 <!-- i18n:start -->
 | Language | Translated | Coverage |
 | --- | --- | --- |
-| English (`en-US`) | 1955 of 1955 | 100% |
-| Deutsch (`de`) | 1955 of 1955 | 100% |
-| Français (`fr`) | 1955 of 1955 | 100% |
-| Español (`es`) | 1955 of 1955 | 100% |
-| Italiano (`it`) | 1955 of 1955 | 100% |
-| Português (Brasil) (`pt-BR`) | 1955 of 1955 | 100% |
-| Português (Portugal) (`pt-PT`) | 1955 of 1955 | 100% |
-| Shqip (`sq`) | 1955 of 1955 | 100% |
-| Nederlands (`nl`) | 1955 of 1955 | 100% |
-| Dansk (`da`) | 1955 of 1955 | 100% |
-| Svenska (`sv`) | 1955 of 1955 | 100% |
-| Norsk bokmål (`nb`) | 1955 of 1955 | 100% |
-| Polski (`pl`) | 1955 of 1955 | 100% |
-| Čeština (`cs`) | 1955 of 1955 | 100% |
-| Türkçe (`tr`) | 1955 of 1955 | 100% |
-| Русский (`ru`) | 1955 of 1955 | 100% |
-| Українська (`uk`) | 1955 of 1955 | 100% |
-| 日本語 (`ja`) | 1955 of 1955 | 100% |
-| 한국어 (`ko`) | 1955 of 1955 | 100% |
-| 简体中文 (`zh-Hans`) | 1955 of 1955 | 100% |
-| 繁體中文 (`zh-Hant`) | 1955 of 1955 | 100% |
-| Suomi (`fi`) | 1955 of 1955 | 100% |
-| Magyar (`hu`) | 1955 of 1955 | 100% |
-| Română (`ro`) | 1955 of 1955 | 100% |
-| Ελληνικά (`el`) | 1955 of 1955 | 100% |
+| English (`en-US`) | 2281 of 2281 | 100% |
+| Deutsch (`de`) | 2032 of 2281 | 89% |
+| Français (`fr`) | 2032 of 2281 | 89% |
+| Español (`es`) | 2032 of 2281 | 89% |
+| Italiano (`it`) | 2032 of 2281 | 89% |
+| Português (Brasil) (`pt-BR`) | 2032 of 2281 | 89% |
+| Português (Portugal) (`pt-PT`) | 2032 of 2281 | 89% |
+| Shqip (`sq`) | 2032 of 2281 | 89% |
+| Nederlands (`nl`) | 2032 of 2281 | 89% |
+| Dansk (`da`) | 2032 of 2281 | 89% |
+| Svenska (`sv`) | 2032 of 2281 | 89% |
+| Norsk bokmål (`nb`) | 2032 of 2281 | 89% |
+| Polski (`pl`) | 2032 of 2281 | 89% |
+| Čeština (`cs`) | 2032 of 2281 | 89% |
+| Türkçe (`tr`) | 2032 of 2281 | 89% |
+| Русский (`ru`) | 2032 of 2281 | 89% |
+| Українська (`uk`) | 2032 of 2281 | 89% |
+| 日本語 (`ja`) | 2032 of 2281 | 89% |
+| 한국어 (`ko`) | 2032 of 2281 | 89% |
+| 简体中文 (`zh-Hans`) | 2032 of 2281 | 89% |
+| 繁體中文 (`zh-Hant`) | 2032 of 2281 | 89% |
+| Suomi (`fi`) | 2032 of 2281 | 89% |
+| Magyar (`hu`) | 2032 of 2281 | 89% |
+| Română (`ro`) | 2032 of 2281 | 89% |
+| Ελληνικά (`el`) | 2032 of 2281 | 89% |
 <!-- i18n:end -->
 
-- **Changing copy?** Change the English message in `locales/en-US/` in the same pull request. A new message gets a
-  key named after its part of the app (`settings-…`, `list-…`), and a comment when its meaning or what `{ $x }` is
-  would not be clear to a translator. Counts use Fluent's plural selectors, never `if n == 1`.
+- **Changing app text?** Translate every new or changed message in every supported language in the same pull
+  request, including text shown on only one platform. Rename or remove keys in every locale together. Use the
+  English message in `locales/en-US/` as the source and check each folder in `locales/`. English fallback can
+  hide missing translations when you try the app.
+- Name a new key after its part of the app (`settings-…`, `list-…`). Add a comment if its meaning or what
+  `{ $x }` is would be unclear to a translator. Counts use Fluent's plural selectors, never `if n == 1`.
 - **The words that name the computer** ("this Mac", the Keychain, ⌘) are terms in `locales/<id>/platform/`, one file
   per system: write `this { -device }`, never "this Mac". A sentence that reads differently on each system can choose
   by `{ $os -> [macos] … [windows] … *[linux] … }`.
@@ -178,6 +181,9 @@ Tests run the real code; a copy of the logic inside a test proves nothing about 
 ```sh
 cargo test
 ```
+
+`scripts/coverage.sh` shows which lines the tests reach, file by file (`--html` for a page per file; needs
+`cargo install cargo-llvm-cov`).
 
 The IMAP and SMTP code, with its live tests against local Dovecot and Mailpit servers, is in
 [nimbra-core](https://github.com/nimbra-mail/core); run them there when you change it (its `docs/testing.md` has the
@@ -262,6 +268,10 @@ Using one is fine. Point it at this file and the README first. Check its diff yo
 request: you're the one answering for it. For risky logic (sync, the outbox, encryption, sign-in, races), get a
 second review before and after, and reproduce each finding before acting on it. Never let an agent near a real
 mailbox or your Keychain while it tests.
+
+For app text, have the agent follow [Translations](#translations) for **every supported language**. Review the
+translated wording even when the keys stayed the same. Run `scripts/i18n-coverage.py` to refresh the table and
+`cargo test --locked --bin nimbra i18n::tests` to check the messages before submitting the change.
 
 Commits and pull requests are yours, not the agent's. Leave out the trailers and links agents add: no
 `Co-Authored-By:` for the agent, no session links, no "Generated with" line. The author of each commit is you.

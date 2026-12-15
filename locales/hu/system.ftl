@@ -106,3 +106,8 @@ system-about-changelog = Változásnapló
 
 # A mailbox that took more than a minute to load.
 system-checking-too-slow = A levelezőszerver túl sokáig nem válaszolt. Töltse újra a próbálkozáshoz.
+
+## The tray icon's menu (Windows, Linux) and the menu bar icon's (macOS).
+tray-open = A Nimbra megnyitása
+tray-check = Levelek ellenőrzése
+tray-quit = Kilépés a Nimbrából

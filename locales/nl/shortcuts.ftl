@@ -50,7 +50,7 @@ shortcuts-action-send-later = Verstuur later
 shortcuts-action-send-scheduled-now = Verstuur een gepland bericht nu
 shortcuts-action-save-draft = Bewaar concept
 shortcuts-action-attach-files = Voeg bestanden toe
-shortcuts-action-full-compose = Open in eigen venster
+shortcuts-action-full-compose = Open in eigen venster, of terug
 shortcuts-action-bold = Vet
 shortcuts-action-italic = Cursief
 shortcuts-action-underline = Onderstreept
@@ -74,7 +74,7 @@ shortcuts-action-hide-app = Verberg Nimbra
 # "⌘Q is { name }, which can't be changed."
 shortcuts-fixed-send-mail = Verstuur
 shortcuts-fixed-save-draft = Bewaar concept
-shortcuts-fixed-toggle-full-compose = Open in eigen venster
+shortcuts-fixed-toggle-full-compose = Open in eigen venster, of terug
 shortcuts-fixed-undo = Herstel
 shortcuts-fixed-copy = Kopieer
 shortcuts-fixed-dismiss = Sluit of ga terug

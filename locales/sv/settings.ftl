@@ -78,6 +78,19 @@ settings-save-ask = Fråga varje gång
 settings-save-choose = Välj
 # { $folder } is the folder's name.
 settings-save-ask-detail = Frågar för varje fil, med start i { $folder }.
+# Nimbra's icon in the tray (the menu bar on a Mac), and closing the window leaving it running.
+settings-tray =
+    { $os ->
+        [macos] Visa Nimbra i menyraden
+       *[other] Behåll Nimbra i meddelandefältet
+    }
+settings-tray-detail =
+    { $os ->
+        [macos] Öppna Nimbra, hämta ny post eller avsluta från symbolen i menyraden.
+       *[other] När du stänger fönstret fortsätter Nimbra att köras i meddelandefältet, hämtar ny post och meddelar dig. Avsluta från symbolens meny.
+    }
+# Linux, on a desktop with no tray (GNOME without an extension).
+settings-tray-none = Ditt skrivbord har inget meddelandefält där Nimbra kan ligga kvar, så Nimbra avslutas när du stänger fönstret.
 settings-auto-update = Uppdatera automatiskt
 # What the update check does: where it looks differs (the Mac's feed is on nimbra.me,
 # Windows' on Nimbra's GitHub releases, Linux's package source).
@@ -368,6 +381,45 @@ settings-shortcuts-preset-detail =
 settings-notify = Meddela mig om ny e-post
 # Under a switch the system's settings keep from working.
 settings-notifications-blocked = Avstängt för Nimbra i { -notification-settings }.
+# Setup in the macOS Notifications pane. Allow Notifications is the system switch.
+settings-notification-test = Testnotis
+settings-notification-send-test = Skicka test
+settings-notification-testing = Väntar på systemet …
+settings-notification-accepted = Skickad. Syns ingen banderoll? Kontrollera Fokus eller Stör ej.
+settings-notification-open = Öppna inställningar
+settings-notification-failed = Det gick inte att skicka en notis. Kontrollera systeminställningarna.
+settings-guide-setup = Ställ in notiser
+settings-guide-back = Tillbaka till Nimbra
+settings-guide-close = Stäng notisguiden
+settings-guide-switch = Slå på ”Tillåt notiser”
+settings-guide-banners = Välj Banderoller eller Påminnelser
+settings-guide-location = Notiser › Nimbra
+settings-guide-ask = Tillåt notiser om ny e-post
+settings-guide-ask-detail = Din { -device } frågar om Nimbra får skicka notiser till dig.
+settings-guide-allow = Be om tillstånd
+settings-guide-prompt = Väntar på tillstånd
+settings-guide-prompt-detail = Välj ”Tillåt” i förfrågan från { -os }.
+settings-guide-checking = Kontrollerar notisinställningarna …
+settings-guide-bundle = Öppna Nimbra.app för att ställa in notiser.
+settings-guide-unavailable = Det gick inte att komma åt notisinställningarna
+settings-guide-manual = Öppna Systeminställningar › Notiser › Nimbra och kom sedan tillbaka hit.
+settings-guide-blocked = Notiser är avstängda för Nimbra på den här { -device }
+settings-guide-still-blocked = Notiser är fortfarande avstängda i Systeminställningar
+settings-guide-still-quiet = Banderoller är fortfarande avstängda i Systeminställningar
+settings-guide-allow-detail = Slå på ”Tillåt notiser” i Systeminställningar › Notiser › Nimbra. Kom tillbaka hit för att testa.
+settings-guide-quiet = Banderoller är avstängda
+settings-guide-banner-detail = Välj ”Banderoller” eller ”Påminnelser” i Systeminställningar › Notiser › Nimbra. Kom tillbaka hit för att testa.
+settings-guide-open = Öppna Systeminställningar
+settings-guide-check = Kontrollera igen
+settings-guide-ready = Notiser är tillåtna
+settings-guide-sample = Det här är en testnotis från Nimbra.
+settings-guide-test-detail = Skicka en testbanderoll utan att använda din e-post.
+settings-guide-confirm = Såg du testbanderollen?
+settings-guide-seen = Ja, jag såg den
+settings-guide-not-seen = Nej
+settings-guide-done = Notiser fungerar
+settings-guide-missing = Kontrollera fokus och banderoller
+settings-guide-focus = Kontrollera i Kontrollcenter om ett fokusläge tystar Nimbra. Välj ”Banderoller” eller ”Påminnelser” i Systeminställningar › Notiser › Nimbra. Försök sedan igen.
 settings-notify-about = Meddela om
 settings-notify-inbox = Inkorg
 settings-notify-all-folders = Alla mappar

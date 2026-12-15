@@ -229,3 +229,14 @@ app-downloads = Downloads
 
 app-loading-slow = The mail server is taking a while to answer: a large mailbox can take some minutes the first time. Nimbra keeps trying by itself; nothing is needed from you.
 app-loading-rate-limited = The mail service asked Nimbra to slow down for a moment. It keeps trying by itself; nothing is needed from you.
+
+# The card at the bottom of the window while an account's mail service holds it back for
+# asking too much (Gmail's bandwidth limit). { $account } is its address.
+app-cooldown-card = Sync paused for { $account }: mail service limit reached
+# Beside it: when it is checked again. { $time } is minutes and seconds ("4:07").
+app-cooldown-left = Retrying in { $time }
+# The same, once the wait is over and it is being checked.
+app-cooldown-now = Retrying…
+# The notification when that starts.
+app-cooldown-title = Sync paused
+app-cooldown-body = { $account } reached its mail service's limit. Nimbra retries by itself in { $time }.

@@ -711,14 +711,78 @@ pub(super) fn has_images(m: &Mail) -> bool {
         .any(has_image_block)
 }
 
-/// Opens a file in Quick Look, the system's preview: nothing else is opened.
+/// Opens a file in Quick Look, the system's preview panel: nothing else is opened. Only
+/// the Mac shows the eye; elsewhere this does nothing.
 fn quick_look(path: &std::path::Path) {
-    let _ = std::process::Command::new("/usr/bin/qlmanage")
-        .arg("-p")
-        .arg(path)
-        .stdout(std::process::Stdio::null())
-        .stderr(std::process::Stdio::null())
-        .spawn();
+    #[cfg(target_os = "macos")]
+    quick_look_macos::show(path);
+    #[cfg(not(target_os = "macos"))]
+    let _ = path;
+}
+
+#[cfg(target_os = "macos")]
+mod quick_look_macos {
+    use objc2::rc::Retained;
+    use objc2::runtime::AnyObject;
+    use objc2::{DefinedClass, MainThreadMarker, MainThreadOnly, define_class, msg_send};
+    use objc2_foundation::{NSObject, NSURL};
+    use std::cell::RefCell;
+
+    #[link(name = "QuickLookUI", kind = "framework")]
+    unsafe extern "C" {}
+
+    define_class!(
+        /// The panel's data source: the one file it shows.
+        #[unsafe(super(NSObject))]
+        #[thread_kind = MainThreadOnly]
+        #[name = "NimbraQuickLookSource"]
+        #[ivars = Retained<NSURL>]
+        struct Source;
+
+        impl Source {
+            #[unsafe(method(numberOfPreviewItemsInPreviewPanel:))]
+            fn count(&self, _panel: &AnyObject) -> isize {
+                1
+            }
+
+            #[unsafe(method(previewPanel:previewItemAtIndex:))]
+            fn item(&self, _panel: &AnyObject, _index: isize) -> *const NSURL {
+                Retained::as_ptr(self.ivars())
+            }
+        }
+    );
+
+    thread_local! {
+        // The panel's data source is nonretaining (assign): this keeps it alive.
+        static SHOWN: RefCell<Option<Retained<Source>>> = const { RefCell::new(None) };
+    }
+
+    pub(super) fn show(path: &std::path::Path) {
+        let Some(mtm) = MainThreadMarker::new() else {
+            return;
+        };
+        let Some(url) = NSURL::from_file_path(path) else {
+            return;
+        };
+        let source = Source::alloc(mtm).set_ivars(url);
+        // SAFETY: NSObject's init, on an instance of a subclass that adds only ivars.
+        let source: Retained<Source> = unsafe { msg_send![super(source), init] };
+        // SAFETY: main thread; QLPreviewPanel's documented class method and setters, with a
+        // data source answering its two required methods, kept alive in SHOWN. The source
+        // is set directly, not through the responder chain's panel controller: nothing
+        // else in Nimbra drives the panel.
+        unsafe {
+            let panel: Option<Retained<AnyObject>> =
+                msg_send![objc2::class!(QLPreviewPanel), sharedPreviewPanel];
+            let Some(panel) = panel else {
+                return;
+            };
+            let _: () = msg_send![&panel, setDataSource: &*source];
+            let _: () = msg_send![&panel, reloadData];
+            let _: () = msg_send![&panel, makeKeyAndOrderFront: std::ptr::null::<AnyObject>()];
+        }
+        SHOWN.with(|shown| shown.replace(Some(source)));
+    }
 }
 
 /// A private temporary folder for one Quick Look preview of `account`'s mail.
@@ -1044,8 +1108,14 @@ impl Nimbra {
         // An email shows once its text is laid out, without waiting for its images.
         self.mail_views.measure_waiting();
         // Pictures of the open emails, for while the conversation moves (`email_frame`).
-        let moving = self.folds_moving();
-        self.mail_views.take_snapshots(moving);
+        self.reader_scrolled.note(self.reader_scroll.offset());
+        let scrolling = self.reader_scrolled.moving();
+        if scrolling {
+            // Once it holds still, a frame gives the emails their views back.
+            window.request_animation_frame();
+        }
+        self.mail_views
+            .take_snapshots(self.folds_moving() || scrolling);
     }
 
     /// ⌘P, ⇧⌘P and the More menu: prints the open conversation, or the message being read,
@@ -2450,6 +2520,7 @@ impl Nimbra {
             widest,
             lead: self.pane_lead(),
             fold_lead: &self.fold_lead,
+            scrolling: self.reader_scrolled.moving(),
         };
         // Who is in the thread and its Brief, under the subject.
         let mut under = Vec::new();
@@ -3009,7 +3080,14 @@ impl Nimbra {
                                         .px(dp(across))
                                         .border_t_1()
                                         .border_color(t.border)
-                                        .child(self.message_header(t, m, k + 1, original, cx))
+                                        .child(self.message_header(
+                                            t,
+                                            m,
+                                            k + 1,
+                                            original,
+                                            &conv.selectable.place,
+                                            cx,
+                                        ))
                                         .child(self.message_text(
                                             t,
                                             conv,
@@ -3063,7 +3141,14 @@ impl Nimbra {
                                 .px(dp(across))
                                 .border_t_1()
                                 .border_color(t.border)
-                                .child(self.message_header(t, m, 0, original, cx))
+                                .child(self.message_header(
+                                    t,
+                                    m,
+                                    0,
+                                    original,
+                                    &conv.selectable.place,
+                                    cx,
+                                ))
                                 .child(
                                     self.message_text(
                                         t,
@@ -3117,7 +3202,7 @@ impl Nimbra {
                     .flex()
                     .flex_col()
                     .gap(dp(if original { ORIGINAL_GAP } else { 22. }))
-                    .child(self.message_header(t, m, 0, original, cx))
+                    .child(self.message_header(t, m, 0, original, &conv.selectable.place, cx))
                     .child(
                         self.message_text(
                             t,
@@ -3243,6 +3328,7 @@ impl Nimbra {
         mail: &Mail,
         index: usize,
         original: bool,
+        place: &super::selection::Place,
         cx: &mut Context<Self>,
     ) -> Div {
         let (header, sender, tone, initials, time) = match index {
@@ -3288,9 +3374,15 @@ impl Nimbra {
             )
             .to_string(),
         };
-        // Cut with "…" to the room its line has beside the arrow, when it was last drawn.
+        // Cut with "…" to the room its line has beside the arrow, when it was last drawn
+        // there: the main window and a message window show the same thread at their own
+        // widths (and each drew its line cut to the other's, by turns, as they redrew).
+        let room_at = match place {
+            super::selection::Place::Main(_) => format!("main/{thread}/{index}"),
+            super::selection::Place::Window(key) => format!("window/{key}/{index}"),
+        };
         let summary_rooms = self.address_room.clone();
-        let summary_key = format!("{thread}/{index}/to");
+        let summary_key = format!("{room_at}/to");
         let summary_shown = {
             let summary = short(&summary, 90);
             let arrow = if !header.from.address.is_empty() {
@@ -3409,7 +3501,7 @@ impl Nimbra {
                                             // drawn (see `address_room`).
                                             {
                                                 let rooms = self.address_room.clone();
-                                                let key = format!("{thread}/{index}");
+                                                let key = room_at.clone();
                                                 let room = rooms.borrow().get(&key).copied();
                                                 let shown = match room {
                                                     Some(room) => {
@@ -4930,7 +5022,7 @@ impl Nimbra {
                 conv.lead,
                 Some(conv.fold_lead.clone()),
                 self.darkens_mail(),
-                self.folds_moving(),
+                self.folds_moving() || conv.scrolling,
                 line,
                 t,
             );
@@ -5621,6 +5713,9 @@ pub(super) struct Conversation<'a> {
     pub(super) lead: f32,
     /// A message opening or folding there, for the emails under it.
     pub(super) fold_lead: &'a FoldLead,
+    /// It is scrolling, and its emails' pictures stand in for them meanwhile
+    /// (`mail_views::Scrolled`).
+    pub(super) scrolling: bool,
 }
 
 /// What a conversation sets aside where it is listed, said in a line: "1 deleted message",
@@ -5940,10 +6035,21 @@ pub(super) fn email_frame(
                 .child(
                     gpui::canvas(
                         move |bounds, window, _| {
+                            // Its window's scale, which follows the monitor it is on.
+                            slot.view.set_scale(window.scale_factor());
+                            if slot.measure_again() {
+                                window.request_animation_frame();
+                            }
                             if opening || has_under || letting_go {
                                 window.request_animation_frame();
                             }
-                            if stand_in {
+                            // Its picture is drawn from this frame; the view steps aside
+                            // from the next (`Slot::stand_in`), which is asked for.
+                            let aside = slot.stand_in(stand_in);
+                            if stand_in && !aside {
+                                window.request_animation_frame();
+                            }
+                            if aside {
                                 // Out of sight while its picture stands in for it.
                                 let none = (
                                     f32::from(bounds.origin.x),

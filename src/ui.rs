@@ -448,6 +448,32 @@ pub fn shadow(color: Hsla, y: f32, blur: f32, spread: f32) -> BoxShadow {
     }
 }
 
+/// A dialog's row of buttons: `leading` alone at the left (a way out that throws away, as
+/// Discard), and `trailing` together at the right (Cancel, then what the dialog is for).
+/// Where the dialog is too narrow for one row, the trailing buttons go to a line of their
+/// own under it, still at the right, and wrap there too if they must: never cut off.
+pub fn dialog_buttons(
+    leading: Option<gpui::AnyElement>,
+    trailing: impl IntoIterator<Item = gpui::AnyElement>,
+) -> Div {
+    div()
+        .flex()
+        .flex_wrap()
+        .items_center()
+        .gap(dp(8.))
+        .children(leading)
+        .child(
+            div()
+                .ml_auto()
+                .flex()
+                .flex_wrap()
+                .justify_end()
+                .items_center()
+                .gap(dp(8.))
+                .children(trailing),
+        )
+}
+
 pub enum ButtonKind {
     Primary,
     Secondary,
@@ -515,13 +541,14 @@ pub fn primary_fill(level: f32) -> gpui::Background {
     gradient(90., mix(from), mix(to))
 }
 
-/// A progress bar's fill: the primary buttons' gradient, or in Mono, whose buttons are dark
-/// grey, the text colour, so the bar shows on a dark card as on a light one.
+/// A progress bar's fill: the primary buttons' gradient; in Custom, its accent alone; in
+/// Mono, whose buttons are dark grey, the text colour, so the bar shows on a dark card as
+/// on a light one.
 pub fn bar_fill(t: &Theme) -> gpui::Background {
-    if crate::theme::colors() == crate::theme::Colors::Mono {
-        t.text.into()
-    } else {
-        primary_fill(0.)
+    match crate::theme::colors() {
+        crate::theme::Colors::Mono => t.text.into(),
+        crate::theme::Colors::Custom => c(crate::theme::primary().0, 1.).into(),
+        _ => primary_fill(0.),
     }
 }
 

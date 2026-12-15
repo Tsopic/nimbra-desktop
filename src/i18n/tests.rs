@@ -88,7 +88,15 @@ fn no_language_has_a_message_english_lacks_or_fills_in_other_things() {
     for os in Os::ALL {
         let english = entries(Language::English, os);
         for language in Language::ALL {
-            for (id, variables) in entries(language, os) {
+            let messages = entries(language, os);
+            // Rendering can succeed through English fallback. Require the guide and
+            // notification controls in the locale itself.
+            for key in english.keys().filter(|id| {
+                id.starts_with("settings-guide-") || id.starts_with("settings-notification-")
+            }) {
+                assert!(messages.contains_key(key), "{} lacks {key}", language.id());
+            }
+            for (id, variables) in messages {
                 let Some(theirs) = english.get(&id) else {
                     panic!(
                         "{} has {id}, which English does not ({os:?})",

@@ -78,6 +78,19 @@ settings-save-ask = Her seferinde sor
 settings-save-choose = Seç
 # { $folder } is the folder's name.
 settings-save-ask-detail = Her dosya için sorar; { $folder } klasöründen başlar.
+# Nimbra's icon in the tray (the menu bar on a Mac), and closing the window leaving it running.
+settings-tray =
+    { $os ->
+        [macos] Nimbra’yı menü çubuğunda göster
+       *[other] Nimbra’yı bildirim alanında tut
+    }
+settings-tray-detail =
+    { $os ->
+        [macos] Menü çubuğundaki simgesinden Nimbra’yı açın, yeni postaları denetleyin veya Nimbra’dan çıkın.
+       *[other] Pencereyi kapattığınızda Nimbra bildirim alanında çalışmaya devam eder, yeni postaları denetler ve sizi bilgilendirir. Simgenin menüsünden çıkabilirsiniz.
+    }
+# Linux, on a desktop with no tray (GNOME without an extension).
+settings-tray-none = Masaüstünüzde Nimbra’nın kalabileceği bir bildirim alanı yok, bu nedenle pencereyi kapatmak Nimbra’dan çıkar.
 settings-auto-update = Otomatik olarak güncelle
 # What the update check does: where it looks differs (the Mac's feed is on nimbra.me,
 # Windows' on Nimbra's GitHub releases, Linux's package source).
@@ -368,6 +381,45 @@ settings-shortcuts-preset-detail =
 settings-notify = Yeni postalar için bildirim gönder
 # Under a switch the system's settings keep from working.
 settings-notifications-blocked = { -notification-settings } bölümünde Nimbra için kapalı.
+# Setup in the macOS Notifications pane. Allow Notifications is the system switch.
+settings-notification-test = Test bildirimi
+settings-notification-send-test = Test gönder
+settings-notification-testing = Sistem bekleniyor…
+settings-notification-accepted = Gönderildi. Başlık görünmüyor mu? Odak veya Rahatsız Etme modunu kontrol edin.
+settings-notification-open = Ayarları aç
+settings-notification-failed = Bildirim gönderilemedi. Sistem ayarlarınızı denetleyin.
+settings-guide-setup = Bildirimleri ayarla
+settings-guide-back = Nimbra’ya dön
+settings-guide-close = Bildirim kılavuzunu kapat
+settings-guide-switch = “Bildirimlere İzin Ver”i açın
+settings-guide-banners = “Afişler” veya “Uyarılar”ı seçin
+settings-guide-location = Bildirimler › Nimbra
+settings-guide-ask = Yeni posta bildirimlerine izin ver
+settings-guide-ask-detail = { -device }, Nimbra’nın size bildirim gönderip gönderemeyeceğini soracak.
+settings-guide-allow = İzin iste
+settings-guide-prompt = İzin bekleniyor
+settings-guide-prompt-detail = { -os } isteğinde “İzin Ver”i seçin.
+settings-guide-checking = Bildirim ayarları denetleniyor…
+settings-guide-bundle = Bildirimleri ayarlamak için Nimbra.app’i açın.
+settings-guide-unavailable = Bildirim ayarlarına erişilemedi
+settings-guide-manual = Sistem Ayarları › Bildirimler › Nimbra’yı açın, sonra buraya dönün.
+settings-guide-blocked = Bu { -device } aygıtında Nimbra bildirimleri kapalı
+settings-guide-still-blocked = Bildirimler Sistem Ayarları’nda hâlâ kapalı
+settings-guide-still-quiet = Afişler Sistem Ayarları’nda hâlâ kapalı
+settings-guide-allow-detail = Sistem Ayarları › Bildirimler › Nimbra’da “Bildirimlere İzin Ver”i açın. Test için buraya dönün.
+settings-guide-quiet = Afişler kapalı
+settings-guide-banner-detail = Sistem Ayarları › Bildirimler › Nimbra’da “Afişler” veya “Uyarılar”ı seçin. Test için buraya dönün.
+settings-guide-open = Sistem Ayarları’nı Aç
+settings-guide-check = Yeniden denetle
+settings-guide-ready = Bildirimlere izin verildi
+settings-guide-sample = Bu, Nimbra’dan bir test bildirimidir.
+settings-guide-test-detail = Postalarınızı kullanmadan bir test afişi gönderin.
+settings-guide-confirm = Test afişini gördünüz mü?
+settings-guide-seen = Evet, gördüm
+settings-guide-not-seen = Hayır
+settings-guide-done = Bildirimler çalışıyor
+settings-guide-missing = Odak ve afiş ayarlarını denetleyin
+settings-guide-focus = Denetim Merkezi’nde bir Odak’ın Nimbra’yı sessize alıp almadığını denetleyin. Sistem Ayarları › Bildirimler › Nimbra’da “Afişler” veya “Uyarılar”ı seçin. Sonra yeniden deneyin.
 settings-notify-about = Bildirilen klasörler
 settings-notify-inbox = Gelen Kutusu
 settings-notify-all-folders = Tüm klasörler

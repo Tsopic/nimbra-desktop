@@ -78,6 +78,19 @@ settings-save-ask = Щоразу питати
 settings-save-choose = Вибрати
 # { $folder } is the folder's name.
 settings-save-ask-detail = Питає для кожного файлу, починаючи з «{ $folder }».
+# Nimbra's icon in the tray (the menu bar on a Mac), and closing the window leaving it running.
+settings-tray =
+    { $os ->
+        [macos] Показувати Nimbra на смузі меню
+       *[other] Залишати Nimbra в області сповіщень
+    }
+settings-tray-detail =
+    { $os ->
+        [macos] Відкривайте Nimbra, перевіряйте пошту або виходьте з неї через значок на смузі меню.
+       *[other] Після закриття вікна Nimbra працює далі в області сповіщень, перевіряє пошту й надсилає сповіщення. Вийти з неї можна через меню значка.
+    }
+# Linux, on a desktop with no tray (GNOME without an extension).
+settings-tray-none = На вашому робочому столі немає області сповіщень, де могла б залишитися Nimbra, тому після закриття вікна Nimbra закривається.
 settings-auto-update = Оновлювати автоматично
 # What the update check does: where it looks differs (the Mac's feed is on nimbra.me,
 # Windows' on Nimbra's GitHub releases, Linux's package source).
@@ -382,6 +395,45 @@ settings-shortcuts-preset-detail =
 settings-notify = Сповіщати про нову пошту
 # Under a switch the system's settings keep from working.
 settings-notifications-blocked = Вимкнено для Nimbra { -notification-settings }.
+# Setup in the macOS Notifications pane. Allow Notifications is the system switch.
+settings-notification-test = Тестове сповіщення
+settings-notification-send-test = Надіслати тест
+settings-notification-testing = Очікування системи…
+settings-notification-accepted = Надіслано. Банер не з’явився? Перевірте режими «Зосередження» і «Не турбувати».
+settings-notification-open = Відкрити параметри
+settings-notification-failed = Не вдалося надіслати сповіщення. Перевірте системні параметри.
+settings-guide-setup = Налаштувати сповіщення
+settings-guide-back = Назад до Nimbra
+settings-guide-close = Закрити підказку про сповіщення
+settings-guide-switch = Увімкніть «Дозволити сповіщення»
+settings-guide-banners = Виберіть Банери або Застереження
+settings-guide-location = Сповіщення › Nimbra
+settings-guide-ask = Дозволити сповіщення про нову пошту
+settings-guide-ask-detail = { -device } запитає, чи може Nimbra надсилати вам сповіщення.
+settings-guide-allow = Запросити дозвіл
+settings-guide-prompt = Очікування дозволу
+settings-guide-prompt-detail = Виберіть «Дозволити» в запиті { -os }.
+settings-guide-checking = Перевірка параметрів сповіщень…
+settings-guide-bundle = Відкрийте Nimbra.app, щоб налаштувати сповіщення.
+settings-guide-unavailable = Не вдалося відкрити параметри сповіщень
+settings-guide-manual = Відкрийте Системні параметри › Сповіщення › Nimbra, потім поверніться сюди.
+settings-guide-blocked = Сповіщення Nimbra вимкнено на цьому пристрої ({ -device })
+settings-guide-still-blocked = Сповіщення досі вимкнено в Системних параметрах
+settings-guide-still-quiet = Банери досі вимкнено в Системних параметрах
+settings-guide-allow-detail = У Системних параметрах › Сповіщення › Nimbra увімкніть «Дозволити сповіщення». Поверніться сюди, щоб перевірити.
+settings-guide-quiet = Банери вимкнено
+settings-guide-banner-detail = У Системних параметрах › Сповіщення › Nimbra виберіть «Банери» або «Застереження». Поверніться сюди, щоб перевірити.
+settings-guide-open = Відкрити Системні параметри
+settings-guide-check = Перевірити знову
+settings-guide-ready = Сповіщення дозволено
+settings-guide-sample = Це тестове сповіщення від Nimbra.
+settings-guide-test-detail = Надішліть тестовий банер, не використовуючи вашу пошту.
+settings-guide-confirm = Ви бачили тестовий банер?
+settings-guide-seen = Так, бачив(ла)
+settings-guide-not-seen = Ні
+settings-guide-done = Сповіщення працюють
+settings-guide-missing = Перевірте зосередження й банери
+settings-guide-focus = У Центрі керування перевірте, чи не вимикає зосередження звук Nimbra. У Системних параметрах › Сповіщення › Nimbra виберіть «Банери» або «Застереження». Потім спробуйте знову.
 settings-notify-about = Сповіщати про
 settings-notify-inbox = Вхідні
 settings-notify-all-folders = Усі папки

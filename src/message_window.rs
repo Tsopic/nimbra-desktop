@@ -23,10 +23,16 @@ pub(super) struct MessageWindow {
     focused_once: bool,
     /// A reply was open here at the last draw.
     had_reply: bool,
+    /// A reply was docked under the conversation at the last draw.
+    had_dock: bool,
     /// The text blocks as last drawn here, for selecting (`selection.rs`).
     layouts: super::selection::Layouts,
     /// A message opening or folding here, for the emails under it (`reading::FoldLead`).
     fold_lead: super::reading::FoldLead,
+    /// What the conversation is scrolled to, and whether it is scrolling, for its emails
+    /// (`mail_views::Scrolled`).
+    scroll: gpui::ScrollHandle,
+    scrolled: crate::mail_views::Scrolled,
     /// The line under the toolbar while the thread or its emails load, as in the main
     /// window (`ui::LoadingLine`).
     loading_line: crate::ui::LoadingLine,
@@ -85,8 +91,11 @@ impl MessageWindow {
             focus: cx.focus_handle(),
             focused_once: false,
             had_reply: false,
+            had_dock: false,
             layouts: Default::default(),
             fold_lead: Default::default(),
+            scroll: gpui::ScrollHandle::new(),
+            scrolled: Default::default(),
             loading_line: Default::default(),
             unseen_since: Some(std::time::Instant::now()),
             asked: false,
@@ -401,7 +410,16 @@ impl Render for MessageWindow {
         // A reply floating here: the email's web view (native, so above everything the app
         // draws) keeps showing, with a hole where the reply is.
         let reply_rect = self.owner.update(cx, |n, cx| n.hosted_card(window, cx));
-        let full_reply = compose.is_some() && reply_rect.is_none();
+        // Or docked under the conversation, as in the main window: the emails end above it.
+        let dock = self
+            .owner
+            .update(cx, |n, cx| n.hosted_dock_height(window, cx));
+        if std::mem::replace(&mut self.had_dock, dock.is_some()) != dock.is_some() && dock.is_some()
+        {
+            // Docked: the end of the conversation just above it.
+            self.scroll.scroll_to_bottom();
+        }
+        let full_reply = compose.is_some() && reply_rect.is_none() && dock.is_none();
         let original = self.original && m.has_html() && m.loaded;
         let thread = self.thread();
         // The open messages' emails, shown, and the folded ones' loaded hidden, as in the
@@ -428,6 +446,14 @@ impl Render for MessageWindow {
         let cover = reply_rect
             .filter(|_| compose.is_some())
             .map(crate::mail_views::Cover::Hole);
+        // The menu this window draws (`menus::NOTICES_IN_WINDOW`), cut out of its emails.
+        let notches = self
+            .owner
+            .read(cx)
+            .inline_menu_in(window.window_handle())
+            .into_iter()
+            .collect();
+        self.mail_views.set_notches(notches);
         if !self.mail_views.sync(
             wanted,
             look,
@@ -443,7 +469,13 @@ impl Render for MessageWindow {
         // Each email shows once its text is laid out, without waiting for its images.
         self.mail_views.measure_waiting();
         // Pictures of the open emails, for while the conversation moves (`email_frame`).
-        self.mail_views.take_snapshots(moving);
+        self.scrolled.note(self.scroll.offset());
+        let scrolling = self.scrolled.moving();
+        if scrolling {
+            // Once it holds still, a frame gives the emails their views back.
+            window.request_animation_frame();
+        }
+        self.mail_views.take_snapshots(moving || scrolling);
         // Its content, when the app does not have it (dropped since, or never fetched):
         // asked for here, as the main window only fetches the thread selected in it.
         let failed = self.fetch_if_missing(&m, cx);
@@ -665,6 +697,7 @@ impl Render for MessageWindow {
                 widest,
                 lead: 0.,
                 fold_lead: &self.fold_lead,
+                scrolling,
             };
             // Remote images held back: the buttons that load them here, or their sender's
             // from now on, as in the pane.
@@ -714,11 +747,14 @@ impl Render for MessageWindow {
                 .flex_1()
                 .min_h(dp(0.))
                 .overflow_y_scroll()
+                .track_scroll(&self.scroll)
                 .when(widest.is_some(), |d| d.flex().flex_col().items_center())
                 .child(content)
                 .into_any_element()
         };
 
+        // The link pill sits over a docked reply, never on its buttons.
+        let peek_bottom = dock.map_or(8., |height| height + 8.);
         // First drawn, or the reply that had the keyboard gone (sent, closed or discarded):
         // the window's own view takes it, so its keys work again.
         let reply_gone =
@@ -819,15 +855,37 @@ impl Render for MessageWindow {
             .text_color(t.text)
             .child(toolbar)
             .child(self.loading_line.view(&t, "window-loading"))
+            // Floating over the conversation, or docked under it (`hosted_compose`).
             .child(body)
             .children(compose)
+            // A menu opened here, drawn here (`menus::NOTICES_IN_WINDOW`).
+            .children(
+                self.owner
+                    .update(cx, |n, cx| n.inline_menu_view(window.window_handle(), cx)),
+            )
             .children(
                 self.owner
                     .read(cx)
                     .peeked_link(&super::selection::Place::Window(self.key.clone()))
-                    .map(|link| super::reading::link_peek(&t, link, 8.))
-                    .or_else(|| super::reading::emails_link_peek(&t, &self.mail_views, 8.)),
+                    .map(|link| super::reading::link_peek(&t, link, peek_bottom))
+                    .or_else(|| {
+                        super::reading::emails_link_peek(&t, &self.mail_views, peek_bottom)
+                    }),
             )
+            // A docked reply's top edge, grabbed, followed anywhere in the window (floating,
+            // its own layer follows it).
+            .when(dock.is_some(), |d| {
+                let size = window.viewport_size();
+                let viewport = (from_screen(size.width), from_screen(size.height));
+                let owner = self.owner.clone();
+                let released = self.owner.clone();
+                d.on_mouse_move(move |event, _, cx| {
+                    owner.update(cx, |n, cx| n.drag_composer(event, viewport, cx));
+                })
+                .on_mouse_up(MouseButton::Left, move |_, _, cx| {
+                    released.update(cx, |n, cx| n.release_composer(cx));
+                })
+            })
             .on_mouse_move(cx.listener(|this, event: &gpui::MouseMoveEvent, _, cx| {
                 if this.mail_views.pointer_moved(event.position) {
                     cx.notify();

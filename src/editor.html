@@ -55,8 +55,10 @@ body { font: 15px/1.6 Geist, -apple-system, BlinkMacSystemFont, sans-serif; -web
 #more { display: none; margin-top: 12px; padding: 0 8px; border: 1px solid var(--line); border-radius: 6px; background: transparent; color: var(--dim); font: inherit; line-height: 18px; cursor: pointer; transition: color .12s, background-color .12s, border-color .12s; }
 #more:hover { color: var(--text); border-color: color-mix(in srgb, var(--text) 28%, transparent); background: color-mix(in srgb, var(--text) 7%, transparent); }
 @media (prefers-reduced-motion: reduce) { #more { transition: none; } }
-#quote { display: none; margin-top: 10px; padding-left: 14px; border-left: 2px solid var(--line); color: var(--dim); font-size: 14px; line-height: 22px; white-space: pre-wrap; overflow-wrap: break-word; }
+#quote { display: none; outline: none; caret-color: var(--accent); margin-top: 10px; color: var(--dim); font-size: 14px; line-height: 22px; overflow-wrap: break-word; }
 #quote.open { display: block; }
+#quote [data-nimbra-dim] { color: var(--dim) !important; }
+#quote a[data-nimbra-dim] { color: var(--accent) !important; }
 #linkbar { position: fixed; display: none; gap: 6px; align-items: center; padding: 6px; border: 1px solid var(--line); border-radius: 10px; background: var(--bg); box-shadow: 0 14px 36px -6px var(--shadow); }
 #linkbar.open { display: flex; }
 #url { width: 280px; border: 0; outline: none; background: transparent; color: var(--text); font: 13px Geist, -apple-system, sans-serif; padding: 4px 6px; }
@@ -69,7 +71,7 @@ body { font: 15px/1.6 Geist, -apple-system, BlinkMacSystemFont, sans-serif; -web
   <button id="sighandle" title="__SIGNATURE_TIP__"><span class="dash"></span><svg viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M2 3.5 5 6.5 8 3.5"/></svg><span class="label">__SIGNATURE_ADD__</span></button>
   <div id="sigbox"><div id="signature" contenteditable="true" spellcheck="true" autocorrect="off" writingsuggestions="false"></div><button id="sigchip" title="__SIGNATURE_TIP__"><span class="name"></span><span class="edited">__SIGNATURE_EDITED__</span><svg viewBox="0 0 10 10" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M2 3.5 5 6.5 8 3.5"/></svg></button></div>
   <button id="more" title="__QUOTE_TIP__">•••</button>
-  <div id="quote"></div>
+  <div id="quote" contenteditable="true" spellcheck="true" autocorrect="off" writingsuggestions="false"></div>
 </div>
 <div id="linkbar"><input id="url" placeholder="__LINK_PLACEHOLDER__" autocomplete="off" spellcheck="false"></div>
 <script nonce="__NONCE__">
@@ -166,6 +168,35 @@ body { font: 15px/1.6 Geist, -apple-system, BlinkMacSystemFont, sans-serif; -web
     return out;
   }
 
+  // Quoted text whose colour barely shows on the page (black mail text on the dark theme,
+  // white on the light one) is drawn in the page's own: only on screen, never sent.
+  const DIM = 'data-nimbra-dim';
+  const parseRgb = (value) => (value.match(/[\d.]+/g) || []).map(Number);
+  const lum = ([r, g, b]) => [r, g, b].map((v) => {
+    v /= 255;
+    return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
+  }).reduce((sum, v, i) => sum + v * [0.2126, 0.7152, 0.0722][i], 0);
+  const backOf = (el) => {
+    for (let at = el; at; at = at.parentElement) {
+      const rgba = parseRgb(getComputedStyle(at).backgroundColor);
+      if (rgba.length === 3 || (rgba.length === 4 && rgba[3] > 0.5)) return rgba;
+    }
+    return parseRgb(getComputedStyle(document.body).backgroundColor);
+  };
+  function readable() {
+    quote.querySelectorAll(`[${DIM}]`).forEach((el) => el.removeAttribute(DIM));
+    for (const el of quote.querySelectorAll('*')) {
+      const [one, two] = [lum(parseRgb(getComputedStyle(el).color)), lum(backOf(el))];
+      if ((Math.max(one, two) + 0.05) / (Math.min(one, two) + 0.05) < 3) el.setAttribute(DIM, '');
+    }
+  }
+  // The quote as sent, without what `readable` put in.
+  const quoteChanged = () => {
+    const copy = quote.cloneNode(true);
+    copy.querySelectorAll(`[${DIM}]`).forEach((el) => el.removeAttribute(DIM));
+    post({ t: 'quote', s: session, html: copy.innerHTML, text: quote.innerText });
+  };
+
   const changed = () => post({ t: 'change', s: session, html: editor.innerHTML, text: editor.innerText });
   const state = () => post({
     t: 'state',
@@ -182,11 +213,14 @@ body { font: 15px/1.6 Geist, -apple-system, BlinkMacSystemFont, sans-serif; -web
     sig.contentEditable = 'true';
     sigbox.classList.remove('preview');
   }
-  // The field the cursor was last in: the signature, or else the message.
-  const target = () => (field === sig && sigbox.style.display !== 'none' ? sig : editor);
-  // Tells the app what changed in `target()`: the signature or the message.
+  // The field the cursor was last in: the signature, the quote, or else the message.
+  const target = () => (field === sig && sigbox.style.display !== 'none' ? sig
+    : field === quote && quote.classList.contains('open') ? quote : editor);
+  // Tells the app what changed in `target()`: the signature, the quote or the message.
   const edited = () => {
-    if (target() === sig) {
+    if (target() === quote) {
+      quoteChanged();
+    } else if (target() === sig) {
       chip.classList.add('edited');
       post({ t: 'sigedit', s: session, html: signatureHtml() });
     } else {
@@ -247,11 +281,12 @@ body { font: 15px/1.6 Geist, -apple-system, BlinkMacSystemFont, sans-serif; -web
   // line it is on stands in, one line tall: the field opens at the top of the message,
   // not under the whole editor by the signature.
   function caretLine(selection) {
-    const range = selection.rangeCount && editor.contains(selection.getRangeAt(0).startContainer)
+    const into = target();
+    const range = selection.rangeCount && into.contains(selection.getRangeAt(0).startContainer)
       ? selection.getRangeAt(0) : null;
     const rect = range && range.getBoundingClientRect();
     if (rect && (rect.width || rect.height)) return rect;
-    let line = editor;
+    let line = into;
     if (range) {
       const at = range.startContainer;
       const child = at.nodeType === 1 ? at.childNodes[range.startOffset] : null;
@@ -262,8 +297,8 @@ body { font: 15px/1.6 Geist, -apple-system, BlinkMacSystemFont, sans-serif; -web
     const box = line.getBoundingClientRect();
     const style = getComputedStyle(line);
     const height = parseFloat(style.lineHeight) || parseFloat(style.fontSize) * 1.5 || 22;
-    const top = box.top + (line === editor ? parseFloat(style.paddingTop) || 0 : 0);
-    return { left: box.left + (line === editor ? parseFloat(style.paddingLeft) || 0 : 0), top, bottom: top + height };
+    const top = box.top + (line === into ? parseFloat(style.paddingTop) || 0 : 0);
+    return { left: box.left + (line === into ? parseFloat(style.paddingLeft) || 0 : 0), top, bottom: top + height };
   }
 
   // Keeps the cursor a line clear of the bottom (and top) as you type. WebKit scrolls only
@@ -416,11 +451,12 @@ body { font: 15px/1.6 Geist, -apple-system, BlinkMacSystemFont, sans-serif; -web
   const sourceChanged = () => post({ t: 'source', s: session, text: source.innerText });
   source.addEventListener('input', sourceChanged);
   source.addEventListener('focus', () => post({ t: 'focus', s: session }));
-  source.addEventListener('paste', (event) => {
-    // Pasted as text: the source is what was copied, never what it looks like.
+  // Pasted as text: the source is what was copied, never what it looks like.
+  const pasteText = (event) => {
     event.preventDefault();
     document.execCommand('insertText', false, event.clipboardData.getData('text/plain'));
-  });
+  };
+  source.addEventListener('paste', pasteText);
   source.addEventListener('keydown', (event) => {
     if (event.key === 'Tab' && !event.metaKey && !event.ctrlKey) {
       event.preventDefault();
@@ -451,8 +487,13 @@ body { font: 15px/1.6 Geist, -apple-system, BlinkMacSystemFont, sans-serif; -web
       source.style.display = 'none';
       editor.style.display = 'block';
       editor.replaceChildren(clean(html));
-      // Its bar marks it quoted: no "> " before each line (the message sent has none).
-      quote.textContent = (quoted || '').replace(/^> ?/gm, '');
+      // The quote block as it is sent. Its own styles stay out of the page; nothing in it
+      // runs or loads (the Content-Security-Policy).
+      const doc = document.implementation.createHTMLDocument('');
+      doc.body.innerHTML = quoted || '';
+      doc.body.querySelectorAll('script, style, link, meta, title').forEach((el) => el.remove());
+      quote.replaceChildren(...doc.body.childNodes);
+      readable();
       quote.classList.remove('open');
       more.style.display = quoted ? 'inline-block' : 'none';
       window.scrollTo(0, 0);
@@ -510,6 +551,7 @@ body { font: 15px/1.6 Geist, -apple-system, BlinkMacSystemFont, sans-serif; -web
       for (const [name, value] of Object.entries(vars)) {
         if (/^--[a-z]+$/.test(name)) document.documentElement.style.setProperty(name, String(value));
       }
+      readable();
     },
     // The clipboard's text, from the app, pasted without any formatting (⇧⌘V, ⌥⇧⌘V).
     insertPlain(text) {
@@ -544,19 +586,33 @@ body { font: 15px/1.6 Geist, -apple-system, BlinkMacSystemFont, sans-serif; -web
   // The signature, edited for this message: the app's own shortcuts work while typing in
   // it, as in the message.
   sig.addEventListener('focus', () => post({ t: 'focus', s: session }));
-  sig.addEventListener('keydown', (event) => {
+  const appKey = (event) => {
     for (const key of ['send', 'later', 'save', 'attach', 'full']) {
-      if (is(event, key)) { event.preventDefault(); post({ t: 'key', k: key }); return; }
+      if (is(event, key)) { event.preventDefault(); post({ t: 'key', k: key }); return true; }
     }
+    if (event.key === 'Escape') { event.preventDefault(); post({ t: 'key', k: 'esc' }); return true; }
+    return false;
+  };
+  sig.addEventListener('keydown', (event) => {
+    if (appKey(event)) return;
     for (const command of ['bold', 'italic', 'underline', 'link']) {
       if (is(event, command)) { event.preventDefault(); field = sig; window.nimbra.exec(command); return; }
     }
-    if (event.key === 'Escape') { event.preventDefault(); post({ t: 'key', k: 'esc' }); }
   });
+  // The quoted message, edited and formatted in place: parts of it, or all of it, can go.
+  quote.addEventListener('focus', () => post({ t: 'focus', s: session }));
+  quote.addEventListener('keydown', (event) => {
+    if (appKey(event)) return;
+    for (const command of ['bold', 'italic', 'underline', 'link']) {
+      if (is(event, command)) { event.preventDefault(); field = quote; window.nimbra.exec(command); return; }
+    }
+  });
+  quote.addEventListener('paste', pasteText);
+  quote.addEventListener('input', () => { quoteChanged(); state(); });
   document.addEventListener('selectionchange', () => {
     const selection = window.getSelection();
     const at = selection.rangeCount && selection.anchorNode;
-    const into = at && (editor.contains(at) ? editor : sig.contains(at) ? sig : null);
+    const into = at && [editor, sig, quote].find((f) => f.contains(at));
     if (into) {
       field = into;
       saved = selection.getRangeAt(0).cloneRange();

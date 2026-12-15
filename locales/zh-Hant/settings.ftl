@@ -81,6 +81,19 @@ settings-save-ask = 每次都詢問
 settings-save-choose = 選擇
 # { $folder } is the folder's name.
 settings-save-ask-detail = 每個檔案都會詢問，從「{ $folder }」開始。
+# Nimbra's icon in the tray (the menu bar on a Mac), and closing the window leaving it running.
+settings-tray =
+    { $os ->
+        [macos] 在選單列中顯示 Nimbra
+       *[other] 將 Nimbra 保留在系統匣中
+    }
+settings-tray-detail =
+    { $os ->
+        [macos] 透過選單列中的圖像打開 Nimbra、收取郵件或結束。
+       *[other] 關閉視窗後，Nimbra 會繼續在系統匣中執行，收取郵件並通知你。從系統匣圖像的選單中結束。
+    }
+# Linux, on a desktop with no tray (GNOME without an extension).
+settings-tray-none = 你的桌面環境沒有可以保留 Nimbra 的系統匣，因此關閉視窗會結束 Nimbra。
 settings-auto-update = 自動更新
 # What the update check does: where it looks differs (the Mac's feed is on nimbra.me,
 # Windows' on Nimbra's GitHub releases, Linux's package source).
@@ -369,6 +382,45 @@ settings-shortcuts-preset-detail =
 settings-notify = 收到新郵件時通知我
 # Under a switch the system's settings keep from working.
 settings-notifications-blocked = 已在「{ -notification-settings }」中為 Nimbra 關閉。
+# Setup in the macOS Notifications pane. Allow Notifications is the system switch.
+settings-notification-test = 測試通知
+settings-notification-send-test = 傳送測試
+settings-notification-testing = 正在等待系統…
+settings-notification-accepted = 已傳送。沒有看到橫幅？請檢查專注模式或勿擾模式。
+settings-notification-open = 打開設定
+settings-notification-failed = 無法傳送通知。請檢查系統設定。
+settings-guide-setup = 設定通知
+settings-guide-back = 返回 Nimbra
+settings-guide-close = 關閉通知指南
+settings-guide-switch = 開啟「允許通知」
+settings-guide-banners = 選擇「橫幅」或「提示」
+settings-guide-location = 通知 › Nimbra
+settings-guide-ask = 允許新郵件通知
+settings-guide-ask-detail = 你的 { -device } 會詢問是否允許 Nimbra 傳送通知給你。
+settings-guide-allow = 請求權限
+settings-guide-prompt = 正在等待權限
+settings-guide-prompt-detail = 在 { -os } 的通知請求中選擇「允許」。
+settings-guide-checking = 正在檢查通知設定…
+settings-guide-bundle = 打開 Nimbra.app 以設定通知。
+settings-guide-unavailable = 無法存取通知設定
+settings-guide-manual = 打開「系統設定 › 通知 › Nimbra」，然後返回這裡。
+settings-guide-blocked = 此 { -device } 上的 Nimbra 通知已關閉
+settings-guide-still-blocked = 系統設定中的通知仍為關閉
+settings-guide-still-quiet = 系統設定中的橫幅仍為關閉
+settings-guide-allow-detail = 在「系統設定 › 通知 › Nimbra」中開啟「允許通知」。返回這裡進行測試。
+settings-guide-quiet = 橫幅已關閉
+settings-guide-banner-detail = 在「系統設定 › 通知 › Nimbra」中選擇「橫幅」或「提示」。返回這裡進行測試。
+settings-guide-open = 打開系統設定
+settings-guide-check = 再次檢查
+settings-guide-ready = 已允許通知
+settings-guide-sample = 這是來自 Nimbra 的測試通知。
+settings-guide-test-detail = 傳送一則測試橫幅，不會用到你的任何郵件。
+settings-guide-confirm = 你看到測試橫幅了嗎？
+settings-guide-seen = 是，看到了
+settings-guide-not-seen = 否
+settings-guide-done = 通知運作正常
+settings-guide-missing = 檢查專注模式和橫幅設定
+settings-guide-focus = 在控制中心檢查專注模式是否將 Nimbra 靜音。在「系統設定 › 通知 › Nimbra」中選擇「橫幅」或「提示」。然後再試一次。
 settings-notify-about = 通知範圍
 settings-notify-inbox = 收件匣
 settings-notify-all-folders = 所有資料夾

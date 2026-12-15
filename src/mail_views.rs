@@ -26,6 +26,39 @@ pub struct Look {
     pub darkened: bool,
 }
 
+/// Where a conversation was scrolled to at the last frame and when that changed, to tell
+/// whether its emails are moving with it (`reading::email_frame`).
+#[derive(Default)]
+pub struct Scrolled {
+    offset: gpui::Point<gpui::Pixels>,
+    since: Option<std::time::Instant>,
+}
+
+impl Scrolled {
+    /// How long after its last step a scroll is over: longer than between the steps of a
+    /// slow scroll, which handed the email back and forth between its picture and its view
+    /// at every step.
+    const STILL_AFTER: std::time::Duration = std::time::Duration::from_millis(400);
+
+    /// Notes where the conversation is scrolled to at this frame.
+    pub fn note(&mut self, offset: gpui::Point<gpui::Pixels>) {
+        if offset != self.offset {
+            self.offset = offset;
+            self.since = Some(std::time::Instant::now());
+        }
+    }
+
+    /// Whether its emails are moving with it: only where an email's view reaches the
+    /// screen ahead of the app's frame around it (`webview::MOVES_AHEAD_WHILE_SCROLLING`),
+    /// which its picture is drawn in step with until the scroll has stopped.
+    pub fn moving(&self) -> bool {
+        crate::webview::MOVES_AHEAD_WHILE_SCROLLING
+            && self
+                .since
+                .is_some_and(|since| since.elapsed() < Self::STILL_AFTER)
+    }
+}
+
 /// Something of the app's own drawn over the emails, which are native views above all the
 /// app draws.
 #[derive(Clone, Copy, PartialEq)]
@@ -212,6 +245,10 @@ pub struct Slot {
     first_under: Cell<Option<std::time::Instant>>,
     /// Its view is clear, last time's picture showing in its place (`hold_view`).
     held: Cell<bool>,
+    /// How many frames in a row its picture has been drawn in its place (`stand_in`).
+    standing: Cell<u32>,
+    /// When to ask for its height once more after its width changed (`measure_again`).
+    again: Cell<Option<std::time::Instant>>,
     /// Pictures let go, shared by the window's views: GPUI keeps each one drawn until it
     /// is told to drop it (`MailViews::sync`).
     dropped: Rc<std::cell::RefCell<Vec<Arc<RenderImage>>>>,
@@ -315,6 +352,40 @@ impl Slot {
         hold
     }
 
+    /// Notes a frame drawn with (`drawing`) or without its picture in its place, and says
+    /// whether its view is to step aside. Not in the first frames: the view leaves the
+    /// screen at once, while the frame with the picture shows a frame or two later
+    /// (`SHOWN_AFTER`), and between them the email was blank. Until then the view stays,
+    /// where the picture will be.
+    pub fn stand_in(&self, drawing: bool) -> bool {
+        /// The frames the app's drawing takes to reach the screen, at most.
+        const SHOWN_AFTER: u32 = 2;
+        let frames = if drawing {
+            self.standing.get().saturating_add(1)
+        } else {
+            0
+        };
+        self.standing.set(frames);
+        frames > SHOWN_AFTER
+    }
+
+    /// Asks for its height once more a moment after its width changed (`place`), and says
+    /// whether that is still to come, for the frame to be asked for. The view takes its new
+    /// width a little after it is placed (on Linux, GTK lays it out later), so the height
+    /// asked for at once can be the old width's: a window moved to a monitor with another
+    /// scale, its width changing twice, cut the email's last line off.
+    pub fn measure_again(&self) -> bool {
+        match self.again.get() {
+            Some(at) if std::time::Instant::now() >= at => {
+                self.again.set(None);
+                self.measure();
+                false
+            }
+            Some(_) => true,
+            None => false,
+        }
+    }
+
     /// Pictures are waiting to be let go, at the window's next frame (`MailViews::sync`).
     pub fn letting_go(&self) -> bool {
         !self.dropped.borrow().is_empty()
@@ -381,6 +452,8 @@ impl Slot {
         self.column.set(full.2);
         if (self.width.replace(full.2) - full.2).abs() > 0.5 {
             self.measure();
+            self.again
+                .set(Some(std::time::Instant::now() + MEASURE_AGAIN_AFTER));
         }
         // Laid out at another width than last time's picture of it.
         let other_width = self
@@ -420,6 +493,10 @@ impl Slot {
         });
     }
 }
+
+/// How long after an email's width changed its height is asked for once more
+/// (`Slot::measure_again`).
+const MEASURE_AGAIN_AFTER: std::time::Duration = std::time::Duration::from_millis(200);
 
 /// How many emails no longer wanted stay loaded, hidden, so that going back to them is
 /// instant. Each is a page of its own in the emails' web process (on a Mac, some 16 MB
@@ -653,6 +730,8 @@ impl MailViews {
                         first_look: std::cell::RefCell::new(None),
                         first_under: Cell::new(None),
                         held: Cell::new(false),
+                        standing: Cell::new(0),
+                        again: Cell::new(None),
                         dropped: self.dropped.clone(),
                         column: self.column.clone(),
                         page: Cell::new(None),

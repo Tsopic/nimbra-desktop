@@ -78,6 +78,19 @@ settings-save-ask = Ask each time
 settings-save-choose = Choose
 # { $folder } is the folder's name.
 settings-save-ask-detail = Asks for each file, starting in { $folder }.
+# Nimbra's icon in the tray (the menu bar on a Mac), and closing the window leaving it running.
+settings-tray =
+    { $os ->
+        [macos] Show Nimbra in the menu bar
+       *[other] Keep Nimbra in the tray
+    }
+settings-tray-detail =
+    { $os ->
+        [macos] Open Nimbra, check for mail or quit from its icon in the menu bar.
+       *[other] Closing the window leaves Nimbra running in the tray, checking for mail and notifying you. Quit from the tray icon's menu.
+    }
+# Linux, on a desktop with no tray (GNOME without an extension).
+settings-tray-none = Your desktop has no tray to keep Nimbra in, so closing the window quits Nimbra.
 settings-auto-update = Update automatically
 # What the update check does: where it looks differs (the Mac's feed is on nimbra.me,
 # Windows' on Nimbra's GitHub releases, Linux's package source).
@@ -634,22 +647,22 @@ settings-guide-back = Back to Nimbra
 settings-guide-close = Close notification guide
 settings-guide-switch = Turn on Allow Notifications
 settings-guide-banners = Choose Banners or Alerts
-settings-guide-location = Notifications → Nimbra
+settings-guide-location = Notifications › Nimbra
 settings-guide-ask = Allow new mail alerts
-settings-guide-ask-detail = Your Mac will ask if Nimbra can send you notifications.
+settings-guide-ask-detail = Your { -device } will ask if Nimbra can send you notifications.
 settings-guide-allow = Request permission
 settings-guide-prompt = Waiting for permission
-settings-guide-prompt-detail = Choose Allow in the macOS notification request.
+settings-guide-prompt-detail = Choose Allow in the { -os } notification request.
 settings-guide-checking = Checking notification settings…
 settings-guide-bundle = Open Nimbra.app to set up notifications.
 settings-guide-unavailable = Couldn’t access notification settings
-settings-guide-manual = Open System Settings → Notifications → Nimbra, then return here.
-settings-guide-blocked = Notifications are off for Nimbra on this Mac
+settings-guide-manual = Open System Settings › Notifications › Nimbra, then return here.
+settings-guide-blocked = Notifications are off for Nimbra on this { -device }
 settings-guide-still-blocked = Notifications are still off in System Settings
 settings-guide-still-quiet = Banners are still off in System Settings
-settings-guide-allow-detail = In System Settings → Notifications → Nimbra, turn on Allow Notifications. Return here to test.
+settings-guide-allow-detail = In System Settings › Notifications › Nimbra, turn on Allow Notifications. Return here to test.
 settings-guide-quiet = Banners are off
-settings-guide-banner-detail = In System Settings → Notifications → Nimbra, choose Banners or Alerts. Return here to test.
+settings-guide-banner-detail = In System Settings › Notifications › Nimbra, choose Banners or Alerts. Return here to test.
 settings-guide-open = Open System Settings
 settings-guide-check = Check again
 settings-guide-ready = Notifications are allowed
@@ -660,4 +673,4 @@ settings-guide-seen = Yes, I saw it
 settings-guide-not-seen = No
 settings-guide-done = Notifications are working
 settings-guide-missing = Check Focus and banner settings
-settings-guide-focus = In Control Center, check whether Focus is silencing Nimbra. In System Settings → Notifications → Nimbra, choose Banners or Alerts. Then try again.
+settings-guide-focus = In Control Center, check whether Focus is silencing Nimbra. In System Settings › Notifications › Nimbra, choose Banners or Alerts. Then try again.

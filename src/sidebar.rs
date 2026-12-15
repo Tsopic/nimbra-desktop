@@ -529,7 +529,11 @@ impl Nimbra {
             let mut wait = Duration::from_millis(16);
             loop {
                 cx.background_executor().timer(wait).await;
-                let Ok(next) = this.update_in(cx, |this, window, cx| this.look_at_edge(window, cx))
+                // Through this window, never `this.update_in`: that hands over the window that
+                // last drew with this view, which is Settings while it is open (it reads the
+                // app as it draws), and the pointer would be followed there instead.
+                let Ok(Ok(next)) = cx
+                    .update(|window, cx| this.update(cx, |this, cx| this.look_at_edge(window, cx)))
                 else {
                     break;
                 };

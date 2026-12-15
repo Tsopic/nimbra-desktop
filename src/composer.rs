@@ -460,6 +460,14 @@ impl Composer {
         }
     }
 
+    /// The quote block as it is sent (`outgoing`), which the editor shows and edits.
+    pub(super) fn quote_block(&self) -> Option<String> {
+        self.quoted_html.clone().or_else(|| {
+            let html = crate::editor::message_html("", None, self.quoted.as_deref());
+            crate::editor::draft_parts(&html).map(|(_, quote)| quote)
+        })
+    }
+
     /// Anything typed or attached.
     pub(super) fn has_content(&self, cx: &App) -> bool {
         (self.rich && !self.text.trim().is_empty())
@@ -835,8 +843,10 @@ impl Nimbra {
                     Some(address) => self.alias_from(&account, &address),
                     None => self.new_message_from(&account),
                 };
-                // The message being answered is quoted below, folded behind "•••".
+                // The message being answered is quoted below, folded behind "•••": as its
+                // HTML when it has some (`message_html_quoting`), else as text.
                 composer.quoted = answered.quoted;
+                composer.quoted_html = answered.quoted_html;
                 focus = composer.lines[0].read(cx).focus_handle(cx);
             }
         }
@@ -865,13 +875,16 @@ impl Nimbra {
         // Shown in the window it is written in (`desk.rs`), floating there.
         self.compose_host = self.desk_at;
         self.compose_detached = false;
-        // Docked: half the window at most, with the end of the conversation just above it.
+        // Docked: half the window at most, with the end of the conversation just above it
+        // (a message window scrolls its own there, `MessageWindow::render`).
         if self.compose_docked() {
-            let window = self.frame.map_or(0., |f| from_screen(f.size.height));
+            let window = self.compose_window_height();
             if let Some(composer) = &mut self.compose {
                 composer.size.1 = composer.size.1.min(window / 2.);
             }
-            self.reader_scroll.scroll_to_bottom();
+            if self.compose_host.is_none() {
+                self.reader_scroll.scroll_to_bottom();
+            }
         }
         cx.notify();
     }
@@ -1023,7 +1036,7 @@ impl Nimbra {
             editor.load(
                 serial,
                 &html,
-                composer.quoted.as_deref().unwrap_or(""),
+                &composer.quote_block().unwrap_or_default(),
                 focus,
             );
             composer.show_signature = true;
@@ -1100,6 +1113,22 @@ impl Nimbra {
                     }
                 }
             }
+            EditorEvent::Quoted {
+                session,
+                html,
+                text,
+            } => {
+                let on_screen = self.compose.as_ref().is_some_and(|c| c.serial == session);
+                let Some(composer) = self.composer_mut(session) else {
+                    return;
+                };
+                // Sent as edited, its HTML kept; all of it deleted sends none.
+                composer.quoted = edited_quote(&text);
+                composer.quoted_html = composer.quoted.as_ref().map(|_| quote_block(html));
+                if on_screen {
+                    self.composer_changed(cx);
+                }
+            }
             EditorEvent::Pointer(on) => {
                 if let Some(composer) = &mut self.compose
                     && composer.pointing != on
@@ -1171,7 +1200,7 @@ impl Nimbra {
                 }
             }
             EditorEvent::Save => self.save_draft(cx),
-            EditorEvent::ToggleFull => self.detach_compose(cx),
+            EditorEvent::ToggleFull => self.toggle_compose_window(cx),
             EditorEvent::Dropped(paths) => self.attach_files(paths, cx),
             // The page asks: it cannot read the clipboard itself.
             EditorEvent::PastePlain => {
@@ -1254,28 +1283,31 @@ impl Nimbra {
 
     /// Starts moving or resizing the floating composer.
     fn grab_composer(&mut self, grab: Grab, event: &gpui::MouseDownEvent, cx: &mut Context<Self>) {
+        // Docked, only its height changes (`drag_composer`): it needs no place of its own,
+        // and one that opened docked has none (a message window's never floated).
+        let docked = self.compose_docked();
         if let Some(composer) = &mut self.compose
-            && let Some(position) = composer.position
+            && let Some(position) = composer.position.or(docked.then_some((0., 0.)))
             && !composer.full
         {
             let mouse = (from_screen(event.position.x), from_screen(event.position.y));
             composer.grab = Some((grab, mouse, position, composer.size));
             cx.notify();
-            if grab == Grab::Move {
-                self.lift_editor(cx);
-            }
+            self.lift_editor(cx);
         }
     }
 
-    /// The card is being moved: the editor, a native view, reaches the screen apart from the
-    /// app's drawing, so it trailed the card by a frame or two (on Linux, where X11 moves it).
-    /// A picture of it is drawn in its place instead, moving with the card, and the editor
-    /// is set aside until the card is let go (`release_composer`). Elsewhere no picture
-    /// comes, and the editor moves itself.
+    /// The card is being moved or resized: the editor, a native view, reaches the screen
+    /// apart from the app's drawing, so it trailed the card by a frame or two (on Linux,
+    /// where X11 moves it), and resized it showed black where WebKit had yet to draw. A
+    /// picture of it is drawn in its place instead, with the card, and the editor is set
+    /// aside until the card is let go (`release_composer`), laid out at the size it is left
+    /// at. Elsewhere no picture comes, and the editor moves itself.
     fn lift_editor(&mut self, cx: &mut Context<Self>) {
         let Some(editor) = self.editor.clone() else {
             return;
         };
+        let size = editor.shown_size();
         let (taken, picture) = futures::channel::oneshot::channel();
         editor.picture(move |picture| {
             let _ = taken.send(picture);
@@ -1285,17 +1317,14 @@ impl Nimbra {
                 return;
             };
             this.update(cx, |this, cx| {
-                // Still being moved, by the same editor's card.
-                let moving = this
-                    .compose
-                    .as_ref()
-                    .is_some_and(|c| matches!(c.grab, Some((Grab::Move, ..))));
+                // Still being moved or resized, by the same editor's card.
+                let moving = this.compose.as_ref().is_some_and(|c| c.grab.is_some());
                 let same = this
                     .editor
                     .as_ref()
                     .is_some_and(|now| std::rc::Rc::ptr_eq(now, &editor));
                 if moving && same {
-                    this.editor_picture = Some(picture);
+                    this.editor_picture = Some((picture, size));
                     editor.set_aside(true);
                     cx.notify();
                 }
@@ -1377,7 +1406,7 @@ impl Nimbra {
         cx: &mut Context<Self>,
     ) -> Option<(f32, f32, f32, f32)> {
         self.on_desk(Some(window.window_handle()), cx, |this, _| {
-            let c = this.compose.as_ref()?;
+            let c = this.compose.as_ref().filter(|_| !this.compose_docked())?;
             let (x, y) = c.position?;
             Some((x, y, c.size.0, c.size.1))
         })
@@ -1411,11 +1440,13 @@ impl Nimbra {
         let size = window.viewport_size();
         let viewport = (from_screen(size.width), from_screen(size.height));
         let detached = self.compose_detached;
+        let docked = self.compose_docked();
         if let Some(composer) = &mut self.compose {
-            // A window of its own is all composer; elsewhere it floats as in the main window.
+            // A window of its own is all composer; elsewhere it floats as in the main window,
+            // or docks under the conversation as there.
             if detached {
                 composer.full = true;
-            } else if composer.position.is_none() {
+            } else if !docked && composer.position.is_none() {
                 // In the bottom-right corner, sized to fit the window with a margin.
                 const MARGIN: f32 = 20.;
                 composer.size = (
@@ -1444,10 +1475,18 @@ impl Nimbra {
         }
         self.sync_editor(window, cx);
         let t = self.theme();
+        // Docked, it is laid out under the conversation (`MessageWindow::render`), across
+        // the window, its rows as far in as the emails' as in the main window's pane.
+        let (holder, dock) = if docked {
+            (
+                div().flex_none().w_full(),
+                Some((viewport.0, super::reading::ORIGINAL_SIDE)),
+            )
+        } else {
+            (div().absolute().inset_0(), None)
+        };
         Some(
-            div()
-                .absolute()
-                .inset_0()
+            holder
                 .key_context("Composer")
                 .on_action(cx.listener(|this, _: &SendMail, _, cx| this.send_mail(cx)))
                 .on_action(cx.listener(|this, _: &SaveDraft, _, cx| this.save_draft(cx)))
@@ -1455,9 +1494,10 @@ impl Nimbra {
                 .on_action(cx.listener(|this, _: &SendLaterMenu, window, cx| {
                     this.open_send_later(window, cx)
                 }))
-                .on_action(
-                    cx.listener(|this, _: &ToggleFullCompose, _, cx| this.detach_compose(cx)),
-                )
+                .on_action(cx.listener(|this, _: &ToggleFullCompose, window, cx| {
+                    let here = Some(window.window_handle());
+                    this.on_desk(here, cx, |this, cx| this.toggle_compose_window(cx))
+                }))
                 .on_action(cx.listener(|this, _: &Dismiss, _, cx| {
                     if let Some(composer) = this.compose.as_mut()
                         && composer.suggest.take().is_some()
@@ -1467,9 +1507,31 @@ impl Nimbra {
                         this.request_close_compose(cx);
                     }
                 }))
-                .child(self.compose_view(&t, viewport, None, cx))
+                .child(self.compose_view(&t, viewport, dock, cx))
                 .into_any_element(),
         )
+    }
+
+    /// How tall the reply docked in `window` is, while one is (design points).
+    pub(super) fn hosted_dock_height(
+        &mut self,
+        window: &Window,
+        cx: &mut Context<Self>,
+    ) -> Option<f32> {
+        let viewport = from_screen(window.viewport_size().height);
+        self.on_desk(Some(window.window_handle()), cx, |this, _| {
+            let composer = this.compose.as_ref().filter(|_| this.compose_docked())?;
+            Some(dock_height(composer.size.1, viewport))
+        })
+    }
+
+    /// The height of the window the composer is written in (design points).
+    fn compose_window_height(&self) -> f32 {
+        let frame = match self.compose_host {
+            None => self.frame,
+            Some(host) => self.window_frames.get(&host).map(|(frame, _)| *frame),
+        };
+        frame.map_or(0., |f| from_screen(f.size.height))
     }
 
     /// The composer is gone, by whatever way it closed (Esc, ×, ⌘W, Save draft, Discard,
@@ -1571,15 +1633,34 @@ impl Nimbra {
                     n.on_serial(serial, cx, |n, cx| {
                         n.compose_host = Some(handle);
                         n.compose_detached = true;
+                        let home = n.compose_home;
                         n.move_desk(Some(handle));
                         if let Some(composer) = &n.compose {
                             n.pending_focus = Some(composer.to.read(cx).focus_handle(cx));
+                        }
+                        // The main window it left gives the keyboard back to its own view: its
+                        // focus was in the composer's fields, which live on (a closed draft
+                        // keeps them), so once this window closed its shortcuts matched
+                        // nothing until it lost the keyboard and took it again.
+                        if home.is_none() {
+                            n.on_desk(None, cx, |n, _| {
+                                n.pending_focus = Some(n.focus.clone());
+                            });
                         }
                     });
                     cx.notify();
                 });
             }
         });
+    }
+
+    /// The composer into a window of its own, or back from one (⌘⇧F, the editor's too).
+    pub(super) fn toggle_compose_window(&mut self, cx: &mut Context<Self>) {
+        if self.compose_detached {
+            self.attach_compose(cx);
+        } else {
+            self.detach_compose(cx);
+        }
     }
 
     /// Puts a composer in a window of its own back where it came from (the main window if
@@ -1616,9 +1697,10 @@ impl Nimbra {
         cx.notify();
     }
 
-    /// A reply in the main window shows under its conversation, the mail above it still
-    /// readable, while that conversation is the one open; elsewhere (another one opened, the
-    /// list in its place, popped out) it floats as a new message does.
+    /// A reply shows under its conversation, the mail above it still readable: in the main
+    /// window while that conversation is the one open, and in the message window it is
+    /// written in. Elsewhere (another one opened, the list in its place, a window of its
+    /// own) it floats as a new message does.
     pub(super) fn compose_docked(&self) -> bool {
         self.compose.as_ref().is_some_and(|c| c.docked) && self.dock_here()
     }
@@ -1630,21 +1712,22 @@ impl Nimbra {
             .compose
             .as_ref()
             .filter(|_| self.compose_docked())
-            .zip(self.frame)
-            .map_or(0., |(composer, frame)| {
-                dock_height(composer.size.1, from_screen(frame.size.height))
+            .map_or(0., |composer| {
+                dock_height(composer.size.1, self.compose_window_height())
             });
         docked + 8.
     }
 
-    /// The composer is a reply whose conversation is open in the main window's reading pane,
-    /// where it can be docked.
+    /// The composer is a reply under whose conversation it can be docked: open in the main
+    /// window's reading pane, or written in a message window, which shows only that one.
     fn dock_here(&self) -> bool {
         let Some(composer) = &self.compose else {
             return false;
         };
-        self.compose_host.is_none()
-            && matches!(self.status, Status::Demo | Status::Ready)
+        if self.compose_host.is_some() {
+            return !self.compose_detached && composer.dock_on.is_some();
+        }
+        matches!(self.status, Status::Demo | Status::Ready)
             && !self.list_fills()
             && self.picked.len() < 2
             && self.visible().contains(&self.selected)
@@ -1665,7 +1748,10 @@ impl Nimbra {
         composer.grab = None;
         let docked = composer.docked;
         if docked {
-            self.reader_scroll.scroll_to_bottom();
+            // A message window scrolls its own (`MessageWindow::render`).
+            if self.compose_host.is_none() {
+                self.reader_scroll.scroll_to_bottom();
+            }
         } else {
             // Placed again as it floats: where the card was last left (`Nimbra::render`).
             composer.position = None;
@@ -1692,7 +1778,7 @@ impl Nimbra {
             return;
         }
         // The editor back in its place, from the picture that stood in for it.
-        if let Some(picture) = self.editor_picture.take() {
+        if let Some((picture, _)) = self.editor_picture.take() {
             self.editor_pictures_dropped.push(picture);
             if let Some(editor) = &self.editor {
                 editor.set_aside(false);
@@ -4092,7 +4178,11 @@ impl Nimbra {
         // pad their glyphs by 6 more).
         let side = dock.map_or(20., |(_, side)| side);
         let dock_foot = Some(self.sidebar_foot.get()).filter(|foot| {
-            dock.is_some() && *foot > 0. && self.sidebar_open && !self.sidebar_sliding()
+            dock.is_some()
+                && self.compose_host.is_none()
+                && *foot > 0.
+                && self.sidebar_open
+                && !self.sidebar_sliding()
         });
         let icons = side - 6.;
         let field = |label: &str,
@@ -4479,7 +4569,11 @@ impl Nimbra {
                     icon_button(t, "detach")
                         .id("compose-detach")
                         .press(t)
-                        .tooltip(tip(t.dark, t!("compose-open-window"), ""))
+                        .tooltip(tip(
+                            t.dark,
+                            t!("compose-open-window"),
+                            crate::shortcuts::label("full-compose"),
+                        ))
                         .on_mouse_down(
                             MouseButton::Left,
                             cx.listener(|this, _, _, cx| {
@@ -4514,7 +4608,11 @@ impl Nimbra {
                     icon_button(t, "attach")
                         .id("compose-attach")
                         .press(t)
-                        .tooltip(tip(t.dark, t!("compose-back-into-window"), ""))
+                        .tooltip(tip(
+                            t.dark,
+                            t!("compose-back-into-window"),
+                            crate::shortcuts::label("full-compose"),
+                        ))
                         .on_mouse_down(
                             MouseButton::Left,
                             cx.listener(|this, _, _, cx| {
@@ -4806,21 +4904,22 @@ impl Nimbra {
             .when(composer.rich, |d| {
                 let editor = self.editor.clone();
                 let origin = self.editor_origin.clone();
-                // While the card moves, the editor's picture in its place (`lift_editor`).
+                // While the card moves or is resized, the editor's picture in its place
+                // (`lift_editor`).
                 let picture = self
                     .editor_picture
                     .clone()
-                    .filter(|_| matches!(composer.grab, Some((Grab::Move, ..))));
+                    .filter(|_| composer.grab.is_some());
                 // The notices the main window draws over it (window points), cut out of it.
                 let zoom = crate::ui::zoom();
-                let notches: Vec<_> = if self.desk_at.is_none() {
-                    self.notches(viewport)
-                        .into_iter()
-                        .map(|(x, y, w, h)| (x * zoom, y * zoom, w * zoom, h * zoom))
-                        .collect()
-                } else {
-                    Vec::new()
-                };
+                // On a message window's desk, the menu drawn in that window.
+                let notches: Vec<_> = match self.desk_at {
+                    None => self.notches(viewport),
+                    Some(desk) => self.inline_menu_in(desk).into_iter().collect(),
+                }
+                .into_iter()
+                .map(|(x, y, w, h)| (x * zoom, y * zoom, w * zoom, h * zoom))
+                .collect();
                 let tool = |id: usize,
                             name: &'static str,
                             label: &'static str,
@@ -4955,22 +5054,28 @@ impl Nimbra {
                         .min_h(dp(0.))
                         .when(pointing, |d| d.cursor(gpui::CursorStyle::PointingHand))
                         // Where the editor is set (`set_bounds` below, in window points).
-                        .when_some(picture, |d, picture| {
+                        // At the size it was taken at, from the top left, cut to the body
+                        // as the card is resized: stretched, its text would warp.
+                        .when_some(picture, |d, (picture, (width, height))| {
                             let inset = gpui::px(if full { 0. } else { 6. });
                             d.child(
-                                gpui::img(picture)
+                                div()
                                     .absolute()
                                     .top_0()
                                     .bottom_0()
                                     .left(inset)
-                                    .right(inset),
+                                    .right(inset)
+                                    .overflow_hidden()
+                                    .child(
+                                        gpui::img(picture).w(gpui::px(width)).h(gpui::px(height)),
+                                    ),
                             )
                         })
                         .key_context("Editor")
                         .track_focus(&self.editor_focus)
                         .child(
                             gpui::canvas(
-                                move |bounds, _, _| {
+                                move |bounds, window, _| {
                                     // Floating, the editor (a native view) leaves the card's
                                     // side edges free for resizing.
                                     let inset = if full { 0. } else { 6. };
@@ -4979,6 +5084,7 @@ impl Nimbra {
                                         f32::from(bounds.origin.y),
                                     ));
                                     if let Some(editor) = &editor {
+                                        editor.set_scale(window.scale_factor());
                                         // In whole points, rounded inward: resizing leaves
                                         // the space a fraction (the edge follows the
                                         // mouse), and a native view rounded outward covers
@@ -5526,6 +5632,8 @@ impl Nimbra {
                         .items_center()
                         .justify_center()
                         .when(!full && !docked, |d| d.rounded(dp(18.)))
+                        // Clear of the composer's edges, however narrow it is.
+                        .px(dp(16.))
                         .bg(t.scrim)
                         .occlude()
                         .child(
@@ -5533,9 +5641,10 @@ impl Nimbra {
                                 .flex()
                                 .flex_col()
                                 .gap(dp(14.))
-                                // At least this wide, and wider when the keys' labels need
-                                // it (Ctrl+Backspace on Windows is longer than ⌘⌫).
-                                .min_w(dp(410.))
+                                // As wide as its buttons in a row (Ctrl+Backspace on
+                                // Windows is longer than ⌘⌫), at most the composer's
+                                // width: narrower, they wrap (below).
+                                .max_w_full()
                                 .p(dp(22.))
                                 .rounded(dp(16.))
                                 .bg(t.raised)
@@ -5545,12 +5654,8 @@ impl Nimbra {
                                 .child(serif(&t!("compose-save-title"), 24., t.text))
                                 .child(meta(t!("compose-save-detail"), t.text2))
                                 .child(
-                                    div()
-                                        .flex()
-                                        .items_center()
-                                        .gap(dp(8.))
-                                        .pt(dp(4.))
-                                        .child(
+                                    crate::ui::dialog_buttons(
+                                        Some(
                                             button(
                                                 t,
                                                 ButtonKind::Ghost,
@@ -5560,14 +5665,12 @@ impl Nimbra {
                                             .id("ask-discard")
                                             .press_soft()
                                             .text_color(t.rose)
-                                            .on_click(
-                                                cx.listener(|this, _, _, cx| {
-                                                    this.answer_close_compose(false, cx)
-                                                }),
-                                            ),
-                                        )
-                                        .child(div().flex_1())
-                                        .child(
+                                            .on_click(cx.listener(|this, _, _, cx| {
+                                                this.answer_close_compose(false, cx)
+                                            }))
+                                            .into_any_element(),
+                                        ),
+                                        [
                                             button(
                                                 t,
                                                 ButtonKind::Secondary,
@@ -5576,29 +5679,29 @@ impl Nimbra {
                                             )
                                             .id("ask-cancel")
                                             .press_soft()
-                                            .on_click(
-                                                cx.listener(|this, _, _, cx| {
-                                                    this.request_close_compose(cx)
-                                                }),
-                                            ),
-                                        )
-                                        .child(crate::ui::glow(
-                                            button(
-                                                t,
-                                                ButtonKind::Primary,
-                                                &t!("compose-save-draft"),
-                                                Some("↵"),
-                                            )
-                                            .id("ask-save")
-                                            .press_soft()
-                                            .on_click(
-                                                cx.listener(|this, _, _, cx| {
+                                            .on_click(cx.listener(|this, _, _, cx| {
+                                                this.request_close_compose(cx)
+                                            }))
+                                            .into_any_element(),
+                                            crate::ui::glow(
+                                                button(
+                                                    t,
+                                                    ButtonKind::Primary,
+                                                    &t!("compose-save-draft"),
+                                                    Some("↵"),
+                                                )
+                                                .id("ask-save")
+                                                .press_soft()
+                                                .on_click(cx.listener(|this, _, _, cx| {
                                                     this.answer_close_compose(true, cx)
-                                                }),
-                                            ),
-                                            "ask-save",
-                                            true,
-                                        )),
+                                                })),
+                                                "ask-save",
+                                                true,
+                                            )
+                                            .into_any_element(),
+                                        ],
+                                    )
+                                    .pt(dp(4.)),
                                 ),
                         ),
                 )
@@ -5678,6 +5781,9 @@ impl Render for ComposeWindow {
                 });
             }))
             .children(content)
+            // On Linux the composer's menus (Signature, From) are drawn in this window, over
+            // everything else; the editor leaves a hole for them (`notches`).
+            .children(owner.update(cx, |n, cx| n.inline_menu_view(window.window_handle(), cx)))
     }
 }
 
@@ -5796,6 +5902,42 @@ fn now_ms() -> i64 {
         .map_or(0, |d| d.as_millis() as i64)
 }
 
+/// An edited quote's HTML, still marked as the quote block (`editor::draft_parts` finds it
+/// there when the draft is opened again), even once the editor took its outer block away.
+fn quote_block(html: String) -> String {
+    if ["class=\"gmail_quote", "class=\"nimbra-quote"]
+        .iter()
+        .any(|m| html.contains(m))
+    {
+        html
+    } else {
+        format!("<div class=\"nimbra-quote\">{html}</div>")
+    }
+}
+
+/// The quote's text as edited in the editor (its lines without "> "), for the plain part:
+/// the lines under a reply's "… wrote:" get theirs back. `None` once all of it is deleted.
+fn edited_quote(text: &str) -> Option<String> {
+    let text = text.trim_end();
+    if text.trim().is_empty() {
+        return None;
+    }
+    let lines: Vec<&str> = text.lines().collect();
+    let Some(intro) = lines
+        .iter()
+        .take(2)
+        .position(|l| l.trim_end().ends_with("wrote:"))
+    else {
+        return Some(text.to_string());
+    };
+    let mut quoted = lines[..=intro].join("\n");
+    for line in &lines[intro + 1..] {
+        quoted.push_str(if line.is_empty() { "\n>" } else { "\n> " });
+        quoted.push_str(line);
+    }
+    Some(quoted)
+}
+
 /// A signature edited in the editor, as it is kept and sent: each picture the page shows
 /// from its downloaded copy (a `data:` address) is its web address again, as in `kept`, the
 /// signature it was edited from, and the whole is cleaned as any signature is.
@@ -5818,6 +5960,26 @@ fn edited_signature_with(shown: &str, kept: &str, copy: impl Fn(&str) -> Option<
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn an_edited_quote_stays_quoted() {
+        // A line taken out of a reply's quote, as the editor shows it (no "> ").
+        let edited = edited_quote("On 1 Dec, Kristina wrote:\nLunch?\n\nRoom 4\n").unwrap();
+        assert_eq!(edited, "On 1 Dec, Kristina wrote:\n> Lunch?\n>\n> Room 4");
+        // Its HTML, whatever the editor left of it, is still found as the quote.
+        let sent =
+            crate::editor::message_html_quoting("Yes.", None, &quote_block("<b>Lunch?</b>".into()));
+        assert_eq!(
+            crate::editor::draft_parts(&sent)
+                .map(|(own, _)| own)
+                .as_deref(),
+            Some("Yes.")
+        );
+        // A forward has no "wrote:" and stays as it is; all of it deleted leaves none.
+        let forward = "---------- Forwarded message ---------\nFrom: Kristina";
+        assert_eq!(edited_quote(forward).as_deref(), Some(forward));
+        assert_eq!(edited_quote(" \n\n"), None);
+    }
 
     #[test]
     fn an_edited_signature_keeps_its_links() {

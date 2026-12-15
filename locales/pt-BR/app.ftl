@@ -229,3 +229,14 @@ app-downloads = Downloads
 
 app-loading-slow = O servidor de e-mail está demorando para responder: uma caixa grande pode levar alguns minutos na primeira vez. O Nimbra continua tentando sozinho; você não precisa fazer nada.
 app-loading-rate-limited = O serviço de e-mail pediu ao Nimbra para ir mais devagar por um momento. Ele continua tentando sozinho; você não precisa fazer nada.
+
+# The card at the bottom of the window while an account's mail service holds it back for
+# asking too much (Gmail's bandwidth limit). { $account } is its address.
+app-cooldown-card = Sincronização pausada para { $account }: limite do serviço de e-mail atingido
+# Beside it: when it is checked again. { $time } is minutes and seconds ("4:07").
+app-cooldown-left = Tentando de novo em { $time }
+# The same, once the wait is over and it is being checked.
+app-cooldown-now = Tentando de novo…
+# The notification when that starts.
+app-cooldown-title = Sincronização pausada
+app-cooldown-body = { $account } atingiu o limite do seu serviço de e-mail. O Nimbra tenta de novo sozinho em { $time }.

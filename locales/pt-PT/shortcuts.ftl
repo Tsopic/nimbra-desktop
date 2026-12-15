@@ -50,7 +50,7 @@ shortcuts-action-send-later = Enviar mais tarde
 shortcuts-action-send-scheduled-now = Enviar já uma mensagem agendada
 shortcuts-action-save-draft = Guardar rascunho
 shortcuts-action-attach-files = Anexar ficheiros
-shortcuts-action-full-compose = Abrir numa janela própria
+shortcuts-action-full-compose = Abrir numa janela própria, ou voltar
 shortcuts-action-bold = Negrito
 shortcuts-action-italic = Itálico
 shortcuts-action-underline = Sublinhado
@@ -74,7 +74,7 @@ shortcuts-action-hide-app = Ocultar o Nimbra
 # "⌘Q is { name }, which can't be changed."
 shortcuts-fixed-send-mail = Enviar
 shortcuts-fixed-save-draft = Guardar rascunho
-shortcuts-fixed-toggle-full-compose = Abrir numa janela própria
+shortcuts-fixed-toggle-full-compose = Abrir numa janela própria, ou voltar
 shortcuts-fixed-undo = Desfazer
 shortcuts-fixed-copy = Copiar
 shortcuts-fixed-dismiss = Fechar ou voltar

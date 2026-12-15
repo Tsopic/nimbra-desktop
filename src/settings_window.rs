@@ -1342,21 +1342,21 @@ impl SettingsWindow {
                                 .child(t!("settings-sign-out-detail")),
                         )
                         .child(
-                            div()
-                                .flex()
-                                .justify_end()
-                                .gap(dp(8.))
-                                .pt(dp(10.))
-                                .child(
+                            crate::ui::dialog_buttons(
+                                None,
+                                [
                                     button(t, ButtonKind::Secondary, &t!("settings-cancel"), None)
                                         .id("cancel-remove")
                                         .map(|b| self.dialog_button(b, 0, t))
                                         .press_soft()
                                         .on_click(
                                             cx.listener(|this, _, _, cx| this.cancel_remove(cx)),
-                                        ),
-                                )
-                                .child(self.dialog_button(danger, 1, t)),
+                                        )
+                                        .into_any_element(),
+                                    self.dialog_button(danger, 1, t).into_any_element(),
+                                ],
+                            )
+                            .pt(dp(10.)),
                         ),
                 )
                 .into_any_element(),
@@ -1641,7 +1641,13 @@ impl Render for SettingsWindow {
                                 // inside is measured at the width it is drawn at (under
                                 // `max_w` GPUI measured it wider, a line short, and a card
                                 // with two lines ran into the gap under it).
-                                _ => d.w(dp(pane.min(680.))).pt(dp(PANE_TOP)).pb(dp(40.)),
+                                // In the middle of a wider pane (its padding kept), so a
+                                // large window has the page in its middle, not at its left.
+                                _ => d
+                                    .w(dp(pane.min(680.)))
+                                    .mx_auto()
+                                    .pt(dp(PANE_TOP))
+                                    .pb(dp(40.)),
                             })
                             // In a window too narrow for the sections beside the page, the way
                             // back to them (Escape too).
@@ -2322,6 +2328,26 @@ impl SettingsWindow {
                 |this, i, cx| this.pick_save_to(i, cx),
             ),
         );
+        // Nimbra in the tray (the menu bar on a Mac): its own preference (`tray`), saved at
+        // once, and the icon comes or goes with it.
+        let kept = crate::tray::kept_in_tray();
+        let tray_detail = if crate::tray::available() {
+            t!("settings-tray-detail")
+        } else {
+            t!("settings-tray-none")
+        };
+        let tray_row = row(
+            t,
+            &t!("settings-tray"),
+            &tray_detail,
+            switch(t, kept)
+                .id("tray")
+                .stop(self.stops.get("tray", cx).round(10.5), t)
+                .on_click(cx.listener(move |_, _, _, cx| {
+                    crate::tray::set_kept_in_tray(!kept);
+                    cx.notify();
+                })),
+        );
         let update_row = self.toggle(
             t,
             "auto-update",
@@ -2331,9 +2357,9 @@ impl SettingsWindow {
             cx,
             |n| n.settings.auto_update = !n.settings.auto_update,
         );
-        // Opening at login is the Mac's (macOS 13 and later) and Linux's for now. Updating
-        // is everywhere; on Linux only the .deb's Nimbra has a package source to update from.
-        let mut rows = vec![every_row, save_row];
+        // Opening at login needs macOS 13 on a Mac. Updating is everywhere; on Linux only the
+        // .deb's Nimbra has a package source to update from.
+        let mut rows = vec![tray_row, every_row, save_row];
         if crate::system::can_open_at_login() {
             rows.insert(0, login_row);
         }
@@ -6151,8 +6177,9 @@ impl SettingsWindow {
                     .h(dp(SIG_EDITOR_HEIGHT))
                     .child(
                         gpui::canvas(
-                            move |bounds, _, _| {
+                            move |bounds, window, _| {
                                 if let Some(editor) = &editor {
+                                    editor.set_scale(window.scale_factor());
                                     // Inset past the frame's rounded corners (radius 10:
                                     // its arc is 3 in at the diagonal), so the square
                                     // native view never covers them; the frame's own
@@ -6773,21 +6800,26 @@ impl SettingsWindow {
                             t!("settings-signature-delete-detail")
                         }))
                         .child(
-                            div()
-                                .flex()
-                                .justify_end()
-                                .gap(dp(8.))
-                                .pt(dp(10.))
-                                .child(
-                                    button(t, ButtonKind::Secondary, &t!("settings-cancel"), None)
-                                        .id("cancel-delete-signature")
-                                        .map(|b| self.dialog_button(b, 0, t))
-                                        .press_soft()
-                                        .on_click(cx.listener(|this, _, _, cx| {
-                                            this.cancel_delete_signature(cx)
-                                        })),
-                                )
-                                .child(self.dialog_button(danger, 1, t)),
+                            crate::ui::dialog_buttons(
+                                None,
+                                [
+                                    (button(
+                                        t,
+                                        ButtonKind::Secondary,
+                                        &t!("settings-cancel"),
+                                        None,
+                                    )
+                                    .id("cancel-delete-signature")
+                                    .map(|b| self.dialog_button(b, 0, t))
+                                    .press_soft()
+                                    .on_click(cx.listener(
+                                        |this, _, _, cx| this.cancel_delete_signature(cx),
+                                    )))
+                                    .into_any_element(),
+                                    (self.dialog_button(danger, 1, t)).into_any_element(),
+                                ],
+                            )
+                            .pt(dp(10.)),
                         ),
                 )
                 .into_any_element(),
@@ -6900,21 +6932,28 @@ impl SettingsWindow {
                         )
                         .child(div().text_color(t.text2).child(detail))
                         .child(
-                            div()
-                                .flex()
-                                .justify_end()
-                                .gap(dp(8.))
-                                .pt(dp(10.))
-                                .child(
-                                    button(t, ButtonKind::Secondary, &t!("settings-cancel"), None)
-                                        .id("cancel-reset-shortcuts")
-                                        .map(|b| self.dialog_button(b, 0, t))
-                                        .press_soft()
-                                        .on_click(cx.listener(|this, _, _, cx| {
+                            crate::ui::dialog_buttons(
+                                None,
+                                [
+                                    (button(
+                                        t,
+                                        ButtonKind::Secondary,
+                                        &t!("settings-cancel"),
+                                        None,
+                                    )
+                                    .id("cancel-reset-shortcuts")
+                                    .map(|b| self.dialog_button(b, 0, t))
+                                    .press_soft()
+                                    .on_click(
+                                        cx.listener(|this, _, _, cx| {
                                             this.cancel_reset_shortcuts(cx)
-                                        })),
-                                )
-                                .child(self.dialog_button(danger, 1, t)),
+                                        }),
+                                    ))
+                                    .into_any_element(),
+                                    (self.dialog_button(danger, 1, t)).into_any_element(),
+                                ],
+                            )
+                            .pt(dp(10.)),
                         ),
                 )
                 .into_any_element(),

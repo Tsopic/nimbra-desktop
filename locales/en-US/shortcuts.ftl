@@ -50,7 +50,7 @@ shortcuts-action-send-later = Send later
 shortcuts-action-send-scheduled-now = Send a scheduled message now
 shortcuts-action-save-draft = Save draft
 shortcuts-action-attach-files = Attach files
-shortcuts-action-full-compose = Open in its own window
+shortcuts-action-full-compose = Open in its own window, or back
 shortcuts-action-bold = Bold
 shortcuts-action-italic = Italic
 shortcuts-action-underline = Underline
@@ -74,7 +74,7 @@ shortcuts-action-hide-app = Hide Nimbra
 # "⌘Q is { name }, which can't be changed."
 shortcuts-fixed-send-mail = Send
 shortcuts-fixed-save-draft = Save draft
-shortcuts-fixed-toggle-full-compose = Open in its own window
+shortcuts-fixed-toggle-full-compose = Open in its own window, or back
 shortcuts-fixed-undo = Undo
 shortcuts-fixed-copy = Copy
 shortcuts-fixed-dismiss = Close or go back

@@ -106,3 +106,8 @@ system-about-changelog = Değişiklik günlüğü
 
 # A mailbox that took more than a minute to load.
 system-checking-too-slow = Posta sunucusunun yanıt vermesi çok uzun sürdü. Yeniden denemek için yenileyin.
+
+## The tray icon's menu (Windows, Linux) and the menu bar icon's (macOS).
+tray-open = Nimbra’yı Aç
+tray-check = Yeni Postaları Denetle
+tray-quit = Nimbra’dan Çık

@@ -241,3 +241,14 @@ app-downloads = Завантаження
 
 app-loading-slow = Поштовий сервер довго відповідає: велика скринька вперше може завантажуватися кілька хвилин. Nimbra сама продовжує спроби; від вас нічого не потрібно.
 app-loading-rate-limited = Поштова служба попросила Nimbra на мить пригальмувати. Вона сама продовжує спроби; від вас нічого не потрібно.
+
+# The card at the bottom of the window while an account's mail service holds it back for
+# asking too much (Gmail's bandwidth limit). { $account } is its address.
+app-cooldown-card = Синхронізацію { $account } призупинено: досягнуто ліміту поштової служби
+# Beside it: when it is checked again. { $time } is minutes and seconds ("4:07").
+app-cooldown-left = Повтор через { $time }
+# The same, once the wait is over and it is being checked.
+app-cooldown-now = Повторна спроба…
+# The notification when that starts.
+app-cooldown-title = Синхронізацію призупинено
+app-cooldown-body = { $account } досяг ліміту своєї поштової служби. Nimbra сама повторить спробу через { $time }.

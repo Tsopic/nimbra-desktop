@@ -263,3 +263,14 @@ app-downloads = Stažené soubory
 
 app-loading-slow = Poštovnímu serveru odpověď chvíli trvá: velká schránka se může poprvé načítat i několik minut. Nimbra to sama zkouší dál; od tebe není nic potřeba.
 app-loading-rate-limited = Poštovní služba požádala Nimbru, aby na chvíli zpomalila. Sama to zkouší dál; od tebe není nic potřeba.
+
+# The card at the bottom of the window while an account's mail service holds it back for
+# asking too much (Gmail's bandwidth limit). { $account } is its address.
+app-cooldown-card = Synchronizace účtu { $account } pozastavena: dosažen limit poštovní služby
+# Beside it: when it is checked again. { $time } is minutes and seconds ("4:07").
+app-cooldown-left = Další pokus za { $time }
+# The same, once the wait is over and it is being checked.
+app-cooldown-now = Zkouším znovu…
+# The notification when that starts.
+app-cooldown-title = Synchronizace pozastavena
+app-cooldown-body = Účet { $account } dosáhl limitu své poštovní služby. Nimbra to sama zkusí znovu za { $time }.

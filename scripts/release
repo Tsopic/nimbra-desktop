@@ -16,8 +16,8 @@
 #      Mac app from the tag on GitHub's Macs, signs, notarizes and staples it and its disk
 #      images, attests where they were built, and publishes the GitHub Release with the
 #      changelog section as its notes; the Windows and Linux workflows add theirs
-#   6. points the Homebrew cask (nimbra-mail/homebrew-tap) at the new DMG, except for an
-#      alpha or beta
+#   6. the workflow points the Homebrew cask (nimbra-mail/homebrew-tap) at the new DMG
+#      (except for an alpha or beta); with --local, this script does
 #
 # --local builds, signs and notarizes on this Mac instead (scripts/build-macos-release.sh),
 # before anything is committed, and publishes the release from here: the way releases were
@@ -250,7 +250,10 @@ echo "$(gh release view "$TAG" --json url -q .url)"
 # `brew install --cask nimbra-mail/tap/nimbra` installs it. Apple silicon only: Intel Macs
 # download their own version from the website. An alpha or beta is left out.
 # The release is out either way: if this fails, it says what to set by hand.
-if [ -z "$STAGE" ]; then
+# From a tag on GitHub, macos.yml's `homebrew` job does this; here only for --local.
+if [ -z "$STAGE" ] && [ "$LOCAL" = 0 ]; then
+  echo "The release workflow updates the Homebrew cask once you approve it (homebrew-tap)."
+elif [ -z "$STAGE" ]; then
   say "Updating the Homebrew cask"
   # The checksum the release lists, whichever Mac built it.
   SHA="$(gh release download "$TAG" -p SHA256SUMS.txt -O - | awk -v f="Nimbra-$VERSION.dmg" '$2 == f { print $1 }')"
@@ -265,11 +268,13 @@ if [ -z "$STAGE" ]; then
   CASK="$TAP/Casks/nimbra.rb"
   set_cask() {
     gh repo clone nimbra-mail/homebrew-tap "$TAP" -- --quiet --depth 1 || return 1
-    sed -i '' -E \
+    # -i.bak works with both macOS's sed and GNU sed.
+    sed -i.bak -E \
       -e "s/^  version \"[^\"]*\"/  version \"$VERSION\"/" \
       -e "s/^  sha256 \"[^\"]*\"/  sha256 \"$SHA\"/" \
       -e "s/^  depends_on macos: .*/  depends_on macos: :$MACOS/" \
       "$CASK" || return 1
+    rm -f "$CASK.bak"
     # Every line must now say this release, or the cask's layout changed: nothing is pushed.
     local cask
     cask="$(cat "$CASK")"

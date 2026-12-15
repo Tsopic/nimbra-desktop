@@ -15,7 +15,8 @@ mod platform {
     use windows::Win32::Foundation::{ERROR_ALREADY_EXISTS, GetLastError};
     use windows::Win32::System::Threading::CreateMutexW;
     use windows::Win32::UI::WindowsAndMessaging::{
-        FindWindowW, IsIconic, SW_RESTORE, SetForegroundWindow, ShowWindow,
+        FindWindowW, IsIconic, IsWindowVisible, SW_RESTORE, SW_SHOW, SetForegroundWindow,
+        ShowWindow,
     };
     use windows::core::w;
 
@@ -44,6 +45,10 @@ mod platform {
             let Ok(window) = FindWindowW(w!("Zed::Window"), w!("Nimbra")) else {
                 return;
             };
+            // Hidden in the tray (`tray`): shown again.
+            if !IsWindowVisible(window).as_bool() {
+                let _ = ShowWindow(window, SW_SHOW);
+            }
             if IsIconic(window).as_bool() {
                 let _ = ShowWindow(window, SW_RESTORE);
             }

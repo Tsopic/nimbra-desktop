@@ -78,6 +78,19 @@ settings-save-ask = Ερώτηση κάθε φορά
 settings-save-choose = Επιλογή
 # { $folder } is the folder's name.
 settings-save-ask-detail = Ρωτά για κάθε αρχείο, ξεκινώντας από τον φάκελο { $folder }.
+# Nimbra's icon in the tray (the menu bar on a Mac), and closing the window leaving it running.
+settings-tray =
+    { $os ->
+        [macos] Εμφάνιση του Nimbra στη γραμμή μενού
+       *[other] Διατήρηση του Nimbra στην περιοχή ειδοποιήσεων
+    }
+settings-tray-detail =
+    { $os ->
+        [macos] Ανοίξτε το Nimbra, ελέγξτε για νέα μηνύματα ή κλείστε το από το εικονίδιό του στη γραμμή μενού.
+       *[other] Όταν κλείνετε το παράθυρο, το Nimbra συνεχίζει να εκτελείται στην περιοχή ειδοποιήσεων, ελέγχει για νέα μηνύματα και σας ειδοποιεί. Για έξοδο, χρησιμοποιήστε το μενού του εικονιδίου.
+    }
+# Linux, on a desktop with no tray (GNOME without an extension).
+settings-tray-none = Η επιφάνεια εργασίας σας δεν έχει περιοχή ειδοποιήσεων για το Nimbra, οπότε το κλείσιμο του παραθύρου κλείνει και το Nimbra.
 settings-auto-update = Αυτόματη ενημέρωση
 # What the update check does: where it looks differs (the Mac's feed is on nimbra.me,
 # Windows' on Nimbra's GitHub releases, Linux's package source).
@@ -368,6 +381,45 @@ settings-shortcuts-preset-detail =
 settings-notify = Γνωστοποίηση για νέα μηνύματα
 # Under a switch the system's settings keep from working.
 settings-notifications-blocked = Απενεργοποιημένες για το Nimbra στις { -notification-settings }.
+# Setup in the macOS Notifications pane. Allow Notifications is the system switch.
+settings-notification-test = Δοκιμαστική ειδοποίηση
+settings-notification-send-test = Αποστολή δοκιμής
+settings-notification-testing = Αναμονή για το σύστημα…
+settings-notification-accepted = Στάλθηκε. Δεν εμφανίστηκε μπάνερ; Ελέγξτε τη Συγκέντρωση ή τη λειτουργία «Μην ενοχλείτε».
+settings-notification-open = Άνοιγμα ρυθμίσεων
+settings-notification-failed = Δεν ήταν δυνατή η αποστολή γνωστοποίησης. Ελέγξτε τις ρυθμίσεις συστήματος.
+settings-guide-setup = Ρύθμιση ειδοποιήσεων
+settings-guide-back = Επιστροφή στο Nimbra
+settings-guide-close = Κλείσιμο οδηγού γνωστοποιήσεων
+settings-guide-switch = Ενεργοποιήστε τις γνωστοποιήσεις
+settings-guide-banners = Επιλέξτε Πλαίσια ή Ειδοποιήσεις
+settings-guide-location = Γνωστοποιήσεις › Nimbra
+settings-guide-ask = Να επιτρέπονται ειδοποιήσεις για νέα μηνύματα
+settings-guide-ask-detail = Το { -device } θα ρωτήσει αν το Nimbra μπορεί να σας στέλνει γνωστοποιήσεις.
+settings-guide-allow = Αίτημα άδειας
+settings-guide-prompt = Αναμονή για άδεια
+settings-guide-prompt-detail = Επιλέξτε «Αποδοχή» στο αίτημα του { -os }.
+settings-guide-checking = Έλεγχος ρυθμίσεων γνωστοποιήσεων…
+settings-guide-bundle = Ανοίξτε το Nimbra.app για να ρυθμίσετε τις γνωστοποιήσεις.
+settings-guide-unavailable = Δεν ήταν δυνατή η πρόσβαση στις ρυθμίσεις γνωστοποιήσεων
+settings-guide-manual = Ανοίξτε Ρυθμίσεις συστήματος › Γνωστοποιήσεις › Nimbra και επιστρέψτε εδώ.
+settings-guide-blocked = Οι γνωστοποιήσεις του Nimbra είναι απενεργοποιημένες σε αυτό το { -device }
+settings-guide-still-blocked = Οι γνωστοποιήσεις είναι ακόμη απενεργοποιημένες στις Ρυθμίσεις συστήματος
+settings-guide-still-quiet = Τα πλαίσια είναι ακόμη απενεργοποιημένα στις Ρυθμίσεις συστήματος
+settings-guide-allow-detail = Στις Ρυθμίσεις συστήματος › Γνωστοποιήσεις › Nimbra, ενεργοποιήστε το «Να επιτρέπονται οι γνωστοποιήσεις». Επιστρέψτε εδώ για δοκιμή.
+settings-guide-quiet = Τα πλαίσια είναι απενεργοποιημένα
+settings-guide-banner-detail = Στις Ρυθμίσεις συστήματος › Γνωστοποιήσεις › Nimbra, επιλέξτε «Πλαίσια» ή «Ειδοποιήσεις». Επιστρέψτε εδώ για δοκιμή.
+settings-guide-open = Άνοιγμα Ρυθμίσεων συστήματος
+settings-guide-check = Νέος έλεγχος
+settings-guide-ready = Οι γνωστοποιήσεις επιτρέπονται
+settings-guide-sample = Αυτή είναι μια δοκιμαστική γνωστοποίηση από το Nimbra.
+settings-guide-test-detail = Στείλτε ένα δοκιμαστικό πλαίσιο χωρίς να χρησιμοποιηθεί η αλληλογραφία σας.
+settings-guide-confirm = Είδατε το δοκιμαστικό πλαίσιο;
+settings-guide-seen = Ναι, το είδα
+settings-guide-not-seen = Όχι
+settings-guide-done = Οι γνωστοποιήσεις λειτουργούν
+settings-guide-missing = Ελέγξτε την Εστίαση και τα πλαίσια
+settings-guide-focus = Στο Κέντρο ελέγχου, ελέγξτε αν μια Εστίαση σιγάζει το Nimbra. Στις Ρυθμίσεις συστήματος › Γνωστοποιήσεις › Nimbra, επιλέξτε «Πλαίσια» ή «Ειδοποιήσεις». Μετά δοκιμάστε ξανά.
 settings-notify-about = Γνωστοποίηση για
 settings-notify-inbox = Εισερχόμενα
 settings-notify-all-folders = Όλους τους φακέλους

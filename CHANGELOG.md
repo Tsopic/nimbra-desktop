@@ -2,16 +2,56 @@
 
 ## [Unreleased]
 
+### Changed
+- **Move a message into its own window and back from the keyboard.** ⌘⇧F (Ctrl+Shift+F on Windows and Linux) now also puts a message written in its own window back where it came from, from that window too, and the buttons for it show the shortcut.
+- **Progress bars take your Custom accent color.** With Colors set to Custom, progress bars such as Downloading mail and an update's download now fill with your accent as one solid color, as they do in Mono, instead of a gradient. Thanks, [kwinchester531](https://github.com/kwinchester531).
+
+### Fixed
+- **The Signature menu shows in a reply in its own window on Linux.** In a reply or new message popped out into a window of its own, its menus, such as Signature, opened as an empty box; they show their choices again.
+- **Typing works when you come back to Nimbra on Linux.** Switching back to Nimbra with the keyboard while the pointer rested over an email or the message you were writing, keys went nowhere until you clicked: they now go where you were typing, and shortcuts work.
+- **Shortcuts work after a message in its own window closes.** Closing or discarding a message moved into its own window left the main window's shortcuts doing nothing until you switched away and back.
+- **An assistant's message names everyone it goes to.** Before sending a message an AI assistant wrote, Nimbra asks about the people you haven't written to, but it missed an address after a semicolon in To, Cc or Bcc, though the message still went there. Every recipient is now named. Thanks, [pincetgore](https://github.com/pincetgore).
+- **Folders Nimbra makes while it starts can be opened.** While Nimbra opened its connection for AI assistants at launch, a folder made at the same moment could come out with no access, so nothing could be saved in it. Thanks, [pincetgore](https://github.com/pincetgore).
+
+## [0.1.64] - 2026-12-15
+
+### Fixed
+- **Nimbra no longer closes when it shows some emails.** An email whose markup put a curly quote right before the end of a tag, as some senders write them, closed Nimbra 0.1.63 as soon as it was shown, and again at every launch while that conversation was selected. It now opens as any other.
+
+## [0.1.63] - 2026-12-14
+
 ### New
+- **Nimbra stays in the tray, and opens at login on every system.** Closing the window now leaves Nimbra running in the tray on Windows and Linux, still checking for mail and notifying you; its icon opens Nimbra, and its menu checks for mail or quits. On a Mac it is an icon in the menu bar. Open Nimbra at login now works on Windows too, and opened at login Nimbra starts in the tray without a window. Turn it off in Settings › General › Keep Nimbra in the tray. Thanks, [ososstar](https://github.com/ososstar), for the idea.
 - **Search with Gmail's search words, on every account.** `from:`, `to:`, `subject:`, `in:`, `is:unread`, `has:attachment`, `before:` and `after:`, "exact phrases", `OR` and `-` to leave a word out now work on every account, and in the mail kept on your computer. The words found are lit in the results, and opening one goes to the message that matched. Thanks, [kwinchester531](https://github.com/kwinchester531).
 - **Custom theme colors.** Settings › Appearance › Colors has a Custom choice: pick your own background, text, sidebar, accent and other colors for light and dark, starting from any preset, with a live preview and a warning when text would be hard to read. Thanks, [kwinchester531](https://github.com/kwinchester531).
 
+### Changed
+- **Settings stays in the middle of a wide window.** In a Settings window wider than its page, the page now sits in the middle of the room beside the sections, with its margins, instead of against the left.
+- **Nimbra matches your monitor's scale on Linux.** Each window is now drawn at the scale your desktop sets for the monitor it is on, such as 1.5 on a 4K screen and 1 on a regular one, and changes as you move it between them. A scale changed in your display settings, or a monitor plugged in, is followed at once. Where the desktop enlarges apps on its own (GNOME's default) or you set `Xft.dpi`, nothing changes.
+- **A reply docks in a message window too.** A reply written in a conversation's own window now sits under the conversation, as it does in the main window, instead of floating over it. Its pop-out button floats it, and the next reply opens as you left this one, in either window.
+- **Edit the quoted message in a reply or forward.** The quote under "•••" can now be changed like the rest of the message: delete parts or all of it, or bold, italicize, underline and link its words with the toolbar and shortcuts. Quoted text too dark or too light to read on your theme is shown in readable colours while you write, and is sent as it was. Thanks, [kwinchester531](https://github.com/kwinchester531).
+- **Attachments preview in the system's Quick Look panel.** Previewing an attachment now opens macOS's own Quick Look panel, with Share, Markup and Open with, in place of the debugging tool it used before. Thanks, [phamleduy04](https://github.com/phamleduy04).
+- **New mail notifications show sooner.** Nimbra no longer downloads each new conversation in full before telling you about it: the notification and the inbox row come from the summary it already has, and the conversation is downloaded as any other is, by the usual prefetch or when you open it. Thanks, [Tsopic](https://github.com/Tsopic).
+
 ### Fixed
+- **Web addresses written as text in an email are links.** An address such as https://wormhole.app typed into an email, rather than linked by its sender, could only be copied. It now opens in your browser with a click, in the reader and in the email's own formatting, as in Gmail.
+- **Emails you opened before the last update show in their own formatting, with every picture.** Messages Nimbra had already downloaded when the limits for large emails were raised stayed as they were: shown as text only, or with some embedded pictures missing. They are downloaded again once, the next time you open them.
+- **Nimbra stays out of the way of games on Windows.** While another app is in front in full screen, presenting, or with Do not disturb on, Nimbra's notices such as "Update ready" no longer open over it, even for a moment. The update still waits in Settings and the sidebar. Thanks, [jab098](https://github.com/jab098), for the report.
+- **Menus open in the window you click them in on Linux.** The ⋯, Labels, Move to and other menus opened from a conversation's own window now open there, under their button, instead of over the main window.
+- **Emails no longer look too large on Linux desktops that scale GTK by 2.** On a monitor at scale 1, with `GDK_SCALE=2` set as some desktops do, an email's text was drawn larger than the rest of the app. It now matches it at every scale.
+- **Gmail over IMAP waits out Gmail's limit instead of hammering it.** When Gmail holds back an account synced over IMAP (a bare "System Error (Failure)"), Nimbra pauses that account's sync for a while, longer each time it happens, shows **Sync paused** with the time left, and tells you once with a notification. Downloading the mailbox in the background is paced for Gmail over IMAP so it stays under Gmail's daily limit. Thanks, [quan-ah](https://github.com/quan-ah).
 - **Delete Forever leaves alone what it can't delete.** In All inboxes, conversations of an account that wasn't connected went from the list and from this computer as if deleted, though they stayed on the server and came back with the next check. They now stay where they are, and only what is deleted goes. Thanks, [pincetgore](https://github.com/pincetgore).
 - **Security fixes from two libraries Nimbra uses.** Nimbra now uses the fixed versions of the library that reads what assistants send it and of the one that checks that an update for Windows or Linux is really Nimbra's, both of which had published security flaws. Thanks, [pincetgore](https://github.com/pincetgore).
 - **Notifications on Linux work when Nimbra starts before the desktop is ready.** If Nimbra opened at login before the notification service, notifications stayed off until it was restarted. It now looks again the next time it has something to show. Thanks, [Tsopic](https://github.com/Tsopic).
 - **Turning off Nimbra's notifications in Windows also silences its sound.** Nimbra checks the setting each time new mail arrives, so turning notifications off while it is open stops the chime at once. Thanks, [Tsopic](https://github.com/Tsopic).
 - **Notification problems on macOS are easier to find.** The test notification waits for your answer to the permission prompt and is sent once, and a notification macOS refuses leaves its error code in the log. Thanks, [Tsopic](https://github.com/Tsopic).
+- **Swipe with the mouse works with the sidebar hidden.** With **Swipe with the mouse** on, pressing a conversation and moving sideways did nothing while the sidebar was hidden: the swipe only followed the pointer while the sidebar was on screen.
+- **The Settings window no longer brings in the hidden sidebar.** Moving the pointer across the left edge of Settings slid the main window's hidden sidebar in, as if it were the main window's edge. Only the main window's own left edge brings it in now.
+- **Emails scroll smoothly on Linux.** While a conversation scrolled, an email's body could run a frame ahead of the window and show over the toolbar or a docked reply. A picture of the email now scrolls in step with everything else, and the email itself comes back as soon as you stop.
+- **Resizing a reply or new message is smooth on Linux.** While you dragged the composer's edge, the text you write in trailed the card and showed black stripes. A picture of it now stands in until you let go, as it already did when moving the card.
+- **A message's sender and recipients no longer flicker with the same conversation open in two windows.** With a conversation open in the main window and in a window of its own, the line under the sender's name switched between its full and its shortened form as either window was drawn. Each window now keeps its own.
+- **Dialogs fit a narrow window or composer.** When there isn't room for all their buttons in a row, as in Save this draft? in a narrow reply, the buttons now wrap to a line of their own instead of running past the edge.
+- **No more blank or misplaced emails as a conversation scrolls on Linux.** As a scroll began, an email could go blank for a frame, or show for a moment over a docked reply. The email now stays in view until its picture has taken its place, and it is moved and cut to the conversation in one step.
 
 ## [0.1.62] - 2026-12-13
 

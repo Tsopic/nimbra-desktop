@@ -106,3 +106,8 @@ system-about-changelog = Changelog
 
 # A mailbox that took more than a minute to load.
 system-checking-too-slow = The mail server took too long to answer. Reload to try again.
+
+## The tray icon's menu (Windows, Linux) and the menu bar icon's (macOS).
+tray-open = Open Nimbra
+tray-check = Check for Mail
+tray-quit = Quit Nimbra

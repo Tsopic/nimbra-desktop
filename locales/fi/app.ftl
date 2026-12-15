@@ -229,3 +229,14 @@ app-downloads = Lataukset
 
 app-loading-slow = Sähköpostipalvelimen vastaus kestää: suuren postilaatikon lataus voi viedä ensimmäisellä kerralla muutaman minuutin. Nimbra yrittää itse uudelleen, sinun ei tarvitse tehdä mitään.
 app-loading-rate-limited = Sähköpostipalvelu pyysi Nimbraa hidastamaan hetkeksi. Se yrittää itse uudelleen, sinun ei tarvitse tehdä mitään.
+
+# The card at the bottom of the window while an account's mail service holds it back for
+# asking too much (Gmail's bandwidth limit). { $account } is its address.
+app-cooldown-card = Synkronointi keskeytetty tilillä { $account }: sähköpostipalvelun raja täyttyi
+# Beside it: when it is checked again. { $time } is minutes and seconds ("4:07").
+app-cooldown-left = Yritetään uudelleen { $time } kuluttua
+# The same, once the wait is over and it is being checked.
+app-cooldown-now = Yritetään uudelleen…
+# The notification when that starts.
+app-cooldown-title = Synkronointi keskeytetty
+app-cooldown-body = { $account } saavutti sähköpostipalvelunsa rajan. Nimbra yrittää itse uudelleen { $time } kuluttua.

@@ -78,6 +78,19 @@ settings-save-ask = Vraag elke keer
 settings-save-choose = Kies
 # { $folder } is the folder's name.
 settings-save-ask-detail = Vraagt het voor elk bestand, te beginnen in { $folder }.
+# Nimbra's icon in the tray (the menu bar on a Mac), and closing the window leaving it running.
+settings-tray =
+    { $os ->
+        [macos] Toon Nimbra in de menubalk
+       *[other] Houd Nimbra in het systeemvak
+    }
+settings-tray-detail =
+    { $os ->
+        [macos] Open Nimbra, haal e-mail op of stop via het symbool in de menubalk.
+       *[other] Als je het venster sluit, blijft Nimbra actief in het systeemvak, haalt e-mail op en stuurt je meldingen. Stop via het menu van het symbool.
+    }
+# Linux, on a desktop with no tray (GNOME without an extension).
+settings-tray-none = Je bureaublad heeft geen systeemvak om Nimbra in te houden, dus als je het venster sluit, stopt Nimbra.
 settings-auto-update = Werk automatisch bij
 # What the update check does: where it looks differs (the Mac's feed is on nimbra.me,
 # Windows' on Nimbra's GitHub releases, Linux's package source).
@@ -368,6 +381,45 @@ settings-shortcuts-preset-detail =
 settings-notify = Meld nieuwe e-mail
 # Under a switch the system's settings keep from working.
 settings-notifications-blocked = Uitgeschakeld voor Nimbra in { -notification-settings }.
+# Setup in the macOS Notifications pane. Allow Notifications is the system switch.
+settings-notification-test = Testmelding
+settings-notification-send-test = Stuur test
+settings-notification-testing = Wachten op het systeem…
+settings-notification-accepted = Verzonden. Geen banner? Controleer Focus of Niet storen.
+settings-notification-open = Instellingen openen
+settings-notification-failed = Kan geen melding sturen. Controleer je systeeminstellingen.
+settings-guide-setup = Meldingen instellen
+settings-guide-back = Terug naar Nimbra
+settings-guide-close = Sluit de meldingengids
+settings-guide-switch = Zet ‘Sta berichtgeving toe’ aan
+settings-guide-banners = Kies ‘Stroken’ of ‘Meldingen’
+settings-guide-location = Berichtgeving › Nimbra
+settings-guide-ask = Meldingen voor nieuwe e-mail toestaan
+settings-guide-ask-detail = Je { -device } vraagt of Nimbra je meldingen mag sturen.
+settings-guide-allow = Vraag toestemming
+settings-guide-prompt = Wachten op toestemming
+settings-guide-prompt-detail = Kies ‘Sta toe’ in het verzoek van { -os }.
+settings-guide-checking = Berichtgevingsinstellingen controleren…
+settings-guide-bundle = Open Nimbra.app om meldingen in te stellen.
+settings-guide-unavailable = Kan de berichtgevingsinstellingen niet openen
+settings-guide-manual = Open Systeeminstellingen › Berichtgeving › Nimbra en kom dan hier terug.
+settings-guide-blocked = Meldingen staan uit voor Nimbra op deze { -device }
+settings-guide-still-blocked = Meldingen staan nog uit in Systeeminstellingen
+settings-guide-still-quiet = Stroken staan nog uit in Systeeminstellingen
+settings-guide-allow-detail = Zet in Systeeminstellingen › Berichtgeving › Nimbra ‘Sta berichtgeving toe’ aan. Kom hier terug om te testen.
+settings-guide-quiet = Stroken staan uit
+settings-guide-banner-detail = Kies in Systeeminstellingen › Berichtgeving › Nimbra ‘Stroken’ of ‘Meldingen’. Kom hier terug om te testen.
+settings-guide-open = Open Systeeminstellingen
+settings-guide-check = Controleer opnieuw
+settings-guide-ready = Meldingen zijn toegestaan
+settings-guide-sample = Dit is een testmelding van Nimbra.
+settings-guide-test-detail = Stuur een teststrook zonder je e-mail te gebruiken.
+settings-guide-confirm = Heb je de teststrook gezien?
+settings-guide-seen = Ja, gezien
+settings-guide-not-seen = Nee
+settings-guide-done = Meldingen werken
+settings-guide-missing = Controleer Focus en stroken
+settings-guide-focus = Controleer in het bedieningspaneel of een focus Nimbra dempt. Kies in Systeeminstellingen › Berichtgeving › Nimbra ‘Stroken’ of ‘Meldingen’. Probeer het dan opnieuw.
 settings-notify-about = Meld voor
 settings-notify-inbox = Inbox
 settings-notify-all-folders = Alle mappen

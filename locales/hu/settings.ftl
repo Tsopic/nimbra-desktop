@@ -78,6 +78,19 @@ settings-save-ask = Rákérdezés minden alkalommal
 settings-save-choose = Kiválasztás
 # { $folder } is the folder's name.
 settings-save-ask-detail = Minden fájlnál rákérdez, kiindulva innen: { $folder }.
+# Nimbra's icon in the tray (the menu bar on a Mac), and closing the window leaving it running.
+settings-tray =
+    { $os ->
+        [macos] A Nimbra megjelenítése a menüsorban
+       *[other] A Nimbra megtartása az értesítési területen
+    }
+settings-tray-detail =
+    { $os ->
+        [macos] A menüsorban lévő ikonjáról megnyithatja a Nimbrát, ellenőrizheti a leveleket, vagy kiléphet belőle.
+       *[other] Az ablak bezárása után a Nimbra tovább fut az értesítési területen, ellenőrzi a leveleket és értesíti Önt. Kilépni az ikon menüjéből lehet.
+    }
+# Linux, on a desktop with no tray (GNOME without an extension).
+settings-tray-none = Az asztali környezetnek nincs értesítési területe, ahol a Nimbra maradhatna, ezért az ablak bezárásakor a Nimbra kilép.
 settings-auto-update = Automatikus frissítés
 # What the update check does: where it looks differs (the Mac's feed is on nimbra.me,
 # Windows' on Nimbra's GitHub releases, Linux's package source).
@@ -368,6 +381,45 @@ settings-shortcuts-preset-detail =
 settings-notify = Értesítés új levelekről
 # Under a switch the system's settings keep from working.
 settings-notifications-blocked = A Nimbra számára kikapcsolva itt: { -notification-settings }.
+# Setup in the macOS Notifications pane. Allow Notifications is the system switch.
+settings-notification-test = Próbaértesítés
+settings-notification-send-test = Teszt küldése
+settings-notification-testing = Várakozás a rendszerre…
+settings-notification-accepted = Elküldve. Nem jelent meg a szalagcím? Ellenőrizd a Fókusz és a Ne zavarjanak módot.
+settings-notification-open = Beállítások megnyitása
+settings-notification-failed = Nem sikerült értesítést küldeni. Ellenőrizd a rendszerbeállításokat.
+settings-guide-setup = Értesítések beállítása
+settings-guide-back = Vissza a Nimbrához
+settings-guide-close = Értesítési útmutató bezárása
+settings-guide-switch = Engedélyezd az értesítéseket
+settings-guide-banners = Kapcsold be a szalagértesítéseket
+settings-guide-location = Értesítések › Nimbra
+settings-guide-ask = Új levél értesítések engedélyezése
+settings-guide-ask-detail = A { -device } megkérdezi, küldhet-e neked értesítéseket a Nimbra.
+settings-guide-allow = Engedély kérése
+settings-guide-prompt = Várakozás az engedélyre
+settings-guide-prompt-detail = Válaszd az „Engedélyezés” lehetőséget a(z) { -os } kérésében.
+settings-guide-checking = Értesítési beállítások ellenőrzése…
+settings-guide-bundle = Az értesítések beállításához nyisd meg a Nimbra.app-ot.
+settings-guide-unavailable = Nem sikerült elérni az értesítési beállításokat
+settings-guide-manual = Nyisd meg: Rendszerbeállítások › Értesítések › Nimbra, majd térj vissza ide.
+settings-guide-blocked = A Nimbra értesítései ki vannak kapcsolva ezen a gépen ({ -device })
+settings-guide-still-blocked = Az értesítések továbbra is ki vannak kapcsolva a Rendszerbeállításokban
+settings-guide-still-quiet = A szalagértesítések továbbra is ki vannak kapcsolva a Rendszerbeállításokban
+settings-guide-allow-detail = A Rendszerbeállítások › Értesítések › Nimbra alatt kapcsold be az „Értesítések engedélyezése” opciót. A teszthez térj vissza ide.
+settings-guide-quiet = A szalagértesítések ki vannak kapcsolva
+settings-guide-banner-detail = A Rendszerbeállítások › Értesítések › Nimbra alatt válaszd a „Szalagértesítések” vagy „Figyelmeztetések” lehetőséget. A teszthez térj vissza ide.
+settings-guide-open = Rendszerbeállítások megnyitása
+settings-guide-check = Ellenőrzés újra
+settings-guide-ready = Az értesítések engedélyezve vannak
+settings-guide-sample = Ez egy tesztértesítés a Nimbrától.
+settings-guide-test-detail = Küldj egy tesztszalagot a leveleid használata nélkül.
+settings-guide-confirm = Láttad a tesztszalagot?
+settings-guide-seen = Igen, láttam
+settings-guide-not-seen = Nem
+settings-guide-done = Az értesítések működnek
+settings-guide-missing = Fókusz és szalagok ellenőrzése
+settings-guide-focus = A Vezérlőközpontban nézd meg, hogy egy Fókusz nem némítja-e el a Nimbrát. A Rendszerbeállítások › Értesítések › Nimbra alatt válaszd a „Szalagértesítések” vagy „Figyelmeztetések” lehetőséget. Aztán próbáld újra.
 settings-notify-about = Értesítés ezekről
 settings-notify-inbox = Bejövő
 settings-notify-all-folders = Összes mappa

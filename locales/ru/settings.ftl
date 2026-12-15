@@ -78,6 +78,19 @@ settings-save-ask = Спрашивать каждый раз
 settings-save-choose = Выбрать
 # { $folder } is the folder's name.
 settings-save-ask-detail = Спрашивает для каждого файла, начиная с папки «{ $folder }».
+# Nimbra's icon in the tray (the menu bar on a Mac), and closing the window leaving it running.
+settings-tray =
+    { $os ->
+        [macos] Показывать Nimbra в строке меню
+       *[other] Оставлять Nimbra в области уведомлений
+    }
+settings-tray-detail =
+    { $os ->
+        [macos] Открывайте Nimbra, проверяйте почту или завершайте её работу через значок в строке меню.
+       *[other] После закрытия окна Nimbra продолжает работать в области уведомлений, проверяет почту и присылает уведомления. Завершить её можно через меню значка.
+    }
+# Linux, on a desktop with no tray (GNOME without an extension).
+settings-tray-none = На вашем рабочем столе нет области уведомлений, где могла бы остаться Nimbra, поэтому при закрытии окна Nimbra завершает работу.
 settings-auto-update = Обновлять автоматически
 # What the update check does: where it looks differs (the Mac's feed is on nimbra.me,
 # Windows' on Nimbra's GitHub releases, Linux's package source).
@@ -379,6 +392,45 @@ settings-shortcuts-preset-detail =
 settings-notify = Уведомлять о новой почте
 # Under a switch the system's settings keep from working.
 settings-notifications-blocked = Отключено для Nimbra { -notification-settings }.
+# Setup in the macOS Notifications pane. Allow Notifications is the system switch.
+settings-notification-test = Пробное уведомление
+settings-notification-send-test = Отправить тест
+settings-notification-testing = Ожидание системы…
+settings-notification-accepted = Отправлено. Баннер не появился? Проверьте режимы «Фокусирование» и «Не беспокоить».
+settings-notification-open = Открыть настройки
+settings-notification-failed = Не удалось отправить уведомление. Проверьте системные настройки.
+settings-guide-setup = Настроить уведомления
+settings-guide-back = Назад в Nimbra
+settings-guide-close = Закрыть подсказку об уведомлениях
+settings-guide-switch = Включите «Допуск уведомлений»
+settings-guide-banners = Выберите Баннеры или Предупреждения
+settings-guide-location = Уведомления › Nimbra
+settings-guide-ask = Разрешить уведомления о новой почте
+settings-guide-ask-detail = { -device } спросит, может ли Nimbra присылать вам уведомления.
+settings-guide-allow = Запросить разрешение
+settings-guide-prompt = Ожидание разрешения
+settings-guide-prompt-detail = Выберите «Разрешить» в запросе { -os }.
+settings-guide-checking = Проверка настроек уведомлений…
+settings-guide-bundle = Откройте Nimbra.app, чтобы настроить уведомления.
+settings-guide-unavailable = Не удалось открыть настройки уведомлений
+settings-guide-manual = Откройте Системные настройки › Уведомления › Nimbra, затем вернитесь сюда.
+settings-guide-blocked = Уведомления Nimbra выключены на этом устройстве ({ -device })
+settings-guide-still-blocked = Уведомления всё ещё выключены в Системных настройках
+settings-guide-still-quiet = Баннеры всё ещё выключены в Системных настройках
+settings-guide-allow-detail = В Системных настройках › Уведомления › Nimbra включите «Допуск уведомлений». Вернитесь сюда, чтобы проверить.
+settings-guide-quiet = Баннеры выключены
+settings-guide-banner-detail = В Системных настройках › Уведомления › Nimbra выберите «Баннеры» или «Предупреждения». Вернитесь сюда, чтобы проверить.
+settings-guide-open = Открыть Системные настройки
+settings-guide-check = Проверить снова
+settings-guide-ready = Уведомления разрешены
+settings-guide-sample = Это тестовое уведомление от Nimbra.
+settings-guide-test-detail = Отправьте тестовый баннер, не используя вашу почту.
+settings-guide-confirm = Вы видели тестовый баннер?
+settings-guide-seen = Да, видел(а)
+settings-guide-not-seen = Нет
+settings-guide-done = Уведомления работают
+settings-guide-missing = Проверьте фокусирование и баннеры
+settings-guide-focus = В Пункте управления проверьте, не заглушает ли фокусирование Nimbra. В Системных настройках › Уведомления › Nimbra выберите «Баннеры» или «Предупреждения». Затем попробуйте снова.
 settings-notify-about = Откуда уведомлять
 settings-notify-inbox = Входящие
 settings-notify-all-folders = Все папки

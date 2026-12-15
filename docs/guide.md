@@ -50,6 +50,8 @@ Clicking a mailbox shows what is kept at once and asks Gmail only if something c
 
 Select one JMAP account and hover over **Check for mail**. **Listening for new mail via WebSocket** means Nimbra opened the connection and sent the subscription for email and mailbox changes. **Last push with new mail** appears only when a push on this connection matches a change that includes new unread inbox mail. It resets on reconnect. A busy mailbox can move past the pushed state before Nimbra checks it, so some arrivals may have no timestamp. **SSE** is an alternative live stream. **Polling** means Nimbra checks periodically. Hover again to refresh the status and background sync count.
 
+If Gmail limits an IMAP account, Nimbra pauses its background download and shows a countdown to the next attempt.
+
 ## Reading
 
 The list groups mail by when it came: Today, Yesterday, This Week and Last Week, then each earlier month of this year and each earlier year, newest first, with no heading for an empty group. Rows say the time the same way: the time today, then Yesterday, the weekday, the weekday and date, the date, and the date with its year. Weeks start on the day your Mac's region says. As you scroll, the heading of the group you're in stays at the top until the next one pushes it up.

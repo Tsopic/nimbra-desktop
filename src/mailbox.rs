@@ -1632,6 +1632,13 @@ impl Nimbra {
                     })
                     .unwrap_or(EVERY)
                 };
+                // An account a limit holds back is left alone until its cooldown is over.
+                let interval = interval.max(
+                    this.update(cx, |this, _| this.cooling_left(&this.account_id))
+                        .ok()
+                        .flatten()
+                        .unwrap_or_default(),
+                );
                 // Until the next look, unless the server says sooner that something changed
                 // (IMAP IDLE). Providers that cannot say return at once: the rest is waited.
                 // In slices of at most half a minute, so that after a switch of account
@@ -1691,6 +1698,10 @@ impl Nimbra {
                     }
                 }
                 let Ok(client) = this.update(cx, |this, _| {
+                    // A push or a network wake can interrupt the wait early.
+                    if this.cooling_left(&this.account_id).is_some() {
+                        return None;
+                    }
                     this.connection
                         .clone()
                         .map(|c| (c, this.account_gen, this.account_id.clone()))
@@ -1699,7 +1710,7 @@ impl Nimbra {
                 };
                 // The account checked, kept for its notifications: another may be shown by then.
                 let Some((client, generation, account)) = client else {
-                    continue; // not signed in
+                    continue; // signed out or cooling down
                 };
                 // The label list too, now and then: Gmail's change feed does not carry it.
                 this.update(cx, |this, cx| this.refresh_labels(false, cx))
@@ -1741,6 +1752,10 @@ impl Nimbra {
                         .await
                 };
                 failed = check.is_err();
+                this.update(cx, |this, cx| {
+                    this.feed_checked(&account, check.as_ref().err(), cx)
+                })
+                .ok();
                 let Ok((at, changes, observed)) = check else {
                     continue; // offline or signed out: try again next time
                 };
@@ -1986,6 +2001,12 @@ impl Nimbra {
                     if !regular && !signalled.contains(&id) {
                         continue;
                     }
+                    if this
+                        .update(cx, |this, _| this.cooling_left(&id).is_some())
+                        .unwrap_or(false)
+                    {
+                        continue; // held back by a limit: after its cooldown
+                    }
                     // First, so that reading the account does not bring back what was cleared.
                     Self::catch_up_away(&this, cx, &id, &client).await;
                     let from = feeds.get(&id).cloned();
@@ -2090,6 +2111,10 @@ impl Nimbra {
                             ))
                         })
                         .await;
+                    this.update(cx, |this, cx| {
+                        this.feed_checked(&id, checked.as_ref().err(), cx)
+                    })
+                    .ok();
                     let Ok((at, summaries, extra, changed, unread, woken, rows, faces, counts)) =
                         checked
                     else {

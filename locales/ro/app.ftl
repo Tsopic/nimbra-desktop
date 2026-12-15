@@ -238,3 +238,14 @@ app-downloads = Descărcări
 
 app-loading-slow = Serverul de e-mail răspunde greu: o căsuță mare poate dura câteva minute prima dată. Nimbra reîncearcă singură; nu trebuie să faceți nimic.
 app-loading-rate-limited = Serviciul de e-mail a cerut o scurtă pauză. Nimbra reîncearcă singură; nu trebuie să faceți nimic.
+
+# The card at the bottom of the window while an account's mail service holds it back for
+# asking too much (Gmail's bandwidth limit). { $account } is its address.
+app-cooldown-card = Sincronizare întreruptă pentru { $account }: limita serviciului de e-mail a fost atinsă
+# Beside it: when it is checked again. { $time } is minutes and seconds ("4:07").
+app-cooldown-left = Reîncercare în { $time }
+# The same, once the wait is over and it is being checked.
+app-cooldown-now = Se reîncearcă…
+# The notification when that starts.
+app-cooldown-title = Sincronizare întreruptă
+app-cooldown-body = { $account } a atins limita serviciului său de e-mail. Nimbra reîncearcă singură în { $time }.

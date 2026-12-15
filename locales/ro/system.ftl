@@ -106,3 +106,8 @@ system-about-changelog = Noutăți
 
 # A mailbox that took more than a minute to load.
 system-checking-too-slow = Serverul de e-mail a răspuns prea greu. Reîncărcați pentru a încerca din nou.
+
+## The tray icon's menu (Windows, Linux) and the menu bar icon's (macOS).
+tray-open = Deschide Nimbra
+tray-check = Verifică mesajele noi
+tray-quit = Ieși din Nimbra

@@ -50,7 +50,7 @@ shortcuts-action-send-later = Envoyer plus tard
 shortcuts-action-send-scheduled-now = Envoyer maintenant un message programmé
 shortcuts-action-save-draft = Enregistrer le brouillon
 shortcuts-action-attach-files = Joindre des fichiers
-shortcuts-action-full-compose = Ouvrir dans sa propre fenêtre
+shortcuts-action-full-compose = Ouvrir dans sa propre fenêtre, ou revenir
 shortcuts-action-bold = Gras
 shortcuts-action-italic = Italique
 shortcuts-action-underline = Souligné
@@ -74,7 +74,7 @@ shortcuts-action-hide-app = Masquer Nimbra
 # "⌘Q is { name }, which can't be changed."
 shortcuts-fixed-send-mail = Envoyer
 shortcuts-fixed-save-draft = Enregistrer le brouillon
-shortcuts-fixed-toggle-full-compose = Ouvrir dans sa propre fenêtre
+shortcuts-fixed-toggle-full-compose = Ouvrir dans sa propre fenêtre, ou revenir
 shortcuts-fixed-undo = Annuler
 shortcuts-fixed-copy = Copier
 shortcuts-fixed-dismiss = Fermer ou revenir
