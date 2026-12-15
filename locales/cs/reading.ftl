@@ -232,6 +232,8 @@ reading-print-no-subject = (bez předmětu)
 # Who a printed message went to; { $names } is a list of names.
 reading-print-to = komu: { $names }
 reading-print-cc = kopie: { $names }
+reading-print-opened-pdf = Tahle plocha nemá dialog tisku, a tak se otevřelo PDF. Vytiskni ho odtamtud.
+reading-print-failed = Stránky se nepodařilo připravit k tisku. Zkus to za chvíli znovu.
 
 ## The email's own view (Show original)
 

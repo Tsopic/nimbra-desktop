@@ -1,23 +1,28 @@
 #!/usr/bin/env bash
 # Packs Nimbra as an AppImage, dist/nimbra-<version>-linux-<arch>.AppImage: one file that
-# runs on most desktops, WebKitGTK, GTK, GLib and libsoup inside it, so the system needs none
-# of them. From the system it takes glibc (the build system's: 2.35 or newer when built on
-# Ubuntu 22.04, as CI does, so Ubuntu 22.04, Debian 12, Fedora 36), the graphics drivers (Mesa or NVIDIA's GL, EGL and Vulkan), X11 and Wayland's client
-# libraries, fontconfig and FreeType, and GnuTLS with p11-kit, so TLS uses the system's
-# trusted certificates where each distribution keeps them.
+# runs on most desktops, its web engine (WPE WebKit), GLib and libsoup inside it, so the
+# system needs none of them. WPE WebKit is the folder scripts/wpe-build.sh makes
+# (NIMBRA_WPE_DIR, or else the one linux/wpe.lock pins, from scripts/wpe-fetch.sh). From the
+# system it takes glibc (the build system's: 2.35 or newer when built on Ubuntu 22.04, as CI
+# does, so Ubuntu 22.04, Debian 12, Fedora 36), the graphics drivers (Mesa or NVIDIA's GL,
+# EGL and Vulkan), X11 and Wayland's client libraries, fontconfig and FreeType, and GnuTLS
+# with p11-kit, so TLS uses the system's trusted certificates where each distribution keeps
+# them.
 #
-# linux/AppRun starts it: it points GTK and GIO at their files inside and keeps the host's
-# own values, which the programs Nimbra opens get back (restore_host_environment in GPUI's
-# patch). WebKitGTK starts its helper processes from a path built into the library, which is
-# rewritten (to ././/lib/...) to find them inside, from the folder AppRun starts it in.
+# linux/AppRun starts it: it points GIO at its modules inside and keeps the host's own
+# values, which the programs Nimbra opens get back (restore_host_environment in GPUI's
+# patch). WPE WebKit finds its helper processes beside its own library (usr/lib/wpe-webkit-2.0,
+# patches/wpewebkit-relocatable.patch); its sandbox runs them with the system's bwrap and
+# xdg-dbus-proxy.
 #
 # The AppImage updates itself (src/update_linux.rs) from latest-appimage-<machine>.json.
 #
 # Run on Ubuntu 22.04 after the build (CI's `appimage` job), with the build's dependencies and
-# patchelf, dpkg-dev, librsvg2-common and glib-networking. NIMBRA_BINARY=<path> packs that
-# binary (default target/release/nimbra). The tools (linuxdeploy and its GTK plugin,
-# appimagetool and the AppImage runtime) are fetched at the versions below and checked
-# by their SHA-256.
+# patchelf, dpkg-dev, librsvg2-common and glib-networking (for WPE WebKit, also the libraries
+# scripts/wpe-build.sh builds it against: linuxdeploy carries the ones it takes from this
+# Ubuntu, such as GLib and libsoup). NIMBRA_BINARY=<path> packs that
+# binary (default target/release/nimbra). The tools (linuxdeploy, appimagetool and the
+# AppImage runtime) are fetched at the versions below and checked by their SHA-256.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -30,7 +35,6 @@ DIST=dist
 [ -x "$BINARY" ] || { echo "error: no binary at $BINARY" >&2; exit 1; }
 
 LINUXDEPLOY=1-alpha-20251107-1
-GTK_PLUGIN=7a3fbc31a9e5075073ff8790f26effbac5f84453
 APPIMAGETOOL=1.9.1
 RUNTIME=20251108
 case "$ARCH" in
@@ -46,7 +50,6 @@ case "$ARCH" in
     ;;
   *) echo "error: no AppImage tools for $ARCH" >&2; exit 1 ;;
 esac
-gtk_plugin_sha=b0f4cbc684a0103a9651f0955b635eaea0096b3a66c0f5a2c2aa337960375171
 
 tools="${NIMBRA_APPIMAGE_TOOLS:-${XDG_CACHE_HOME:-$HOME/.cache}/nimbra-appimage}"
 mkdir -p "$tools"
@@ -62,9 +65,6 @@ fetch() {
 fetch "linuxdeploy-$LINUXDEPLOY-$ARCH.AppImage" \
   "https://github.com/linuxdeploy/linuxdeploy/releases/download/$LINUXDEPLOY/linuxdeploy-$ARCH.AppImage" \
   "$linuxdeploy_sha"
-fetch linuxdeploy-plugin-gtk.sh \
-  "https://raw.githubusercontent.com/linuxdeploy/linuxdeploy-plugin-gtk/$GTK_PLUGIN/linuxdeploy-plugin-gtk.sh" \
-  "$gtk_plugin_sha"
 fetch "appimagetool-$APPIMAGETOOL-$ARCH.AppImage" \
   "https://github.com/AppImage/appimagetool/releases/download/$APPIMAGETOOL/appimagetool-$ARCH.AppImage" \
   "$appimagetool_sha"
@@ -88,47 +88,63 @@ for icon in linux/icons/*/"$APP_ID.png"; do
   install -Dm644 "$icon" "$app/usr/share/icons/hicolor/$size/apps/$APP_ID.png"
 done
 
-# WebKitGTK's helper processes and its injected bundle, where the library looks for them,
-# and GIO's TLS module (remote images in mail).
-webkit="/usr/lib/$TRIPLET/webkit2gtk-4.1"
-mkdir -p "$app$webkit/injected-bundle" "$lib/$TRIPLET/gio/modules"
-cp -a "$webkit/WebKitNetworkProcess" "$webkit/WebKitWebProcess" "$app$webkit/"
-[ ! -e "$webkit/WebKitGPUProcess" ] || cp -a "$webkit/WebKitGPUProcess" "$app$webkit/"
-cp -a "$webkit/injected-bundle/." "$app$webkit/injected-bundle/"
+# WPE WebKit, when the binary links it (a build without it shows mail in Nimbra's own
+# reader).
+links() { grep -q "NEEDED.*\[$1" < <(readelf -d "$BINARY"); }
+wpe=""
+if links libWPEWebKit-2.0.so; then wpe=1; fi
+
+# GIO's TLS module (remote images in mail).
+mkdir -p "$lib/$TRIPLET/gio/modules"
 cp -a "/usr/lib/$TRIPLET/gio/modules/libgiognutls.so" "$lib/$TRIPLET/gio/modules/"
 helpers=()
-for file in "$app$webkit"/WebKit* "$app$webkit"/injected-bundle/*.so "$lib/$TRIPLET"/gio/modules/*.so; do
+for file in "$lib/$TRIPLET"/gio/modules/*.so; do
   helpers+=(--deploy-deps-only="$file")
 done
 
-cp "$tools/linuxdeploy-plugin-gtk.sh" "$scratch/"
-PATH="$scratch:$PATH" DEPLOY_GTK_VERSION=3 "$tools/linuxdeploy-$LINUXDEPLOY-$ARCH.AppImage" \
-  --appdir "$app" --plugin gtk "${helpers[@]}" \
+# WPE WebKit: the folder scripts/wpe-build.sh made, as it is, in usr/lib: the library, the
+# libraries it carries, and its helpers and injected bundle in usr/lib/wpe-webkit-2.0, found
+# beside the library. linuxdeploy adds what they take from this Ubuntu (GLib, libsoup).
+if [ -n "$wpe" ]; then
+  wpe_dir="${NIMBRA_WPE_DIR:-$(scripts/wpe-fetch.sh)}"
+  [ -f "$wpe_dir/lib/libWPEWebKit-2.0.so.1" ] || { echo "error: no WPE WebKit in $wpe_dir" >&2; exit 1; }
+  mkdir -p "$lib"
+  (cd "$wpe_dir/lib" && tar --exclude=./pkgconfig -cf - .) | tar -C "$lib" -xf -
+  for file in "$lib"/wpe-webkit-2.0/WPE*Process "$lib"/wpe-webkit-2.0/injected-bundle/*.so; do
+    helpers+=(--deploy-deps-only="$file")
+  done
+  # So linuxdeploy finds the library the binary links.
+  export LD_LIBRARY_PATH="$lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+fi
+
+"$tools/linuxdeploy-$LINUXDEPLOY-$ARCH.AppImage" \
+  --appdir "$app" "${helpers[@]}" \
   --executable "$app/usr/bin/nimbra" \
   --desktop-file "$app/usr/share/applications/$APP_ID.desktop" \
   --icon-file "$app/usr/share/icons/hicolor/256x256/apps/$APP_ID.png"
 
-# Nimbra's own launcher, not the plugin's: it would leave its variables (an X11-only GTK,
-# Adwaita) to every program Nimbra opens.
-rm -rf "$app/apprun-hooks" "$app/AppRun.wrapped"
+# Nimbra's own launcher, which gives the programs Nimbra opens the host's variables back.
+rm -rf "$app/apprun-hooks" "$app/AppRun.wrapped" "$app/AppRun"
 sed "s|@TRIPLET@|$TRIPLET|" linux/AppRun > "$app/AppRun"
 chmod 755 "$app/AppRun"
 # TLS from the system, so its trusted certificates are found wherever it keeps them.
 rm -f "$lib"/libgnutls.so* "$lib"/libp11-kit.so* "$lib"/libnettle.so* "$lib"/libhogweed.so* \
   "$lib"/libtasn1.so*
 # Libraries linuxdeploy expects every system to have but minimal ones (and some desktops)
-# lack; safe to carry.
-for name in libharfbuzz.so.0 libfribidi.so.0 libgpg-error.so.0 libcom_err.so.2; do
+# lack; safe to carry. graphite2 goes with HarfBuzz, which needs it (GTK used to bring it).
+for name in libharfbuzz.so.0 libgraphite2.so.3 libfribidi.so.0 libgpg-error.so.0 libcom_err.so.2; do
   cp -L "/usr/lib/$TRIPLET/$name" "$lib/$name"
   # shellcheck disable=SC2016 # $ORIGIN is for the loader, not the shell.
   patchelf --set-rpath '$ORIGIN' "$lib/$name"
 done
-rm -f "$app$webkit/MiniBrowser"
-# The helpers' path, rewritten to the same length: /usr/lib/... -> ././/lib/...
-sed -i "s|/usr/lib/$TRIPLET/webkit2gtk-4.1|././/lib/$TRIPLET/webkit2gtk-4.1|g" \
-  "$lib/libwebkit2gtk-4.1.so.0"
-LC_ALL=C grep -q "././/lib/$TRIPLET/webkit2gtk-4.1" "$lib/libwebkit2gtk-4.1.so.0" ||
-  { echo "error: WebKitGTK's helper path was not rewritten" >&2; exit 1; }
+if [ -n "$wpe" ]; then
+  # linuxdeploy points the helpers' RUNPATH at its own idea of usr/lib: they sit one folder
+  # down, their injected bundle two.
+  # shellcheck disable=SC2016 # $ORIGIN is for the loader, not the shell.
+  for file in "$lib"/wpe-webkit-2.0/WPE*Process; do patchelf --set-rpath '$ORIGIN/..' "$file"; done
+  # shellcheck disable=SC2016
+  patchelf --set-rpath '$ORIGIN/../..' "$lib"/wpe-webkit-2.0/injected-bundle/*.so
+fi
 
 mkdir -p "$DIST"
 appimage="$DIST/nimbra-$VERSION-linux-$ARCH.AppImage"

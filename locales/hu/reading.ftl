@@ -209,6 +209,8 @@ reading-print-no-subject = (nincs tárgy)
 # Who a printed message went to; { $names } is a list of names.
 reading-print-to = címzett: { $names }
 reading-print-cc = másolat: { $names }
+reading-print-opened-pdf = Ezen az asztalon nincs nyomtatási ablak, ezért PDF-ként nyílt meg. Onnan nyomtathatja ki.
+reading-print-failed = Nem sikerült előkészíteni az oldalakat a nyomtatáshoz. Próbálja újra egy pillanat múlva.
 
 ## The email's own view (Show original)
 

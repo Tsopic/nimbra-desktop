@@ -172,22 +172,6 @@ impl Nimbra {
         cx.notify();
     }
 
-    /// `window` has just become the active one (Linux): the keyboard goes where the app's
-    /// own focus is, the message editor when it has it and the window's own view otherwise.
-    /// X11 left it in the email last clicked, so the app's shortcuts went nowhere.
-    #[cfg(target_os = "linux")]
-    fn keyboard_back(&mut self, window: &Window) {
-        let editor = self
-            .editor
-            .as_ref()
-            .filter(|_| self.editor_window == Some(window.window_handle()))
-            .filter(|_| self.compose.is_some() && self.editor_focus.is_focused(window));
-        match editor {
-            Some(editor) => editor.focus(),
-            None => crate::gtk_loop::keyboard_to_window(window),
-        }
-    }
-
     /// Watches `window` (the main window for `key` None, else a message window or a
     /// composer's own) becoming the one with the keyboard, for its desk.
     pub(super) fn watch_desk(
@@ -205,8 +189,6 @@ impl Nimbra {
                 if key.is_none() && window.focused(cx).is_none() {
                     window.focus(&this.focus, cx);
                 }
-                #[cfg(target_os = "linux")]
-                this.keyboard_back(window);
             } else {
                 // Left for another window or app: what it let go goes back to the system,
                 // and the open email is kept as it looks, for the next launch.

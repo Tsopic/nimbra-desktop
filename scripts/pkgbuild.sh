@@ -35,11 +35,17 @@ arch=('x86_64' 'aarch64')
 url="https://nimbra.me"
 license=('MIT')
 # The libraries the binary links (OpenSSL 3's libcrypto: Arch's openssl is 4), and Vulkan
-# and fontconfig, which it opens at run time.
-depends=('glibc' 'libgcc' 'webkit2gtk-4.1' 'gtk3' 'libsoup3' 'glib2' 'cairo' 'pango'
-         'gdk-pixbuf2' 'libxkbcommon' 'libxkbcommon-x11' 'libxcb' 'openssl-3' 'freetype2'
-         'fontconfig' 'vulkan-icd-loader' 'hicolor-icon-theme')
+# and fontconfig, which it opens at run time. WPE WebKit comes inside (/usr/lib/nimbra), with
+# what it takes from the system: its sandbox (bubblewrap, xdg-dbus-proxy), TLS
+# (glib-networking) and screen readers (at-spi2-core). Spell checking (Enchant, inside)
+# reads the system's Hunspell dictionaries.
+depends=('glibc' 'libgcc' 'libstdc++' 'glib2' 'libsoup3' 'libxkbcommon' 'libxkbcommon-x11'
+         'libxcb' 'openssl-3' 'freetype2' 'fontconfig' 'vulkan-icd-loader' 'hicolor-icon-theme'
+         'bubblewrap' 'xdg-dbus-proxy' 'glib-networking' 'at-spi2-core' 'libepoxy' 'libdrm'
+         'expat' 'libgcrypt' 'libseccomp' 'libtasn1' 'libwebp' 'lcms2' 'sqlite' 'harfbuzz'
+         'libpng' 'xz' 'zlib' 'mesa')
 optdepends=('vulkan-driver: drawing on the GPU'
+            'hunspell-en_us: spell checking in English (or another hunspell-* dictionary)'
             'org.freedesktop.secrets: keeping sign-ins (GNOME Keyring, KWallet)')
 provides=('nimbra')
 conflicts=('nimbra')
@@ -53,6 +59,10 @@ package() {
   cd "nimbra-\${pkgver}-linux-\${CARCH}"
   install -Dm755 bin/nimbra "\$pkgdir/usr/bin/nimbra"
   install -Dm755 bin/nimbra-mcp "\$pkgdir/usr/bin/nimbra-mcp"
+  if [ -d lib/nimbra ]; then
+    install -d "\$pkgdir/usr/lib"
+    cp -a lib/nimbra "\$pkgdir/usr/lib/nimbra"
+  fi
   install -Dm644 share/applications/com.riangle.nimbra.desktop -t "\$pkgdir/usr/share/applications"
   install -Dm644 share/metainfo/com.riangle.nimbra.metainfo.xml -t "\$pkgdir/usr/share/metainfo"
   local icon

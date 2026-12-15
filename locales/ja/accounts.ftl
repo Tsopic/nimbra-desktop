@@ -81,6 +81,7 @@ accounts-incoming = 受信（IMAP）
 accounts-outgoing = 送信（SMTP）
 accounts-port = ポート
 accounts-security = セキュリティ
+accounts-smtp-own-login = 送信サーバー（SMTP）に別のログイン情報を使う
 accounts-password-hint = パスワードまたはアプリパスワード
 accounts-username-hint = 通常はメールアドレス
 # The Gmail form’s app password field.
@@ -120,6 +121,8 @@ accounts-servers-not-found = このアカウントのサーバーが見つかり
 accounts-whole-address = メールアドレス全体を入力してください。
 accounts-paste-token = APIトークンをペーストしてください。
 accounts-type-password = アカウントのパスワードを入力してください。
+accounts-smtp-login-missing = 送信サーバーのユーザ名とパスワードを入力してください。
+accounts-smtp-login-refused = 送信（SMTP）サーバーがそのユーザ名とパスワードを受け付けませんでした。
 # { $provider } is a provider’s name, such as Yahoo.
 accounts-oauth-missing = { $provider }のアカウントには{ $provider }独自のサインインが必要ですが、Nimbraはまだ対応していません。
 accounts-microsoft-off = このプレビュー版では、Microsoftでのサインインはオフになっています。

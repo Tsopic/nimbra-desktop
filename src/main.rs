@@ -6,6 +6,7 @@
 #[macro_use]
 mod i18n;
 mod about;
+mod activation;
 mod app;
 mod app_icon;
 #[cfg(target_os = "macos")]
@@ -16,6 +17,7 @@ mod blur;
 mod checking;
 mod codes;
 mod composer_place;
+mod csd;
 mod data;
 mod drag_scroll;
 mod editor;
@@ -24,8 +26,6 @@ mod folders;
 #[cfg(target_os = "linux")]
 mod freedesktop;
 mod glide;
-#[cfg(target_os = "linux")]
-mod gtk_loop;
 mod help;
 mod input;
 mod inspiration;
@@ -44,10 +44,13 @@ mod pending;
 mod place;
 mod popup;
 mod print;
+#[cfg(target_os = "linux")]
+mod print_linux;
 mod quitting;
 mod quoted;
 mod saving;
 mod scheduled_box;
+mod session;
 mod shortcuts;
 mod sidebar_prefs;
 mod signature_images;
@@ -81,6 +84,8 @@ mod webkeys;
 mod webview;
 mod when;
 mod window_frame;
+#[cfg(target_os = "linux")]
+mod x11;
 
 // The engine, as it was before it moved to its own crate: `crate::mail` and the like.
 use nimbra_core::{
@@ -93,8 +98,8 @@ use std::borrow::Cow;
 use crate::ui::to_screen;
 
 use gpui::{
-    App, AssetSource, Bounds, KeyBinding, SharedString, WindowBackgroundAppearance, WindowBounds,
-    WindowOptions, point, prelude::*, px, size,
+    App, AssetSource, Bounds, KeyBinding, SharedString, WindowBounds, WindowOptions, point,
+    prelude::*, px, size,
 };
 
 use app::{
@@ -132,6 +137,8 @@ static ICONS: &[(&str, &[u8])] = icons![
     "done",
     "circle-check",
     "copy",
+    "scissors",
+    "clipboard-paste",
     "x",
     "detach",
     "attach",
@@ -241,19 +248,49 @@ pub(crate) fn main_window(_cx: &App) -> Option<gpui::WindowHandle<Nimbra>> {
 
 /// Shows the main window again (Dock icon click while it is hidden).
 pub(crate) fn show_main_window(cx: &mut App) {
-    if tray::bring_back(cx) {
-        return;
-    }
+    let opened = tray::bring_back(cx);
     if let Some(handle) = MAIN_WINDOW.with(|main| main.get()) {
         handle
-            .update(cx, |_, window, _| blur::set_visible(window, true))
+            .update(cx, |_, window, _| {
+                if !opened {
+                    blur::set_visible(window, true);
+                } else if let Some(token) = activation::take() {
+                    // Opened again from the tray (Linux): in front with the token of what
+                    // brought it back, if there is one (`activation`).
+                    window.activate_window_with_token(token);
+                }
+            })
             .ok();
     }
 }
 
+/// The main window's close button (the desktop's, or the app's own frame's, `csd`). On a
+/// Mac it hides the window, as ⌘W does: the Dock brings it back. Elsewhere it goes to the
+/// tray when there is one (`tray`), still checking for mail, and otherwise quits, the same
+/// way as Ctrl+Q (what has to be finished first still is: `Nimbra::finish_before_quit`).
+pub(crate) fn close_main_window(window: &mut gpui::Window, cx: &mut App) {
+    if cfg!(target_os = "macos") {
+        blur::set_visible(window, false);
+    } else if tray::keeps(cx) {
+        // After this event: the window may go.
+        let handle = window.window_handle();
+        cx.defer(move |cx| {
+            handle
+                .update(cx, |_, window, cx| tray::put_away(window, cx))
+                .ok();
+        });
+    } else {
+        cx.quit();
+    }
+}
+
 /// Saves where the main window is, a moment after it stops moving or resizing.
+/// On Wayland only its size: the compositor places windows and never says where, so the
+/// place kept from an X11 session stays as it was.
 fn keep_frame(window: &mut gpui::Window, cx: &mut gpui::Context<Nimbra>) {
     let moves = std::rc::Rc::new(std::cell::Cell::new(0u64));
+    let kept_place = session::wayland()
+        .then(|| window_frame::load().map_or((0., 0.), |saved| (saved.frame.x, saved.frame.y)));
     cx.observe_window_bounds(window, move |_, window, cx| {
         if window.is_fullscreen() {
             return;
@@ -270,10 +307,11 @@ fn keep_frame(window: &mut gpui::Window, cx: &mut gpui::Context<Nimbra>) {
         else {
             return;
         };
+        let (x, y) = kept_place.unwrap_or((bounds.origin.x.into(), bounds.origin.y.into()));
         let saved = window_frame::Saved {
             frame: window_frame::Frame {
-                x: bounds.origin.x.into(),
-                y: bounds.origin.y.into(),
+                x,
+                y,
                 width: bounds.size.width.into(),
                 height: bounds.size.height.into(),
                 maximized,
@@ -303,6 +341,9 @@ pub fn fixed_bindings() -> Vec<KeyBinding> {
         // Copies text selected in the reader.
         KeyBinding::new("cmd-c", input::Copy, Some("Mail")),
         KeyBinding::new("ctrl-c", input::Copy, Some("Mail")),
+        // Selects all of the email that has the keyboard (Linux's WPE views draw in the app).
+        #[cfg(target_os = "linux")]
+        KeyBinding::new("ctrl-a", input::SelectAll, Some("NimbraEmail")),
         KeyBinding::new("escape", Dismiss, None),
         // ⌘+ makes emails' text bigger, as in Mail and Safari; ⌘= too: ⌘+ is ⌘⇧= on most
         // keyboards.
@@ -647,13 +688,6 @@ fn main() {
             1
         });
     }
-    // WebKitGTK's DMABUF renderer draws the reader black on some setups (NVIDIA's driver,
-    // an XWayland window). Its older renderer draws everywhere. One set by the user stays.
-    #[cfg(target_os = "linux")]
-    if std::env::var_os("WEBKIT_DISABLE_DMABUF_RENDERER").is_none() {
-        // SAFETY: first thing in main, before any other thread exists.
-        unsafe { std::env::set_var("WEBKIT_DISABLE_DMABUF_RENDERER", "1") };
-    }
     // In a VM with a virtio GPU, Mesa's virgl OpenGL driver passes GPUI's surface check but
     // never presents a frame: the window stays empty. Software OpenGL (llvmpipe) draws. A
     // VM's own Vulkan driver (Venus), when there is one, is still taken before OpenGL. One
@@ -705,14 +739,18 @@ fn main() {
     let app = gpui_platform::application()
         .with_assets(Assets)
         .with_quit_mode(gpui::QuitMode::Explicit);
+    // Wayland or X11, as the session is (`session`).
+    #[cfg(target_os = "linux")]
+    let app = session::choose(app);
     // Clicking the Dock icon while the window is hidden brings it back.
     app.on_reopen(show_main_window);
     // Links from other apps, also the one that launched Nimbra: they wait for the app.
     app.on_open_urls(|urls| integration::post(integration::Event::OpenUrls(urls)));
     app.run(|cx: &mut App| {
-        // GTK's loop, for the web views (Linux).
+        session::note(cx);
+        // WPE WebKit's, for the emails drawn by the app (Linux).
         #[cfg(target_os = "linux")]
-        gtk_loop::install(cx);
+        webview::wpe::install(cx);
         integration::install();
         // The icon picked in Settings, back on the Dock.
         app_icon::restore();
@@ -848,7 +886,7 @@ pub(crate) fn open_main_window(cx: &mut App, app: Option<gpui::Entity<Nimbra>>) 
     let main_window = cx
         .open_window_sync(
             WindowOptions {
-                window_background: WindowBackgroundAppearance::Blurred,
+                window_background: crate::ui::main_window_background(),
                 window_min_size: Some(size(to_screen(MIN_SIZE.0), to_screen(MIN_SIZE.1))),
                 ..crate::ui::app_window(
                     "Nimbra",
@@ -871,25 +909,9 @@ pub(crate) fn open_main_window(cx: &mut App, app: Option<gpui::Entity<Nimbra>>) 
                 wallpaper::install(window);
                 // Hovers and the pointer follow it with another app in front too.
                 blur::track_pointer_always(window);
-                // On a Mac the red close button hides the window, as ⌘W does: the Dock
-                // brings it back. Elsewhere there is nothing to bring it back from, so
-                // the close button quits, the same way as Ctrl+Q (what has to be
-                // finished first still is: `Nimbra::finish_before_quit`).
+                // The close button hides it, sends it to the tray or quits.
                 window.on_window_should_close(cx, |window, cx| {
-                    if cfg!(target_os = "macos") {
-                        blur::set_visible(window, false);
-                    } else if tray::keeps(cx) {
-                        // Off to the tray, still checking for mail (`tray`). After this event:
-                        // the window may go.
-                        let handle = window.window_handle();
-                        cx.defer(move |cx| {
-                            handle
-                                .update(cx, |_, window, cx| tray::put_away(window, cx))
-                                .ok();
-                        });
-                    } else {
-                        cx.quit();
-                    }
+                    close_main_window(window, cx);
                     false
                 });
                 // The app as it was when its window was closed to the tray, or a new one.

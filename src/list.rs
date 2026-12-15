@@ -887,8 +887,13 @@ impl Nimbra {
         let tag = row_tag(
             t,
             m,
-            self.first_label(m)
-                .map(|(index, label)| (label, self.label_tint(t, self.account_of(m), index))),
+            self.first_label(m).map(|(index, label)| {
+                let account = self.account_of(m);
+                (
+                    self.label_shown(account, &label.name),
+                    self.label_tint(t, account, index),
+                )
+            }),
         )
         // By the list's width, not the text's: the pill keeps its own size.
         .filter(|_| width - 120. >= 36. * 7.4);
@@ -913,7 +918,7 @@ impl Nimbra {
         };
         let second = second.map(|(index, label)| {
             (
-                short(&label.name, 18),
+                short(self.label_shown(self.account_of(m), &label.name), 18),
                 self.label_tint(t, self.account_of(m), index),
             )
         });
@@ -1453,8 +1458,18 @@ impl Nimbra {
                     .border_b_1()
                     .border_color(t.border)
                     .pl(dp(LIST_LEFT))
-                    .pr(dp(LIST_RIGHT))
+                    // At the window's right edge with no reader, clear of the close button
+                    // where the app draws the window's frame (`csd`).
+                    .pr(dp(LIST_RIGHT
+                        + if self.list_fills() {
+                            crate::csd::reserve()
+                        } else {
+                            0.
+                        }))
                     .on_mouse_down(MouseButton::Left, drag_or_zoom)
+                    .on_mouse_down(MouseButton::Right, |event, window, _| {
+                        crate::csd::title_menu(event, window)
+                    })
                     .child(
                         div()
                             .relative()
@@ -2348,11 +2363,11 @@ impl HeaderFit {
 pub(super) fn row_tag(
     t: &Theme,
     m: &Mail,
-    label: Option<(&mail::Label, Hsla)>,
+    label: Option<(&str, Hsla)>,
 ) -> Option<(SharedString, Hsla)> {
     match &m.tag {
         Some((name, accent)) => Some((name.clone(), t.accent(*accent))),
-        None => label.map(|(label, tint)| (short(&label.name, 18), tint)),
+        None => label.map(|(name, tint)| (short(name, 18), tint)),
     }
 }
 

@@ -280,10 +280,15 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "fb8421aaa9644a5faf26735f258b669b15f063313ef8f8e2bdb28912a1a6f111"
 dependencies = [
  "enumflags2",
+ "futures-channel",
  "futures-util",
  "getrandom 0.4.3",
+ "raw-window-handle",
  "serde",
  "serde_repr",
+ "wayland-backend",
+ "wayland-client",
+ "wayland-protocols",
  "zbus 5.19.0",
 ]
 
@@ -857,6 +862,18 @@ dependencies = [
  "polling",
  "rustix",
  "tracing",
+]
+
+[[package]]
+name = "calloop-wayland-source"
+version = "0.4.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "7a880c6498e560cfad23e5a13ef48fcbc3a30839df17a421c5d265c4d9458e26"
+dependencies = [
+ "calloop",
+ "rustix",
+ "wayland-backend",
+ "wayland-client",
 ]
 
 [[package]]
@@ -1987,6 +2004,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "filedescriptor"
+version = "0.8.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "e40758ed24c9b2eeb76c35fb0aebc66c626084edd827e07e1552279814c6682d"
+dependencies = [
+ "libc",
+ "thiserror 1.0.69",
+ "winapi",
+]
+
+[[package]]
 name = "find-msvc-tools"
 version = "0.1.15"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2809,6 +2837,8 @@ dependencies = [
  "ashpd 0.13.13",
  "bytemuck",
  "calloop",
+ "calloop-wayland-source",
+ "filedescriptor",
  "futures",
  "gpui",
  "gpui_http_client",
@@ -2828,7 +2858,10 @@ dependencies = [
  "uuid",
  "wayland-backend",
  "wayland-client",
+ "wayland-cursor",
  "wayland-protocols",
+ "wayland-protocols-plasma",
+ "wayland-protocols-wlr",
  "x11rb",
  "xkbcommon",
  "zed-scap",
@@ -4333,27 +4366,27 @@ checksum = "650eef8c711430f1a879fdd01d4745a7deea475becfb90269c06775983bbf086"
 
 [[package]]
 name = "nimbra"
-version = "0.1.64"
+version = "0.1.66"
 dependencies = [
  "anyhow",
+ "ashpd 0.13.13",
  "base64 0.22.1",
  "block",
  "block2 0.6.2",
- "cairo-rs",
- "cc",
  "chrono",
  "core-foundation 0.10.0",
  "ed25519-dalek",
  "ego-tree",
+ "flate2",
  "fluent-bundle",
  "fluent-syntax",
  "futures",
- "gdkx11",
  "getrandom 0.2.17",
+ "gio",
+ "glib",
  "gpui",
  "gpui_platform",
  "gpui_platform_windows",
- "gtk",
  "image",
  "jiff 0.2.46",
  "libc",
@@ -4380,19 +4413,18 @@ dependencies = [
  "unicode-segmentation",
  "ureq",
  "url",
- "webkit2gtk",
  "webview2-com",
  "windows 0.62.2",
  "winresource",
  "wry",
- "x11-dl",
+ "x11rb",
  "zbus 5.19.0",
 ]
 
 [[package]]
 name = "nimbra-core"
-version = "0.1.77"
-source = "git+https://github.com/nimbra-mail/core?tag=v0.1.77#e816f99889bd4fd92c10997f4007c11e66da6f4a"
+version = "0.1.78"
+source = "git+https://github.com/nimbra-mail/core?tag=v0.1.78#c38970f1007dceac8d7e5bd0c7e5a773eeae2d55"
 dependencies = [
  "anyhow",
  "base64 0.22.1",
@@ -7842,6 +7874,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "wayland-cursor"
+version = "0.31.14"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "4a52d18780be9b1314328a3de5f930b73d2200112e3849ca6cb11822793fb34d"
+dependencies = [
+ "rustix",
+ "wayland-client",
+ "xcursor",
+]
+
+[[package]]
 name = "wayland-protocols"
 version = "0.32.13"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -7850,6 +7893,32 @@ dependencies = [
  "bitflags",
  "wayland-backend",
  "wayland-client",
+ "wayland-scanner",
+]
+
+[[package]]
+name = "wayland-protocols-plasma"
+version = "0.3.12"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "2b6d8cf1eb2c1c31ed1f5643c88a6e53538129d4af80030c8cabd1f9fa884d91"
+dependencies = [
+ "bitflags",
+ "wayland-backend",
+ "wayland-client",
+ "wayland-protocols",
+ "wayland-scanner",
+]
+
+[[package]]
+name = "wayland-protocols-wlr"
+version = "0.3.12"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "eb04e52f7836d7c7976c78ca0250d61e33873c34156a2a1fc9474828ec268234"
+dependencies = [
+ "bitflags",
+ "wayland-backend",
+ "wayland-client",
+ "wayland-protocols",
  "wayland-scanner",
 ]
 
@@ -8960,6 +9029,7 @@ checksum = "8d66ca9352cbd4eecbbc40871d8a11b4ac8107cfc528a6e14d7c19c69d0e1ac9"
 dependencies = [
  "as-raw-xcb-connection",
  "libc",
+ "memmap2",
  "xkeysym",
 ]
 

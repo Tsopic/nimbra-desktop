@@ -232,17 +232,17 @@ pub fn installed() -> bool {
 }
 
 /// Nimbra as the desktop lists its apps (by its desktop file).
-fn ours() -> Option<gtk::gio::AppInfo> {
-    use gtk::gio::prelude::AppInfoExt;
-    gtk::gio::AppInfo::all()
+fn ours() -> Option<gio::AppInfo> {
+    use gio::prelude::AppInfoExt;
+    gio::AppInfo::all()
         .into_iter()
         .find(|app| app.id().is_some_and(|id| id == DESKTOP_FILE))
 }
 
 /// The app that opens `mailto:` links. Blocking: off the main thread.
 pub fn default_mail_app() -> Option<MailApp> {
-    use gtk::gio::prelude::AppInfoExt;
-    let app = gtk::gio::AppInfo::default_for_uri_scheme("mailto");
+    use gio::prelude::AppInfoExt;
+    let app = gio::AppInfo::default_for_uri_scheme("mailto");
     Some(match app {
         Some(app) => MailApp {
             ours: app.id().is_some_and(|id| id == DESKTOP_FILE),
@@ -259,7 +259,7 @@ pub fn default_mail_app() -> Option<MailApp> {
 pub fn make_default_mail_app() -> futures::channel::oneshot::Receiver<Result<(), String>> {
     let (done, answer) = futures::channel::oneshot::channel();
     std::thread::spawn(move || {
-        use gtk::gio::prelude::AppInfoExt;
+        use gio::prelude::AppInfoExt;
         let made = if in_flatpak() {
             Err(t!("system-mail-app-flatpak").to_string())
         } else {
@@ -473,6 +473,16 @@ pub mod notifications {
                         continue;
                     };
                     match member.as_str() {
+                        // Sent just before the click it is for (the specification's 1.2):
+                        // what lets the window come forward on Wayland (`activation`).
+                        "ActivationToken" => {
+                            if let Ok((server, token)) =
+                                message.body().deserialize::<(u32, String)>()
+                                && ours(server)
+                            {
+                                crate::activation::offer(&token);
+                            }
+                        }
                         "ActionInvoked" => {
                             if let Ok((server, action)) =
                                 message.body().deserialize::<(u32, String)>()
@@ -509,6 +519,12 @@ pub mod notifications {
             thread: about.1,
             action,
         });
+    }
+
+    /// Whether the server's notification `server` is one of Nimbra's.
+    fn ours(server: u32) -> bool {
+        let shown = shown().lock().unwrap_or_else(PoisonError::into_inner);
+        shown.by_server.contains_key(&server)
     }
 
     fn forget(server: u32) {

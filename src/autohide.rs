@@ -37,6 +37,8 @@ pub struct Peek {
     since: Option<Instant>,
     /// Where the pointer was at the last look.
     last: Option<f32>,
+    /// The pointer was outside the window since it was last followed in it (`outside`).
+    from_outside: bool,
 }
 
 impl Peek {
@@ -46,7 +48,16 @@ impl Peek {
             from: 0.,
             since: None,
             last: None,
+            from_outside: false,
         }
+    }
+
+    /// The pointer is not over the window: a look while it is inactive too. Where the
+    /// pointer gives a window the focus (Linux desktops that follow the mouse), it comes in
+    /// from the window beside it and lands on the edge as this one becomes active, so the
+    /// first look it gets is already at the edge: that is an arrival (`look`).
+    pub fn outside(&mut self) {
+        self.from_outside = true;
     }
 
     /// Away at once, until the pointer comes to the edge again.
@@ -88,6 +99,10 @@ impl Peek {
     pub fn look(&mut self, pointer: Option<Pointer>, right: f32, hold: bool) -> bool {
         let last = self.last;
         self.last = pointer.map(|p| p.x);
+        let came_from_outside = std::mem::take(&mut self.from_outside);
+        // Not followed in the window yet (inactive): keep where it came from.
+        self.from_outside = came_from_outside && pointer.is_none();
+        let from_outside = came_from_outside && pointer.is_some();
         let shown = if self.shown {
             hold || pointer.is_some_and(|p| {
                 p.pressed || (p.level && (-OVERSHOOT..=right + SLACK).contains(&p.x))
@@ -99,6 +114,11 @@ impl Peek {
                     let arrived = (0. ..=EDGE).contains(&p.x) && !(0. ..=EDGE).contains(&last);
                     let flew_past = (-OVERSHOOT..0.).contains(&p.x) && last > EDGE;
                     arrived || flew_past
+                }
+                // The first look since the window became active, with the pointer just come
+                // in from outside it (`outside`).
+                (Some(p), None) if p.level && !p.pressed && from_outside => {
+                    (0. ..=EDGE).contains(&p.x)
                 }
                 _ => false,
             }
@@ -274,14 +294,25 @@ mod platform {
         let height = f32::from(window.viewport_size().height);
         let level = |y: f32| (0. ..=height).contains(&y);
         #[cfg(target_os = "linux")]
-        if let Some((x, y, over_child)) = crate::gtk_loop::pointer_in(window) {
+        if let Some((x, y)) = crate::x11::pointer_in(window) {
             return Some(Pointer {
-                x: left_by(x, y, height, over_child || window.is_window_hovered()),
+                x: left_by(x, y, height, window.is_window_hovered()),
                 level: level(y),
                 pressed: false,
             });
         }
         let at = window.mouse_position();
+        // Wayland says when the pointer leaves the window and keeps its last place inside,
+        // as XWayland does (no window can see it outside its own).
+        #[cfg(target_os = "linux")]
+        if crate::session::wayland() {
+            let (x, y) = (f32::from(at.x), f32::from(at.y));
+            return Some(Pointer {
+                x: left_by(x, y, height, window.is_window_hovered()),
+                level: level(y),
+                pressed: false,
+            });
+        }
         Some(Pointer {
             x: f32::from(at.x),
             level: level(f32::from(at.y)),
@@ -289,10 +320,11 @@ mod platform {
         })
     }
 
-    /// X11's `x` for the pointer, unless it has gone out of the window (`inside` false)
-    /// from where X still has it, inside: under XWayland a pointer that leaves every X
-    /// window keeps its last place, so a fast move off the left edge (into the desktop's
-    /// gap there) was last seen a little way in, and never reached the edge strip. Gone
+    /// The pointer's `x`, unless it has gone out of the window (`inside` false) from where
+    /// it was last seen, inside: under XWayland a pointer that leaves every X window keeps
+    /// its last place, as one that leaves the window does on Wayland, so a fast move off
+    /// the left edge (into the desktop's gap there) was last seen a little way in, and
+    /// never reached the edge strip. Gone
     /// from near the left edge, it is taken as just past it (`Peek::look`'s fly-past). Not
     /// near a corner (`y` in a window `height` tall): that was a move up or down, to the
     /// desktop's bar, say.
@@ -362,6 +394,29 @@ mod tests {
         assert!(!peek.look(drag, RIGHT, false));
         let above = at(1.).map(|p| Pointer { level: false, ..p });
         assert!(!peek.look(above, RIGHT, false));
+    }
+
+    #[test]
+    fn coming_in_from_another_window_onto_the_edge_brings_it_in() {
+        // The pointer leaves for the window beside this one, which takes the focus; back
+        // onto this window's edge, this one is active again as the pointer lands there.
+        let mut peek = Peek::new();
+        peek.look(at(300.), RIGHT, false);
+        peek.outside();
+        peek.look(None, RIGHT, false);
+        peek.outside();
+        peek.look(None, RIGHT, false);
+        assert!(peek.look(at(2.), RIGHT, false));
+        // Back in further along: not at the edge.
+        let mut peek = Peek::new();
+        peek.outside();
+        peek.look(None, RIGHT, false);
+        assert!(!peek.look(at(40.), RIGHT, false));
+        // Over the window all along while it was inactive (a click or Alt+Tab made it
+        // active): resting at the edge, as before.
+        let mut peek = Peek::new();
+        peek.look(None, RIGHT, false);
+        assert!(!peek.look(at(2.), RIGHT, false));
     }
 
     #[test]

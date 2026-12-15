@@ -218,6 +218,8 @@ reading-print-no-subject = (fără subiect)
 # Who a printed message went to; { $names } is a list of names.
 reading-print-to = către { $names }
 reading-print-cc = cc { $names }
+reading-print-opened-pdf = Acest desktop nu are fereastră de tipărire, așa că s-a deschis ca PDF. Tipăriți-l de acolo.
+reading-print-failed = Paginile nu au putut fi pregătite pentru tipărire. Încercați din nou peste câteva momente.
 
 ## The email's own view (Show original)
 

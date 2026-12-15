@@ -24,8 +24,9 @@
 //! navigations may leave (`leaves_app`, `navigation`), how tall the email is (`MEASURE`),
 //! what of it shows (`visible_part`) and where a followed link goes (`follow_link`). Each
 //! platform has one file with an `HtmlView` of the same methods and `SNAPSHOT_FORMAT`:
-//! `macos.rs` (WKWebView), `windows.rs` (WebView2), `linux.rs` (WebKitGTK) and `other.rs`
-//! (none: the app keeps its own reader). Every view must:
+//! `macos.rs` (WKWebView), `windows.rs` (WebView2), `linux.rs` (WPE WebKit drawn by the app,
+//! `wpe/`) and `other.rs` (none: the app keeps its own reader).
+//! Every view must:
 //! - keep the rules above;
 //! - place the whole email in its column and show only the part inside it, short of what
 //!   the app draws over it from the left, around a hole for what it draws on top, with
@@ -219,7 +220,7 @@ fn leaves_app(link: &str, followed: bool) -> bool {
     followed && is_external_link(link)
 }
 
-/// What the web view may do with a navigation (WebView2's and WebKitGTK's).
+/// What the web view may do with a navigation (WebView2's and WPE WebKit's).
 #[cfg(any(target_os = "windows", target_os = "linux", test))]
 #[derive(Debug, PartialEq)]
 enum Navigation {
@@ -234,8 +235,8 @@ enum Navigation {
 /// starts each as a navigation to a data URL (or about:blank), or to the app's own page
 /// (`own_page`) for one too large for that, and counts it as the user's own, as it does
 /// everything an app asks of it. So a load is told by its URL and by one being due, never
-/// by the click flag; at any other time those URLs go nowhere. (WebKitGTK starts each as
-/// about:blank; `linux.rs` lets no data: URL count as a load.)
+/// by the click flag; at any other time those URLs go nowhere. (WPE WebKit starts each as
+/// about:blank.)
 #[cfg(any(target_os = "windows", target_os = "linux", test))]
 fn navigation(link: &str, clicked: bool, loads: u32) -> Navigation {
     if loads > 0 && (link == "about:blank" || link.starts_with("data:text/html") || own_page(link))
@@ -370,10 +371,12 @@ fn anchor_for(current: f32, seen: Bounds, full: Bounds, view: f32) -> f32 {
 type Bounds = (f32, f32, f32, f32);
 
 /// Whether a scrolling email's view reaches the screen a frame ahead of the app's drawing
-/// around it: on Linux it is an X window, moved at once, while the app's frame is shown
-/// later. Its picture then stands in while the conversation scrolls
-/// (`reading::emails_moving`).
-pub const MOVES_AHEAD_WHILE_SCROLLING: bool = cfg!(target_os = "linux");
+/// around it, so its picture stands in while the conversation scrolls
+/// (`reading::emails_moving`). No platform's does now: the Mac's and Windows' views move
+/// with the window's own frame, and Linux's is drawn in it.
+pub fn moves_ahead_while_scrolling() -> bool {
+    false
+}
 
 // Tests run GPUI's test app off the main thread, where WebKit stops the process: there the
 // Mac gets the stand-in.
@@ -390,7 +393,9 @@ pub use windows::{HtmlView, SNAPSHOT_FORMAT};
 #[cfg(target_os = "linux")]
 mod linux;
 #[cfg(target_os = "linux")]
-pub use linux::{HtmlView, SNAPSHOT_FORMAT, cut_notches};
+pub use linux::{HtmlView, SNAPSHOT_FORMAT};
+#[cfg(target_os = "linux")]
+pub mod wpe;
 
 #[cfg(any(
     all(target_os = "macos", test),

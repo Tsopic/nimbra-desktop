@@ -212,6 +212,8 @@ reading-print-no-subject = (pa subjekt)
 # Who a printed message went to; { $names } is a list of names.
 reading-print-to = për { $names }
 reading-print-cc = cc { $names }
+reading-print-opened-pdf = Ky desktop nuk ka dritare printimi, ndaj u hap si PDF. Printojeni prej andej.
+reading-print-failed = Faqet nuk u përgatitën dot për printim. Provoni përsëri pas pak.
 
 ## The email's own view (Show original)
 

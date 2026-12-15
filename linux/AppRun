@@ -1,13 +1,14 @@
 #!/bin/sh
-# Starts Nimbra from its AppImage. The GTK, GLib and WebKitGTK inside are found through the
-# variables below; the host's own values are kept as NIMBRA_HOST_<name>, and the programs
-# Nimbra opens (a link's browser, an attachment's app) get them back, not these.
+# Starts Nimbra from its AppImage. The GIO modules inside (TLS) and its data are found through
+# the variables below; the host's own values are kept as NIMBRA_HOST_<name>, and the programs
+# Nimbra opens (a link's browser, an attachment's app) get them back, not these. WPE WebKit
+# finds its helper processes beside its own library, in usr/lib.
 set -e
 here="$(dirname "$(readlink -f "$0")")"
 lib="$here/usr/lib"
 triplet=@TRIPLET@
 
-NIMBRA_APPIMAGE_ENV="GTK_PATH GTK_EXE_PREFIX GTK_DATA_PREFIX GTK_IM_MODULE_FILE GDK_PIXBUF_MODULE_FILE GSETTINGS_SCHEMA_DIR GIO_MODULE_DIR XDG_DATA_DIRS"
+NIMBRA_APPIMAGE_ENV="GIO_MODULE_DIR XDG_DATA_DIRS"
 for name in $NIMBRA_APPIMAGE_ENV; do
   if eval "[ -n \"\${$name+set}\" ]"; then
     eval "export NIMBRA_HOST_$name=\"\$$name\""
@@ -15,16 +16,7 @@ for name in $NIMBRA_APPIMAGE_ENV; do
 done
 export NIMBRA_APPIMAGE_ENV NIMBRA_HOST_PWD="$PWD"
 
-export GTK_PATH="$lib/gtk-3.0"
-export GTK_EXE_PREFIX="$here/usr"
-export GTK_DATA_PREFIX="$here/usr"
-export GTK_IM_MODULE_FILE="$lib/gtk-3.0/3.0.0/immodules.cache"
-export GDK_PIXBUF_MODULE_FILE="$lib/gdk-pixbuf-2.0/2.10.0/loaders.cache"
-export GSETTINGS_SCHEMA_DIR="$here/usr/share/glib-2.0/schemas"
 export GIO_MODULE_DIR="$lib/$triplet/gio/modules"
 export XDG_DATA_DIRS="$here/usr/share:${XDG_DATA_DIRS:-/usr/local/share:/usr/share}"
 
-# WebKitGTK starts its helpers from a path built into it; in this AppImage that path reads
-# ././/lib/<triplet>/webkit2gtk-4.1, from here.
-cd "$here/usr"
 exec "$here/usr/bin/nimbra" "$@"

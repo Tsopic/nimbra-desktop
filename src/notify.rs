@@ -298,13 +298,16 @@ pub fn open_notification_settings() -> bool {
     use objc2_app_kit::NSWorkspace;
     use objc2_foundation::{NSString, NSURL};
 
-    let workspace = NSWorkspace::sharedWorkspace();
-    [
+    // Nimbra's own page first (macOS 13 and later, then older), else the whole pane.
+    const LINKS: [&str; 3] = [
         "x-apple.systempreferences:com.apple.Notifications-Settings.extension?id=com.riangle.nimbra",
         "x-apple.systempreferences:com.apple.preference.notifications?id=com.riangle.nimbra",
         "x-apple.systempreferences:com.apple.preference.notifications",
-    ].iter().any(|link| NSURL::URLWithString(&NSString::from_str(link))
-        .is_some_and(|url| workspace.openURL(&url)))
+    ];
+    let workspace = NSWorkspace::sharedWorkspace();
+    LINKS.iter().any(|link| {
+        NSURL::URLWithString(&NSString::from_str(link)).is_some_and(|url| workspace.openURL(&url))
+    })
 }
 
 #[cfg(not(any(target_os = "macos", target_os = "windows")))]

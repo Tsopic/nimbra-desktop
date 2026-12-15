@@ -1,11 +1,15 @@
 name: Linux
 
+# WPE WebKit, which the packages carry, is never built here: .github/workflows/wpe.yml builds
+# it by hand once per version and publishes it as the release wpe-<version>-<build>, and the
+# jobs below download it and check it by the SHA-256s in linux/wpe.lock (scripts/wpe-fetch.sh).
+#
 # A Linux build of the app, on Ubuntu 24.04 for x86_64 and arm64: built, tested, and packed
 # by scripts/bundle-linux.sh into a .deb, an .rpm and a tarball (with install.sh, for
 # ~/.local), uploaded as nimbra-linux-<arch>. The `appimage` job builds it again on Ubuntu
-# 22.04 (for glibc 2.35) and packs it by scripts/appimage.sh into an AppImage (WebKitGTK
+# 22.04 (for glibc 2.35) and packs it by scripts/appimage.sh into an AppImage (WPE WebKit
 # inside), uploaded as nimbra-linux-appimage-<arch>. `check-rpm` installs the .rpm on
-# Fedora, `check-appimage` runs the AppImage on distributions without WebKitGTK.
+# Fedora, `check-appimage` runs the AppImage on distributions without WPE WebKit.
 #
 # On a release tag (vX.Y.Z), the `publish` job signs the .rpm packages, attaches the packages
 # for both architectures to that GitHub Release, adds them to its SHA256SUMS.txt, and attaches
@@ -53,9 +57,11 @@ jobs:
       - uses: actions/checkout@v5
         with:
           path: desktop
-      # GPUI (X11, Vulkan, fonts), WebKitGTK 4.1 and GTK 3 for the web views, D-Bus, and
-      # OpenSSL for the encrypted store's SQLCipher. clang and cmake for the crates that
-      # build C code.
+      # GPUI (X11, Vulkan, fonts), D-Bus, and OpenSSL for the encrypted store's SQLCipher.
+      # clang and cmake for the crates that build C code. For WPE WebKit
+      # (scripts/wpe-fetch.sh): what its pkg-config files ask for (GLib, libsoup), the
+      # libraries it takes from the system, its sandbox's programs, and patchelf to point the
+      # packed binary at it.
       - name: Install the build dependencies
         run: |
           sudo apt-get update
@@ -64,8 +70,26 @@ jobs:
             libxkbcommon-dev libxkbcommon-x11-dev libx11-dev libx11-xcb-dev \
             libxcb1-dev libxcb-shape0-dev libxcb-xfixes0-dev libvulkan-dev \
             libfontconfig-dev libfreetype-dev \
-            libwebkit2gtk-4.1-dev libgtk-3-dev libsoup-3.0-dev libjavascriptcoregtk-4.1-dev \
-            libdbus-1-dev libzstd-dev rpm
+            libsoup-3.0-dev \
+            libdbus-1-dev libzstd-dev rpm \
+            libglib2.0-dev libepoxy0 libgcrypt20 libtasn1-6 libsqlite3-0 libwebp7 libwebpdemux2 \
+            libwebpmux3 liblcms2-2 libseccomp2 libgbm1 libdrm2 libegl1 libenchant-2-2 \
+            libatk1.0-0t64 libatk-bridge2.0-0t64 libharfbuzz0b libpng16-16t64 libexpat1 \
+            bubblewrap xdg-dbus-proxy glib-networking patchelf
+      # WPE WebKit, pinned by linux/wpe.lock: downloaded from its release and checked by its
+      # SHA-256, never built here. Until the lock pins one (wpe-fetch.sh exits 3), the build
+      # goes on without it.
+      - name: Fetch WPE WebKit
+        run: |
+          set +e -uo pipefail  # wpe-fetch.sh's exit status is read below
+          dir="$(scripts/wpe-fetch.sh "$GITHUB_WORKSPACE/wpewebkit")"
+          status=$?
+          if [ "$status" = 3 ]; then
+            echo "::warning::linux/wpe.lock pins no WPE WebKit yet (scripts/wpe-bump.sh build)"
+            exit 0
+          fi
+          [ "$status" = 0 ] || exit "$status"
+          { echo "NIMBRA_WPE_DIR=$dir"; echo "PKG_CONFIG_PATH=$dir/lib/pkgconfig"; } >> "$GITHUB_ENV"
       # Cargo builds GPUI's patched crates from third_party/gpui: GPUI 0.3.0 from crates.io
       # plus patches/gpui.patch.
       - name: Make the patched GPUI
@@ -79,14 +103,21 @@ jobs:
           key: ${{ matrix.arch }}
       - name: Format
         run: cargo fmt --check
+      # WPE WebKit's libraries for the linker and the tests only: on the whole job's path,
+      # its own libxml2 and ICU would come before the system's for every other program.
       - name: Lint
         run: cargo clippy --all-targets
+        env:
+          LD_LIBRARY_PATH: ${{ env.NIMBRA_WPE_DIR }}/lib
       # The tests need no display.
       - name: Test
         run: cargo test
+        env:
+          LD_LIBRARY_PATH: ${{ env.NIMBRA_WPE_DIR }}/lib
       - name: Build
         run: cargo build --release
         env:
+          LD_LIBRARY_PATH: ${{ env.NIMBRA_WPE_DIR }}/lib
           # As in the Mac and Windows releases: the Google and Microsoft sign-in clients, so
           # accounts can be added, and the anonymous usage counts' write-only key
           # (src/usage.rs). Repository secrets; only this step sees them, never the lint and
@@ -103,7 +134,7 @@ jobs:
         env:
           NIMBRA_BINARY: target/release/nimbra
       # The desktop file and the metainfo are valid, and the .deb's dependencies resolve
-      # on Ubuntu 24.04.
+      # on Ubuntu 24.04 (with WPE WebKit inside, every library of it too).
       - name: Check the packages
         run: |
           set -euo pipefail
@@ -113,6 +144,11 @@ jobs:
           dpkg-deb -I dist/nimbra_*.deb
           sudo apt-get install -y ./dist/nimbra_*.deb
           test -x /usr/bin/nimbra
+          if ldd /usr/bin/nimbra | grep 'not found'; then exit 1; fi
+          if [ -d /usr/lib/nimbra ]; then
+            if find /usr/lib/nimbra -type f \( -name '*.so*' -o -name 'WPE*Process' \) \
+              -exec ldd {} + | grep 'not found'; then exit 1; fi
+          fi
           sudo apt-get remove -y nimbra
       - uses: actions/upload-artifact@v4
         with:
@@ -124,8 +160,7 @@ jobs:
           if-no-files-found: error
 
   # The AppImage is built on Ubuntu 22.04, not 24.04: it then needs glibc 2.35, not 2.39,
-  # so it runs on Debian 12, Ubuntu 22.04 and the distributions made from them too. Ubuntu
-  # still updates 22.04's WebKitGTK, which goes inside with GTK.
+  # so it runs on Debian 12, Ubuntu 22.04 and the distributions made from them too.
   appimage:
     name: Build the AppImage (${{ matrix.arch }})
     strategy:
@@ -140,6 +175,8 @@ jobs:
     container: ubuntu:22.04
     defaults:
       run:
+        # A container's default shell is sh, which has no pipefail (Fetch WPE WebKit).
+        shell: bash
         working-directory: desktop
     steps:
       # The build's dependencies as in `build`, git and curl for the GPUI patch and the
@@ -149,17 +186,34 @@ jobs:
         run: |
           apt-get update
           DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
-            ca-certificates curl git file binutils \
+            ca-certificates curl git file binutils xz-utils \
             build-essential pkg-config cmake clang perl libssl-dev \
             libxkbcommon-dev libxkbcommon-x11-dev libx11-dev libx11-xcb-dev \
             libxcb1-dev libxcb-shape0-dev libxcb-xfixes0-dev libvulkan-dev \
             libfontconfig-dev libfreetype-dev \
-            libwebkit2gtk-4.1-dev libgtk-3-dev libsoup-3.0-dev libjavascriptcoregtk-4.1-dev \
+            libsoup-3.0-dev \
             libdbus-1-dev libzstd-dev \
-            patchelf dpkg-dev librsvg2-common glib-networking
+            patchelf dpkg-dev librsvg2-common glib-networking \
+            libepoxy0 libgcrypt20 libtasn1-6 libsqlite3-0 libwebp7 libwebpdemux2 libwebpmux3 \
+            liblcms2-2 libseccomp2 libgbm1 libdrm2 libegl1 libenchant-2-2 libatk1.0-0 \
+            libatk-bridge2.0-0 libharfbuzz0b libpng16-16 libexpat1
       - uses: actions/checkout@v5
         with:
           path: desktop
+      # WPE WebKit, pinned by linux/wpe.lock: downloaded from its release and checked by its
+      # SHA-256, never built here. Until the lock pins one (wpe-fetch.sh exits 3), the build
+      # goes on without it.
+      - name: Fetch WPE WebKit
+        run: |
+          set +e -uo pipefail  # wpe-fetch.sh's exit status is read below
+          dir="$(scripts/wpe-fetch.sh "$GITHUB_WORKSPACE/wpewebkit")"
+          status=$?
+          if [ "$status" = 3 ]; then
+            echo "::warning::linux/wpe.lock pins no WPE WebKit yet (scripts/wpe-bump.sh build)"
+            exit 0
+          fi
+          [ "$status" = 0 ] || exit "$status"
+          { echo "NIMBRA_WPE_DIR=$dir"; echo "PKG_CONFIG_PATH=$dir/lib/pkgconfig"; } >> "$GITHUB_ENV"
       - name: Make the patched GPUI
         run: scripts/gpui-patch.sh sync
       - uses: dtolnay/rust-toolchain@stable
@@ -171,12 +225,13 @@ jobs:
       - name: Build
         run: cargo build --release
         env:
+          LD_LIBRARY_PATH: ${{ env.NIMBRA_WPE_DIR }}/lib
           NIMBRA_UPDATE_FEED: https://nimbra.me/releases/latest.json
           NIMBRA_BUILTIN_GOOGLE_CLIENT_ID: ${{ secrets.NIMBRA_GOOGLE_CLIENT_ID }}
           NIMBRA_BUILTIN_GOOGLE_CLIENT_SECRET: ${{ secrets.NIMBRA_GOOGLE_CLIENT_SECRET }}
           NIMBRA_BUILTIN_MICROSOFT_CLIENT_ID: ${{ secrets.NIMBRA_MICROSOFT_CLIENT_ID }}
           NIMBRA_POSTHOG_KEY: ${{ secrets.NIMBRA_POSTHOG_KEY }}
-      # The binary from the step above, with WebKitGTK and GTK from this Ubuntu inside.
+      # The binary from the step above, with WPE WebKit as fetched above inside.
       - name: Pack the AppImage
         run: scripts/appimage.sh
         env:
@@ -209,12 +264,16 @@ jobs:
       - name: Install and check
         run: |
           set -euo pipefail
-          dnf install -y ./packages/nimbra-*.rpm
+          dnf install -y ./packages/nimbra-*.rpm findutils
           test -x /usr/bin/nimbra
           if ldd /usr/bin/nimbra | grep 'not found'; then exit 1; fi
+          if [ -d /usr/lib/nimbra ]; then
+            if find /usr/lib/nimbra -type f \( -name '*.so*' -o -name 'WPE*Process' \) \
+              -exec ldd {} + | grep 'not found'; then exit 1; fi
+          fi
           dnf remove -y nimbra
 
-  # The AppImage carries WebKitGTK and GTK: on distributions without them, with only a
+  # The AppImage carries its web engine: on distributions without it, with only a
   # desktop's graphics libraries, every library resolves and Nimbra starts.
   check-appimage:
     name: Run the AppImage on ${{ matrix.image }} (${{ matrix.arch }})

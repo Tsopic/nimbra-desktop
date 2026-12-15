@@ -209,6 +209,8 @@ reading-print-no-subject = (sin asunto)
 # Who a printed message went to; { $names } is a list of names.
 reading-print-to = para { $names }
 reading-print-cc = cc { $names }
+reading-print-opened-pdf = Este escritorio no tiene diálogo de impresión, así que se abrió como PDF. Imprímelo desde ahí.
+reading-print-failed = No se pudieron preparar las páginas para imprimir. Vuelve a intentarlo en un momento.
 
 ## The email's own view (Show original)
 

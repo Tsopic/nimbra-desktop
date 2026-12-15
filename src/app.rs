@@ -680,10 +680,12 @@ fn assistant_send_details(t: &Theme, send: &AssistantSend) -> impl IntoElement {
 }
 
 /// Dragging the top strip moves the window; a double click zooms it, as macOS expects.
-/// Not on Linux: the window has the system's title bar there, and X11 starts a move on the
-/// press itself, so a click on a button in the strip would leave the window moving.
-fn drag_or_zoom(event: &gpui::MouseDownEvent, window: &mut Window, _: &mut App) {
-    if cfg!(target_os = "linux") {
+/// Not on Linux, where the window has the desktop's title bar (X11 starts a move on the
+/// press itself, so a click on a button in the strip would leave the window moving), except
+/// on a Wayland desktop that draws none (GNOME): there the app's frame moves it once the
+/// pointer has gone a little way (`csd`).
+pub(crate) fn drag_or_zoom(event: &gpui::MouseDownEvent, window: &mut Window, _: &mut App) {
+    if crate::csd::title_press(event, window) || cfg!(target_os = "linux") {
         return;
     }
     if event.click_count == 2 {
@@ -889,12 +891,6 @@ pub struct Nimbra {
     /// Where the editor was last placed in its window (its top left), for a menu opened
     /// from inside it.
     editor_origin: std::rc::Rc<std::cell::Cell<(f32, f32)>>,
-    /// A picture of the editor, drawn in its place while the card is moved and the editor
-    /// itself is set aside (`composer::lift_editor`).
-    editor_picture: Option<(Arc<gpui::RenderImage>, (f32, f32))>,
-    /// Pictures of the editor let go, for the window to drop at its next frame: GPUI keeps
-    /// a picture it drew until told.
-    editor_pictures_dropped: Vec<Arc<gpui::RenderImage>>,
     /// What each item of the open signature menu does, in order.
     signature_choices: Vec<SignatureChoice>,
     /// The composer's From menu's choices, as it opened (`menus::from_choices`).
@@ -1364,6 +1360,9 @@ pub struct Nimbra {
     menu_dismissed: Option<(Menu, std::time::Instant)>,
     /// The reader a right-click opened the Copy menu in, and its window.
     copy_from: Option<(selection::Place, gpui::AnyWindowHandle)>,
+    /// What a right-click in an email offers (`open_email_menu`), while its menu is open.
+    #[cfg(target_os = "linux")]
+    email_menu: Option<crate::webview::wpe::EmailMenu>,
     /// Where the composer's From button is, in its window: left and bottom, for its menu.
     from_anchor: std::rc::Rc<std::cell::Cell<(f32, f32)>>,
     /// Where the Label, Move to and ⋯ buttons are in each window (left, bottom, right), as
@@ -1936,8 +1935,6 @@ impl Nimbra {
             modal_return: None,
             editor_window: None,
             editor_origin: Default::default(),
-            editor_picture: None,
-            editor_pictures_dropped: Vec::new(),
             signature_choices: Vec::new(),
             from_choices: Vec::new(),
             copied: None,
@@ -2032,6 +2029,8 @@ impl Nimbra {
             menu: None,
             menu_dismissed: None,
             copy_from: None,
+            #[cfg(target_os = "linux")]
+            email_menu: None,
             from_anchor: Default::default(),
             menu_anchors: Default::default(),
             original: false,
@@ -2299,6 +2298,18 @@ impl Nimbra {
             }
         })
         .detach();
+        // A right-click in an email the app draws opens Nimbra's own menu, in the email's
+        // window (the main one or a message window).
+        #[cfg(target_os = "linux")]
+        {
+            let nimbra = cx.weak_entity();
+            crate::webview::wpe::set_menu_handler(move |menu, cx| {
+                let nimbra = nimbra.clone();
+                let _ = cx.update_window(menu.window, move |_, window, cx| {
+                    nimbra.update(cx, |n, cx| n.open_email_menu(menu, window, cx))
+                });
+            });
+        }
         // NIMBRA_SCREEN=draft opens a sample draft in the composer (screenshots).
         if screen == "draft" {
             this.edit_draft(
@@ -2572,7 +2583,9 @@ impl Nimbra {
                 View::Label(index) => self
                     .every_labels
                     .get(index)
-                    .map(|label| SharedString::from(label.name.clone()))
+                    .map(|label| {
+                        SharedString::from(self.every_label_shown(&label.name).to_string())
+                    })
                     .unwrap_or_else(|| t!("app-view-label")),
                 base => self.title(base),
             },
@@ -2597,7 +2610,9 @@ impl Nimbra {
             View::Label(index) => self
                 .labels
                 .get(index)
-                .map(|label| SharedString::from(label.name.clone()))
+                .map(|label| {
+                    SharedString::from(self.label_shown(&self.account_id, &label.name).to_string())
+                })
                 .unwrap_or_else(|| t!("app-view-label")),
         }
     }
@@ -4077,8 +4092,17 @@ impl Render for Nimbra {
         // A dragged card lands or flies back over everything once let go (`glide.rs`).
         div()
             .size_full()
+            // Its last pixels at a fractional scale (`ui::backdrop`).
+            .children(crate::ui::backdrop(self.theme().surface))
             .child(main)
             .child(crate::glide::layer(window))
+            // Its own frame where the desktop draws none (`csd`).
+            .children(crate::csd::frame(
+                window,
+                &self.theme(),
+                false,
+                crate::close_main_window,
+            ))
     }
 }
 
@@ -4195,9 +4219,6 @@ impl Nimbra {
             .composer_place
             .card_in(viewport, COMPOSER_MIN)
             .filter(|_| !self.compose_docked());
-        for picture in self.editor_pictures_dropped.drain(..) {
-            let _ = window.drop_image(picture);
-        }
         let floating = !composing_elsewhere && !self.compose_docked();
         if let Some(composer) = &mut self.compose
             && composer.position.is_none()

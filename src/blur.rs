@@ -133,10 +133,10 @@ pub fn mouse_pressed_outside(window: &gpui::Window, margin: f64) -> bool {
 
 #[cfg(target_os = "linux")]
 pub fn mouse_pressed_outside(window: &gpui::Window, margin: f64) -> bool {
-    let Some((x, y, true)) = crate::gtk_loop::pointer() else {
+    let Some((x, y, true)) = crate::x11::pointer() else {
         return false;
     };
-    let Some((left, top, width, height)) = crate::gtk_loop::frame(window) else {
+    let Some((left, top, width, height)) = crate::x11::frame(window) else {
         return false;
     };
     // The margin is in points; the frame in X11 pixels.
@@ -162,7 +162,7 @@ pub fn mouse_down() -> bool {
 
 #[cfg(target_os = "linux")]
 pub fn mouse_down() -> bool {
-    crate::gtk_loop::pointer().is_some_and(|(_, _, down)| down)
+    crate::x11::pointer().is_some_and(|(_, _, down)| down)
 }
 
 #[cfg(target_os = "windows")]
@@ -245,7 +245,8 @@ pub fn set_visible(window: &gpui::Window, visible: bool) {
 #[cfg(target_os = "linux")]
 pub fn set_visible(window: &gpui::Window, visible: bool) {
     if visible {
-        window.activate_window();
+        // With the token of what brought it forward, if there is one (`activation`).
+        crate::activation::bring_forward(window);
     }
 }
 

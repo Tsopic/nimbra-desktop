@@ -143,12 +143,11 @@ fn copy_lines(log: std::fs::File, terminal: bool) -> bool {
     copied
 }
 
-/// A crash in native code (GTK, WebKit, a graphics driver) is no panic: the process ended
+/// A crash in native code (GLib, WebKit, a graphics driver) is no panic: the process ended
 /// before the thread above copied the last lines printed, so the log never said why. On such
 /// a signal the log gets a line naming it, and a moment to copy what came before; then the
 /// signal goes on to the handler that was there before (the standard library's, which tells a
-/// stack overflow) or ends the app. An X error GDK did not expect ends the app with no signal
-/// (`_exit`), so not here: `gtk_loop` keeps GTK's own work from causing one.
+/// stack overflow) or ends the app.
 #[cfg(target_os = "linux")]
 mod crash {
     use std::sync::OnceLock;

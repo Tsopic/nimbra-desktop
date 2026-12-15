@@ -1,0 +1,25 @@
+# WPE WebKit, as Nimbra's Linux packages carry it (docs/platforms.md, "WPE WebKit").
+#
+# version, source_sha256: the release tarball from wpewebkit.org that scripts/wpe-build.sh
+#   builds, checked by this SHA-256 and by WebKit's signature (linux/wpewebkit/signing-keys.gpg).
+# build: counts builds of that version (a change to linux/wpewebkit/nimbra.cmake or to
+#   patches/wpewebkit-*.patch needs a new one).
+# <arch>_sha256: the built folder, wpewebkit-<version>-<build>-linux-<arch>.tar.xz, attached to
+#   this repo's release wpe-<version>-<build> by .github/workflows/wpe.yml. CI and the
+#   release download it and check it by these (scripts/wpe-fetch.sh); they never build WebKit.
+#
+# Written by scripts/wpe-bump.sh, never by hand.
+#
+# Reference for 2.54.5-1 x86_64, to compare CI's against: built outside CI from c06b498's
+# scripts/wpe-build.sh, linux/wpewebkit/* and patches/*.patch (the same files), in
+# ubuntu:22.04@sha256:b000e69a50ff940390233025e7a337fb8469b509e2334fa4d018ac30f3e18cdb
+# (amd64: sha256:b682e31336cc8e0a73ed91ab32b7a95e32591c5ff09994490a20accf9b3600f9), packed as
+# the workflow packs: wpewebkit-2.54.5-1-linux-x86_64.tar.xz
+# dc3cb669bb85982358d0f288a0507e5463ba5f5aa1c8a3bf80117f1b2688cd32. The compiled code may
+# differ from CI's (WebKit keeps some source paths), so a different SHA-256 alone is not an
+# error; the files' list and sizes should match.
+version=2.54.5
+source_sha256=f9b8bad19d2873a5a433b2d69877319ad1d910cb10fce7d35e2ae8ac42f6f77c
+build=1
+x86_64_sha256=df48ac3f3919e97ca94980d6056527cf2edaae6740f21a338d2d84f3df99b7ac
+aarch64_sha256=4a1cfd088da01d699eceed6c295d4ee0c80f5912a97345781b071a5013da33d3

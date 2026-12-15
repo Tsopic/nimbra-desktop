@@ -239,6 +239,8 @@ impl Render for ShortcutsSheet {
         let t = Theme::of(self.dark);
         div()
             .id("shortcuts-sheet")
+            // Its last pixels at a fractional scale (`ui::backdrop`).
+            .children(crate::ui::backdrop(t.raised))
             .track_focus(&self.focus)
             .on_key_down(cx.listener(|this, event: &gpui::KeyDownEvent, window, cx| {
                 this.key(event, window, cx)
@@ -283,6 +285,10 @@ impl Render for ShortcutsSheet {
             // In a row of its own, so the tab bar is only as wide as its tabs.
             .child(div().flex().child(self.tabs(&t, cx)))
             .child(self.table(&t))
+            // Its own frame where the desktop draws none (`csd`).
+            .children(crate::csd::frame(window, &t, true, |window, cx| {
+                window.dispatch_action(Box::new(crate::HideWindow), cx)
+            }))
     }
 }
 

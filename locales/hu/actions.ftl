@@ -58,6 +58,8 @@ actions-menu-spam = Spam
 actions-menu-nowhere = Még nincs hová áthelyezni.
 
 actions-menu-copy = Másolás
+actions-menu-open-link = Hivatkozás megnyitása
+actions-menu-copy-link = Hivatkozás másolása
 
 # The composer's signature menu.
 actions-menu-no-signature = Nincs aláírás

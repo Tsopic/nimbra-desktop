@@ -81,6 +81,7 @@ accounts-incoming = Primire (IMAP)
 accounts-outgoing = Trimitere (SMTP)
 accounts-port = Port
 accounts-security = Securitate
+accounts-smtp-own-login = Folosiți altă autentificare pentru serverul de trimitere (SMTP)
 accounts-password-hint = Parolă sau parolă de aplicație
 accounts-username-hint = De obicei, adresa dvs.
 # The Gmail form’s app password field.
@@ -120,6 +121,8 @@ accounts-servers-not-found = Nimbra nu a găsit serverele acestui cont. Verifica
 accounts-whole-address = Scrieți adresa de e-mail completă.
 accounts-paste-token = Lipiți tokenul API.
 accounts-type-password = Scrieți parola contului.
+accounts-smtp-login-missing = Scrieți numele de utilizator și parola serverului de trimitere.
+accounts-smtp-login-refused = Serverul de trimitere (SMTP) nu a acceptat numele său de utilizator și parola sa.
 # { $provider } is a provider’s name, such as Yahoo.
 accounts-oauth-missing = Conturile { $provider } cer conectarea prin { $provider }, pe care Nimbra nu o are încă.
 accounts-microsoft-off = Conectarea cu Microsoft este dezactivată în această versiune de previzualizare.

@@ -57,6 +57,8 @@ actions-menu-spam = 垃圾邮件
 actions-menu-nowhere = 暂时没有可移到的位置。
 
 actions-menu-copy = 拷贝
+actions-menu-open-link = 打开链接
+actions-menu-copy-link = 拷贝链接
 
 # The composer's signature menu.
 actions-menu-no-signature = 无签名

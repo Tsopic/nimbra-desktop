@@ -1,5 +1,5 @@
 //! No web view on this platform yet: the app keeps its own reader, and every call does
-//! nothing. Linux would have one through wry and WebKitGTK; see `super`.
+//! nothing. See `super`.
 
 /// No web view on this platform yet; the app keeps the native reader.
 pub struct HtmlView;

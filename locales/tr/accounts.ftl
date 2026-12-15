@@ -81,6 +81,7 @@ accounts-incoming = Gelen (IMAP)
 accounts-outgoing = Giden (SMTP)
 accounts-port = Bağlantı noktası
 accounts-security = Güvenlik
+accounts-smtp-own-login = Giden sunucu (SMTP) için farklı bir oturum açma bilgisi kullan
 accounts-password-hint = Parola veya uygulama parolası
 accounts-username-hint = Genellikle adresiniz
 # The Gmail form’s app password field.
@@ -120,6 +121,8 @@ accounts-servers-not-found = Nimbra bu hesabın sunucularını bulamadı. Yukar�
 accounts-whole-address = E-posta adresinizin tamamını yazın.
 accounts-paste-token = API belirtecini yapıştırın.
 accounts-type-password = Hesabın parolasını yazın.
+accounts-smtp-login-missing = Giden sunucunun kullanıcı adını ve parolasını yazın.
+accounts-smtp-login-refused = Giden (SMTP) sunucusu kendi kullanıcı adını ve parolasını kabul etmedi.
 # { $provider } is a provider’s name, such as Yahoo.
 accounts-oauth-missing = { $provider } hesapları sağlayıcının kendi oturum açma yöntemini gerektirir ve Nimbra’da bu henüz yok.
 accounts-microsoft-off = Bu önizleme kopyasında Microsoft ile oturum açma kapalı.

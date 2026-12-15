@@ -742,11 +742,14 @@ pub fn open<V: 'static + gpui::Render>(
     attach: bool,
     build: impl FnOnce(&mut gpui::Window, &mut gpui::App) -> gpui::Entity<V>,
 ) -> anyhow::Result<gpui::WindowHandle<V>> {
-    cx.open_window_sync(
+    let kind = anchored(bounds, focus, cx);
+    let attached = kind.is_some();
+    let grabs = attached && focus;
+    let opened = cx.open_window_sync(
         gpui::WindowOptions {
             window_bounds: Some(gpui::WindowBounds::Windowed(bounds)),
             titlebar: None,
-            kind: gpui::WindowKind::PopUp,
+            kind: kind.unwrap_or(gpui::WindowKind::PopUp),
             display_id,
             focus,
             is_movable: false,
@@ -764,7 +767,95 @@ pub fn open<V: 'static + gpui::Render>(
             }
             build(window, cx)
         },
-    )
+    );
+    if attached && let Ok(handle) = &opened {
+        ANCHORED.with_borrow_mut(|anchored| {
+            anchored.retain(|open| cx.windows().contains(open));
+            anchored.push((*handle).into());
+        });
+    }
+    if grabs && let Ok(handle) = &opened {
+        keys_to((*handle).into(), cx);
+    }
+    opened
+}
+
+/// Whether `window` is one of the pop-ups attached to a window on Wayland (an `xdg_popup`,
+/// not a window of its own): what asks for a toplevel (the print dialog's parent) takes
+/// the main window instead. Never elsewhere.
+#[cfg(target_os = "linux")]
+pub fn anchored_popup(window: gpui::AnyWindowHandle) -> bool {
+    ANCHORED.with_borrow(|anchored| anchored.contains(&window))
+}
+
+thread_local! {
+    /// The pop-ups opened attached to a window (Wayland), the closed ones dropped as the
+    /// next opens.
+    static ANCHORED: std::cell::RefCell<Vec<gpui::AnyWindowHandle>> =
+        const { std::cell::RefCell::new(Vec::new()) };
+    /// The keys passed to the pop-up that takes the keyboard on Wayland (`keys_to`).
+    static KEYS_TO: std::cell::RefCell<Option<gpui::Subscription>> =
+        const { std::cell::RefCell::new(None) };
+}
+
+/// Keys pressed in another of the app's windows go to `popup` while it is open, and only
+/// to it: on Wayland a pop-up that takes the keyboard should get it with its grab, but a
+/// desktop that leaves it with the window under the pop-up (sway) would have had ↑↓,
+/// Return and Esc move the list behind the menu instead. Only the newest such pop-up.
+fn keys_to(popup: gpui::AnyWindowHandle, cx: &mut gpui::App) {
+    let passing = cx.intercept_keystrokes(move |event, window, cx| {
+        if window.window_handle() == popup {
+            return;
+        }
+        let key = event.keystroke.clone();
+        // Its own handlers may let a key go on: it still has the keyboard, so nothing else
+        // gets it while it is open.
+        if popup
+            .update(cx, |_, popup, cx| {
+                popup.dispatch_keystroke(key, cx);
+            })
+            .is_ok()
+        {
+            cx.stop_propagation();
+        }
+    });
+    KEYS_TO.with(|keys| keys.replace(Some(passing)));
+}
+
+/// On Wayland, a pop-up at `bounds` as the compositor's own pop-up of the window in front
+/// (an xdg_popup): an app can't place a window of its own there, and one opened as
+/// `PopUp` became an ordinary window wherever the compositor put it (tiled, on Hyprland).
+/// It is put at its place in that window, moved back onto the screen where it would go
+/// past an edge, and moves with the window. Every window there is opened at 0, 0
+/// (`ui::app_window`), so `bounds` are already in the window's own points. One that takes
+/// the keyboard grabs the pointer as a menu does: a click in another app closes it. None
+/// elsewhere, or with no window to hold it.
+fn anchored(
+    bounds: gpui::Bounds<gpui::Pixels>,
+    focus: bool,
+    cx: &gpui::App,
+) -> Option<gpui::WindowKind> {
+    use gpui::popup::{PopupAnchor, PopupConstraintAdjustment, PopupGravity, PopupOptions};
+    if !crate::session::wayland() {
+        return None;
+    }
+    let parent = cx
+        .active_window()
+        .or_else(|| crate::main_window(cx).map(Into::into))?;
+    Some(gpui::WindowKind::AnchoredPopup(PopupOptions {
+        parent,
+        // A point at the window's top left, and the pop-up as far from it as it is placed.
+        anchor_rect: gpui::Bounds::new(
+            gpui::point(gpui::px(0.), gpui::px(0.)),
+            gpui::size(gpui::px(1.), gpui::px(1.)),
+        ),
+        anchor: PopupAnchor::TopLeft,
+        gravity: PopupGravity::BottomRight,
+        constraint_adjustment: PopupConstraintAdjustment::SLIDE_X
+            | PopupConstraintAdjustment::SLIDE_Y,
+        offset: bounds.origin,
+        grab: focus,
+    }))
 }
 
 /// Closes a pop-up (with `close`) on a click anywhere outside it, leaving out the `margin`
@@ -778,6 +869,10 @@ pub fn close_on_outside_click<V: 'static>(
     margin: f32,
     close: impl Fn(&mut V, &mut gpui::Window, &mut gpui::Context<V>) + 'static,
 ) {
+    // On Wayland no window sees the pointer outside it: a press in one of the app's other
+    // windows is counted there (`csd::presses`), and the desktop closes the pop-up on one
+    // in another app.
+    let presses = crate::csd::presses();
     cx.spawn_in(window, async move |this, cx| {
         let mut armed = false;
         loop {
@@ -788,7 +883,12 @@ pub fn close_on_outside_click<V: 'static>(
                 armed = true;
             }
             let open = this.update_in(cx, |this, window, cx| {
-                if armed && crate::blur::mouse_pressed_outside(window, f64::from(margin)) {
+                let outside = if crate::session::wayland() {
+                    crate::csd::presses() != presses
+                } else {
+                    armed && crate::blur::mouse_pressed_outside(window, f64::from(margin))
+                };
+                if outside {
                     close(this, window, cx);
                     false
                 } else {

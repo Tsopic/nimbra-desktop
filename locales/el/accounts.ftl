@@ -81,6 +81,7 @@ accounts-incoming = Εισερχόμενα (IMAP)
 accounts-outgoing = Εξερχόμενα (SMTP)
 accounts-port = Θύρα
 accounts-security = Ασφάλεια
+accounts-smtp-own-login = Χρήση διαφορετικών στοιχείων σύνδεσης για τον διακομιστή εξερχομένων (SMTP)
 accounts-password-hint = Συνθηματικό ή συνθηματικό εφαρμογής
 accounts-username-hint = Συνήθως η διεύθυνσή σας
 # The Gmail form’s app password field.
@@ -120,6 +121,8 @@ accounts-servers-not-found = Το Nimbra δεν βρήκε τους διακομ
 accounts-whole-address = Πληκτρολογήστε ολόκληρη τη διεύθυνση email σας.
 accounts-paste-token = Επικολλήστε το διακριτικό API.
 accounts-type-password = Πληκτρολογήστε το συνθηματικό του λογαριασμού.
+accounts-smtp-login-missing = Πληκτρολογήστε το όνομα χρήστη και το συνθηματικό του διακομιστή εξερχομένων.
+accounts-smtp-login-refused = Ο διακομιστής εξερχομένων (SMTP) δεν δέχτηκε το όνομα χρήστη και το συνθηματικό του.
 # { $provider } is a provider’s name, such as Yahoo.
 accounts-oauth-missing = Οι λογαριασμοί { $provider } χρειάζονται τη δική τους σύνδεση { $provider }, την οποία το Nimbra δεν έχει ακόμη.
 accounts-microsoft-off = Η σύνδεση με Microsoft είναι απενεργοποιημένη σε αυτό το αντίγραφο προεπισκόπησης.

@@ -656,6 +656,19 @@ impl Nimbra {
         (second, rest.count())
     }
 
+    /// A label of `account` by its name as shown (`keyboard::shown_label`): one kept inside
+    /// the inbox ("INBOX/Work") without the inbox's part ("Work").
+    pub(super) fn label_shown<'a>(&self, account: &str, name: &'a str) -> &'a str {
+        let names = self.labels_of(account).iter().map(|l| l.name.as_str());
+        keyboard::shown_label(name, keyboard::inbox_holder(names))
+    }
+
+    /// All inboxes' label by its name as shown (`label_shown`).
+    pub(super) fn every_label_shown<'a>(&self, name: &'a str) -> &'a str {
+        let names = self.every_labels.iter().map(|l| l.name.as_str());
+        keyboard::shown_label(name, keyboard::inbox_holder(names))
+    }
+
     /// The colour given to a label of `account`: picked on this device, else as its server
     /// keeps it (Gmail's).
     pub(super) fn label_color_of<'a>(
@@ -839,7 +852,7 @@ impl Nimbra {
         self.label_color = self
             .label_color_of(&self.account_id, &label)
             .map(str::to_string);
-        let names: Vec<&str> = self.labels.iter().map(|l| l.name.as_str()).collect();
+        let names = with_inbox(self.labels.iter().map(|l| l.name.as_str()).collect());
         let (parent, own) = parent_of(&label.name, &names);
         self.label_parent = parent;
         if let Some(input) = &self.new_label {
@@ -855,7 +868,7 @@ impl Nimbra {
         };
         self.open_label_sheet(LabelSheet::EditEvery(label.clone()), cx);
         self.label_color = self.every_label_color(index).map(str::to_string);
-        let names: Vec<&str> = self.every_labels.iter().map(|l| l.name.as_str()).collect();
+        let names = with_inbox(self.every_labels.iter().map(|l| l.name.as_str()).collect());
         let (parent, own) = parent_of(&label, &names);
         self.label_parent = parent;
         if let Some(input) = &self.new_label {
@@ -1420,6 +1433,17 @@ impl Nimbra {
             (t!("labels-no-parent-label"), "tag")
         };
         let picked = self.label_parent.clone();
+        // The inbox labels can be kept inside, by its name; one inside it without its part.
+        let inbox = t!("app-view-inbox").to_string();
+        let holder = keyboard::inbox_holder(labels.iter().map(|l| l.name.as_str()));
+        let is_inbox = |name: &str| holder.is_some_and(|h| h.eq_ignore_ascii_case(name));
+        let picked_shown = picked.as_deref().map(|name| {
+            if is_inbox(name) {
+                inbox.clone()
+            } else {
+                keyboard::shown_label(name, holder).to_string()
+            }
+        });
         let picking = self.label_picking;
         let hover = t.hover;
         let field = div()
@@ -1442,7 +1466,7 @@ impl Nimbra {
                     .min_w(dp(0.))
                     .text_color(if picked.is_some() { t.text } else { t.text3 })
                     .truncate()
-                    .child(picked.clone().unwrap_or_else(|| none.to_string())),
+                    .child(picked_shown.unwrap_or_else(|| none.to_string())),
             )
             .child(icon(if picking { "up" } else { "down" }, 14., t.text3))
             .on_click(cx.listener(|this, _, _, cx| {
@@ -1453,7 +1477,7 @@ impl Nimbra {
         if picking {
             let mut rows = vec![(None, 0, none.to_string())];
             rows.extend(
-                nest_choices(labels, editing.as_deref())
+                nest_choices(labels, editing.as_deref(), &inbox)
                     .into_iter()
                     .map(|(whole, depth, own)| (Some(whole), depth, own)),
             );
@@ -1475,7 +1499,11 @@ impl Nimbra {
                         .text_size(dp(13.))
                         .text_color(if chosen { t.text } else { t.text2 })
                         .child(icon(
-                            if whole.is_some() { glyph } else { "x" },
+                            match whole.as_deref() {
+                                Some(name) if is_inbox(name) => "inbox",
+                                Some(_) => glyph,
+                                None => "x",
+                            },
                             14.,
                             t.text3,
                         ))
@@ -2168,11 +2196,12 @@ use nimbra_core::listing::{label_order, same_labels};
 
 /// The label a label is inside, as the sidebar's tree has it (the nearest of `names` its
 /// name starts with, then "/"), and its own part of the name; none and the whole name at
-/// the top.
+/// the top. `names` may hold the inbox labels are kept inside (`with_inbox`), matched in
+/// any case, as IMAP's INBOX is.
 fn parent_of(name: &str, names: &[&str]) -> (Option<String>, String) {
     let mut path = name;
     while let Some((head, _)) = path.rsplit_once('/') {
-        if names.contains(&head) {
+        if listed(names, head) {
             return (Some(head.to_string()), name[head.len() + 1..].to_string());
         }
         path = head;
@@ -2180,18 +2209,51 @@ fn parent_of(name: &str, names: &[&str]) -> (Option<String>, String) {
     (None, name.to_string())
 }
 
+/// Whether `head` is one of `names`; the inbox in any case.
+fn listed(names: &[&str], head: &str) -> bool {
+    names.iter().any(|name| {
+        *name == head
+            || (!head.contains('/')
+                && head.eq_ignore_ascii_case("INBOX")
+                && name.eq_ignore_ascii_case("INBOX"))
+    })
+}
+
+/// Labels' names, with the inbox when labels are kept inside it ("INBOX/Work",
+/// `keyboard::inbox_holder`): a label can be inside it, as inside a label.
+fn with_inbox(mut names: Vec<&str>) -> Vec<&str> {
+    if let Some(holder) = keyboard::inbox_holder(names.iter().copied()) {
+        names.push(holder);
+    }
+    names
+}
+
 /// Every label one can go inside, as a tree: each with its whole name, how far in it is,
-/// and its own part of the name. Not `editing` itself, nor the labels inside it.
-fn nest_choices(labels: &[mail::Label], editing: Option<&str>) -> Vec<(String, usize, String)> {
+/// and its own part of the name. Not `editing` itself, nor the labels inside it. When
+/// labels are kept inside the inbox, the inbox comes first, named `inbox`, with them
+/// under it: a label can go inside it too.
+fn nest_choices(
+    labels: &[mail::Label],
+    editing: Option<&str>,
+    inbox: &str,
+) -> Vec<(String, usize, String)> {
     let inside =
         |name: &str| editing.is_some_and(|e| name == e || name.starts_with(&format!("{e}/")));
-    let mut names: Vec<&str> = labels
-        .iter()
-        .map(|l| l.name.as_str())
+    let all: Vec<&str> = labels.iter().map(|l| l.name.as_str()).collect();
+    let holder = keyboard::inbox_holder(all.iter().copied());
+    let mut names: Vec<&str> = with_inbox(all)
+        .into_iter()
         .filter(|name| !inside(name))
         .collect();
-    // As the sidebar lists them: a parent just before the labels inside it.
-    names.sort_by_key(|name| label_order(name));
+    // As the sidebar lists them: the inbox's first, a parent just before the labels
+    // inside it.
+    let in_inbox = |name: &str| holder.is_some() && keyboard::inside_inbox(name).is_some();
+    names.sort_by_key(|name| {
+        (
+            !(Some(*name) == holder || in_inbox(name)),
+            label_order(name),
+        )
+    });
     names.dedup();
     names
         .iter()
@@ -2199,12 +2261,16 @@ fn nest_choices(labels: &[mail::Label], editing: Option<&str>) -> Vec<(String, u
             let mut depth = 0;
             let mut path = *name;
             while let Some((head, _)) = path.rsplit_once('/') {
-                if names.contains(&head) {
+                if listed(&names, head) {
                     depth += 1;
                 }
                 path = head;
             }
-            let (_, own) = parent_of(name, &names);
+            let own = if Some(*name) == holder {
+                inbox.to_string()
+            } else {
+                parent_of(name, &names).1
+            };
             (name.to_string(), depth, own)
         })
         .collect()
@@ -2219,21 +2285,32 @@ pub(super) struct PickLabel {
     pub(super) depth: usize,
     /// Its own part of the name, as the sidebar's tree shows it.
     pub(super) own: String,
+    /// Its whole name as shown: one inside the inbox with the inbox's name in place of
+    /// the server's ("Inbox/Work" for "INBOX/Work").
     pub(super) whole: String,
     /// The labels it is under (their items), the top one first.
     pub(super) above: Vec<usize>,
     /// Labels are under it.
     pub(super) parent: bool,
+    /// Kept inside the inbox, at the top of its branch: the menu says so after its name,
+    /// as the inbox is not a label to pick.
+    pub(super) inbox: bool,
 }
 
 /// An account's labels as a tree, as the sidebar has them: each parent just before the
-/// labels inside it.
-pub(super) fn pick_tree(labels: &[mail::Label]) -> Vec<PickLabel> {
+/// labels inside it. Those kept inside the inbox come first, at the top (the inbox, named
+/// `inbox`, is not one to pick).
+pub(super) fn pick_tree(labels: &[mail::Label], inbox: &str) -> Vec<PickLabel> {
+    let holder = keyboard::inbox_holder(labels.iter().map(|l| l.name.as_str()));
     let mut tree: Vec<PickLabel> = Vec::new();
-    for (whole, depth, own) in nest_choices(labels, None) {
+    for (whole, depth, own) in nest_choices(labels, None, inbox) {
         let Some(item) = labels.iter().position(|l| l.name == whole) else {
             continue;
         };
+        let under_inbox = holder
+            .and(keyboard::inside_inbox(&whole))
+            .map(str::to_string);
+        let depth = depth - usize::from(under_inbox.is_some());
         let parent = tree.iter().rposition(|l| l.depth + 1 == depth);
         let above = match parent.filter(|_| depth > 0) {
             Some(at) => {
@@ -2246,9 +2323,13 @@ pub(super) fn pick_tree(labels: &[mail::Label]) -> Vec<PickLabel> {
             item,
             depth,
             own,
-            whole,
+            whole: match &under_inbox {
+                Some(rest) => format!("{inbox}/{rest}"),
+                None => whole,
+            },
             above,
             parent: false,
+            inbox: under_inbox.is_some() && depth == 0,
         });
     }
     tree
@@ -2345,7 +2426,7 @@ mod blocked_tests {
             "Finance",
             "Finance/Investing/UBS",
         ]);
-        let tree = pick_tree(&all);
+        let tree = pick_tree(&all, "Inbox");
         let names = |rows: Vec<&PickLabel>| -> Vec<String> {
             rows.iter()
                 .map(|l| format!("{}{}", "-".repeat(l.depth), l.own))
@@ -2397,7 +2478,7 @@ mod blocked_tests {
             "Finance/Investing",
             "Finance/Investing/Bonds",
         ]);
-        let tree: Vec<(String, usize, String)> = nest_choices(&all, None);
+        let tree: Vec<(String, usize, String)> = nest_choices(&all, None, "Inbox");
         let shown: Vec<(usize, &str)> = tree.iter().map(|(_, d, own)| (*d, own.as_str())).collect();
         // A parent right before the labels inside it, even before "Finance Old".
         assert_eq!(
@@ -2411,7 +2492,7 @@ mod blocked_tests {
                 (0, "Travel"),
             ]
         );
-        let editing: Vec<String> = nest_choices(&all, Some("Finance/Investing"))
+        let editing: Vec<String> = nest_choices(&all, Some("Finance/Investing"), "Inbox")
             .into_iter()
             .map(|(whole, _, _)| whole)
             .collect();
@@ -2419,6 +2500,83 @@ mod blocked_tests {
             editing,
             ["Finance", "Finance/Taxes", "Finance Old", "Travel"]
         );
+    }
+
+    #[test]
+    fn labels_inside_the_inbox_go_under_it_in_the_sheet_and_the_menus() {
+        let all = labels(&[
+            "Work",
+            "INBOX/Work/Sub",
+            "Archive",
+            "INBOX/Work",
+            "INBOX/Receipts",
+        ]);
+        // The sheet: the inbox first, a label can go inside it, as inside a label.
+        let tree = nest_choices(&all, None, "Inbox");
+        let shown: Vec<(&str, usize, &str)> = tree
+            .iter()
+            .map(|(whole, d, own)| (whole.as_str(), *d, own.as_str()))
+            .collect();
+        assert_eq!(
+            shown,
+            [
+                ("INBOX", 0, "Inbox"),
+                ("INBOX/Receipts", 1, "Receipts"),
+                ("INBOX/Work", 1, "Work"),
+                ("INBOX/Work/Sub", 2, "Sub"),
+                ("Archive", 0, "Archive"),
+                ("Work", 0, "Work"),
+            ]
+        );
+        // Editing one: the inbox is the label it is in, its own name the rest, so saved
+        // as it is it keeps its whole name.
+        let names = with_inbox(all.iter().map(|l| l.name.as_str()).collect());
+        assert_eq!(
+            parent_of("INBOX/Work", &names),
+            (Some("INBOX".into()), "Work".into())
+        );
+        assert_eq!(
+            parent_of("INBOX/Work/Sub", &names),
+            (Some("INBOX/Work".into()), "Sub".into())
+        );
+        assert_eq!(
+            parent_of("Inbox/Receipts", &names).0.as_deref(),
+            Some("Inbox")
+        );
+        // A label named INBOX: the inbox is not added, the label is the parent.
+        let named = labels(&["INBOX", "INBOX/Work"]);
+        let names = with_inbox(named.iter().map(|l| l.name.as_str()).collect());
+        assert_eq!(names, ["INBOX", "INBOX/Work"]);
+        assert_eq!(
+            nest_choices(&named, None, "Inbox")
+                .into_iter()
+                .map(|(_, d, own)| (d, own))
+                .collect::<Vec<_>>(),
+            [(0, "INBOX".to_string()), (1, "Work".to_string())]
+        );
+
+        // The menus: the inbox is not a label to pick, so its labels are at the top, first,
+        // marked as the inbox's, and found by "inbox" too.
+        let tree = pick_tree(&all, "Inbox");
+        let rows: Vec<(usize, &str, &str, bool)> = tree
+            .iter()
+            .map(|l| (l.depth, l.own.as_str(), l.whole.as_str(), l.inbox))
+            .collect();
+        assert_eq!(
+            rows,
+            [
+                (0, "Receipts", "Inbox/Receipts", true),
+                (0, "Work", "Inbox/Work", true),
+                (1, "Sub", "Inbox/Work/Sub", false),
+                (0, "Archive", "Archive", false),
+                (0, "Work", "Work", false),
+            ]
+        );
+        assert_eq!(tree[1].item, 3);
+        assert_eq!(tree[2].above, [3]);
+        assert!(tree[1].parent);
+        let open = std::collections::HashSet::new();
+        assert_eq!(pick_rows(&tree, &open, "inbox").len(), 3);
     }
 
     #[test]

@@ -52,7 +52,9 @@ pub enum EditorEvent {
     ToggleFull,
     /// ⇧⌘V or ⌥⇧⌘V: paste the clipboard's text without formatting (`insert_plain`).
     PastePlain,
-    /// Files dropped on the editor, to attach.
+    /// Files dropped on the editor, to attach (the Mac's and Windows' web views; on Linux
+    /// the app takes drops itself).
+    #[cfg_attr(target_os = "linux", allow(dead_code))]
     Dropped(Vec<PathBuf>),
     /// The handle above the signature was clicked: `at` is the handle's bottom left in the
     /// view, where the menu of signatures goes.
@@ -219,6 +221,24 @@ fn rgba(css: &str) -> Option<(u8, u8, u8, u8)> {
     Some((byte(r), byte(g), byte(b), byte(a * 255.)))
 }
 
+/// A fresh random nonce for the page's script (`page`).
+#[cfg(any(target_os = "macos", target_os = "windows", target_os = "linux"))]
+fn nonce() -> Option<String> {
+    let mut nonce = [0u8; 18];
+    getrandom::getrandom(&mut nonce).ok()?;
+    Some(nonce.iter().map(|b| format!("{b:02x}")).collect())
+}
+
+/// A call of the page's `window.nimbra.<function>`, its arguments as JSON.
+#[cfg(any(target_os = "macos", target_os = "windows", target_os = "linux"))]
+fn script(function: &str, args: &[serde_json::Value]) -> String {
+    let args: Vec<String> = args.iter().map(|a| a.to_string()).collect();
+    format!(
+        "window.nimbra && window.nimbra.{function}({})",
+        args.join(",")
+    )
+}
+
 /// The editor page with a fresh nonce, the bundled fonts and its words in the language
 /// shown.
 fn page(nonce: &str) -> String {
@@ -267,107 +287,21 @@ pub use nimbra_core::composing::{
     draft_parts, message_html, message_html_quoting, split_signature,
 };
 
-#[cfg(any(target_os = "macos", target_os = "windows", target_os = "linux"))]
+#[cfg(any(target_os = "macos", target_os = "windows"))]
 mod platform {
-    use super::{EditorEvent, UnboundedSender, page, parse};
-    #[cfg(not(target_os = "linux"))]
+    use super::{EditorEvent, UnboundedSender, nonce, page, parse, script};
     use wry::dpi::{LogicalPosition, LogicalSize};
     use wry::{DragDropEvent, NewWindowResponse, Rect, WebView, WebViewBuilder};
 
-    /// Makes the page draw all of itself again (`EditorView::repaint`).
-    #[cfg(target_os = "linux")]
-    const REPAINT: &str = "(()=>{const b=document.body;if(!b)return;b.style.opacity='0.999';\
-        requestAnimationFrame(()=>requestAnimationFrame(()=>{b.style.opacity='';}));})()";
-
-    /// WebKit's colour until the theme arrives: the page's own default `--bg`
-    /// (`editor.html`).
-    #[cfg(target_os = "linux")]
-    const PAGE: wry::RGBA = (0x16, 0x15, 0x1c, 255);
-
-    /// Left, top, width and height, in X11 pixels.
-    #[cfg(target_os = "linux")]
-    type Px = (i32, i32, i32, i32);
-
-    /// Where a held view is put (`EditorView::put`), in X11 pixels: off the window.
-    #[cfg(target_os = "linux")]
-    const OUT_OF_SIGHT: (i32, i32) = (-10_000, -10_000);
-
-    /// `colour` as 0xRRGGBB, its alpha left out.
-    #[cfg(target_os = "linux")]
-    fn rgb((r, g, b, _): wry::RGBA) -> u32 {
-        u32::from(r) << 16 | u32::from(g) << 8 | u32::from(b)
+    pub struct NativeEditor {
+        view: WebView,
     }
 
-    /// On Linux, GTK acts on a call once its loop is woken (`gtk_loop`); elsewhere nothing.
-    #[cfg(target_os = "linux")]
-    use crate::gtk_loop::Waker;
-    #[cfg(not(target_os = "linux"))]
-    struct Waker;
-
-    pub struct EditorView {
-        /// Dropped in `drop`: on Linux, with X errors ignored.
-        view: std::mem::ManuallyDrop<WebView>,
-        /// GPUI's window and its scale (X11 pixels per point): the view is placed in pixels,
-        /// and gives the keyboard back to that window (Linux).
-        #[cfg(target_os = "linux")]
-        parent: std::ffi::c_ulong,
-        #[cfg(target_os = "linux")]
-        scale: std::cell::Cell<f32>,
-        /// Its size as last set, in X11 pixels.
-        #[cfg(target_os = "linux")]
-        size: std::cell::Cell<(i32, i32)>,
-        /// The page's colour (0xRRGGBB), which X fills what it uncovers with
-        /// (`gtk_loop::backdrop`).
-        #[cfg(target_os = "linux")]
-        backdrop: std::cell::Cell<u32>,
-        /// Where it was last put, in X11 pixels: left, top, width, height.
-        #[cfg(target_os = "linux")]
-        placed: std::rc::Rc<std::cell::Cell<Option<Px>>>,
-        /// Kept out of sight until its page has drawn (`set_opaque`), as the Mac's is
-        /// drawn clear: a new editor's first frames were blank.
-        #[cfg(target_os = "linux")]
-        held: std::rc::Rc<std::cell::Cell<bool>>,
-        /// Shown without waiting any longer: the page did not say it had drawn in time.
-        #[cfg(target_os = "linux")]
-        overdue: std::rc::Rc<std::cell::Cell<bool>>,
-        /// Where the app's notices sit over it (window points; `set_notches`).
-        #[cfg(target_os = "linux")]
-        notches: std::cell::RefCell<Vec<(f32, f32, f32, f32)>>,
-        /// The size it was last laid out at (X11 pixels), so a move alone does not lay it
-        /// out and paint it again.
-        #[cfg(target_os = "linux")]
-        sized: std::cell::Cell<Option<(i32, i32)>>,
-        /// Out of sight while the app draws its picture in its place (`set_aside`).
-        #[cfg(target_os = "linux")]
-        aside: std::cell::Cell<bool>,
-    }
-
-    impl Drop for EditorView {
-        fn drop(&mut self) {
-            let _wake = Waker;
-            // Its window may have gone first (a message's own window closed), taking the
-            // view's X window with it: destroying that again must not end the app.
-            // SAFETY: dropped once, here, and never used again.
-            #[cfg(target_os = "linux")]
-            crate::gtk_loop::ignoring_x_errors(|| unsafe {
-                std::mem::ManuallyDrop::drop(&mut self.view)
-            });
-            // SAFETY: as above.
-            #[cfg(not(target_os = "linux"))]
-            unsafe {
-                std::mem::ManuallyDrop::drop(&mut self.view)
-            };
-        }
-    }
-
-    impl EditorView {
+    impl NativeEditor {
         /// Creates the (hidden) editor as a child of the app window. Events from the page
         /// arrive on `events`.
         pub fn new(window: &gpui::Window, events: UnboundedSender<EditorEvent>) -> Option<Self> {
-            let _wake = Waker;
-            let mut nonce = [0u8; 18];
-            getrandom::getrandom(&mut nonce).ok()?;
-            let nonce: String = nonce.iter().map(|b| format!("{b:02x}")).collect();
+            let nonce = nonce()?;
             let drops = events.clone();
             // WebView2 starts the page as a data: URL, not about:blank: that first one only.
             #[cfg(target_os = "windows")]
@@ -388,10 +322,8 @@ mod platform {
                 .with_visible(false)
                 // No page colour of WebKit's own: where the page has not painted yet (the
                 // strip a resize uncovers, for a frame) the composer's card shows through,
-                // which is the page's colour, instead of a light flash. On Linux nothing
-                // shows through an X window inside another (see-through is black there):
-                // WebKit's colour is the page's instead (`theme`).
-                .with_transparent(cfg!(not(target_os = "linux")))
+                // which is the page's colour, instead of a light flash.
+                .with_transparent(true)
                 .with_ipc_handler(move |request| {
                     if let Some(event) = parse(request.body()) {
                         let _ = events.unbounded_send(event);
@@ -418,16 +350,6 @@ mod platform {
                     .ok()?;
             #[cfg(target_os = "macos")]
             let view = builder.build_as_child(window).ok()?;
-            // An X11 window inside GPUI's (`gtk_loop::Parent`), made out of sight.
-            #[cfg(target_os = "linux")]
-            let parent = crate::gtk_loop::Parent::of(window)?;
-            #[cfg(target_os = "linux")]
-            let view = builder
-                .with_background_color(PAGE)
-                .with_bounds(crate::gtk_loop::out_of_sight())
-                .build_as_child(&parent)
-                .map_err(|e| log::warn!("the editor's web view: {e}"))
-                .ok()?;
             #[cfg(target_os = "macos")]
             {
                 use wry::WebViewExtMacOS as _;
@@ -437,63 +359,11 @@ mod platform {
                     crate::webkeys::mark_editor(&*webview as *const _ as *mut objc::runtime::Object)
                 };
             }
-            #[cfg(target_os = "linux")]
-            {
-                use gtk::prelude::*;
-                use webkit2gtk::{SettingsExt as _, WebViewExt as _};
-                let webkit = wry::WebViewExtUnix::webview(&view);
-                // The editor's page is the only script; nothing it is given runs (the page
-                // filters it too), and nothing reaches out or keeps data.
-                if let Some(settings) = webkit2gtk::WebViewExt::settings(&webkit) {
-                    settings.set_enable_webgl(false);
-                    settings.set_enable_webaudio(false);
-                    settings.set_enable_html5_local_storage(false);
-                    settings.set_enable_html5_database(false);
-                    settings.set_javascript_can_open_windows_automatically(false);
-                }
-                webkit.set_zoom_level(crate::gtk_loop::zoom_for_scales(
-                    1.,
-                    window.scale_factor(),
-                    webkit.scale_factor(),
-                ));
-                webkit.connect_button_press_event(|webkit, _| {
-                    crate::gtk_loop::give_keyboard(webkit);
-                    gtk::glib::Propagation::Proceed
-                });
-                crate::gtk_loop::on_mapped(&webkit, REPAINT);
-            }
-            Some(Self {
-                view: std::mem::ManuallyDrop::new(view),
-                #[cfg(target_os = "linux")]
-                parent: parent.id(),
-                #[cfg(target_os = "linux")]
-                scale: std::cell::Cell::new(window.scale_factor()),
-                #[cfg(target_os = "linux")]
-                size: std::cell::Cell::new((1, 1)),
-                #[cfg(target_os = "linux")]
-                backdrop: std::cell::Cell::new(rgb(PAGE)),
-                #[cfg(target_os = "linux")]
-                placed: Default::default(),
-                #[cfg(target_os = "linux")]
-                held: std::rc::Rc::new(std::cell::Cell::new(true)),
-                #[cfg(target_os = "linux")]
-                overdue: Default::default(),
-                #[cfg(target_os = "linux")]
-                notches: Default::default(),
-                #[cfg(target_os = "linux")]
-                sized: Default::default(),
-                #[cfg(target_os = "linux")]
-                aside: Default::default(),
-            })
+            Some(Self { view })
         }
 
         fn call(&self, function: &str, args: &[serde_json::Value]) {
-            let _wake = Waker;
-            let args: Vec<String> = args.iter().map(|a| a.to_string()).collect();
-            let _ = self.view.evaluate_script(&format!(
-                "window.nimbra && window.nimbra.{function}({})",
-                args.join(",")
-            ));
+            let _ = self.view.evaluate_script(&script(function, args));
         }
 
         /// Shows composer `session`'s content and the quoted message's block (HTML) below it.
@@ -511,10 +381,7 @@ mod platform {
 
         /// Puts the keyboard in the editor.
         fn take_keyboard(&self) {
-            let _wake = Waker;
             let _ = self.view.focus();
-            #[cfg(target_os = "linux")]
-            crate::gtk_loop::give_keyboard(&wry::WebViewExtUnix::webview(&*self.view));
         }
 
         /// Shows `html` (from `signature::for_display`) as the signature, editable for this
@@ -560,14 +427,6 @@ mod platform {
 
         /// Colours and layout, as CSS custom properties.
         pub fn theme(&self, vars: serde_json::Value) {
-            // WebKit's own colour is the page's (`--bg`), where the page has not drawn.
-            #[cfg(target_os = "linux")]
-            if let Some(colour) = vars["--bg"].as_str().and_then(super::rgba) {
-                let _wake = Waker;
-                let _ = self.view.set_background_color(colour);
-                self.backdrop.set(rgb(colour));
-                crate::gtk_loop::backdrop(&wry::WebViewExtUnix::webview(&*self.view), rgb(colour));
-            }
             self.call("theme", &[vars]);
         }
 
@@ -578,194 +437,25 @@ mod platform {
 
         /// Gives the keyboard back to the app's own view.
         pub fn blur(&self) {
-            let _wake = Waker;
-            #[cfg(not(target_os = "linux"))]
             let _ = self.view.focus_parent();
-            #[cfg(target_os = "linux")]
-            crate::gtk_loop::focus_window(self.parent, &wry::WebViewExtUnix::webview(&*self.view));
         }
 
-        /// GPUI's scale for the editor's window, which changes as the window moves to a
-        /// monitor with another: the page is zoomed for it, and the next `set_bounds` places
-        /// the view in the new scale's pixels.
-        pub fn set_scale(&self, scale: f32) {
-            #[cfg(target_os = "linux")]
-            if scale > 0. && self.scale.replace(scale) != scale {
-                use gtk::prelude::WidgetExt as _;
-                use webkit2gtk::WebViewExt as _;
-                let _wake = Waker;
-                let webkit = wry::WebViewExtUnix::webview(&*self.view);
-                webkit.set_zoom_level(crate::gtk_loop::zoom_for_scales(
-                    1.,
-                    scale,
-                    webkit.scale_factor(),
-                ));
-            }
-            #[cfg(not(target_os = "linux"))]
-            let _ = scale;
-        }
+        /// The system scales the view with its window: nothing to do.
+        pub fn set_scale(&self, _: f32) {}
 
         pub fn set_bounds(&self, x: f32, y: f32, width: f32, height: f32) {
-            let _wake = Waker;
-            #[cfg(not(target_os = "linux"))]
             let _ = self.view.set_bounds(Rect {
                 position: LogicalPosition::new(x as f64, y as f64).into(),
                 size: LogicalSize::new(width.max(1.) as f64, height.max(1.) as f64).into(),
             });
-            // In X11 pixels: GTK's own scale may not be GPUI's.
-            #[cfg(target_os = "linux")]
-            {
-                let scale = self.scale.get();
-                let px = |v: f32| (v * scale).round() as i32;
-                let size = (px(width).max(1), px(height).max(1));
-                self.size.set(size);
-                let at = (px(x), px(y), size.0, size.1);
-                if self.placed.replace(Some(at)) == Some(at) {
-                    return;
-                }
-                self.put();
-            }
         }
 
-        /// Cuts a notch, with a notice's round corners, wherever one of the app's notices
-        /// sits over the editor (`notches`, window points): drawn in the app, under this
-        /// native view, they would be hidden (`menus::NOTICES_IN_WINDOW`).
-        pub fn set_notches(&self, notches: &[(f32, f32, f32, f32)]) {
-            #[cfg(target_os = "linux")]
-            {
-                let _wake = Waker;
-                if self.notches.borrow().as_slice() != notches {
-                    self.notches.replace(notches.to_vec());
-                    self.cut();
-                }
-            }
-            #[cfg(not(target_os = "linux"))]
-            let _ = notches;
-        }
-
-        /// Shapes the view's window around the notices over it (`set_notches`).
-        #[cfg(target_os = "linux")]
-        fn cut(&self) {
-            let Some(at) = self.placed.get() else {
-                return;
-            };
-            let scale = self.scale.get();
-            let px = |v: f32| (v * scale).round() as i32;
-            let notches: Vec<_> = self
-                .notches
-                .borrow()
-                .iter()
-                .map(|&(x, y, w, h)| {
-                    (
-                        px(x) - at.0,
-                        px(y) - at.1,
-                        px(x + w) - at.0,
-                        px(y + h) - at.1,
-                    )
-                })
-                .filter(|n| n.2 > 0 && n.3 > 0 && n.0 < at.2 && n.1 < at.3)
-                .collect();
-            crate::webview::cut_notches(
-                &wry::WebViewExtUnix::webview(&*self.view),
-                &notches,
-                scale,
-                at.2,
-                at.3,
-            );
-        }
-
-        /// Puts the view where it was placed (`set_bounds`), or as large out of sight while
-        /// it is held (`set_opaque`).
-        #[cfg(target_os = "linux")]
-        fn put(&self) {
-            let Some(at) = self.placed.get() else {
-                return;
-            };
-            let (x, y) = if self.held.get() || self.aside.get() {
-                OUT_OF_SIGHT
-            } else {
-                (at.0, at.1)
-            };
-            let resized = self.sized.replace(Some((at.2, at.3))) != Some((at.2, at.3));
-            // Only moved (a drag): X moves it, now, in the frame the app draws the card in.
-            // GTK is told only of a new size: its move (wry's `set_bounds`) comes at its next
-            // layout, a round of its loop later, from where the card had been by then, so
-            // the body trailed the card and jumped back after it.
-            if resized {
-                let _ = self.view.set_bounds(Rect {
-                    position: wry::dpi::PhysicalPosition::new(x, y).into(),
-                    size: wry::dpi::PhysicalSize::new(at.2 as u32, at.3 as u32).into(),
-                });
-            }
-            crate::gtk_loop::move_now(&wry::WebViewExtUnix::webview(&*self.view), x, y);
-            // The page needs a new layout only at a new size. It is painted again either way:
-            // X does not keep what was out of sight (held, or dragged past the window's edge),
-            // and GDK does not repaint a foreign window when X says so.
-            if resized {
-                self.fit();
-            }
-            self.cut();
-            self.repaint();
-        }
+        /// The app's notices open in windows of their own here, above the editor
+        /// (`menus::NOTICES_IN_WINDOW`): nothing to cut for them.
+        pub fn set_notches(&self, _: &[(f32, f32, f32, f32)]) {}
 
         pub fn set_visible(&self, visible: bool) {
-            let _wake = Waker;
             let _ = self.view.set_visible(visible);
-            #[cfg(target_os = "linux")]
-            if visible {
-                self.fit();
-                self.repaint();
-                if self.held.get() {
-                    self.show_when_overdue();
-                }
-            }
-        }
-
-        /// Brings a held view into sight after `WAIT` if its page has not said it drew by
-        /// then (`EditorEvent::Painted`), so it is never left out of sight.
-        #[cfg(target_os = "linux")]
-        fn show_when_overdue(&self) {
-            const WAIT: std::time::Duration = std::time::Duration::from_millis(400);
-            let webkit = wry::WebViewExtUnix::webview(&*self.view);
-            let (held, overdue, placed) =
-                (self.held.clone(), self.overdue.clone(), self.placed.clone());
-            gtk::glib::timeout_add_local_once(WAIT, move || {
-                use gtk::prelude::*;
-                use webkit2gtk::WebViewExt as _;
-                let Some(at) = placed.get().filter(|_| held.get()) else {
-                    return;
-                };
-                held.set(false);
-                overdue.set(true);
-                // As wry's `set_bounds` moves it: GTK's window, in GTK's own points.
-                let scale = webkit.scale_factor().max(1);
-                if let Some(window) = webkit
-                    .toplevel()
-                    .and_then(|toplevel| toplevel.downcast::<gtk::Window>().ok())
-                {
-                    window.move_(at.0 / scale, at.1 / scale);
-                }
-                webkit.run_javascript(REPAINT, None::<&gtk::gio::Cancellable>, |_| {});
-            });
-        }
-
-        /// Has the page paint all of itself again. Moved, or shown again, the view window
-        /// is wiped by X, and GTK leaves a window inside wry's foreign one unpainted: only
-        /// what the page drew next showed (the line being typed), the rest black. A change
-        /// to the body's look makes WebKit draw the whole page.
-        #[cfg(target_os = "linux")]
-        fn repaint(&self) {
-            let _ = self.view.evaluate_script(REPAINT);
-        }
-
-        /// GTK lays the page out at the size it is given (`gtk_loop::fit`), and X fills
-        /// what it uncovers with the page's colour (`gtk_loop::backdrop`).
-        #[cfg(target_os = "linux")]
-        fn fit(&self) {
-            let (width, height) = self.size.get();
-            let webkit = wry::WebViewExtUnix::webview(&*self.view);
-            crate::gtk_loop::fit(&webkit, width, height);
-            crate::gtk_loop::backdrop(&webkit, self.backdrop.get());
         }
 
         /// See-through (`false`) or not: the view stays on screen and keeps running (a
@@ -784,107 +474,22 @@ mod platform {
                         setAlphaValue: alpha];
                 }
             }
-            // Out of sight until its page has drawn: nothing shows through an X window.
-            #[cfg(target_os = "linux")]
-            {
-                let _wake = Waker;
-                if opaque {
-                    self.overdue.set(false);
-                }
-                let held = !opaque && !self.overdue.get();
-                if self.held.replace(held) != held {
-                    self.put();
-                }
-            }
             #[cfg(target_os = "windows")]
             let _ = opaque;
         }
 
-        /// A picture of the editor as it shows now, for `answer` (`None` when there is none
-        /// to be had). Only Linux's is taken: there the app draws it in the editor's place
-        /// while the card is dragged (`set_aside`), as an X window and the app's own drawing
-        /// reach the screen at different times and the body trailed the card.
-        pub fn picture(
+        /// A native view draws itself: nothing for the app to draw (`EditorView::paint`).
+        pub fn prepaint(&self, _: &mut gpui::Window) -> Option<gpui::Hitbox> {
+            None
+        }
+        pub fn paint(
             &self,
-            answer: impl FnOnce(Option<std::sync::Arc<gpui::RenderImage>>) + 'static,
+            _: Option<gpui::Hitbox>,
+            _: &gpui::FocusHandle,
+            _: &mut gpui::Window,
+            _: &mut gpui::App,
         ) {
-            #[cfg(target_os = "linux")]
-            {
-                use webkit2gtk::{SnapshotOptions, SnapshotRegion, WebViewExt as _};
-                let _wake = Waker;
-                let answer = std::cell::Cell::new(Some(answer));
-                wry::WebViewExtUnix::webview(&*self.view).snapshot(
-                    SnapshotRegion::Visible,
-                    SnapshotOptions::NONE,
-                    None::<&gtk::gio::Cancellable>,
-                    move |surface| {
-                        if let Some(answer) = answer.take() {
-                            answer(surface.ok().and_then(|surface| render_image(&surface)));
-                        }
-                    },
-                );
-            }
-            #[cfg(not(target_os = "linux"))]
-            answer(None);
         }
-
-        /// Its size as last set, in window points (`set_bounds`): the size of its picture.
-        pub fn shown_size(&self) -> (f32, f32) {
-            #[cfg(target_os = "linux")]
-            {
-                let (width, height) = self.size.get();
-                let scale = self.scale.get();
-                (width as f32 / scale, height as f32 / scale)
-            }
-            #[cfg(not(target_os = "linux"))]
-            (0., 0.)
-        }
-
-        /// Out of sight (`true`) while the app draws its picture (`picture`) in its place, or
-        /// back where it was placed.
-        pub fn set_aside(&self, aside: bool) {
-            #[cfg(target_os = "linux")]
-            {
-                let _wake = Waker;
-                if self.aside.replace(aside) != aside {
-                    self.put();
-                }
-            }
-            #[cfg(not(target_os = "linux"))]
-            let _ = aside;
-        }
-    }
-
-    /// Cairo's picture as GPUI draws it: the same BGRA bytes (premultiplied, and opaque
-    /// here: the editor's page is), row by row without the surface's padding.
-    #[cfg(target_os = "linux")]
-    fn render_image(surface: &gtk::cairo::Surface) -> Option<std::sync::Arc<gpui::RenderImage>> {
-        let image = gtk::cairo::ImageSurface::try_from(surface.clone()).ok()?;
-        let (width, height) = (image.width().max(0) as u32, image.height().max(0) as u32);
-        let stride = image.stride().max(0) as usize;
-        if width == 0 || height == 0 {
-            return None;
-        }
-        let row = width as usize * 4;
-        let mut pixels = Vec::with_capacity(row * height as usize);
-        // Read in place: WebKit's answer holds the surface too, so it can't be borrowed
-        // for writing (`data`).
-        image
-            .with_data(|data| {
-                for y in 0..height as usize {
-                    if let Some(line) = data.get(y * stride..y * stride + row) {
-                        pixels.extend_from_slice(line);
-                    }
-                }
-            })
-            .ok()?;
-        if pixels.len() != row * height as usize {
-            return None;
-        }
-        let buffer = image::RgbaImage::from_raw(width, height, pixels)?;
-        Some(std::sync::Arc::new(gpui::RenderImage::new([
-            image::Frame::new(buffer),
-        ])))
     }
 }
 
@@ -893,9 +498,9 @@ mod platform {
     use super::{EditorEvent, UnboundedSender};
 
     /// No web view here; the composer keeps its plain-text editor.
-    pub struct EditorView;
+    pub struct NativeEditor;
 
-    impl EditorView {
+    impl NativeEditor {
         pub fn new(_: &gpui::Window, _: UnboundedSender<EditorEvent>) -> Option<Self> {
             None
         }
@@ -915,18 +520,151 @@ mod platform {
         pub fn set_notches(&self, _: &[(f32, f32, f32, f32)]) {}
         pub fn set_visible(&self, _: bool) {}
         pub fn set_opaque(&self, _: bool) {}
-        pub fn picture(&self, answer: impl FnOnce(Option<std::sync::Arc<gpui::RenderImage>>)) {
-            answer(None);
+        pub fn prepaint(&self, _: &mut gpui::Window) -> Option<gpui::Hitbox> {
+            None
         }
-        pub fn set_aside(&self, _: bool) {}
-
-        pub fn shown_size(&self) -> (f32, f32) {
-            (0., 0.)
+        pub fn paint(
+            &self,
+            _: Option<gpui::Hitbox>,
+            _: &gpui::FocusHandle,
+            _: &mut gpui::Window,
+            _: &mut gpui::App,
+        ) {
         }
     }
 }
 
-pub use platform::EditorView;
+#[cfg(not(target_os = "linux"))]
+pub use platform::NativeEditor as EditorView;
+
+#[cfg(target_os = "linux")]
+pub use drawn::DrawnEditor as EditorView;
+
+/// The editor drawn by the app through WPE WebKit, on Linux: the same page, calls and
+/// events as the native one, and the same rules (the module's header).
+#[cfg(target_os = "linux")]
+mod drawn {
+    use super::{EditorEvent, UnboundedSender, nonce, page, parse, script};
+    use crate::webview::wpe::WpeEditor;
+
+    pub struct DrawnEditor {
+        view: WpeEditor,
+    }
+
+    impl DrawnEditor {
+        /// Creates the (hidden) editor for the app window, `None` where WPE WebKit is not
+        /// used (`webview::wpe::chosen`): the composer keeps its plain editor. Events from
+        /// the page arrive on `events`.
+        pub fn new(window: &gpui::Window, events: UnboundedSender<EditorEvent>) -> Option<Self> {
+            if !crate::webview::wpe::chosen() {
+                return None;
+            }
+            let page = page(&nonce()?);
+            // Every message is checked before it is used (`parse`).
+            let view = WpeEditor::new(window, &page, move |body| {
+                if let Some(event) = parse(body) {
+                    let _ = events.unbounded_send(event);
+                }
+            })?;
+            Some(Self { view })
+        }
+
+        fn call(&self, function: &str, args: &[serde_json::Value]) {
+            self.view.evaluate(&script(function, args));
+        }
+
+        pub fn load(&self, session: u64, html: &str, quoted: &str, focus: bool) {
+            // The shortcuts in effect, which Settings may have changed since the last load.
+            self.call("keys", &[crate::shortcuts::editor_keys()]);
+            self.call(
+                "load",
+                &[session.into(), html.into(), quoted.into(), focus.into()],
+            );
+            if focus {
+                self.view.focus();
+            }
+        }
+
+        pub fn signature(&self, html: &str, name: &str, edited: bool) {
+            self.call("signature", &[html.into(), name.into(), edited.into()]);
+        }
+
+        pub fn preview(&self, html: &str) {
+            self.call("preview", &[html.into()]);
+        }
+
+        pub fn source(&self, session: u64, text: &str) {
+            self.call("source", &[session.into(), text.into()]);
+        }
+
+        pub fn placeholder(&self, text: &str) {
+            self.call("placeholder", &[text.into()]);
+        }
+
+        pub fn insert_plain(&self, text: &str) {
+            self.call("insertPlain", &[text.into()]);
+        }
+
+        pub fn exec(&self, command: &str) {
+            self.view.focus();
+            self.call("exec", &[command.into()]);
+        }
+
+        pub fn tab_leaves(&self) {
+            self.call("tabLeaves", &[true.into()]);
+        }
+
+        pub fn theme(&self, vars: serde_json::Value) {
+            // WebKit's own colour is the page's (`--bg`), where the page has not drawn.
+            if let Some((r, g, b, _)) = vars["--bg"].as_str().and_then(super::rgba) {
+                self.view.set_background((r, g, b));
+            }
+            self.call("theme", &[vars]);
+        }
+
+        pub fn focus(&self) {
+            self.view.focus();
+            self.call("focus", &[]);
+        }
+
+        pub fn blur(&self) {
+            self.view.blur();
+        }
+
+        pub fn set_scale(&self, scale: f32) {
+            self.view.set_scale(scale);
+        }
+
+        pub fn set_bounds(&self, x: f32, y: f32, width: f32, height: f32) {
+            self.view.set_bounds(x, y, width, height);
+        }
+
+        /// The app draws its notices over the editor itself: nothing to cut out.
+        pub fn set_notches(&self, _: &[(f32, f32, f32, f32)]) {}
+
+        pub fn set_visible(&self, visible: bool) {
+            self.view.set_visible(visible);
+        }
+
+        pub fn set_opaque(&self, opaque: bool) {
+            self.view.set_opaque(opaque);
+        }
+
+        pub fn prepaint(&self, window: &mut gpui::Window) -> Option<gpui::Hitbox> {
+            self.view.prepaint(window)
+        }
+
+        pub fn paint(
+            &self,
+            hitbox: Option<gpui::Hitbox>,
+            focus: &gpui::FocusHandle,
+            window: &mut gpui::Window,
+            cx: &mut gpui::App,
+        ) {
+            self.view.paint(hitbox, focus, window, cx);
+        }
+    }
+}
 
 #[cfg(test)]
 mod tests {

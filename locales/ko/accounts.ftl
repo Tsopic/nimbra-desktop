@@ -81,6 +81,7 @@ accounts-incoming = 수신(IMAP)
 accounts-outgoing = 발신(SMTP)
 accounts-port = 포트
 accounts-security = 보안
+accounts-smtp-own-login = 발신 서버(SMTP)에 다른 로그인 정보 사용
 accounts-password-hint = 암호 또는 앱 암호
 accounts-username-hint = 보통 이메일 주소
 # The Gmail form’s app password field.
@@ -120,6 +121,8 @@ accounts-servers-not-found = 이 계정의 서버를 찾을 수 없습니다. �
 accounts-whole-address = 이메일 주소 전체를 입력하십시오.
 accounts-paste-token = API 토큰을 붙여넣으십시오.
 accounts-type-password = 계정 암호를 입력하십시오.
+accounts-smtp-login-missing = 발신 서버의 사용자 이름과 암호를 입력하십시오.
+accounts-smtp-login-refused = 발신(SMTP) 서버가 해당 사용자 이름과 암호를 받아들이지 않았습니다.
 # { $provider } is a provider’s name, such as Yahoo.
 accounts-oauth-missing = { $provider } 계정에는 { $provider } 자체 로그인이 필요하지만, Nimbra는 아직 지원하지 않습니다.
 accounts-microsoft-off = 이 미리보기 버전에서는 Microsoft 로그인이 꺼져 있습니다.

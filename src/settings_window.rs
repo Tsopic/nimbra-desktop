@@ -611,10 +611,6 @@ impl SettingsWindow {
             cx.defer(move |cx| owner.update(cx, |owner, cx| owner.cancel_jmap_conversion(id, cx)));
         }
         if tab != self.tab {
-            #[cfg(target_os = "macos")]
-            {
-                self.guide.helper = None;
-            }
             self.end_record(cx);
             self.sig_chips_measured = false;
             self.editing_account = None;
@@ -1267,10 +1263,9 @@ impl Render for SettingsWindow {
             self.read_mail_app(cx);
             self._activation = Some(cx.observe_window_activation(window, |this, window, cx| {
                 if window.is_window_active() {
+                    // Back from System Settings: read the notification permission again.
                     #[cfg(target_os = "macos")]
-                    {
-                        this.guide.helper = None;
-                    }
+                    crate::notify::refresh_settings();
                     this.read_mail_app(cx);
                     // Senders may have been blocked or unblocked in the main window, and
                     // mail kept or cleared there.
@@ -1344,6 +1339,8 @@ impl Render for SettingsWindow {
         let back_stop = self.stops.get("settings-back", cx);
         let sections_stop = self.stops.get("settings-sections-back", cx);
         div()
+            // Its last pixels at a fractional scale (`ui::backdrop`).
+            .children(crate::ui::backdrop(t.surface))
             .key_context("Settings")
             // A click puts the focus ring away until a key moves the focus again.
             .capture_any_mouse_down(cx.listener(|_, _, _, cx| {
@@ -1579,8 +1576,18 @@ impl Render for SettingsWindow {
                     ),
             )
             .children(dialog)
+            // On Linux a right-click in the signature's editor opens the app's menu, drawn
+            // in this window over everything else (`open_email_menu`).
+            .children(
+                self.owner
+                    .update(cx, |n, cx| n.inline_menu_view(window.window_handle(), cx)),
+            )
             // A dragged card lands or flies back over everything once let go (`glide.rs`).
             .child(crate::glide::layer(window))
+            // Its own frame where the desktop draws none (`csd`).
+            .children(crate::csd::frame(window, &t, true, |window, cx| {
+                window.dispatch_action(Box::new(HideWindow), cx)
+            }))
     }
 }
 
@@ -1852,7 +1859,7 @@ fn row_with(t: &Theme, label: AnyElement, detail: &str, control: impl IntoElemen
 }
 
 /// An on/off switch.
-fn switch(t: &Theme, on: bool) -> Div {
+pub(super) fn switch(t: &Theme, on: bool) -> Div {
     div()
         .flex()
         .flex_none()
@@ -6140,6 +6147,8 @@ impl SettingsWindow {
                 if mode == SigMode::Html || (mode == SigMode::Text && fits) || in_view =>
             {
                 let editor = self.sig_editor.clone();
+                let drawn = self.sig_editor.clone();
+                let editor_focus = self.sig_editor_focus.clone();
                 let field = div()
                     .id("sig-editor")
                     .key_context("Editor")
@@ -6163,9 +6172,17 @@ impl SettingsWindow {
                                         f32::from(bounds.size.width) - 2. * inset,
                                         f32::from(bounds.size.height) - 2. * inset,
                                     );
+                                    editor.prepaint(window)
+                                } else {
+                                    None
                                 }
                             },
-                            |_, _, _, _| {},
+                            // A native view draws itself; on Linux the app draws it.
+                            move |_, hitbox, window, cx| {
+                                if let Some(editor) = &drawn {
+                                    editor.paint(hitbox, &editor_focus, window, cx);
+                                }
+                            },
                         )
                         .size_full(),
                     );
@@ -7029,7 +7046,6 @@ impl SettingsWindow {
                     this.set(cx, |n| n.settings.notifications = !n.settings.notifications);
                     #[cfg(target_os = "macos")]
                     {
-                        this.guide.helper = None;
                         this.guide.reset();
                         crate::notify::refresh_settings();
                     }

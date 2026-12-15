@@ -3,13 +3,33 @@
 ## [Unreleased]
 
 ### New
-- **Setting up notifications on a Mac is guided.** When macOS keeps Nimbra's notifications from showing, the sidebar offers **Set up alerts**. Settings › Notifications asks for permission when you choose to, rather than when Nimbra opens. If macOS has said no or banners are off, it opens System Settings with a small guide beside it and brings you back once banners are on. **Send test** sends a banner that uses none of your mail, and if you don't see it, Nimbra points you to Focus and the banner style. Thanks, [Tsopic](https://github.com/Tsopic).
+- **A separate login for outgoing mail.** For mail sent through another service, an account's outgoing server can now sign in with its own username and password: turn on Use a different login for the outgoing server (SMTP), when adding the account or in Settings › Accounts › Change servers.
+- **Setting up notifications on a Mac is guided.** Until macOS has asked whether Nimbra may notify you, the sidebar offers **Set up alerts**, and Settings › Notifications asks when you choose to, rather than when Nimbra opens. If macOS has said no or banners are off, Settings says so, opens System Settings at Nimbra's page and checks again when you come back. **Send test** sends a banner that uses none of your mail, and if you don't see it, Nimbra points you to Focus and the banner style. Thanks, [Tsopic](https://github.com/Tsopic).
+
+## [0.1.66] - 2026-12-15
+
+### New
+- **Nimbra runs natively on Wayland.** On a Wayland desktop such as GNOME, KDE Plasma or Hyprland, Nimbra now draws its own Wayland windows instead of going through XWayland, so text stays sharp at every scale, including fractional ones such as 1.25 and 1.5. On X11 it works as before.
+
+### Changed
+- **Print an email from the system's print dialog on Linux.** Print now opens your desktop's own print dialog, with its printers, page setup and Print to File, attached to Nimbra's window.
+- **Emails and the composer are drawn by Nimbra itself on Linux.** Emails in their own formatting and the message you write now show through WPE WebKit, drawn inside Nimbra's window like the rest of the app, so they scroll, resize and follow the theme with it, with no separate window lagging behind. Emails still open in WebKit's sandbox; if your system can't run it (bubblewrap missing or blocked), Nimbra shows emails in its own reader and you write in the plain editor instead of opening mail without the sandbox.
+- **Moving Nimbra between screens of different scales is smooth.** Dragging the window from a 4K monitor at 1.5 to a regular one at 1 redraws it at the new scale as it crosses, with no blur, jump or gap at its edges.
+- **Linux packages carry their own WebKit.** The .deb, .rpm, tarball and AppImage now include WPE WebKit, so Nimbra no longer needs WebKitGTK or GTK from your system. The .deb is 68 MB (about 240 MB installed). It needs bubblewrap and xdg-dbus-proxy for the emails' sandbox, and Mesa's OpenGL drivers, which most desktops already have. The tarball's own updates replace Nimbra and its WebKit together.
+
+### Fixed
+- **The hidden sidebar comes in from the window beside Nimbra.** On desktops where the window under the pointer takes the focus, moving onto Nimbra's left edge from the window next to it now brings the sidebar in, as moving there from inside Nimbra does.
+- **Nimbra comes to the front when it should on Wayland.** Clicking a notification or the tray icon, opening a `mailto:` link, or launching Nimbra again now brings Nimbra's window forward, instead of only marking it as wanting attention.
+- **Folders inside the inbox sit under it.** On mail servers that keep your folders inside the inbox (`INBOX/Work`, `INBOX/Receipts`), they now show under the sidebar's Inbox by their own names, and fold away with its arrow, instead of a flat list where each repeated `INBOX/`. Menus, labels on conversations and search name them the same way.
+
+## [0.1.65] - 2026-12-15
 
 ### Changed
 - **Move a message into its own window and back from the keyboard.** ⌘⇧F (Ctrl+Shift+F on Windows and Linux) now also puts a message written in its own window back where it came from, from that window too, and the buttons for it show the shortcut.
 - **Progress bars take your Custom accent color.** With Colors set to Custom, progress bars such as Downloading mail and an update's download now fill with your accent as one solid color, as they do in Mono, instead of a gradient. Thanks, [kwinchester531](https://github.com/kwinchester531).
 
 ### Fixed
+- **Page Up and Page Down scroll the message you're reading.** They did nothing in the reading pane; they now page through the message as Space and Shift-Space do (Fn-↓ and Fn-↑ on a Mac laptop).
 - **The Signature menu shows in a reply in its own window on Linux.** In a reply or new message popped out into a window of its own, its menus, such as Signature, opened as an empty box; they show their choices again.
 - **Typing works when you come back to Nimbra on Linux.** Switching back to Nimbra with the keyboard while the pointer rested over an email or the message you were writing, keys went nowhere until you clicked: they now go where you were typing, and shortcuts work.
 - **Shortcuts work after a message in its own window closes.** Closing or discarding a message moved into its own window left the main window's shortcuts doing nothing until you switched away and back.

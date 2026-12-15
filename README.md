@@ -168,7 +168,7 @@ New mail arrives at once where the server supports it (IMAP IDLE, JMAP push), an
 - **Linux** (Ubuntu 24.04+, Debian; x86_64 and arm64): `sudo apt install ./nimbra_<version>_<arch>.deb`
 - **Fedora 40+, openSUSE Tumbleweed:** `sudo dnf install ./nimbra-<version>-1.<arch>.rpm` (`zypper install` on openSUSE)
 - **Arch, Manjaro, EndeavourOS, Arch Linux ARM:** add Nimbra's repository once, as [nimbra.me/downloads](https://nimbra.me/downloads) shows, then `sudo pacman -Syu nimbra-bin`. Or download the release's `PKGBUILD`, then `makepkg -si`.
-- **Any distribution, nothing to install:** the release's AppImage (`nimbra-<version>-linux-<arch>.AppImage`, WebKitGTK inside): `chmod +x` it and run it. Needs glibc 2.35 or newer (Ubuntu 22.04, Debian 12, Fedora 36 and later).
+- **Any distribution, nothing to install:** the release's AppImage (`nimbra-<version>-linux-<arch>.AppImage`, WPE WebKit inside): `chmod +x` it and run it. Needs glibc 2.35 or newer (Ubuntu 22.04, Debian 12, Fedora 36 and later).
 - **Or** the release's tarball, then `./install.sh` (into `~/.local`, no root).
 
 Nimbra updates itself on the Mac and Windows, and with the system's updates on Linux: the .deb and the .rpm add Nimbra's repository (apt, dnf, zypper), on Arch `pacman -Syu` brings new versions, and the AppImage and the tarball's Nimbra update themselves. Every Linux package and repository is signed with the key `DFD9 A1F5 CE28 3D88 4C38 6096 E9C5 9CB2 22B3 28D5`. It is in alpha: expect rough edges. [Connecting your mail](docs/accounts.md) covers Gmail, Microsoft, IMAP and JMAP, [CHANGELOG.md](CHANGELOG.md) has what's new, and [Developing Nimbra](docs/development.md) has how to build it yourself.

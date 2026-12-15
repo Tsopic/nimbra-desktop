@@ -116,6 +116,12 @@ impl Item {
         post(Event::Tray(Clicked::Open));
     }
 
+    /// The token for the click that comes next, from a tray that makes one (KDE's): what
+    /// lets the window come forward on Wayland (`activation`).
+    fn provide_xdg_activation_token(&self, token: String) {
+        crate::activation::offer(&token);
+    }
+
     /// Hosts show the menu themselves (`Menu`).
     fn context_menu(&self, _x: i32, _y: i32) {}
 

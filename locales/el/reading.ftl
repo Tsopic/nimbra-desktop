@@ -209,6 +209,8 @@ reading-print-no-subject = (χωρίς θέμα)
 # Who a printed message went to; { $names } is a list of names.
 reading-print-to = προς { $names }
 reading-print-cc = κοιν. { $names }
+reading-print-opened-pdf = Αυτή η επιφάνεια εργασίας δεν έχει παράθυρο εκτύπωσης, οπότε άνοιξε ως PDF. Εκτυπώστε το από εκεί.
+reading-print-failed = Οι σελίδες δεν ετοιμάστηκαν για εκτύπωση. Δοκιμάστε ξανά σε λίγο.
 
 ## The email's own view (Show original)
 

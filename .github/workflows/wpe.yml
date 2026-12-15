@@ -1,0 +1,148 @@
+name: WPE WebKit
+
+# Builds the WPE WebKit that Nimbra's Linux packages carry: wpewebkit-<version>-<build>-
+# linux-<arch>.tar.xz for x86_64 and aarch64, each with its .sha256. Run by hand only, never
+# on a push: a WebKit build takes hours. Each run uploads them as workflow artifacts; with
+# `publish`, it also attaches them to this repo's release wpe-<version>-<build>. The Linux
+# workflow and the release never build WebKit: they download that release's files and check
+# them by the SHA-256s in linux/wpe.lock (scripts/wpe-fetch.sh), which scripts/wpe-bump.sh
+# writes after this run.
+#
+# The source is the release tarball linux/wpe.lock names, checked by its SHA-256 and WebKit's
+# signature (scripts/wpe-build.sh), built in Ubuntu 22.04 (glibc 2.35: the AppImage carries it
+# too), the image pinned by its digest below. The release is a pre-release and never
+# "latest", so the website and the updaters, which read the newest release, never see it;
+# an existing one is never replaced (a new build of the same version is a new build number).
+# See docs/platforms.md.
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "<version>-<build> from linux/wpe.lock on the chosen branch, e.g. 2.54.5-1"
+        required: true
+      publish:
+        description: "Attach the builds to the release wpe-<version>-<build>"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: wpe-${{ inputs.version }}
+  cancel-in-progress: false
+
+env:
+  # ubuntu:22.04 (its multi-arch index), 2026-11-14.
+  IMAGE: docker.io/library/ubuntu@sha256:b000e69a50ff940390233025e7a337fb8469b509e2334fa4d018ac30f3e18cdb
+
+jobs:
+  build:
+    name: Build WPE WebKit (${{ matrix.arch }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: ubuntu-24.04
+            arch: x86_64
+          - runner: ubuntu-24.04-arm
+            arch: aarch64
+    runs-on: ${{ matrix.runner }}
+    # GitHub's limit for a job on its runners.
+    timeout-minutes: 360
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          path: desktop
+      # The input must name what linux/wpe.lock on this branch says, so a run builds what was
+      # meant, under the right name.
+      - name: Check the version
+        working-directory: desktop
+        env:
+          WANTED: ${{ inputs.version }}
+        run: |
+          set -euo pipefail
+          locked="$(sed -n 's/^version=//p' linux/wpe.lock)-$(sed -n 's/^build=//p' linux/wpe.lock)"
+          [ "$WANTED" = "$locked" ] || { echo "::error::linux/wpe.lock says $locked, not $WANTED"; exit 1; }
+      # The build folder needs about 15 GB; the runner's image fills most of its disk with
+      # SDKs this build never uses.
+      - name: Free disk space
+        run: |
+          df -h /
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /usr/local/.ghcup \
+            /opt/hostedtoolcache /usr/share/swift /usr/local/share/powershell \
+            /usr/local/share/chromium /usr/local/lib/node_modules
+          sudo docker image prune --all --force >/dev/null
+          df -h /
+      # Four compile jobs: the runners have 16 GB of memory, and a WebKit compile job takes up
+      # to 3 GB. The checkout is read-only inside; the build and its result are in work/.
+      - name: Build WPE WebKit
+        env:
+          VERSION: ${{ inputs.version }}
+          ARCH: ${{ matrix.arch }}
+        run: |
+          set -euo pipefail
+          mkdir -p work
+          docker run --rm -v "$PWD/desktop:/src:ro" -v "$PWD/work:/work" -w /src \
+            -e HOME=/work -e NIMBRA_WPE_JOBS=4 -e VERSION -e ARCH "$IMAGE" bash -c '
+              set -euo pipefail
+              linux/wpewebkit/build-deps.sh >/dev/null
+              start=$(date +%s)
+              scripts/wpe-build.sh /work/wpewebkit
+              echo "built in $(( ($(date +%s) - start) / 60 )) minutes"
+              rm -f /work/wpewebkit/.complete
+              cd /work
+              name="wpewebkit-$VERSION-linux-$ARCH.tar.xz"
+              # Owned by root, with no timestamps of this run, in one xz stream: the same
+              # folder always makes the same file.
+              tar -C wpewebkit --owner=0 --group=0 --numeric-owner --sort=name --mtime=@0 \
+                -cf - . | xz -T1 -9 > "$name"
+              sha256sum "$name" > "$name.sha256"
+              cat "$name.sha256"
+              du -sh wpewebkit "$name"'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: wpewebkit-${{ matrix.arch }}
+          path: |
+            work/wpewebkit-*.tar.xz
+            work/wpewebkit-*.tar.xz.sha256
+          compression-level: 0
+          if-no-files-found: error
+
+  publish:
+    name: Publish wpe-${{ inputs.version }}
+    if: inputs.publish
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/download-artifact@v5
+        with:
+          pattern: wpewebkit-*
+          merge-multiple: true
+          path: wpe
+      - name: Check the checksums
+        working-directory: wpe
+        run: sha256sum -c ./*.sha256
+      # Where they were built: `gh attestation verify <file> --repo <this repo>`.
+      - uses: actions/attest-build-provenance@v4
+        with:
+          subject-path: wpe/*.tar.xz
+      # A new release, never an existing one replaced: what linux/wpe.lock pins stays as it is.
+      - name: Make the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ inputs.version }}
+        run: |
+          set -euo pipefail
+          tag="wpe-$VERSION"
+          if gh release view "$tag" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "::error::$tag exists already: bump the build in linux/wpe.lock (scripts/wpe-bump.sh)"
+            exit 1
+          fi
+          gh release create "$tag" wpe/*.tar.xz wpe/*.sha256 -R "$GITHUB_REPOSITORY" \
+            --target "$GITHUB_SHA" --prerelease --latest=false --title "WPE WebKit $VERSION" \
+            --notes "WPE WebKit ${VERSION%-*} as Nimbra's Linux packages carry it (build ${VERSION##*-}), made by .github/workflows/wpe.yml from $GITHUB_SHA. Not an app release."

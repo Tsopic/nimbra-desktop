@@ -12,8 +12,10 @@
 //! release's `latest-linux-<machine>.json`: the newest version, its tarball for this machine,
 //! the tarball's SHA-256, and Nimbra's Ed25519 signature of that machine, version and
 //! checksum (made in `.github/workflows/linux.yml`, checked with the key in `update.rs`). A
-//! tarball that fails either check is never kept. A checked one is unpacked into
-//! ~/.cache/nimbra/update, and once Nimbra quits its binary takes the old one's place.
+//! tarball that fails either check is never kept. A checked one's binary and its WPE WebKit
+//! (`lib/nimbra`, which the binary's RUNPATH names) are unpacked into ~/.cache/nimbra/update,
+//! and once Nimbra quits both take the old ones' place together (`SWAP_TARBALL`): a step
+//! that fails puts the old pair back, so a binary never runs with another version's WPE.
 //!
 //! The AppImage updates itself the same way, from `latest-appimage-<machine>.json`: the new
 //! AppImage, checked as the tarball is (its signed text names it an AppImage, so neither can
@@ -49,8 +51,10 @@ const EXIT_SUCCESS: u32 = 1;
 
 /// Where the tarball's feeds are: each release's own, for each machine, from the newest.
 const TARBALL_FEEDS: &str = "https://github.com/nimbra-mail/desktop/releases/latest/download/";
-/// In the update folder: the checked binary, and the file with its version.
-const BINARY: &str = "nimbra";
+/// In the update folder: the checked binary and its WPE WebKit (as in the tarball, under
+/// `bin` and `lib`), or the AppImage, and the file with its version.
+const BINARY: &str = "bin/nimbra";
+const WPE: &str = "lib/nimbra";
 const APPIMAGE: &str = "nimbra.AppImage";
 const VERSION: &str = "version";
 
@@ -191,22 +195,34 @@ pub(super) fn fetch_and_unpack(
     let bytes = download(agent, manifest, reporter)?;
     let tarball = work.join("nimbra.tar.gz");
     std::fs::write(&tarball, &bytes).with_context(|| t!("system-update-error-saving"))?;
-    // Only its binary, checked above with the rest of the tarball.
-    let unpacked = Command::new("tar")
-        .arg("-xzf")
+    // Its binary and its WPE WebKit, checked above with the rest of the tarball; nothing of
+    // an update unpacked before.
+    for old in [BINARY, WPE] {
+        let _ = std::fs::remove_dir_all(work.join(old));
+        let _ = std::fs::remove_file(work.join(old));
+    }
+    // WPE WebKit when the tarball carries it (one built without it has none), and then it
+    // must come too: the binary links it.
+    let listed = Command::new("tar")
+        .arg("-tzf")
         .arg(&tarball)
-        .arg("-C")
-        .arg(work)
-        .args(["--no-same-owner", "--strip-components=2"])
-        .arg(format!("{top}/bin/{BINARY}"))
         .stdin(Stdio::null())
-        .stdout(Stdio::null())
         .stderr(Stdio::null())
-        .status()
+        .output()
         .with_context(|| t!("system-update-error-saving"))?;
+    let carries_wpe = String::from_utf8_lossy(&listed.stdout)
+        .lines()
+        .any(|line| line.starts_with(&format!("{top}/{WPE}/")));
+    let paths: &[&str] = if carries_wpe {
+        &[BINARY, WPE]
+    } else {
+        &[BINARY]
+    };
+    let unpacked = listed.status.success()
+        && untar(&tarball, work, &top, paths).with_context(|| t!("system-update-error-saving"))?;
     let _ = std::fs::remove_file(&tarball);
     let binary = work.join(BINARY);
-    if !unpacked.success() || !binary.is_file() {
+    if !unpacked || !binary.is_file() || (carries_wpe && !work.join(WPE).is_dir()) {
         bail!("{}", t!("system-update-error-damaged"));
     }
     use std::os::unix::fs::PermissionsExt as _;
@@ -216,6 +232,23 @@ pub(super) fn fetch_and_unpack(
     std::fs::write(work.join(VERSION), version)
         .with_context(|| t!("system-update-error-saving"))?;
     Ok(())
+}
+
+/// Unpacks `paths` (under the tarball's top folder `top`) from `tarball` into `work`, as
+/// they are under the top folder. False when tar fails.
+fn untar(tarball: &Path, work: &Path, top: &str, paths: &[&str]) -> std::io::Result<bool> {
+    let status = Command::new("tar")
+        .arg("-xzf")
+        .arg(tarball)
+        .arg("-C")
+        .arg(work)
+        .args(["--no-same-owner", "--strip-components=1"])
+        .args(paths.iter().map(|path| format!("{top}/{path}")))
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .status()?;
+    Ok(status.success())
 }
 
 /// Downloads the AppImage for this machine into `work`, and keeps it only if it is the one
@@ -346,18 +379,9 @@ pub fn install(version: &str, reporter: &Reporter) -> Result<()> {
     result
 }
 
-/// Once this process has quit, puts the waiting binary (or AppImage) in the place of the
-/// file at `exe` (a copy beside it, renamed over it, so it is never half there), and opens
-/// it if `relaunch`. Does nothing when no update is waiting.
-fn replace_on_quit(exe: &Path, install: Install, relaunch: bool) {
-    if staged_binary(install).is_none() {
-        return;
-    }
-    let Some(new) = work_dir().map(|work| work.join(install.staged_name())) else {
-        return;
-    };
-    // Paths go in as arguments, never into the script's text.
-    let script = r#"
+/// Puts the AppImage waiting at `$2` in the place of the file at `$3`, once process `$1` has
+/// quit: a copy beside it, renamed over it, so it is never half there. Opens it if `$4` is 1.
+const SWAP_APPIMAGE: &str = r#"
 pid="$1"; new="$2"; exe="$3"; relaunch="$4"
 while kill -0 "$pid" 2>/dev/null; do sleep 0.2; done
 if cp "$new" "$exe.new" && chmod 755 "$exe.new" && mv -f "$exe.new" "$exe"; then
@@ -368,18 +392,89 @@ fi
 [ "$relaunch" = 1 ] && exec "$exe"
 exit 0
 "#;
-    let _ = Command::new("/bin/sh")
+
+/// Puts the tarball's update waiting in folder `$2` (`bin/nimbra`, and `lib/nimbra` when it
+/// carries WPE WebKit) in the place of the binary at `$3` and of its WPE WebKit beside it
+/// (`../lib/nimbra`, where its RUNPATH points), once process `$1` has quit. Opens it if `$4`
+/// is 1.
+///
+/// The binary and its WPE WebKit must stay a pair. Both are first copied beside the old ones
+/// (`*.new`), which a failure removes again, leaving the install as it was. Then three
+/// renames: the old folder aside (`nimbra.old`), the new one in, the new binary over the old.
+/// A rename that fails undoes the ones before it; the old folder goes only once all three
+/// are done.
+const SWAP_TARBALL: &str = r#"
+pid="$1"; work="$2"; exe="$3"; relaunch="$4"
+while kill -0 "$pid" 2>/dev/null; do sleep 0.2; done
+lib="$(dirname "$(dirname "$exe")")/lib"
+wpe=""
+[ -d "$work/lib/nimbra" ] && wpe=1
+rm -rf "$exe.new" "$lib/nimbra.new" "$lib/nimbra.old"
+clean() { rm -rf "$exe.new" "$lib/nimbra.new"; }
+done=""
+if [ -n "$wpe" ] && ! { mkdir -p "$lib" && cp -a "$work/lib/nimbra" "$lib/nimbra.new"; }; then
+  clean
+elif ! { cp "$work/bin/nimbra" "$exe.new" && chmod 755 "$exe.new"; }; then
+  clean
+elif [ -z "$wpe" ]; then
+  if mv -f "$exe.new" "$exe"; then done=1; else clean; fi
+else
+  aside=""
+  if [ -e "$lib/nimbra" ]; then
+    if mv "$lib/nimbra" "$lib/nimbra.old"; then aside=1; else aside=failed; fi
+  fi
+  if [ "$aside" = failed ]; then
+    clean
+  elif ! mv "$lib/nimbra.new" "$lib/nimbra"; then
+    [ -z "$aside" ] || mv "$lib/nimbra.old" "$lib/nimbra"
+    clean
+  elif ! mv -f "$exe.new" "$exe"; then
+    rm -rf "$lib/nimbra"
+    [ -z "$aside" ] || mv "$lib/nimbra.old" "$lib/nimbra"
+    clean
+  else
+    rm -rf "$lib/nimbra.old"
+    done=1
+  fi
+fi
+[ -z "$done" ] || rm -rf "$work/bin" "$work/lib"
+[ "$relaunch" = 1 ] && exec "$exe"
+exit 0
+"#;
+
+/// Once this process has quit, puts the waiting update in the place of the install at `exe`
+/// (`SWAP_TARBALL`, `SWAP_APPIMAGE`), and opens it if `relaunch`. Does nothing when no update
+/// is waiting.
+fn replace_on_quit(exe: &Path, install: Install, relaunch: bool) {
+    if staged_binary(install).is_none() {
+        return;
+    }
+    let Some(work) = work_dir() else {
+        return;
+    };
+    let (script, new) = match install {
+        Install::AppImage => (SWAP_APPIMAGE, work.join(APPIMAGE)),
+        _ => (SWAP_TARBALL, work),
+    };
+    let _ = swap(script, std::process::id(), &new, exe, relaunch).spawn();
+}
+
+/// The command that runs `script` for process `pid`. Paths go in as arguments, never into
+/// the script's text.
+fn swap(script: &str, pid: u32, new: &Path, exe: &Path, relaunch: bool) -> Command {
+    let mut command = Command::new("/bin/sh");
+    command
         .arg("-c")
         .arg(script)
         .arg("nimbra-update")
-        .arg(std::process::id().to_string())
-        .arg(&new)
+        .arg(pid.to_string())
+        .arg(new)
         .arg(exe)
         .arg(if relaunch { "1" } else { "0" })
         .stdin(Stdio::null())
         .stdout(Stdio::null())
-        .stderr(Stdio::null())
-        .spawn();
+        .stderr(Stdio::null());
+    command
 }
 
 fn install_reporting(version: &str, reporter: &Reporter) -> Result<()> {
@@ -552,6 +647,133 @@ where
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A folder of its own under the system's temporary one, empty.
+    fn scratch(name: &str) -> PathBuf {
+        let dir = std::env::temp_dir().join(format!("nimbra-swap-{}-{name}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        dir
+    }
+
+    /// Writes `text` to `path`, making its folders.
+    fn put(path: &Path, text: &str) {
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        std::fs::write(path, text).unwrap();
+    }
+
+    fn read(path: &Path) -> String {
+        std::fs::read_to_string(path).unwrap_or_default()
+    }
+
+    /// The id of a process that has ended, for the swap not to wait for.
+    fn gone() -> u32 {
+        let mut child = Command::new("true").spawn().unwrap();
+        child.wait().unwrap();
+        child.id()
+    }
+
+    /// An installed tarball (`<root>/install`: the old binary and WPE WebKit) and an update
+    /// waiting for it (`<root>/work`), the new pair, with WPE WebKit when `wpe`.
+    fn installed_and_waiting(root: &Path, wpe: bool) -> (PathBuf, PathBuf) {
+        let (install, work) = (root.join("install"), root.join("work"));
+        put(&install.join("bin/nimbra"), "old binary");
+        put(&install.join("lib/nimbra/libWPEWebKit-2.0.so.1"), "old wpe");
+        put(
+            &install.join("lib/nimbra/wpe-webkit-2.0/WPEWebProcess"),
+            "old process",
+        );
+        put(&work.join("bin/nimbra"), "new binary");
+        if wpe {
+            put(&work.join("lib/nimbra/libWPEWebKit-2.0.so.1"), "new wpe");
+        }
+        (install.join("bin/nimbra"), work)
+    }
+
+    fn run_swap(work: &Path, exe: &Path) {
+        let status = swap(SWAP_TARBALL, gone(), work, exe, false)
+            .status()
+            .unwrap();
+        assert!(status.success());
+    }
+
+    /// Whether permissions hold here (not for root), for the checks that need a write to fail.
+    fn permissions_hold() -> bool {
+        // SAFETY: no arguments, no side effects.
+        unsafe { libc::geteuid() != 0 }
+    }
+
+    fn read_only(dir: &Path, yes: bool) {
+        use std::os::unix::fs::PermissionsExt as _;
+        let mode = if yes { 0o555 } else { 0o755 };
+        std::fs::set_permissions(dir, std::fs::Permissions::from_mode(mode)).unwrap();
+    }
+
+    #[test]
+    fn a_tarball_update_replaces_the_binary_and_its_wpe_together() {
+        let root = scratch("both");
+        let (exe, work) = installed_and_waiting(&root, true);
+        run_swap(&work, &exe);
+        let lib = root.join("install/lib");
+        assert_eq!(read(&exe), "new binary");
+        assert_eq!(read(&lib.join("nimbra/libWPEWebKit-2.0.so.1")), "new wpe");
+        // The old folder is gone whole, not merged into.
+        assert!(!lib.join("nimbra/wpe-webkit-2.0").exists());
+        assert!(!lib.join("nimbra.old").exists() && !lib.join("nimbra.new").exists());
+        assert!(!root.join("install/bin/nimbra.new").exists());
+        assert!(!work.join("bin").exists() && !work.join("lib").exists());
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn an_update_without_wpe_replaces_only_the_binary() {
+        let root = scratch("binary");
+        let (exe, work) = installed_and_waiting(&root, false);
+        run_swap(&work, &exe);
+        assert_eq!(read(&exe), "new binary");
+        assert_eq!(
+            read(&root.join("install/lib/nimbra/libWPEWebKit-2.0.so.1")),
+            "old wpe"
+        );
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn wpe_that_cannot_be_copied_leaves_the_old_pair() {
+        if !permissions_hold() {
+            return;
+        }
+        let root = scratch("lib-locked");
+        let (exe, work) = installed_and_waiting(&root, true);
+        let lib = root.join("install/lib");
+        read_only(&lib, true);
+        run_swap(&work, &exe);
+        read_only(&lib, false);
+        assert_eq!(read(&exe), "old binary");
+        assert_eq!(read(&lib.join("nimbra/libWPEWebKit-2.0.so.1")), "old wpe");
+        assert!(!lib.join("nimbra.new").exists() && !lib.join("nimbra.old").exists());
+        // Still waiting, for the next quit.
+        assert_eq!(read(&work.join("bin/nimbra")), "new binary");
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn a_binary_that_cannot_be_copied_leaves_the_old_pair() {
+        if !permissions_hold() {
+            return;
+        }
+        let root = scratch("bin-locked");
+        let (exe, work) = installed_and_waiting(&root, true);
+        let (bin, lib) = (root.join("install/bin"), root.join("install/lib"));
+        read_only(&bin, true);
+        run_swap(&work, &exe);
+        read_only(&bin, false);
+        assert_eq!(read(&exe), "old binary");
+        assert_eq!(read(&lib.join("nimbra/libWPEWebKit-2.0.so.1")), "old wpe");
+        assert!(lib.join("nimbra/wpe-webkit-2.0/WPEWebProcess").exists());
+        assert!(!lib.join("nimbra.new").exists() && !lib.join("nimbra.old").exists());
+        let _ = std::fs::remove_dir_all(&root);
+    }
 
     #[test]
     fn a_replaced_binary_is_still_the_installed_one() {

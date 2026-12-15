@@ -9,6 +9,8 @@
 #                                     the Google and Microsoft sign-in clients
 #   <folder>/cargo-sources.json       every crate in that tag's Cargo.lock, for the offline
 #                                     build Flathub requires
+#   <folder>/wpewebkit/nimbra.cmake   that tag's WPE WebKit options, which the manifest's
+#                                     wpewebkit module reads
 #
 # The sign-in clients are public in that repo, on purpose: Flathub builds from public files
 # only, and an app installed on a computer cannot keep a secret (Google and Microsoft treat
@@ -104,6 +106,13 @@ fi
 git show "$tag:Cargo.lock" >"$scratch/Cargo.lock"
 "$venv/bin/python" "$tools/cargo/flatpak-cargo-generator.py" "$scratch/Cargo.lock" \
   -o "$out/cargo-sources.json"
+
+# WPE WebKit's options, beside the manifest as in linux/ (a tag from before WPE has none).
+if git cat-file -e "$tag:linux/wpewebkit/nimbra.cmake" 2>/dev/null; then
+  mkdir -p "$out/wpewebkit"
+  git show "$tag:linux/wpewebkit/nimbra.cmake" >"$out/wpewebkit/nimbra.cmake"
+  echo "$out/wpewebkit/nimbra.cmake"
+fi
 
 echo "$out/$APP_ID.yml"
 echo "$out/cargo-sources.json"

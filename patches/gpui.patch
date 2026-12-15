@@ -63,6 +63,20 @@ A key the input method (XIM) sends back is a key whatever its sent bit (0x80): o
 passed on with SendEvent (a key a web view got only for being under the pointer) was dropped,
 so nothing could be typed.
 
+gpui (platform.rs) and gpui_platform_linux (X11 and Wayland clipboards): ClipboardItem::new_html
+makes text with its HTML form, kept in the item's metadata, and ClipboardItem::html reads it
+back. On Linux the clipboard offers it as text/html beside the text, and an item read from a
+clipboard that offers text/html carries it. Copying from the message editor (WPE WebKit,
+drawn by the app) keeps its formatting in other programs, and a formatted paste from them
+reaches the editor, whose page filters it.
+
+gpui and gpui_platform_linux (Wayland): Window::activate_window_with_token brings a window
+forward with an xdg-activation token the app was given for what the person acted on (a second
+launch's XDG_ACTIVATION_TOKEN, a notification's ActivationToken, a tray's
+ProvideXdgActivationToken). activate_window can only ask for a token itself, with no recent
+input of its own when the app is in the background, and most compositors then only mark the
+window as wanting attention. PlatformWindow::activate_with_token is activate elsewhere.
+
 gpui_platform_apple and gpui_platform_macos (memory): the renderer keeps three drawables
 while frames come one after another and two once the window is at rest, when it also trims
 its pool of instance buffers (at most two pooled, back to the default size).
@@ -144,7 +158,7 @@ index 1ca888b67bc592a742e6ab684e319872c91de420..e2b3a4132e28a86c10b0421664ff6357
          keystrokes: &'a str,
          action: Box<dyn Action>,
 diff --git a/third_party/gpui/gpui/src/platform.rs b/third_party/gpui/gpui/src/platform.rs
-index 5607135c957c8cdea4416833bf61834366b82fdf..e62ef19e266520e72d77decad052dcf2c9534e37 100644
+index 5607135c957c8cdea4416833bf61834366b82fdf..5b277ea5a670106c051f77d850c3c68766a4e724 100644
 --- a/third_party/gpui/gpui/src/platform.rs
 +++ b/third_party/gpui/gpui/src/platform.rs
 @@ -314,6 +314,30 @@ pub enum WindowingRequest {
@@ -186,6 +200,48 @@ index 5607135c957c8cdea4416833bf61834366b82fdf..e62ef19e266520e72d77decad052dcf2
      }
  
      /// Returns the session's desktop environment, if `XDG_CURRENT_DESKTOP` names one.
+@@ -1334,6 +1359,12 @@ pub trait PlatformWindow: HasWindowHandle + HasDisplayHandle {
+         answers: &[PromptButton],
+     ) -> Option<oneshot::Receiver<usize>>;
+     fn activate(&self);
++    /// Brings the window forward with an activation token from what the user acted on (a
++    /// launch, a notification, a tray icon): xdg-activation's on Wayland, where a window
++    /// asking for itself may only be marked as wanting attention. As `activate` elsewhere.
++    fn activate_with_token(&self, _token: String) {
++        self.activate();
++    }
+     /// Requests that the operating system draw attention to this window.
+     fn request_attention(&self) {}
+     fn is_active(&self) -> bool;
+@@ -3379,6 +3410,9 @@ pub enum ClipboardEntry {
+     ExternalPaths(crate::ExternalPaths),
+ }
+ 
++/// Nimbra: how a string entry's metadata marks the HTML that follows (`ClipboardItem::new_html`).
++const HTML_METADATA: &str = "nimbra-html\n";
++
+ impl ClipboardItem {
+     /// Create a new ClipboardItem::String with no associated metadata
+     pub fn new_string(text: String) -> Self {
+@@ -3406,6 +3440,18 @@ impl ClipboardItem {
+         }
+     }
+ 
++    /// Nimbra: text with its HTML form (copied from a web view), which Linux offers as
++    /// `text/html` beside the text. Elsewhere the HTML is only the item's metadata.
++    pub fn new_html(text: String, html: String) -> Self {
++        Self::new_string_with_metadata(text, format!("{HTML_METADATA}{html}"))
++    }
++
++    /// Nimbra: the HTML form of an item made by [`ClipboardItem::new_html`], or read from a
++    /// Linux clipboard that offers `text/html`.
++    pub fn html(&self) -> Option<&str> {
++        self.metadata()?.strip_prefix(HTML_METADATA)
++    }
++
+     /// Create a new ClipboardItem::Image with the given image with no associated metadata
+     pub fn new_image(image: &Image) -> Self {
+         Self {
 diff --git a/third_party/gpui/gpui/src/platform/app_menu.rs b/third_party/gpui/gpui/src/platform/app_menu.rs
 index 27c20c00badc50a965560073885f09a4e271ce5e..724e000ae2363fded69923c5528989a70bf21bf1 100644
 --- a/third_party/gpui/gpui/src/platform/app_menu.rs
@@ -237,7 +293,7 @@ index b995508cc3f554e82bf3990708e248671b5c90aa..2e4c8438b5c8a712cb028a761fcb8dcb
                  || component.eq_ignore_ascii_case("super")
                  || component.eq_ignore_ascii_case("win");
 diff --git a/third_party/gpui/gpui/src/window.rs b/third_party/gpui/gpui/src/window.rs
-index 1e993e6493892a51fa90956743cc259efdbeb32e..99b7b39fe24ce89302a0dbc0cb4ed2cadaa5a0ce 100644
+index 1e993e6493892a51fa90956743cc259efdbeb32e..5418f277b5a71149fb4b8b6b80acd642d770d25a 100644
 --- a/third_party/gpui/gpui/src/window.rs
 +++ b/third_party/gpui/gpui/src/window.rs
 @@ -3454,17 +3454,24 @@ impl Window {
@@ -268,6 +324,20 @@ index 1e993e6493892a51fa90956743cc259efdbeb32e..99b7b39fe24ce89302a0dbc0cb4ed2ca
  
          self.bounds_observers
              .clone()
+@@ -7661,6 +7668,13 @@ impl Window {
+         self.platform_window.activate();
+     }
+ 
++    /// Focus the window and bring it to the foreground with an activation token the system
++    /// gave for what the user acted on (`XDG_ACTIVATION_TOKEN` at a launch, a notification's
++    /// `ActivationToken`). As [`Window::activate_window`] where tokens mean nothing.
++    pub fn activate_window_with_token(&self, token: String) {
++        self.platform_window.activate_with_token(token);
++    }
++
+     /// Requests that the operating system draw attention to this window.
+     pub fn request_attention(&self) {
+         self.platform_window.request_attention();
 diff --git a/third_party/gpui/gpui_platform_apple/src/metal_renderer.rs b/third_party/gpui/gpui_platform_apple/src/metal_renderer.rs
 index 72f4643735e328de3c14b7de7143b794fe757399..bdfc548d0ffb5501a35a4d7bd225f1387ef6c473 100644
 --- a/third_party/gpui/gpui_platform_apple/src/metal_renderer.rs
@@ -421,6 +491,104 @@ index 58286d27e63ce8c3de2c679a4a2631d0fc942797..2e99e51f3567d68c18b4dfffbe0fef4d
      "xkbcommon/x11",
      "xim",
      "open",
+diff --git a/third_party/gpui/gpui_platform_linux/src/linux/wayland/client.rs b/third_party/gpui/gpui_platform_linux/src/linux/wayland/client.rs
+index 8b509e8b720b6b2123fba80b026cec869d9d013a..c7395aeb5fd50bd784ad4abd09e62d1c9c92a14d 100644
+--- a/third_party/gpui/gpui_platform_linux/src/linux/wayland/client.rs
++++ b/third_party/gpui/gpui_platform_linux/src/linux/wayland/client.rs
+@@ -93,7 +93,7 @@ use crate::linux::{
+     keystroke_from_xkb, keystroke_underlying_dead_key, modifiers_from_xkb, new_xkb_context,
+     open_uri_internal, read_fd_with_timeout, reveal_path_internal,
+     wayland::{
+-        clipboard::{Clipboard, DataOffer, FILE_LIST_MIME_TYPE, TEXT_MIME_TYPES},
++        clipboard::{Clipboard, DataOffer, FILE_LIST_MIME_TYPE, HTML_MIME_TYPE, TEXT_MIME_TYPES},
+         cursor::Cursor,
+         serial::{ActivationContext, Serial, SerialKind, SerialTracker},
+         to_shape,
+@@ -1502,6 +1502,9 @@ impl WaylandConnection {
+             for mime_type in TEXT_MIME_TYPES {
+                 data_source.offer(mime_type.to_string());
+             }
++            if state.clipboard.has_html() {
++                data_source.offer(HTML_MIME_TYPE.to_string());
++            }
+             data_source.offer(state.clipboard.self_mime());
+             data_device.set_selection(Some(&data_source), serial.as_raw());
+         }
+diff --git a/third_party/gpui/gpui_platform_linux/src/linux/wayland/clipboard.rs b/third_party/gpui/gpui_platform_linux/src/linux/wayland/clipboard.rs
+index 86dc7da97b97834acc32206b4b31b143b77b4967..1e4e94c0a360658febdd707dc071763179ff25c4 100644
+--- a/third_party/gpui/gpui_platform_linux/src/linux/wayland/clipboard.rs
++++ b/third_party/gpui/gpui_platform_linux/src/linux/wayland/clipboard.rs
+@@ -17,6 +17,8 @@ use gpui::{ClipboardEntry, ClipboardItem, Image, ImageFormat, hash};
+ pub(crate) const TEXT_MIME_TYPES: [&str; 3] =
+     ["text/plain;charset=utf-8", "UTF8_STRING", "text/plain"];
+ pub(crate) const FILE_LIST_MIME_TYPE: &str = "text/uri-list";
++/// Nimbra: HTML beside the text (`ClipboardItem::new_html`).
++pub(crate) const HTML_MIME_TYPE: &str = "text/html";
+ 
+ /// Text mime types that we'll accept from other programs.
+ pub(crate) const ALLOWED_TEXT_MIME_TYPES: [&str; 2] = ["text/plain;charset=utf-8", "UTF8_STRING"];
+@@ -114,6 +116,14 @@ impl<T: ReceiveData> DataOffer<T> {
+         // copying from eg: firefox inserts a lot of blank
+         // lines, and that is super annoying.
+         let result = text_content.replace("\r\n", "\n");
++        // Nimbra: the text's HTML form too, when the offer has one.
++        if self.has_mime_type(HTML_MIME_TYPE)
++            && let Some(html) = self
++                .read_bytes(connection, HTML_MIME_TYPE)
++                .and_then(|bytes| String::from_utf8(bytes).ok())
++        {
++            return Some(ClipboardItem::new_html(result, html));
++        }
+         Some(ClipboardItem::new_string(result))
+     }
+ 
+@@ -174,12 +184,26 @@ impl Clipboard {
+         self.self_mime.clone()
+     }
+ 
+-    pub fn send(&self, _mime_type: String, fd: OwnedFd) {
++    pub fn send(&self, mime_type: String, fd: OwnedFd) {
++        // Nimbra: the HTML form, when that is what is asked for.
++        if mime_type == HTML_MIME_TYPE
++            && let Some(html) = self.contents.as_ref().and_then(|contents| contents.html())
++        {
++            self.send_bytes(fd, html.as_bytes().to_owned());
++            return;
++        }
+         if let Some(text) = self.contents.as_ref().and_then(|contents| contents.text()) {
+             self.send_bytes(fd, text.as_bytes().to_owned());
+         }
+     }
+ 
++    /// Nimbra: whether what is being written has an HTML form to offer.
++    pub fn has_html(&self) -> bool {
++        self.contents
++            .as_ref()
++            .is_some_and(|contents| contents.html().is_some())
++    }
++
+     pub fn send_primary(&self, _mime_type: String, fd: OwnedFd) {
+         if let Some(text) = self
+             .primary_contents
+diff --git a/third_party/gpui/gpui_platform_linux/src/linux/wayland/window.rs b/third_party/gpui/gpui_platform_linux/src/linux/wayland/window.rs
+index d3df641e19c1717b94cf0fd83d1de8899c7b6546..a83f803caa6e06a869c5effdf6ef8ea5e56c35d5 100644
+--- a/third_party/gpui/gpui_platform_linux/src/linux/wayland/window.rs
++++ b/third_party/gpui/gpui_platform_linux/src/linux/wayland/window.rs
+@@ -1930,6 +1930,14 @@ impl PlatformWindow for WaylandWindow {
+         }
+     }
+ 
++    fn activate_with_token(&self, token: String) {
++        let state = self.borrow();
++        let Some(activation) = state.globals.activation.clone() else {
++            return;
++        };
++        activation.activate(token, &state.surface);
++    }
++
+     fn request_attention(&self) {}
+ 
+     fn is_active(&self) -> bool {
 diff --git a/third_party/gpui/gpui_platform_linux/src/linux/x11.rs b/third_party/gpui/gpui_platform_linux/src/linux/x11.rs
 index f9b97273309b4a344a1312cc22bc3c47bc227783..c4e6c4fc8ea3d1112a52467bd2122359f540f4be 100644
 --- a/third_party/gpui/gpui_platform_linux/src/linux/x11.rs
@@ -433,7 +601,7 @@ index f9b97273309b4a344a1312cc22bc3c47bc227783..c4e6c4fc8ea3d1112a52467bd2122359
  mod event;
  mod window;
 diff --git a/third_party/gpui/gpui_platform_linux/src/linux/x11/client.rs b/third_party/gpui/gpui_platform_linux/src/linux/x11/client.rs
-index 044fee80d293a600ac0986acb1e26dbc24b7fe9b..d491199f2d97b42d48d43ad08dbe5546dcda81d8 100644
+index 044fee80d293a600ac0986acb1e26dbc24b7fe9b..386b39fbfd5427ae677ce9f2e5d304dc59366295 100644
 --- a/third_party/gpui/gpui_platform_linux/src/linux/x11/client.rs
 +++ b/third_party/gpui/gpui_platform_linux/src/linux/x11/client.rs
 @@ -86,6 +86,9 @@ pub(crate) struct WindowRef {
@@ -838,7 +1006,35 @@ index 044fee80d293a600ac0986acb1e26dbc24b7fe9b..d491199f2d97b42d48d43ad08dbe5546
          };
  
          state.windows.insert(x_window, window_ref);
-@@ -2689,6 +2824,15 @@ fn get_scale_factor(
+@@ -1848,13 +1983,22 @@ impl X11Client {
+ 
+     pub(crate) fn write_to_clipboard(&self, item: gpui::ClipboardItem) {
+         let mut state = self.0.borrow_mut();
+-        state
+-            .clipboard
+-            .set_text(
+-                std::borrow::Cow::Owned(item.text().unwrap_or_default()),
++        let text = item.text().unwrap_or_default();
++        // Nimbra: an item with HTML offers it as text/html too.
++        let written = match item.html() {
++            Some(html) => state.clipboard.set_text_and_html(
++                text,
++                html.to_owned(),
+                 clipboard::ClipboardKind::Clipboard,
+                 clipboard::WaitConfig::None,
+-            )
++            ),
++            None => state.clipboard.set_text(
++                std::borrow::Cow::Owned(text),
++                clipboard::ClipboardKind::Clipboard,
++                clipboard::WaitConfig::None,
++            ),
++        };
++        written
+             .context("X11: Failed to write to clipboard (clipboard)")
+             .log_with_level(log::Level::Debug);
+         state.clipboard_item.replace(item);
+@@ -2689,6 +2833,15 @@ fn get_scale_factor(
          return scale;
      }
  
@@ -854,7 +1050,7 @@ index 044fee80d293a600ac0986acb1e26dbc24b7fe9b..d491199f2d97b42d48d43ad08dbe5546
      if let Some(scale) = get_randr_scale_factor(connection, screen_index) {
          log::info!("Using RandR scale factor: {}", scale);
          return scale;
-@@ -2698,6 +2842,89 @@ fn get_scale_factor(
+@@ -2698,6 +2851,89 @@ fn get_scale_factor(
      1.0
  }
  
@@ -943,6 +1139,62 @@ index 044fee80d293a600ac0986acb1e26dbc24b7fe9b..d491199f2d97b42d48d43ad08dbe5546
 +
  fn get_randr_scale_factor(connection: &XCBConnection, screen_index: usize) -> Option<f32> {
      let root = connection.setup().roots.get(screen_index)?.root;
+ 
+diff --git a/third_party/gpui/gpui_platform_linux/src/linux/x11/clipboard.rs b/third_party/gpui/gpui_platform_linux/src/linux/x11/clipboard.rs
+index 5517a0c2a624c4c4e16170c8133361b9ee03dd4d..5ea6089235d3e92550e7ed502b01230e03158b38 100644
+--- a/third_party/gpui/gpui_platform_linux/src/linux/x11/clipboard.rs
++++ b/third_party/gpui/gpui_platform_linux/src/linux/x11/clipboard.rs
+@@ -78,7 +78,8 @@ x11rb::atom_manager! {
+         TEXT,
+         TEXT_MIME_UNKNOWN: b"text/plain",
+ 
+-        // HTML: b"text/html",
++        // Nimbra: HTML beside the text (`ClipboardItem::new_html`).
++        HTML: b"text/html",
+         // URI_LIST: b"text/uri-list",
+ 
+         PNG__MIME: ImageFormat::mime_type(ImageFormat::Png ).as_bytes(),
+@@ -995,6 +996,27 @@ impl Clipboard {
+         self.inner.write(data, selection, wait)
+     }
+ 
++    /// Nimbra: text with its HTML form, offered as both.
++    pub(crate) fn set_text_and_html(
++        &self,
++        text: String,
++        html: String,
++        selection: ClipboardKind,
++        wait: WaitConfig,
++    ) -> Result<()> {
++        let data = vec![
++            ClipboardData {
++                bytes: text.into_bytes(),
++                format: self.inner.atoms.UTF8_STRING,
++            },
++            ClipboardData {
++                bytes: html.into_bytes(),
++                format: self.inner.atoms.HTML,
++            },
++        ];
++        self.inner.write(data, selection, wait)
++    }
++
+     fn image_format_atom(&self, format: ImageFormat) -> Atom {
+         match format {
+             ImageFormat::Png => self.inner.atoms.PNG__MIME,
+@@ -1070,6 +1092,13 @@ impl Clipboard {
+         } else {
+             String::from_utf8(result.bytes).map_err(|_| Error::ConversionFailure)?
+         };
++        // Nimbra: the text's HTML form too, when the owner has one.
++        if let Ok(html) = self.inner.read(&[self.inner.atoms.HTML], selection)
++            && html.format == self.inner.atoms.HTML
++            && let Ok(html) = String::from_utf8(html.bytes)
++        {
++            return Ok(ClipboardItem::new_html(text, html));
++        }
+         Ok(ClipboardItem::new_string(text))
+     }
  
 diff --git a/third_party/gpui/gpui_platform_linux/src/linux/x11/compositor.rs b/third_party/gpui/gpui_platform_linux/src/linux/x11/compositor.rs
 new file mode 100644

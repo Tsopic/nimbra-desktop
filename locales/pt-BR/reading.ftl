@@ -209,6 +209,8 @@ reading-print-no-subject = (sem assunto)
 # Who a printed message went to; { $names } is a list of names.
 reading-print-to = para { $names }
 reading-print-cc = cc { $names }
+reading-print-opened-pdf = Esta área de trabalho não tem diálogo de impressão, então abriu como PDF. Imprima a partir dele.
+reading-print-failed = Não foi possível preparar as páginas para impressão. Tente de novo em um instante.
 
 ## The email's own view (Show original)
 

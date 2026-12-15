@@ -418,7 +418,10 @@ impl Nimbra {
                 MoveTarget::Spam => ("ban", t!("palette-spam").to_string()),
                 MoveTarget::Label(id) => {
                     let label = labels.iter().find(|l| &l.id == id)?;
-                    ("folder", label.name.clone())
+                    let shown = account
+                        .as_deref()
+                        .map_or(label.name.as_str(), |a| self.label_shown(a, &label.name));
+                    ("folder", shown.to_string())
                 }
             };
             let path = match &target {

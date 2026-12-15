@@ -81,6 +81,7 @@ accounts-incoming = Bejövő (IMAP)
 accounts-outgoing = Kimenő (SMTP)
 accounts-port = Port
 accounts-security = Biztonság
+accounts-smtp-own-login = Másik bejelentkezés használata a kimenő (SMTP) szerverhez
 accounts-password-hint = Jelszó vagy alkalmazásjelszó
 accounts-username-hint = Általában az e-mail-cím
 # The Gmail form’s app password field.
@@ -120,6 +121,8 @@ accounts-servers-not-found = A Nimbra nem találta a fiók szervereit. Ellenőri
 accounts-whole-address = Írja be a teljes e-mail-címét.
 accounts-paste-token = Illessze be az API-tokent.
 accounts-type-password = Írja be a fiók jelszavát.
+accounts-smtp-login-missing = Írja be a kimenő szerver felhasználónevét és jelszavát.
+accounts-smtp-login-refused = A kimenő (SMTP) szerver nem fogadta el a felhasználónevét és a jelszavát.
 # { $provider } is a provider’s name, such as Yahoo.
 accounts-oauth-missing = A(z) { $provider }-fiókokhoz a szolgáltató saját bejelentkezése kell, ami a Nimbrában még nincs meg.
 accounts-microsoft-off = A Microsoft-bejelentkezés ki van kapcsolva ebben az előzetes verzióban.

@@ -209,6 +209,8 @@ reading-print-no-subject = (kein Betreff)
 # Who a printed message went to; { $names } is a list of names.
 reading-print-to = an { $names }
 reading-print-cc = Kopie an { $names }
+reading-print-opened-pdf = Dieser Desktop hat keinen Druckdialog, darum wurde ein PDF geöffnet. Drucke es von dort.
+reading-print-failed = Die Seiten konnten nicht zum Drucken vorbereitet werden. Versuche es gleich noch einmal.
 
 ## The email's own view (Show original)
 

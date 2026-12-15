@@ -200,6 +200,8 @@ reading-print-no-subject = （无主题）
 # Who a printed message went to; { $names } is a list of names.
 reading-print-to = 发给 { $names }
 reading-print-cc = 抄送 { $names }
+reading-print-opened-pdf = 此桌面没有打印对话框，已改为以 PDF 打开。请从那里打印。
+reading-print-failed = 无法准备要打印的页面。请稍后再试。
 
 ## The email's own view (Show original)
 

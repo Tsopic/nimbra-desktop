@@ -93,6 +93,9 @@ pub(super) enum Menu {
     Signature,
     /// Right-click on the reader's text: Copy (`copy_from` says which reader).
     Copy,
+    /// Right-click in an email the app draws (Linux's WPE views): Copy, its link's items,
+    /// Select all (`email_menu`).
+    Email,
 }
 
 /// What an item of the signature menu does.
@@ -1627,7 +1630,30 @@ impl MenuPopup {
                         } else {
                             0.
                         };
-                    self.row(item, Some(fit(&label.own, room)), arrow, t, cx)
+                    // One inside the inbox, at the top: the inbox after its name, dimmed, as
+                    // the labels one is in show while searching.
+                    let path = label.whole.strip_suffix(&label.own).unwrap_or_default();
+                    let path = path.trim_end_matches('/');
+                    let left = room - text_width(&label.own, 13., crate::theme::SANS, cx) - 4.;
+                    let within = (label.inbox && !path.is_empty() && left > 0.).then(|| {
+                        div()
+                            .text_color(t.text3)
+                            .child(fit(path, left))
+                            .into_any_element()
+                    });
+                    let after = match (arrow, within) {
+                        (Some(arrow), Some(within)) => Some(
+                            div()
+                                .flex()
+                                .items_center()
+                                .gap(dp(4.))
+                                .child(arrow)
+                                .child(within)
+                                .into_any_element(),
+                        ),
+                        (arrow, within) => arrow.or(within),
+                    };
+                    self.row(item, Some(fit(&label.own, room)), after, t, cx)
                         .pl(dp(10. + sidebar::LABEL_INDENT * label.depth as f32))
                 }
             })
@@ -1740,7 +1766,7 @@ impl Nimbra {
             .collect();
         // Labels and Move to list the labels as the sidebar's tree, each in the colour of
         // the one at the top of its branch, then what is not a label.
-        let tree = pick_tree(&account_labels);
+        let tree = pick_tree(&account_labels, &t!("app-view-inbox"));
         let mut tops: Vec<usize> = (0..account_labels.len()).collect();
         for label in &tree {
             if let Some(&top) = label.above.first() {
@@ -1797,6 +1823,7 @@ impl Nimbra {
             // Drawn from `accounts` below, with their photos.
             Menu::From => Vec::new(),
             Menu::Copy => vec![("copy", t!("actions-menu-copy"), t.text2)],
+            Menu::Email => self.email_menu_items(&t),
             Menu::Signature => {
                 let from = self.compose_from().unwrap_or_default();
                 let current = self
@@ -2168,7 +2195,8 @@ impl Nimbra {
             | Menu::Mailbox(_)
             | Menu::Hidden(_)
             | Menu::Signature
-            | Menu::Copy => (
+            | Menu::Copy
+            | Menu::Email => (
                 self.menu_at.0.min(from_screen(viewport.width) - width - 8.),
                 self.menu_at
                     .1
@@ -2541,7 +2569,8 @@ impl Nimbra {
                 } else if choice == 1 {
                     self.open_new_label_inside(now, cx);
                 } else {
-                    self.confirm = Some(Ask::DeleteLabel(label.id, label.name));
+                    let shown = self.label_shown(&self.account_id, &label.name).to_string();
+                    self.confirm = Some(Ask::DeleteLabel(label.id, shown));
                     cx.notify();
                 }
             }
@@ -2625,6 +2654,17 @@ impl Nimbra {
                     self.copy_picked(place, window, cx);
                 }
             }
+            #[cfg(target_os = "linux")]
+            (Menu::Email, index) => {
+                if let Some(menu) = self.email_menu.take()
+                    && let Some(item) = menu.items.get(index)
+                {
+                    menu.pick(item, cx);
+                }
+            }
+            // Only Linux draws emails itself and opens this menu.
+            #[cfg(not(target_os = "linux"))]
+            (Menu::Email, _) => {}
             (Menu::Signature, index) => match self.signature_choices.get(index).cloned() {
                 Some(SignatureChoice::Use(id) | SignatureChoice::Reset(id)) => {
                     self.set_compose_signature(Some(id), cx)
@@ -2668,6 +2708,51 @@ impl Nimbra {
             Some(menu)
         };
         cx.notify();
+    }
+
+    /// Opens the right-click menu of an email the app draws, where it was clicked.
+    #[cfg(target_os = "linux")]
+    pub(super) fn open_email_menu(
+        &mut self,
+        menu: crate::webview::wpe::EmailMenu,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.menu_at = (from_screen(menu.at.x), from_screen(menu.at.y));
+        // A second right-click opens it again, never just closes it.
+        self.menu_dismissed = None;
+        self.email_menu = Some(menu);
+        self.toggle_menu(Menu::Email, window, cx);
+    }
+
+    /// The items of an email's menu (`open_email_menu`), as the menu shows them.
+    fn email_menu_items(&self, t: &Theme) -> Vec<(&'static str, SharedString, Hsla)> {
+        #[cfg(target_os = "linux")]
+        if let Some(menu) = &self.email_menu {
+            use crate::webview::wpe::EmailMenuItem;
+            return menu
+                .items
+                .iter()
+                .map(|item| match item {
+                    EmailMenuItem::OpenLink(_) => {
+                        ("external", t!("actions-menu-open-link"), t.text2)
+                    }
+                    EmailMenuItem::CopyLink(_) => ("link", t!("actions-menu-copy-link"), t.text2),
+                    // A spelling suggestion: the word itself.
+                    EmailMenuItem::Guess(_, word) => {
+                        ("done", SharedString::from(word.clone()), t.text)
+                    }
+                    EmailMenuItem::Cut => ("scissors", t!("menu-edit-cut"), t.text2),
+                    EmailMenuItem::Copy => ("copy", t!("actions-menu-copy"), t.text2),
+                    EmailMenuItem::Paste => ("clipboard-paste", t!("menu-edit-paste"), t.text2),
+                    EmailMenuItem::SelectAll => {
+                        ("file-text", t!("shortcuts-action-select-all"), t.text2)
+                    }
+                })
+                .collect();
+        }
+        let _ = t;
+        Vec::new()
     }
 
     /// Opens the right-click menu for a row of the list.
@@ -3177,6 +3262,7 @@ impl Nimbra {
             | Menu::From
             | Menu::Signature
             | Menu::Copy
+            | Menu::Email
             | Menu::Mailbox(_)
             | Menu::Hidden(_) => {
                 return None;
@@ -3201,7 +3287,7 @@ impl Nimbra {
                             item(
                                 index,
                                 "tag",
-                                short(&label.name, 28),
+                                short(self.label_shown(&self.account_id, &label.name), 28),
                                 self.label_tint(t, &self.account_id, index),
                             )
                             .on_click(cx.listener(
@@ -3229,10 +3315,10 @@ impl Nimbra {
 fn pressed_outside(window: &Window, menu: Bounds4) -> bool {
     #[cfg(target_os = "linux")]
     {
-        let Some((x, y, true)) = crate::gtk_loop::pointer() else {
+        let Some((x, y, true)) = crate::x11::pointer() else {
             return false;
         };
-        let Some((left, top, _, _)) = crate::gtk_loop::frame(window) else {
+        let Some((left, top, _, _)) = crate::x11::frame(window) else {
             return false;
         };
         // X11 pixels to design points.

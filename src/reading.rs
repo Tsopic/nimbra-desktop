@@ -1170,22 +1170,76 @@ impl Nimbra {
             .to_string(),
             images,
         };
-        self.print_pending = Some(print::document(&page));
-        self.print_waiting = Some(job);
-        cx.notify();
-        // The page says when it has loaded (`print_event`). One that never does (an image
-        // that never arrives) is printed as it is after a while.
-        cx.spawn(async move |this, cx| {
-            cx.background_executor().timer(Duration::from_secs(8)).await;
-            this.update(cx, |this, _| {
-                if this.print_waiting == Some(job) {
-                    this.print_waiting = None;
-                    if let Some(view) = &this.print_view {
-                        view.print();
+        // On Linux a PDF of the page goes to the desktop's print dialog (`print_linux`), made
+        // by WPE WebKit with no web view of the app's; without WPE nothing can make it.
+        #[cfg(target_os = "linux")]
+        {
+            if crate::webview::wpe::chosen() {
+                self.print_with_wpe(print::document(&page), subject.to_string(), cx);
+            } else {
+                self.notice = Some(t!("reading-print-failed"));
+                cx.notify();
+            }
+        }
+        // Elsewhere the page loads in a web view of its own, which prints it.
+        #[cfg(not(target_os = "linux"))]
+        {
+            self.print_pending = Some(print::document(&page));
+            self.print_waiting = Some(job);
+            cx.notify();
+            // The page says when it has loaded (`print_event`). One that never does (an
+            // image that never arrives) is printed as it is after a while.
+            cx.spawn(async move |this, cx| {
+                cx.background_executor().timer(Duration::from_secs(8)).await;
+                this.update(cx, |this, _| {
+                    if this.print_waiting == Some(job) {
+                        this.print_waiting = None;
+                        if let Some(view) = &this.print_view {
+                            view.print();
+                        }
                     }
-                }
+                })
+                .ok();
             })
-            .ok();
+            .detach();
+        }
+    }
+
+    /// Prints `page` (`print::document`) through WPE and the desktop's print dialog, over
+    /// the window in front, and shows a notice when it could not.
+    #[cfg(target_os = "linux")]
+    fn print_with_wpe(&mut self, page: String, title: String, cx: &mut Context<Self>) {
+        let (sent, outcome) = futures::channel::oneshot::channel();
+        // After this event, when the window that asked is free to be read.
+        cx.spawn(async move |this, cx| {
+            let started = cx.update(|cx| {
+                // A pop-up (the menu Print was picked in) is no toplevel: the main window.
+                let parent = cx
+                    .active_window()
+                    .filter(|handle| !crate::popup::anchored_popup(*handle))
+                    .or_else(|| crate::main_window(cx).map(Into::into))
+                    .and_then(|handle| {
+                        handle
+                            .update(cx, |_, window, _| crate::print_linux::parent(window))
+                            .ok()
+                    })
+                    .flatten();
+                crate::print_linux::print_with_wpe(page, title, parent, move |outcome| {
+                    let _ = sent.send(outcome);
+                })
+            });
+            let notice = if started {
+                outcome.await.ok().and_then(|outcome| outcome.notice())
+            } else {
+                Some(t!("reading-print-failed"))
+            };
+            if let Some(notice) = notice {
+                this.update(cx, |this, cx| {
+                    this.notice = Some(notice);
+                    cx.notify();
+                })
+                .ok();
+            }
         })
         .detach();
     }
@@ -4221,7 +4275,10 @@ impl Nimbra {
                                 .border_1()
                                 .border_color(t.border)
                                 .child(div().size(dp(6.)).rounded_full().bg(tint))
-                                .child(meta(short(&label.name, 30), t.text2))
+                                .child(meta(
+                                    short(self.label_shown(&account, &label.name), 30),
+                                    t.text2,
+                                ))
                                 .child(
                                     div()
                                         .id(("remove-label", index))
@@ -5795,54 +5852,34 @@ pub(super) fn email_frame(
                         .w_full()
                         .h(px(full))
                 }))
-                .child(
-                    gpui::canvas(
-                        move |bounds, window, _| {
-                            // Its window's scale, which follows the monitor it is on.
-                            slot.view.set_scale(window.scale_factor());
-                            if slot.measure_again() {
-                                window.request_animation_frame();
-                            }
-                            if opening || has_under || letting_go {
-                                window.request_animation_frame();
-                            }
-                            // Its picture is drawn from this frame; the view steps aside
-                            // from the next (`Slot::stand_in`), which is asked for.
-                            let aside = slot.stand_in(stand_in);
-                            if stand_in && !aside {
-                                window.request_animation_frame();
-                            }
-                            if aside {
-                                // Out of sight while its picture stands in for it.
-                                let none = (
-                                    f32::from(bounds.origin.x),
-                                    f32::from(bounds.origin.y),
-                                    0.,
-                                    0.,
-                                );
-                                slot.place(
-                                    (
-                                        f32::from(bounds.origin.x) + lead,
-                                        f32::from(bounds.origin.y),
-                                        f32::from(bounds.size.width) - lead,
-                                        full,
-                                    ),
-                                    none,
-                                );
-                                return;
-                            }
-                            // Under a message opening or folding: where the next frame has it.
-                            let ahead = below
-                                .as_ref()
-                                .and_then(|b| b.get())
-                                .filter(|(bottom, _)| f32::from(bounds.origin.y) >= bottom - 1.)
-                                .map_or(0., |(_, dy)| dy);
-                            let bounds = gpui::Bounds {
-                                origin: gpui::point(bounds.origin.x, bounds.origin.y + px(ahead)),
-                                size: bounds.size,
-                            };
-                            // What of the pane is on screen, and of the email has opened.
-                            let clip = window.content_mask().bounds.intersect(&bounds);
+                .child({
+                    // A view the app draws (Linux's WPE): drawn at the end of the frame, its
+                    // input through the place it is given here.
+                    #[cfg(target_os = "linux")]
+                    let (view, drawn) = (slot.view.clone(), slot.view.clone());
+                    let place = move |bounds: gpui::Bounds<gpui::Pixels>, window: &mut Window| {
+                        // Its window's scale, which follows the monitor it is on.
+                        slot.view.set_scale(window.scale_factor());
+                        if slot.measure_again() {
+                            window.request_animation_frame();
+                        }
+                        if opening || has_under || letting_go {
+                            window.request_animation_frame();
+                        }
+                        // Its picture is drawn from this frame; the view steps aside
+                        // from the next (`Slot::stand_in`), which is asked for.
+                        let aside = slot.stand_in(stand_in);
+                        if stand_in && !aside {
+                            window.request_animation_frame();
+                        }
+                        if aside {
+                            // Out of sight while its picture stands in for it.
+                            let none = (
+                                f32::from(bounds.origin.x),
+                                f32::from(bounds.origin.y),
+                                0.,
+                                0.,
+                            );
                             slot.place(
                                 (
                                     f32::from(bounds.origin.x) + lead,
@@ -5850,21 +5887,53 @@ pub(super) fn email_frame(
                                     f32::from(bounds.size.width) - lead,
                                     full,
                                 ),
-                                (
-                                    f32::from(clip.origin.x) + lead,
-                                    f32::from(clip.origin.y),
-                                    f32::from(clip.size.width) - lead,
-                                    f32::from(clip.size.height),
-                                ),
+                                none,
                             );
+                            return;
+                        }
+                        // Under a message opening or folding: where the next frame has it.
+                        let ahead = below
+                            .as_ref()
+                            .and_then(|b| b.get())
+                            .filter(|(bottom, _)| f32::from(bounds.origin.y) >= bottom - 1.)
+                            .map_or(0., |(_, dy)| dy);
+                        let bounds = gpui::Bounds {
+                            origin: gpui::point(bounds.origin.x, bounds.origin.y + px(ahead)),
+                            size: bounds.size,
+                        };
+                        // What of the pane is on screen, and of the email has opened.
+                        let clip = window.content_mask().bounds.intersect(&bounds);
+                        slot.place(
+                            (
+                                f32::from(bounds.origin.x) + lead,
+                                f32::from(bounds.origin.y),
+                                f32::from(bounds.size.width) - lead,
+                                full,
+                            ),
+                            (
+                                f32::from(clip.origin.x) + lead,
+                                f32::from(clip.origin.y),
+                                f32::from(clip.size.width) - lead,
+                                f32::from(clip.size.height),
+                            ),
+                        );
+                    };
+                    gpui::canvas(
+                        move |bounds, window, _cx| {
+                            place(bounds, window);
+                            #[cfg(target_os = "linux")]
+                            return view.prepaint(bounds, window, _cx);
                         },
-                        |_, _, _, _| {},
+                        move |_, _hitbox, _window, _cx| {
+                            #[cfg(target_os = "linux")]
+                            drawn.paint(_hitbox, _window, _cx);
+                        },
                     )
                     .absolute()
                     .top_0()
                     .left_0()
-                    .size_full(),
-                ),
+                    .size_full()
+                }),
         )
 }
 
@@ -5880,11 +5949,15 @@ pub(super) fn toolbar(t: &Theme) -> Div {
         // icons' glyphs sit as far from the edges as Compose does from the list's line
         // (LIST_RIGHT), past their buttons' own 7pt.
         .pl(dp(LIST_RIGHT - 7.))
-        .pr(dp(LIST_RIGHT - 7.))
+        // Clear of the close button where the app draws the window's frame (`csd`).
+        .pr(dp(LIST_RIGHT - 7. + crate::csd::reserve()))
         .h(dp(crate::ui::top_bar()))
         .border_b_1()
         .border_color(t.border)
         .on_mouse_down(MouseButton::Left, drag_or_zoom)
+        .on_mouse_down(MouseButton::Right, |event, window, _| {
+            crate::csd::title_menu(event, window)
+        })
 }
 
 pub(super) fn toolbar_rule(t: &Theme, before: f32, after: f32) -> Div {

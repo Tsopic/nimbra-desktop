@@ -27,8 +27,10 @@ code lives in that module only:
   system (a key's label, a binding) states the expectation per system, or is marked
   `#[cfg(target_os = "macos")]` with a twin for the others.
 
-Linux runs on X11 (XWayland under a Wayland session), with WebKitGTK for the emails and the
-editor; see "Building and testing on Linux" below.
+Linux runs natively on Wayland in a Wayland session and on X11 in an X11 one (`NIMBRA_X11=1`
+holds it to X11, through XWayland). The emails are WPE WebKit, rendered offscreen and drawn
+by the app (`src/webview/wpe/`), on both. See "Building and testing on Linux" and
+"Wayland" below.
 
 ## What differs, and where
 
@@ -39,8 +41,8 @@ editor; see "Building and testing on Linux" below.
 | Words that name the computer | `locales/<id>/platform/` (`src/i18n.rs`) | this Mac, the Keychain, ⌘ | this PC, Credential Manager, Ctrl | this computer, the login keyring, Ctrl |
 | Key labels | `src/shortcuts.rs` (`shown`, `glyph`) | ⇧⌘B | Ctrl+Shift+B | as Windows |
 | `cmd` in key bindings | GPUI (`patches/gpui.patch`) | ⌘ | Ctrl | Ctrl |
-| Emails in their own formatting | `src/webview/` | WKWebView | WebView2 | WebKitGTK (`linux.rs`), in an X11 window inside GPUI's |
-| Message editor | `src/editor.rs` | WKWebView | WebView2 | WebKitGTK |
+| Emails in their own formatting | `src/webview/` | WKWebView | WebView2 | WPE WebKit rendered offscreen and drawn by the app (`wpe/`); Nimbra's own reader without it |
+| Message editor | `src/editor.rs` | WKWebView | WebView2 | WPE WebKit, drawn by the app as the emails are (`webview::wpe::editor`); the plain editor without it |
 | System events (links, wake, appearance) | `src/integration.rs`, `src/freedesktop.rs` | AppKit | not yet | logind, NetworkManager, the Settings portal; the appearance from GPUI |
 | Notifications | `src/notify.rs`, `src/notify_windows.rs`, `src/freedesktop.rs` | UserNotifications | toasts; a click comes back as a `nimbra:` link | Desktop Notifications over D-Bus (`freedesktop::notifications`) |
 | Unread count on the app's icon | `src/system.rs`, `src/taskbar.rs`, `src/freedesktop.rs` | the Dock's badge | a red count over the taskbar button | Unity's LauncherEntry signal (GNOME's dock, KDE, Plank) |
@@ -48,7 +50,7 @@ editor; see "Building and testing on Linux" below.
 | Sidebar glass | `src/blur.rs`, `src/wallpaper.rs` | blurred wallpaper | flat | flat |
 | Updates | `src/update.rs`, `src/update_windows.rs` | the DMG, checked by its Developer ID signature | the installer, checked by Nimbra's own Ed25519 signature | the package manager or Flatpak |
 | Apple Contacts | `src/system_contacts.rs` | Contacts framework | none | none |
-| Window frame and title bar | `src/main.rs`, GPUI | the app's own | the system's | the system's |
+| Window frame and title bar | `src/main.rs`, `src/csd.rs`, GPUI | the app's own | the system's | the system's; on a Wayland desktop that draws none (GNOME), the app's own |
 | One copy running | `src/one_instance.rs` | macOS's own | a named mutex; a second launch brings the first forward | a Unix socket in `$XDG_RUNTIME_DIR`; a second launch hands over its `mailto:` link |
 | Another app icon (Settings › Appearance) | `src/app_icon.rs` | the Dock's, kept while closed by the Dock tile plug-in (`macos/DockTile`) | not offered | not offered |
 | Icon and version of the program | `build.rs`, `assets/windows/nimbra.ico` | the bundle (`scripts/bundle-macos.sh`) | resources in nimbra.exe | the desktop file and icons (`linux/`) |
@@ -58,22 +60,34 @@ editor; see "Building and testing on Linux" below.
 
 `src/webview/mod.rs` lists what every platform's view must do. How each system does it:
 
-| What | macOS (`macos.rs`) | Windows (`windows.rs`) | Linux (`linux.rs`) |
+| What | macOS (`macos.rs`) | Windows (`windows.rs`) | Linux, WPE (`wpe/`) |
 | --- | --- | --- | --- |
-| The mail's scripts | blocked by the page's policy, and the web view's JavaScript off | blocked by the page's policy (JavaScript is on for Nimbra's own scripts: WebView2 runs none of their listeners without it) | blocked by the page's policy, and WebKitGTK's page JavaScript off (`enable-javascript-markup`); Nimbra's own scripts still run |
+| The mail's scripts | blocked by the page's policy, and the web view's JavaScript off | blocked by the page's policy (JavaScript is on for Nimbra's own scripts: WebView2 runs none of their listeners without it) | blocked by the page's policy, and WPE's page JavaScript off (`enable-javascript-markup`); Nimbra's own scripts still run |
 | Remote content, forms, `<base>`, `<link>` | blocked by the page's policy (shared) | the same | the same |
-| Links | a click goes to the browser, `mailto:` to Nimbra's composer, nothing else leaves (WebKit's navigation type) | the same (WebView2's `IsUserInitiated`) | the same (WebKitGTK's navigation type and user gesture) |
+| Links | a click goes to the browser, `mailto:` to Nimbra's composer, nothing else leaves (WebKit's navigation type) | the same (WebView2's `IsUserInitiated`) | the same (WebKit's navigation type and user gesture) |
 | Downloads, pop-ups | refused | refused | refused |
-| Shown inside its column | a clipping view around the web view | the view window's region | the view's X11 window shaped to its part (X Shape) |
-| What the app draws on top (a floating reply) | a mask with a click-through view | a hole in the region (clicks there reach the app) | a hole in its shape, rounded row by row |
-| The sidebar sliding over it | the clip stops short of it | the region stops short of it | the shape stops short of it |
-| Scrolling over it | up and down go to the conversation (AppKit) | the same (the page hands the wheel to the app) | the same (the page hands the wheel to the app) |
-| Very tall emails | one view as tall as the email | a view at most 4000 pt tall, its page scrolled to the part on screen | as Windows |
-| Theme | the view's appearance | DevTools media emulation, this view only | GTK's prefer-dark setting, which sets `prefers-color-scheme` |
+| Shown inside its column | a clipping view around the web view | the view window's region | drawn by the app as part of its frame, clipped as anything it draws |
+| What the app draws on top (a floating reply) | a mask with a click-through view | a hole in the region (clicks there reach the app) | drawn after the email, over it: no hole |
+| The sidebar sliding over it | the clip stops short of it | the region stops short of it | drawn over it |
+| Scrolling over it | up and down go to the conversation (AppKit) | the same (the page hands the wheel to the app) | up and down are GPUI's own scroll, left to the conversation; sideways goes to the page |
+| Very tall emails | one view as tall as the email | a view at most 4000 pt tall, its page scrolled to the part on screen | as Windows, at most 3000 pt (and 8192 pixels) tall; each frame says where its page was scrolled to and is drawn there |
+| Theme | the view's appearance | DevTools media emulation, this view only | WPE's dark-mode setting, which sets `prefers-color-scheme` |
 | Darkening light mail | `dark_mail.js` in its own WebKit world, put in for pages to darken | `dark_mail.js` in every page, acting only on a page carrying this view's random mark | as Windows |
-| Its picture while things move | WebKit snapshot (TIFF) | WebView2 preview capture (PNG) | WebKitGTK snapshot (PNG, through cairo) |
-| Copy, print | WebKit's own | WebView2's own; the print page sets the paper's margins | WebKitGTK's own |
+| Its picture while things move | WebKit snapshot (TIFF) | WebView2 preview capture (PNG) | none needed: the app draws the email in step |
+| Copy, print | WebKit's own | WebView2's own; the print page sets the paper's margins | WebKit's own copy, into the app's clipboard; printing through a PDF and the desktop portal's dialog (`print_linux`) |
 | Its process going | reported, the view is made again | the same | the same |
+| Right-click | the web view's own menu | the web view's own menu | Nimbra's own menu (`Menu::Email`): Open link, Copy link, Copy, Select all; never WebKit's |
+
+WPE's glue (`wpe/glue.c`, and printing's `print_linux/wpe_print.c`) is C, built by
+`build.rs` into a static library linked into the app with WPE WebKit (`wpe-webkit-2.0`,
+`wpe-platform-2.0` and `wpe-platform-headless-2.0` in pkg-config, from `NIMBRA_WPE_DIR`
+first when it is set). A build without WPE WebKit's files still builds, with no web views.
+WPE WebKit always runs its web and network processes in bubblewrap, and ends the app when
+it can't start them: before the first view, Nimbra checks that `/usr/bin/bwrap` and
+`/usr/bin/xdg-dbus-proxy` are there and that bubblewrap runs (`wpe::sandbox`). If not, it
+keeps its own reader and plain editor and says why in the log; it never turns the sandbox
+off (inside Flatpak, or with `WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS` set by whoever
+started it, there is nothing to check).
 
 ## Notifications on Windows
 
@@ -185,23 +199,24 @@ same way after it is built.
 
 ## Building and testing on Linux
 
-Nimbra on Linux draws through X11, and through XWayland in a Wayland session: GPUI is built
-without its Wayland feature, so WebKitGTK 4.1 can be embedded in the app's window. It is
-built and tested on Ubuntu 24.04. The build needs, from apt:
+Nimbra on Linux draws through Wayland in a Wayland session and through X11 in an X11 one:
+GPUI is built with both, and connects to `WAYLAND_DISPLAY` when it is set, else to
+`DISPLAY` (`src/session.rs`). The emails are WPE WebKit 2.0's, drawn by the app on both
+(see "WPE WebKit" below for where it comes from). It is built and tested on Ubuntu 24.04.
+The build needs, from apt:
 
 ```sh
 sudo apt install build-essential pkg-config cmake clang perl libssl-dev \
   libxkbcommon-dev libxkbcommon-x11-dev libx11-dev libx11-xcb-dev \
   libxcb1-dev libxcb-shape0-dev libxcb-xfixes0-dev libvulkan-dev \
   libfontconfig-dev libfreetype-dev \
-  libwebkit2gtk-4.1-dev libgtk-3-dev libsoup-3.0-dev libjavascriptcoregtk-4.1-dev \
-  libdbus-1-dev libzstd-dev
+  libglib2.0-dev libsoup-3.0-dev libdbus-1-dev libzstd-dev
 ```
 
 Then `scripts/gpui-patch.sh sync` once, and `cargo run` or `cargo build --release`, as on a
 Mac. OpenSSL comes from the system (`libssl3`): no `vendored-openssl` here.
 
-The interface's scale comes from `Xft.dpi` (192 is 2×), or `GPUI_X11_SCALE_FACTOR` when set.
+On X11 the interface's scale comes from `Xft.dpi` (192 is 2×), or `GPUI_X11_SCALE_FACTOR` when set.
 Under XWayland with neither, it is 1, as for GTK and Qt apps: XWayland gives each monitor's
 physical size, not the scale the desktop was set to (`patches/gpui.patch`).
 
@@ -211,58 +226,206 @@ empty. `main` sets `LIBGL_ALWAYS_SOFTWARE=1` there (software OpenGL, llvmpipe), 
 set already, and logs it (Settings › Diagnostics). A VM Vulkan driver (Venus) is still taken
 first when there is one. Physical hardware never reports that vendor, so nothing changes there.
 
+### Wayland
+
+In a Wayland session the app's windows are Wayland ones (`hyprctl clients` says
+`xwayland: false`, `xprop` can't pick them). `NIMBRA_X11=1` (any value but empty or 0) holds
+GPUI to X11 instead, through XWayland, to compare the two: only GPUI is told, so a browser
+or an attachment's app Nimbra opens still gets the session's Wayland display. What differs:
+
+| What | X11 (and XWayland) | Wayland |
+| --- | --- | --- |
+| Emails and the editor | the emails and the message editor WPE's, drawn by the app (`webview::wpe`) | the same WPE emails and editor: its input method through text-input-v3 (GPUI's input handler), its copies with their HTML on the Wayland clipboard, its menu an xdg_popup. Nothing of the app uses X11, so it stays off XWayland |
+| Where a window opens | where it was, from `window.json` | where the compositor puts it, at the size it was: a Wayland window can't place itself or learn where it is. Every window is opened at 0, 0 (`ui::app_window`), and the place kept from an X11 session is left in `window.json` as it was |
+| Pop-ups (Snooze's menu, text size, address suggestions, Settings' account picker) | windows of their own, placed on the screen | the compositor's pop-ups of the window in front (xdg_popup, `popup::open`), at their place in it, slid back onto the screen at an edge, moving with the window. One that takes the keyboard grabs the pointer as a menu does (a click in another app closes it), and keys pressed in the window under it are passed to it as well, for a desktop that leaves the keyboard there (sway). A click in another of the app's windows closes it (`csd::presses`). The notices and the main menus are drawn in the window, as on X11 |
+| Sidebar that hides itself | the pointer from X (`x11::pointer_in`), also past the window's edge | the window's own pointer, and whether it is in the window: one that left fast from near the left edge counts as past it (`autohide::left_by`) |
+| A click outside a menu over an email | GPUI sees it, the WPE views being part of the window | GPUI sees it |
+| Title bar | the desktop's | the desktop's where it draws one (KDE, Hyprland, sway: GPUI asks for it). GNOME draws none, and there each window draws its own frame (`csd`): dragging the top bar moves it once the pointer has gone 4 points (Wayland's move takes the pointer at once, so a click on a button in the bar would have been lost), a double click maximizes it, a right click opens GNOME's window menu, a 6-point band along the edges resizes it (not when maximized or tiled to that edge), and a close button sits at the right of the top bar, named as the menu's Close Window. Settings and the shortcuts, with no bar of their own, take a press along their top as one |
+| Scale | `Xft.dpi`, or each monitor's under XWayland (`patches/gpui.patch`) | each monitor's own, fractional (GPUI's wp-fractional-scale); the X11 patch does not run. A window's last row or column of pixels can be half in it (751 points at 1.5 are 1126.5 pixels): each window draws its colour a point past its edges, under the rest (`ui::backdrop`) |
+| The print dialog (the desktop portal's) | over the window that asked, by its X11 id | over the window that asked, by a handle exported for it (xdg-foreign, `print_linux::parent`); the main window when that is a pop-up (`popup::anchored_popup`), which can't be exported. On its own where the desktop exports nothing |
+| Bringing the window forward (a second launch, the tray, a notification) | X11 focus | an xdg-activation request with the token of what the person acted on, when there is one (`activation`): a second launch hands over its `XDG_ACTIVATION_TOKEN` (or `DESKTOP_STARTUP_ID`) with its links (`one_instance`), a notification server sends `ActivationToken` before the click, a tray that makes one (KDE's) calls `ProvideXdgActivationToken`. Without one, most compositors mark the window as wanting attention rather than raising it |
+| Blur behind the window | none: the windows are opaque, the sidebar solid (`ui::main_window_background`) | the same |
+
+Unchanged on Wayland, through GPUI and D-Bus: the clipboard (and the primary selection),
+the input method (text-input-v3), cursor shapes, files dropped on the window, the file
+pickers (the desktop portal), the light or dark look (the Settings portal), notifications,
+the tray (StatusNotifierItem), the unread count on the dock, and open at login.
+
 CI builds, lints and tests on `ubuntu-24.04` (x86_64) and `ubuntu-24.04-arm` (arm64)
 (`.github/workflows/linux.yml`). The tests need no display. Each build packs the .deb, the
 .rpm and the tarball, checks the desktop file and the metainfo, installs the .deb to see its
 dependencies resolve, and uploads them as `nimbra-linux-x86_64` and `nimbra-linux-aarch64`.
 `check-rpm` then installs the .rpm in a `fedora:latest` container and checks that every
-library the binary links resolves.
+library the binary links resolves. Both jobs that build take WPE WebKit (below) from its
+release, checked by the SHA-256 in `linux/wpe.lock`; no Linux job builds WebKit.
+
+### WPE WebKit
+
+The web views are WPE WebKit's with the WPE Platform API (`wpe-webkit-2.0` and
+`wpe-platform-2.0` in pkg-config, WPE 2.50 or newer), which Nimbra draws itself. Few systems ship it (December 2026):
+
+| System | WPE WebKit | WPE Platform API |
+| --- | --- | --- |
+| Ubuntu 22.04 | 2.36 (`libwpewebkit-1.0-3`, universe) | no |
+| Ubuntu 24.04 and newer | none | no |
+| Debian 12 | 2.38 (`libwpewebkit-1.1-0`) | no |
+| Debian 13 | 2.48 (`libwpewebkit-2.0-1`) | too old |
+| Debian testing and unstable | 2.54 | yes |
+| Fedora | none (the package was retired after Fedora 32) | no |
+| openSUSE Tumbleweed | 2.54 (`libWPEWebKit-2_0-1`) | yes |
+| Arch | 2.54 (`wpewebkit`) | yes |
+| Flathub's GNOME 51 runtime | none (it has WebKitGTK 4.1 and 6.0) | no |
+
+So Nimbra builds it, once per WPE version and machine, and every package carries it.
+`scripts/wpe-build.sh` downloads the release from wpewebkit.org, checks it by its SHA-256
+and by its PGP signature (the keys published at wpewebkit.org/release/verify, in
+`linux/wpewebkit/signing-keys.gpg`), applies `patches/wpewebkit-relocatable.patch`, and
+builds it with the options in `linux/wpewebkit/nimbra.cmake`: the WPE Platform API with its
+headless platform only (Nimbra brings its own display), spell checking (Enchant),
+accessibility (ATK and AT-SPI), AVIF, WOFF2 and color management, and no GStreamer, audio,
+video, WebRTC, gamepads, WebDriver or legacy libwpe. It prints the folder it made:
+
+```
+<folder>/lib/libWPEWebKit-2.0.so.1
+<folder>/lib/wpe-webkit-2.0/WPEWebProcess, WPENetworkProcess, WPEGPUProcess
+<folder>/lib/wpe-webkit-2.0/injected-bundle/libWPEInjectedBundle.so
+<folder>/lib/<libraries named differently across systems>   ICU, libxml2, libjpeg, AVIF and its codecs, WOFF2
+<folder>/lib/libenchant-2.so.2, <folder>/lib/enchant-2/     Enchant and its Hunspell module (with libhunspell)
+<folder>/lib/pkgconfig, <folder>/include                   to build Nimbra against it
+```
+
+The folder moves as a whole. WebKit looks for its helper processes and injected bundle in a
+path fixed when it is built; the patch makes it look beside the library it was loaded from
+first (`<lib>/wpe-webkit-2.0/`), and lets its sandbox see that folder, so the same build works
+in `/usr/lib/nimbra`, in `~/.local/lib/nimbra` and inside an AppImage, with no variables and
+no working-folder tricks (`WEBKIT_EXEC_PATH` only exists in WebKit's developer builds). Every
+file's RUNPATH points inside the folder; what it takes from the system (glibc, GLib, libsoup,
+HarfBuzz, fontconfig, the graphics libraries, ATK, GnuTLS through glib-networking)
+has the same name on every supported system.
+
+Spell checking needs care. A distribution's Enchant looks for its dictionary modules in that
+distribution's own folder (Ubuntu's in `/usr/lib/x86_64-linux-gnu/enchant-2`), so a copy taken
+from Ubuntu finds none on Fedora or Arch and spell checking silently does nothing. The script
+builds Enchant 2.3.2 (Ubuntu 22.04's, pinned by its SHA-256; Enchant signs nothing) with
+its Hunspell module only into the folder, patched (`patches/enchant-relocatable.patch`) to
+look for the module beside itself, and for the dictionaries where the system keeps them
+(`/usr/share/hunspell` and the XDG data folders, which AppRun keeps). The dictionaries are the system's: the .deb recommends
+`hunspell-en-us | hunspell-dictionary` (every Hunspell dictionary provides the latter), the
+.rpm `(hunspell-en-US or myspell-en_US)` (Fedora's and openSUSE's names), the PKGBUILD has
+`hunspell-en_us` as an optional dependency, and the Flatpak takes them from the GNOME
+runtime's Locale extension, which Flatpak installs for the user's languages.
+
+It is built once per version, not on every push (a WebKit build takes hours), and pinned:
+
+- `linux/wpe.lock` names the version, its tarball's SHA-256, a build number (a new one for a
+  change to the options or the patches), and the SHA-256 of the built folder for each machine.
+- `.github/workflows/wpe.yml`, run by hand only (inputs: `version`, the lock's
+  `<version>-<build>`, and `publish`), builds it with `scripts/wpe-build.sh` in an Ubuntu
+  22.04 container pinned by its digest (glibc 2.35, so the AppImage can carry it too) on the
+  x86_64 and the arm64 runner, after freeing their disks, four compile jobs at a time for
+  their memory. It uploads `wpewebkit-<version>-<build>-linux-<arch>.tar.xz` and its
+  `.sha256` as the run's artifacts; with `publish`, it also attaches them, with a build
+  attestation, to this repo's release `wpe-<version>-<build>`: a pre-release, never
+  "latest", so the website and the updaters never take it for Nimbra's. It never replaces a
+  release that exists. GitHub offers a manual workflow only once it is on the default branch.
+- `scripts/wpe-fetch.sh` downloads the one the lock pins for this machine, checks its SHA-256
+  and unpacks it. The Linux workflow, the release, `scripts/bundle-linux.sh` and
+  `scripts/appimage.sh` use it; until the lock pins one, CI builds without WPE WebKit.
+- `scripts/wpe-bump.sh` moves to a new version: `source <version>` checks the tarball's
+  signature and writes the version, its SHA-256 and the build number to the lock (and the
+  Flatpak manifest's source); after that is committed and pushed, `build` runs the workflow
+  on the branch, waits for it, and pins the two SHA-256s (`pin` alone does that last step).
+  Commit the lock again.
+
+The WPE 2.0 API always runs the web and network processes in WebKit's bubblewrap sandbox,
+with the system's `/usr/bin/bwrap` and `/usr/bin/xdg-dbus-proxy`: the packages depend on
+`bubblewrap` and `xdg-dbus-proxy`. bubblewrap needs unprivileged user namespaces; Ubuntu
+24.04 and newer allow them only to programs with an AppArmor profile that says so, so the .deb
+installs `/etc/apparmor.d/nimbra` (unconfined, `userns`, as Ubuntu's own profile for
+Epiphany). Inside Flatpak, WebKit uses `flatpak-spawn` instead.
+
+To build Nimbra against it:
+
+```sh
+wpe="$(scripts/wpe-fetch.sh)"     # the pinned build
+PKG_CONFIG_PATH="$wpe/lib/pkgconfig" LD_LIBRARY_PATH="$wpe/lib" cargo run
+```
+
+To build WPE WebKit itself, as the workflow does, on any machine with Podman or Docker
+(`linux/wpewebkit/build-deps.sh` lists what Ubuntu 22.04 needs for it):
+
+```sh
+podman run --rm -v "$PWD:/src:ro" -v "$PWD/target/wpe:/work" -w /src -e HOME=/work \
+  ubuntu:22.04 bash -c 'linux/wpewebkit/build-deps.sh && scripts/wpe-build.sh /work/wpewebkit'
+```
+
+On Arch or openSUSE Tumbleweed, the system's WPE WebKit (`wpewebkit`, `wpewebkit-devel`)
+builds and runs Nimbra with no script. The packs set the binary's RUNPATH to
+`$ORIGIN/../lib/nimbra` (`patchelf`) when it links WPE WebKit; `NIMBRA_WPE_DIR` names the
+folder (by default the pinned one, from `scripts/wpe-fetch.sh`). To check a change to the
+build script, options or patches, build it in the container as above
+(`NIMBRA_WPE_KEEP_WORK=1` keeps the build folder, `NIMBRA_WPE_RESUME=1` goes on with it after
+a failure, and `NIMBRA_WPE_JOBS` sets the compile jobs).
 
 ### Packages
 
-`scripts/bundle-linux.sh` builds the release binary and packs it three ways, in `dist/`:
+`scripts/bundle-linux.sh` builds the release binary and packs it three ways, in `dist/`.
+When the binary links WPE WebKit, each carries it in `lib/nimbra` beside `bin/` (the folder
+`scripts/wpe-build.sh` makes, without its headers), and the binary's RUNPATH points there.
 
 - `nimbra-<version>-linux-<arch>.tar.gz`: the binary, the desktop file, the metainfo and
   the icons, with `install.sh`, which installs for this user into `~/.local` (no root),
-  and `uninstall.sh`. The installed desktop file runs the binary by its full path. It
-  updates itself (see below).
+  and `uninstall.sh`. The installed desktop file runs the binary by its full path, and WPE
+  WebKit goes to `~/.local/lib/nimbra`. It updates itself (see below).
 - `nimbra_<version>_<debarch>.deb`: the same files in `/usr`, made with plain
-  `dpkg-deb`. Its dependencies are Ubuntu 24.04's package names (WebKitGTK 4.1, GTK 3,
-  xkbcommon, xcb, Vulkan, OpenSSL, fontconfig, FreeType). dpkg's own triggers refresh the
-  desktop database and the icon cache.
+  `dpkg-deb`. Its dependencies are Ubuntu 24.04's package names (xkbcommon, xcb, Vulkan,
+  OpenSSL, fontconfig, FreeType). dpkg's own triggers refresh the
+  desktop database and the icon cache. With WPE WebKit, `dpkg-shlibdeps` adds what its
+  files take from the system (so the packing machine needs those libraries installed), and
+  the package depends on `bubblewrap`, `xdg-dbus-proxy`, `glib-networking` and what its web
+  process opens at run time (`libegl1`, `libgles2`, `libgl1-mesa-dri`: without Mesa's drivers
+  it aborts), recommends a Hunspell dictionary, and installs the AppArmor profile `/etc/apparmor.d/nimbra` (a conffile,
+  loaded by its `postinst`) that lets bubblewrap make its namespaces on Ubuntu.
 - `nimbra-<version>-1.<arch>.rpm`: the same files in `/usr`, for Fedora (40 or later) and
   openSUSE Tumbleweed, made with `rpmbuild` (apt's `rpm` package on the Ubuntu runner).
   rpmbuild reads its dependencies from the binary, as library names
-  (`libwebkit2gtk-4.1.so.0()(64bit)`), which both distributions resolve to their own
+  (`libxkbcommon.so.0()(64bit)`), which both distributions resolve to their own
   packages; Vulkan and fontconfig, opened at run time, are named in the spec. It installs
   Nimbra's DNF repository (`/etc/yum.repos.d/nimbra.repo`, and on openSUSE the same in
   `/etc/zypp/repos.d`, written by its `%post` and removed with it) and the key
   (`/usr/share/nimbra/nimbra.asc`, a copy of `linux/nimbra-archive-key.asc`), so dnf,
   zypper and GNOME Software bring new versions. dnf imports the key from the repository's
   `gpgkey=` the first time it updates from it; rpm can't import one while it installs a
-  package.
+  package. With WPE WebKit, the libraries in `/usr/lib/nimbra` are neither offered to other
+  packages nor asked of the system (`__provides_exclude_from`, `__requires_exclude`), and it
+  requires `bubblewrap`, `xdg-dbus-proxy`, `glib-networking`, EGL, OpenGL ES and Mesa's
+  drivers (`mesa-dri-drivers` or openSUSE's `Mesa-dri`), and recommends an English Hunspell
+  dictionary.
 
 `scripts/appimage.sh` packs a binary as `nimbra-<version>-linux-<arch>.AppImage`: one file
-that runs on most desktops with WebKitGTK, GTK, GLib and libsoup inside it (with linuxdeploy
-and its GTK plugin, appimagetool and the AppImage runtime, each pinned to a version and its
-SHA-256). CI's `appimage` job builds that binary again in an Ubuntu 22.04 container and packs
-it there, with 22.04's WebKitGTK (which Ubuntu still updates), so it needs glibc 2.35, not
-24.04's 2.39: Debian 12 and Ubuntu 22.04 run it too. From the system it takes only glibc
+that runs on most desktops with its web engine, GLib and libsoup inside it (with linuxdeploy,
+appimagetool and the AppImage runtime, each pinned to a version and its SHA-256). CI's
+`appimage` job builds that binary again in an Ubuntu 22.04 container and packs it there, so
+it needs glibc 2.35, not 24.04's 2.39: Debian 12 and Ubuntu 22.04 run it too. From the system it takes only glibc
 (2.35 or newer), the graphics drivers, X11 and Wayland's client libraries, fontconfig,
 FreeType, and GnuTLS with p11-kit, so TLS finds each distribution's trusted certificates.
-`linux/AppRun` starts it: it points GTK and GIO at the files inside, keeps the host's own
-values as `NIMBRA_HOST_<name>`, and the programs Nimbra opens (a link's browser, an
-attachment's app, the log folder) get those back (`restore_host_environment`, in the GPUI
-patch), so they never load the AppImage's GTK. Links go through the system's `xdg-open`
-there, not GIO, whose launcher (`gio-launch-desktop`) is not inside. WebKitGTK starts its helper processes from a
-path built into the library; the script rewrites it to `././/lib/…`, which finds them from
-the folder AppRun starts Nimbra in. `check-appimage` (`scripts/check-appimage.sh`) runs it on
-Fedora, Debian 12 and 13, and openSUSE, and on Arch for x86_64, with no WebKitGTK or GTK installed:
-every library resolves, and Nimbra starts with WebKit's processes.
+`linux/AppRun` starts it: it points GIO at its modules inside, keeps the host's own values
+as `NIMBRA_HOST_<name>`, and the programs Nimbra opens (a link's browser, an attachment's
+app, the log folder) get those back (`restore_host_environment`, in the GPUI patch), so
+they never load the AppImage's libraries. Links go through the system's `xdg-open` there,
+not GIO, whose launcher (`gio-launch-desktop`) is not inside. WPE WebKit (from
+`NIMBRA_WPE_DIR`, or the pinned one) goes in `usr/lib` as it is and finds its helpers in
+`usr/lib/wpe-webkit-2.0` by itself; its sandbox needs the system's `bwrap` and
+`xdg-dbus-proxy`. `check-appimage` (`scripts/check-appimage.sh`) runs it on Fedora, Debian
+12 and 13, and openSUSE, and on Arch for x86_64, with no WPE WebKit installed: every
+library resolves, and Nimbra starts with its web engine's processes. In CI's containers
+bubblewrap can't make namespaces, so there the check turns WPE WebKit's sandbox off
+(`WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS=1`), which Nimbra honours but never sets.
 
 On a release, `publish` also attaches Arch's `PKGBUILD` (`nimbra-bin`), written by
 `scripts/pkgbuild.sh` with the tarballs' SHA-256s: `makepkg -si` with it installs that
-version on Arch, Manjaro and EndeavourOS. Its dependencies are Arch's package names;
+version on Arch, Manjaro and EndeavourOS, with the tarball's WPE WebKit in `/usr/lib/nimbra`.
+Its dependencies are Arch's package names;
 `openssl-3`, as Arch's `openssl` is OpenSSL 4. The same file goes to the AUR as
 `nimbra-bin` (with `makepkg --printsrcinfo > .SRCINFO`) once it takes new accounts. The
 same package, built by `scripts/arch-repo.sh`, is in Nimbra's pacman repository
@@ -291,7 +454,7 @@ What the packages install comes from `linux/`:
 
 On Linux the system updates the packages: the .deb adds Nimbra's APT repository (`https://nimbra.me/apt stable main`, signed with the key in `linux/nimbra-archive-keyring.gpg`), the .rpm its DNF repository (`https://nimbra.me/rpm/$basearch`), and on Arch people add its pacman repository (`https://nimbra.me/arch/$arch`), so the system's updates bring new versions. All three are signed with the one key (`DFD9 A1F5 CE28 3D88 4C38 6096 E9C5 9CB2 22B3 28D5`, in the `NIMBRA_APT_SIGNING_KEY` secret of the `linux-release` environment, see [Releasing](releasing.md#on-github)). In the app, the check reads the Mac's feed for the newest version only (`src/update_linux.rs`); for the .deb and the .rpm, **Update** asks PackageKit to install it from that source (trusted packages only; the desktop asks for the password), and a restart opens it. It refreshes the package lists first, and once more forced when the version isn't in them yet (dnf keeps lists it thinks are fresh; the .rpm's source sets `metadata_expire=1h`). A version the system installed meanwhile is offered as a restart too. At each release the Linux workflow signs the .rpm packages and the three indexes (`scripts/apt-index.sh`, `scripts/rpm-repo.sh`, `scripts/arch-repo.sh`) and attaches them to the GitHub Release; the website serves the indexes from the newest release that has them and redirects everything else there. Each index goes up after its packages, so it never names one not yet there.
 
-The tarball's Nimbra updates itself, as on Windows: a copy outside `/usr`, `/app`, `/nix` and `/snap`, not in a Flatpak, in a folder the person can write to (`~/.local/bin` after `install.sh`). It reads `releases/latest/download/latest-linux-<machine>.json` on GitHub, which the publish job writes last: the version, the tarball for that machine, its SHA-256, and an Ed25519 signature of `nimbra-linux-update`, the machine, the version and the checksum, made with the Windows update key (`NIMBRA_WINDOWS_UPDATE_KEY`; the text is Linux's own, so a Windows signature never passes for it). The app checks the signature and the checksum, unpacks only `bin/nimbra` into `~/.cache/nimbra/update`, and once Nimbra quits the new binary is copied beside the old one and renamed over it, then opened if the person asked for a restart.
+The tarball's Nimbra updates itself, as on Windows: a copy outside `/usr`, `/app`, `/nix` and `/snap`, not in a Flatpak, in a folder the person can write to (`~/.local/bin` after `install.sh`). It reads `releases/latest/download/latest-linux-<machine>.json` on GitHub, which the publish job writes last: the version, the tarball for that machine, its SHA-256, and an Ed25519 signature of `nimbra-linux-update`, the machine, the version and the checksum, made with the Windows update key (`NIMBRA_WINDOWS_UPDATE_KEY`; the text is Linux's own, so a Windows signature never passes for it). The app checks the signature and the checksum, unpacks `bin/nimbra` and, when the tarball carries it, its WPE WebKit (`lib/nimbra`) into `~/.cache/nimbra/update`, and once Nimbra quits replaces them as a pair (`SWAP_TARBALL` in `src/update_linux.rs`): both are copied beside the old ones first, then the old `lib/nimbra` is moved aside, the new one moved in and the new binary renamed over the old. A step that fails undoes the ones before it, so a binary never runs with another version's WPE WebKit; the update then waits for the next quit. The new Nimbra is opened if the person asked for a restart.
 
 The AppImage updates itself the same way, when its runtime says which file it is (`APPIMAGE`, with this binary inside `APPDIR`) and that file's folder is writable. Its feed is `latest-appimage-<machine>.json`, signed over the same text with a `kind=appimage` line, so a tarball's signature never passes for an AppImage's, nor the other way. The new AppImage is checked, kept in `~/.cache/nimbra/update`, and once Nimbra quits copied beside the old file and renamed over it, under the old file's name.
 
@@ -302,7 +465,10 @@ at a time (a shared concurrency group).
 
 `linux/com.riangle.nimbra.yml` is the Flatpak manifest: GNOME 51 runtime, Rust from
 rust-lang.org (checked by SHA-256, as the SDK's rust-stable extension can trail GPUI's
-minimum), X11 only. Flathub builds offline, so every crate comes from
+minimum), X11 only. The runtime has no WPE WebKit, so its first module builds it from the
+release tarball (checked by SHA-256) with `linux/wpewebkit/nimbra.cmake`, into `/app`, where it
+needs no relocation; inside Flatpak, WebKit sandboxes its processes with `flatpak-spawn`.
+Flathub builds offline, so every crate comes from
 `linux/cargo-sources.json`, which is not in the repo. Make it from Cargo.lock with
 `flatpak-cargo-generator.py` (from github.com/flatpak/flatpak-builder-tools, `cargo/`)
 whenever Cargo.lock changes, then build from the repo's root:
@@ -320,7 +486,8 @@ building, as `sync` does. A build from the checkout carries no sign-in clients o
 
 Flathub builds from its own repo, `flathub/com.riangle.nimbra`, which holds the manifest and
 `cargo-sources.json` for the current release. After each release, make both with
-`scripts/flathub.sh <version> <folder>` and open a pull request there with them; Flathub's
+`scripts/flathub.sh <version> <folder>` (which also copies the tag's
+`wpewebkit/nimbra.cmake` beside the manifest) and open a pull request there with them; Flathub's
 bot builds it, and merging publishes it. The script takes this manifest from the release's
 tag, builds from that tag and commit instead of the checkout, and adds the Google and
 Microsoft sign-in clients from `~/.config/nimbra/oauth.env`. They are public in that repo

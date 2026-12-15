@@ -1276,45 +1276,7 @@ impl Nimbra {
             let mouse = (from_screen(event.position.x), from_screen(event.position.y));
             composer.grab = Some((grab, mouse, position, composer.size));
             cx.notify();
-            self.lift_editor(cx);
         }
-    }
-
-    /// The card is being moved or resized: the editor, a native view, reaches the screen
-    /// apart from the app's drawing, so it trailed the card by a frame or two (on Linux,
-    /// where X11 moves it), and resized it showed black where WebKit had yet to draw. A
-    /// picture of it is drawn in its place instead, with the card, and the editor is set
-    /// aside until the card is let go (`release_composer`), laid out at the size it is left
-    /// at. Elsewhere no picture comes, and the editor moves itself.
-    fn lift_editor(&mut self, cx: &mut Context<Self>) {
-        let Some(editor) = self.editor.clone() else {
-            return;
-        };
-        let size = editor.shown_size();
-        let (taken, picture) = futures::channel::oneshot::channel();
-        editor.picture(move |picture| {
-            let _ = taken.send(picture);
-        });
-        cx.spawn(async move |this, cx| {
-            let Ok(Some(picture)) = picture.await else {
-                return;
-            };
-            this.update(cx, |this, cx| {
-                // Still being moved or resized, by the same editor's card.
-                let moving = this.compose.as_ref().is_some_and(|c| c.grab.is_some());
-                let same = this
-                    .editor
-                    .as_ref()
-                    .is_some_and(|now| std::rc::Rc::ptr_eq(now, &editor));
-                if moving && same {
-                    this.editor_picture = Some((picture, size));
-                    editor.set_aside(true);
-                    cx.notify();
-                }
-            })
-            .ok();
-        })
-        .detach();
     }
 
     /// Follows the mouse while the composer is grabbed, keeping it reachable on screen.
@@ -1759,13 +1721,6 @@ impl Nimbra {
         };
         if composer.grab.take().is_none() {
             return;
-        }
-        // The editor back in its place, from the picture that stood in for it.
-        if let Some((picture, _)) = self.editor_picture.take() {
-            self.editor_pictures_dropped.push(picture);
-            if let Some(editor) = &self.editor {
-                editor.set_aside(false);
-            }
         }
         cx.notify();
         if docked || elsewhere || composer.full {
@@ -4835,13 +4790,9 @@ impl Nimbra {
             ))
             .when(composer.rich, |d| {
                 let editor = self.editor.clone();
+                let drawn = self.editor.clone();
+                let editor_focus = self.editor_focus.clone();
                 let origin = self.editor_origin.clone();
-                // While the card moves or is resized, the editor's picture in its place
-                // (`lift_editor`).
-                let picture = self
-                    .editor_picture
-                    .clone()
-                    .filter(|_| composer.grab.is_some());
                 // The notices the main window draws over it (window points), cut out of it.
                 let zoom = crate::ui::zoom();
                 // On a message window's desk, the menu drawn in that window.
@@ -4976,8 +4927,9 @@ impl Nimbra {
                                 }),
                         ),
                 )
-                // The editor is a native web view: this element only reserves its space and
-                // tells it where that space is each frame.
+                // The editor is a web view: this element reserves its space and tells it
+                // where that space is each frame. A native one draws itself there; on Linux
+                // the app draws it (`EditorView::paint`).
                 .child(
                     div()
                         .id("compose-body")
@@ -4985,24 +4937,6 @@ impl Nimbra {
                         .flex_1()
                         .min_h(dp(0.))
                         .when(pointing, |d| d.cursor(gpui::CursorStyle::PointingHand))
-                        // Where the editor is set (`set_bounds` below, in window points).
-                        // At the size it was taken at, from the top left, cut to the body
-                        // as the card is resized: stretched, its text would warp.
-                        .when_some(picture, |d, (picture, (width, height))| {
-                            let inset = gpui::px(if full { 0. } else { 6. });
-                            d.child(
-                                div()
-                                    .absolute()
-                                    .top_0()
-                                    .bottom_0()
-                                    .left(inset)
-                                    .right(inset)
-                                    .overflow_hidden()
-                                    .child(
-                                        gpui::img(picture).w(gpui::px(width)).h(gpui::px(height)),
-                                    ),
-                            )
-                        })
                         .key_context("Editor")
                         .track_focus(&self.editor_focus)
                         .child(
@@ -5030,9 +4964,16 @@ impl Nimbra {
                                             (bottom - top).max(1.),
                                         );
                                         editor.set_notches(&notches);
+                                        editor.prepaint(window)
+                                    } else {
+                                        None
                                     }
                                 },
-                                |_, _, _, _| {},
+                                move |_, hitbox, window, cx| {
+                                    if let Some(editor) = &drawn {
+                                        editor.paint(hitbox, &editor_focus, window, cx);
+                                    }
+                                },
                             )
                             .size_full(),
                         ),
@@ -5695,6 +5636,8 @@ impl Render for ComposeWindow {
             window.set_window_title(&title);
         }
         div()
+            // Its last pixels at a fractional scale (`ui::backdrop`).
+            .children(crate::ui::backdrop(t.raised))
             .relative()
             .size_full()
             // The pop-up's colour, so it looks the same in a window of its own.
@@ -5716,6 +5659,10 @@ impl Render for ComposeWindow {
             // On Linux the composer's menus (Signature, From) are drawn in this window, over
             // everything else; the editor leaves a hole for them (`notches`).
             .children(owner.update(cx, |n, cx| n.inline_menu_view(window.window_handle(), cx)))
+            // Its own frame where the desktop draws none (`csd`).
+            .children(crate::csd::frame(window, &t, false, |window, cx| {
+                window.dispatch_action(Box::new(HideWindow), cx)
+            }))
     }
 }
 

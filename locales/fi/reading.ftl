@@ -209,6 +209,8 @@ reading-print-no-subject = (ei aihetta)
 # Who a printed message went to; { $names } is a list of names.
 reading-print-to = vastaanottaja: { $names }
 reading-print-cc = kopio: { $names }
+reading-print-opened-pdf = Tällä työpöydällä ei ole tulostusikkunaa, joten se avautui PDF-tiedostona. Tulosta se sieltä.
+reading-print-failed = Sivuja ei saatu valmiiksi tulostusta varten. Yritä hetken päästä uudelleen.
 
 ## The email's own view (Show original)
 

@@ -81,6 +81,7 @@ accounts-incoming = 收件（IMAP）
 accounts-outgoing = 寄件（SMTP）
 accounts-port = 埠
 accounts-security = 安全性
+accounts-smtp-own-login = 寄件伺服器 (SMTP) 使用不同的登入資訊
 accounts-password-hint = 密碼或應用程式密碼
 accounts-username-hint = 通常是你的地址
 # The Gmail form’s app password field.
@@ -120,6 +121,8 @@ accounts-servers-not-found = Nimbra 找不到此帳號的伺服器。請檢查�
 accounts-whole-address = 請輸入完整的電子郵件地址。
 accounts-paste-token = 請貼上 API 權杖。
 accounts-type-password = 請輸入帳號的密碼。
+accounts-smtp-login-missing = 請輸入寄件伺服器的使用者名稱和密碼。
+accounts-smtp-login-refused = 寄件（SMTP）伺服器不接受它的使用者名稱和密碼。
 # { $provider } is a provider’s name, such as Yahoo.
 accounts-oauth-missing = { $provider } 帳號需要使用 { $provider } 自己的登入方式，Nimbra 目前尚未支援。
 accounts-microsoft-off = 此預覽版已關閉 Microsoft 登入。

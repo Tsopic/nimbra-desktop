@@ -139,8 +139,20 @@ pub static TABLE: &[Shortcut] = {
         s("forward", Reading, &["cmd-]"], None, boxed::<Forward>),
         s("first", Reading, &["home", "cmd-up"], M, boxed::<First>),
         s("last", Reading, &["end", "cmd-down"], M, boxed::<Last>),
-        s("page-down", Reading, &["space"], M, boxed::<PageDown>),
-        s("page-up", Reading, &["shift-space"], M, boxed::<PageUp>),
+        s(
+            "page-down",
+            Reading,
+            &["space", "pagedown"],
+            M,
+            boxed::<PageDown>,
+        ),
+        s(
+            "page-up",
+            Reading,
+            &["shift-space", "pageup"],
+            M,
+            boxed::<PageUp>,
+        ),
         s("open-in-window", Reading, &["o"], M, boxed::<OpenInWindow>),
         s(
             "focus-sidebar",
@@ -1259,6 +1271,9 @@ mod tests {
         // And Report spam.
         ("!", M, "ReportSpam"),
         ("shift-1", M, "ReportSpam"),
+        // And the Page keys, paging the message as Space does.
+        ("pagedown", M, "PageDown"),
+        ("pageup", M, "PageUp"),
     ];
 
     fn spelled(key: &str) -> Vec<String> {

@@ -101,6 +101,7 @@ accounts-incoming = Příchozí (IMAP)
 accounts-outgoing = Odchozí (SMTP)
 accounts-port = Port
 accounts-security = Zabezpečení
+accounts-smtp-own-login = Pro odchozí server (SMTP) použít jiné přihlašovací údaje
 accounts-password-hint = Heslo nebo heslo aplikace
 accounts-username-hint = Obvykle tvá adresa
 # The Gmail form’s app password field.
@@ -140,6 +141,8 @@ accounts-servers-not-found = Nimbra nenašla servery tohoto účtu. Zkontroluj j
 accounts-whole-address = Zadej celou e-mailovou adresu.
 accounts-paste-token = Vlož token API.
 accounts-type-password = Zadej heslo k účtu.
+accounts-smtp-login-missing = Zadej uživatelské jméno a heslo odchozího serveru.
+accounts-smtp-login-refused = Odchozí server (SMTP) nepřijal své uživatelské jméno a heslo.
 # { $provider } is a provider’s name, such as Yahoo.
 accounts-oauth-missing = Účty { $provider } vyžadují vlastní přihlášení služby { $provider }, které Nimbra zatím nemá.
 accounts-microsoft-off = Přihlášení přes Microsoft je v této zkušební verzi vypnuté.

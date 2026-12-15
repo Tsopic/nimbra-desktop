@@ -76,8 +76,12 @@ pub struct TreeLabel {
     /// Its key among the folded (`Sidebar::collapsed`): each account's own, by its whole
     /// name, or under All inboxes every account's.
     pub fold_key: String,
-    /// The fold keys of the labels it is under, the top one first.
+    /// The fold keys of the labels it is under, the top one first: for a label inside the
+    /// inbox (`inbox`), the inbox's first (`Sidebar::inbox_fold_key`).
     pub above: Vec<String>,
+    /// Kept inside the inbox on its server ("INBOX/Work"): it sits under the Inbox row
+    /// (`Sidebar::inbox_holds`), named without the inbox's part, one level in.
+    pub inbox: bool,
 }
 
 /// A label of the tree and whether it shows (`Sidebar::label_rows`).
@@ -88,6 +92,40 @@ pub struct LabelRow {
     pub kept: bool,
     /// The folded labels it is under that hide it (`fold_key`s); none when it shows.
     pub hidden_by: Vec<String>,
+}
+
+/// A label's name inside the inbox, without the inbox's part: "Work/Taxes" for
+/// "INBOX/Work/Taxes" (INBOX in any case, as IMAP has it).
+pub fn inside_inbox(name: &str) -> Option<&str> {
+    let (head, rest) = name.split_once('/')?;
+    (head.eq_ignore_ascii_case("INBOX") && !rest.is_empty()).then_some(rest)
+}
+
+/// How the labels spell the inbox they are kept inside ("INBOX"), when some are: servers
+/// that keep the user's folders in the inbox (Dovecot's and Courier's "INBOX/Work") list
+/// them so. None when a label is named INBOX itself: those are inside that label, as any
+/// label's are.
+pub fn inbox_holder<'a>(names: impl IntoIterator<Item = &'a str>) -> Option<&'a str> {
+    let mut holder = None;
+    for name in names {
+        if name.eq_ignore_ascii_case("INBOX") {
+            return None;
+        }
+        if holder.is_none() && inside_inbox(name).is_some() {
+            holder = name.split_once('/').map(|(head, _)| head);
+        }
+    }
+    holder
+}
+
+/// A label's name as shown, `holder` from `inbox_holder` over the account's labels: one
+/// inside the inbox without the inbox's part ("Work" for "INBOX/Work"), as the sidebar has
+/// it under the Inbox row. The name the server knows it by stays the whole one.
+pub fn shown_label<'a>(name: &'a str, holder: Option<&str>) -> &'a str {
+    match holder.and(inside_inbox(name)) {
+        Some(rest) => rest,
+        None => name,
+    }
 }
 
 /// A mailbox's name in the settings (its place in the sidebar, or that it is hidden).
@@ -294,8 +332,9 @@ impl Sidebar<'_> {
     /// label listed whose name its own starts with, then "/" ("Finance/Investing/Bonds"
     /// under "Finance/Investing", or under "Finance" when that one is not listed), and
     /// labels side by side in the order dragged. One whose parent is not listed stays at
-    /// the top with its whole name. Folded labels' labels are here too
-    /// (`shown_labels` leaves them out).
+    /// the top with its whole name. Labels kept inside the inbox ("INBOX/Work",
+    /// `inbox_holder`) come first, under the inbox: one level in, named without its part.
+    /// Folded labels' labels are here too (`shown_labels` leaves them out).
     pub fn label_tree(&self) -> Vec<TreeLabel> {
         let views = self.section("labels");
         let name_of = |view: View| match view.base() {
@@ -303,12 +342,15 @@ impl Sidebar<'_> {
             _ => String::new(),
         };
         let names: Vec<String> = views.iter().map(|view| name_of(*view)).collect();
+        let holder = inbox_holder(names.iter().map(String::as_str)).is_some();
         let at: std::collections::HashMap<&str, usize> = names
             .iter()
             .enumerate()
             .rev()
             .map(|(i, name)| (name.as_str(), i))
             .collect();
+        // No label is named INBOX when labels are inside the inbox, so the nearest label
+        // one is under is never the inbox itself.
         let parent: Vec<Option<usize>> = names
             .iter()
             .enumerate()
@@ -323,19 +365,24 @@ impl Sidebar<'_> {
                 None
             })
             .collect();
+        let inbox = |i: usize| holder && inside_inbox(&names[i]).is_some();
         let key = self.order_key("labels");
         let mut tree = Vec::with_capacity(views.len());
-        // Depth first: each label, then the labels under it.
-        let mut stack: Vec<(usize, usize, usize, Vec<String>)> = (0..views.len())
-            .rev()
-            .filter(|i| parent[*i].is_none())
-            .map(|i| (i, 0, i, Vec::new()))
+        // Depth first: each label, then the labels under it; the inbox's first.
+        let tops = (0..views.len()).filter(|i| parent[*i].is_none());
+        let (in_inbox, rest): (Vec<usize>, Vec<usize>) = tops.partition(|i| inbox(*i));
+        let mut stack: Vec<(usize, usize, usize, Vec<String>)> = in_inbox
+            .into_iter()
+            .map(|i| (i, 1, i, vec![self.inbox_fold_key()]))
+            .chain(rest.into_iter().map(|i| (i, 0, i, Vec::new())))
             .collect();
+        stack.reverse();
         while let Some((i, depth, top, above)) = stack.pop() {
             let under: Vec<usize> = (0..views.len()).filter(|c| parent[*c] == Some(i)).collect();
             let fold_key = format!("fold:{key}:{}", names[i]);
             let name = match parent[i] {
                 Some(p) => names[i][names[p].len() + 1..].to_string(),
+                None if inbox(i) => inside_inbox(&names[i]).unwrap_or_default().to_string(),
                 None => names[i].clone(),
             };
             tree.push(TreeLabel {
@@ -347,6 +394,7 @@ impl Sidebar<'_> {
                 folded: !under.is_empty() && self.collapsed.contains(&fold_key),
                 fold_key: fold_key.clone(),
                 above: above.clone(),
+                inbox: inbox(i),
             });
             let mut inside = above;
             inside.push(fold_key);
@@ -358,6 +406,35 @@ impl Sidebar<'_> {
             );
         }
         tree
+    }
+
+    /// The key the inbox's labels fold away under (`Sidebar::collapsed`): each account's
+    /// own, or under All inboxes every account's.
+    pub fn inbox_fold_key(&self) -> String {
+        format!("inbox:{}", self.order_key("labels"))
+    }
+
+    /// Whether labels are kept inside the inbox (`inbox_holder`).
+    pub fn inbox_has_labels(&self) -> bool {
+        inbox_holder(self.label_names.iter().map(String::as_str)).is_some()
+    }
+
+    /// Whether the inbox's labels are folded away.
+    pub fn inbox_folded(&self) -> bool {
+        self.collapsed.contains(&self.inbox_fold_key())
+    }
+
+    /// The section whose Inbox row the labels inside the inbox sit under, as a label's
+    /// sit under it. None when there is no such row: under All inboxes (every account's
+    /// inbox is All inboxes), or with the inbox hidden. They head the labels then, under
+    /// a row of their own for the inbox that folds them.
+    pub fn inbox_holds(&self) -> Option<&'static str> {
+        if self.every || !self.inbox_has_labels() {
+            return None;
+        }
+        ["split", "mailbox"]
+            .into_iter()
+            .find(|section| self.section(section).contains(&View::Inbox))
     }
 
     /// The tree, each label with whether it shows: one under a folded label does not, but
@@ -406,7 +483,8 @@ impl Sidebar<'_> {
 
     /// Top to bottom. A folded section still has the open mailbox, as on screen; the demo's
     /// sample rows, which do nothing, are left out. Labels folded under another are not
-    /// there (`shown_labels`).
+    /// there (`shown_labels`); those inside the inbox follow the Inbox row
+    /// (`inbox_holds`), or head the labels.
     pub fn rows(&self) -> Vec<Row> {
         let open = |key: &str| !self.collapsed.iter().any(|k| k == key);
         let mut rows = vec![Row::Search];
@@ -418,20 +496,37 @@ impl Sidebar<'_> {
                 }
             }
         }
+        // The tree's labels, those folded away left out; in a folded section, the open one
+        // and those it is under.
+        let shown: Vec<LabelRow> = self
+            .label_rows()
+            .into_iter()
+            .filter(|row| row.hidden_by.is_empty())
+            .collect();
+        let holds = self.inbox_holds();
+        // Under the Inbox row, those inside the inbox; under Labels, the rest (and with no
+        // such row, those too).
+        let labels = |inbox: bool| -> Vec<(View, bool)> {
+            shown
+                .iter()
+                .filter(|row| holds.is_none() || row.label.inbox == inbox)
+                .map(|row| (row.label.view, row.kept))
+                .collect()
+        };
+        let inbox_kept = holds.is_some() && self.inbox_kept();
         for key in ["split", "mailbox", "labels"] {
-            // Labels: the tree's, those folded away left out; in a folded section, the
-            // open one and those it is under.
             let views: Vec<(View, bool)> = if key == "labels" {
-                self.label_rows()
-                    .into_iter()
-                    .filter(|row| row.hidden_by.is_empty())
-                    .map(|row| (row.label.view, row.kept))
-                    .collect()
+                labels(false)
             } else {
-                self.section(key)
-                    .into_iter()
-                    .map(|view| (view, view == self.mailbox))
-                    .collect()
+                let mut views = Vec::new();
+                for view in self.section(key) {
+                    let kept = view == self.mailbox || (view == View::Inbox && inbox_kept);
+                    views.push((view, kept));
+                    if view == View::Inbox && holds == Some(key) {
+                        views.extend(labels(true));
+                    }
+                }
+                views
             };
             for (view, kept) in views {
                 if open(key) || kept {
@@ -441,6 +536,14 @@ impl Sidebar<'_> {
         }
         rows.push(Row::Settings);
         rows
+    }
+
+    /// The open label is inside the inbox: the Inbox row it is under stays with it, in a
+    /// folded section too, as a label's parents do.
+    pub fn inbox_kept(&self) -> bool {
+        self.label_tree()
+            .iter()
+            .any(|label| label.inbox && label.view == self.mailbox)
     }
 
     /// The row of what is open, where the cursor starts.
@@ -844,6 +947,172 @@ mod tests {
                 (0, "Travel/2026"),
             ]
         );
+    }
+
+    /// An IMAP account whose folders are kept inside the inbox, as Dovecot and Courier
+    /// keep them, with a top-level folder by one of their names.
+    fn inbox_sidebar<'a>(
+        accounts: &[String],
+        names: &[&str],
+        collapsed: &'a [String],
+        mailbox: View,
+    ) -> Sidebar<'a> {
+        Sidebar {
+            folders: true,
+            labels: names.len(),
+            label_ids: (0..names.len()).map(|i| format!("L{i}")).collect(),
+            label_names: names.iter().map(|n| n.to_string()).collect(),
+            ..sidebar(accounts, collapsed, mailbox)
+        }
+    }
+
+    const IN_INBOX: [&str; 5] = [
+        "INBOX/Work",
+        "Archive",
+        "INBOX/Receipts",
+        "Work",
+        "INBOX/Work/Clients",
+    ];
+
+    #[test]
+    fn labels_inside_the_inbox_sit_under_it_by_their_own_names() {
+        let accounts = ids(1);
+        let bar = inbox_sidebar(&accounts, &IN_INBOX, &[], View::Inbox);
+        let tree = bar.label_tree();
+        assert_eq!(
+            shown(&tree),
+            [
+                (1, "Work"),
+                (2, "Clients"),
+                (1, "Receipts"),
+                (0, "Archive"),
+                // A top-level Work beside the inbox's own: each where it is.
+                (0, "Work"),
+            ]
+        );
+        let inbox: Vec<bool> = tree.iter().map(|l| l.inbox).collect();
+        assert_eq!(inbox, [true, true, true, false, false]);
+        // Each top of the inbox's branches has its own colour, its labels its colour.
+        assert_eq!(tree[1].top, View::Label(0));
+        assert_eq!(tree[2].top, View::Label(2));
+        // Under the inbox's fold, which is the account's own.
+        assert_eq!(bar.inbox_fold_key(), "inbox:labels:");
+        assert_eq!(tree[1].above, ["inbox:labels:", "fold:labels::INBOX/Work"]);
+        assert!(tree[3].above.is_empty());
+        // An IMAP account's inbox heads MAILBOX: they are under its row, the rest in Labels.
+        assert_eq!(bar.inbox_holds(), Some("mailbox"));
+        let rows = bar.rows();
+        let at = |view: View| rows.iter().position(|r| *r == Row::Mailbox(view)).unwrap();
+        assert_eq!(
+            [View::Inbox, View::Label(0), View::Label(4), View::Label(2)].map(at),
+            [1, 2, 3, 4].map(|n| at(View::Inbox) + n - 1)
+        );
+        assert_eq!(at(View::Label(2)) + 1, at(View::Starred));
+        assert!(at(View::Label(1)) > at(View::Trash));
+        assert!(at(View::Label(3)) > at(View::Trash));
+    }
+
+    #[test]
+    fn the_inbox_is_inbox_in_any_case_but_a_label_named_inbox_is_a_label() {
+        assert_eq!(inside_inbox("Inbox/Work"), Some("Work"));
+        assert_eq!(inside_inbox("inbox/a/b"), Some("a/b"));
+        assert_eq!(inside_inbox("INBOX/"), None);
+        assert_eq!(inside_inbox("INBOXES/Work"), None);
+        assert_eq!(inside_inbox("INBOX"), None);
+        assert_eq!(inbox_holder(["Archive", "Inbox/Work"]), Some("Inbox"));
+        assert_eq!(inbox_holder(["Archive", "Work"]), None);
+        assert_eq!(shown_label("Inbox/Work/Sub", Some("Inbox")), "Work/Sub");
+        assert_eq!(shown_label("Archive", Some("Inbox")), "Archive");
+        assert_eq!(shown_label("INBOX/Work", None), "INBOX/Work");
+        let accounts = ids(1);
+        let bar = inbox_sidebar(&accounts, &["inbox/Work", "Archive"], &[], View::Inbox);
+        assert_eq!(shown(&bar.label_tree()), [(1, "Work"), (0, "Archive")]);
+        // A label named INBOX (a JMAP or Gmail one): those inside it are its own, as any
+        // label's are, and nothing is under the Inbox row.
+        let names = ["INBOX/Work", "INBOX"];
+        assert_eq!(inbox_holder(names), None);
+        let bar = inbox_sidebar(&accounts, &names, &[], View::Inbox);
+        assert_eq!(shown(&bar.label_tree()), [(0, "INBOX"), (1, "Work")]);
+        assert!(bar.label_tree().iter().all(|l| !l.inbox));
+        assert_eq!(bar.inbox_holds(), None);
+    }
+
+    #[test]
+    fn deeper_labels_inside_the_inbox_nest_as_labels_do() {
+        let accounts = ids(1);
+        // INBOX/a is not a folder: a/b is the inbox's, by its whole name below it.
+        let bar = inbox_sidebar(&accounts, &["INBOX/a/b", "INBOX/a/b/c"], &[], View::Inbox);
+        assert_eq!(shown(&bar.label_tree()), [(1, "a/b"), (2, "c")]);
+    }
+
+    #[test]
+    fn the_inbox_folds_its_labels_away_but_never_the_open_one() {
+        let accounts = ids(1);
+        let folded = vec!["inbox:labels:".to_string()];
+        let bar = inbox_sidebar(&accounts, &IN_INBOX, &folded, View::Inbox);
+        assert!(bar.inbox_folded());
+        let rows = bar.rows();
+        for view in [View::Label(0), View::Label(2), View::Label(4)] {
+            assert!(!rows.contains(&Row::Mailbox(view)), "{view:?}");
+        }
+        assert!(rows.contains(&Row::Mailbox(View::Label(1))));
+        assert!(rows.contains(&Row::Mailbox(View::Label(3))));
+        // Clients open: it shows with Work, under the Inbox row.
+        let bar = inbox_sidebar(&accounts, &IN_INBOX, &folded, View::Label(4));
+        let rows = bar.rows();
+        let inbox = rows
+            .iter()
+            .position(|r| *r == Row::Mailbox(View::Inbox))
+            .unwrap();
+        assert_eq!(
+            rows[inbox..inbox + 3],
+            [
+                Row::Mailbox(View::Inbox),
+                Row::Mailbox(View::Label(0)),
+                Row::Mailbox(View::Label(4)),
+            ]
+        );
+        assert!(!rows.contains(&Row::Mailbox(View::Label(2))));
+        // A folded MAILBOX keeps the Inbox row with the open label inside it.
+        let folded = vec!["mailbox".to_string()];
+        let bar = inbox_sidebar(&accounts, &IN_INBOX, &folded, View::Label(2));
+        assert!(bar.inbox_kept());
+        let rows = bar.rows();
+        assert!(rows.contains(&Row::Mailbox(View::Inbox)));
+        assert!(rows.contains(&Row::Mailbox(View::Label(2))));
+        assert!(!rows.contains(&Row::Mailbox(View::Label(0))));
+        assert!(!rows.contains(&Row::Mailbox(View::Starred)));
+    }
+
+    #[test]
+    fn with_no_inbox_row_the_inboxs_labels_head_the_labels() {
+        let two = ids(2);
+        // The inbox hidden: nothing to be under, so they come first in Labels.
+        let hidden = ["inbox".to_string()];
+        let bar = Sidebar {
+            hidden: &hidden,
+            ..inbox_sidebar(&two, &IN_INBOX, &[], View::Sent)
+        };
+        assert_eq!(bar.inbox_holds(), None);
+        assert!(bar.inbox_has_labels());
+        let rows = bar.rows();
+        let labels: Vec<&Row> = rows
+            .iter()
+            .filter(|r| matches!(r, Row::Mailbox(View::Label(_))))
+            .collect();
+        assert_eq!(
+            labels,
+            [0, 4, 2, 1, 3]
+                .map(|i| Row::Mailbox(View::Label(i)))
+                .iter()
+                .collect::<Vec<_>>()
+        );
+        // Under All inboxes too, every account's by name, folding under their own key.
+        let every = inbox_sidebar(&two, &IN_INBOX, &[], View::ALL_INBOXES);
+        assert_eq!(every.inbox_holds(), None);
+        assert_eq!(every.inbox_fold_key(), "inbox:labels:every");
+        assert_eq!(every.label_tree()[0].name, "Work");
+        assert!(every.label_tree()[0].inbox);
     }
 
     #[test]

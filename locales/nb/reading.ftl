@@ -209,6 +209,8 @@ reading-print-no-subject = (uten emne)
 # Who a printed message went to; { $names } is a list of names.
 reading-print-to = til { $names }
 reading-print-cc = kopi { $names }
+reading-print-opened-pdf = Skrivebordet har ingen utskriftsdialog, så det ble åpnet som PDF. Skriv det ut derfra.
+reading-print-failed = Sidene kunne ikke gjøres klare for utskrift. Prøv igjen om et øyeblikk.
 
 ## The email's own view (Show original)
 

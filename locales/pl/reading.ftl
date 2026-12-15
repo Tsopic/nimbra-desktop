@@ -227,6 +227,8 @@ reading-print-no-subject = (bez tematu)
 # Who a printed message went to; { $names } is a list of names.
 reading-print-to = do: { $names }
 reading-print-cc = dw: { $names }
+reading-print-opened-pdf = Ten pulpit nie ma okna drukowania, więc otworzył się plik PDF. Wydrukuj go stamtąd.
+reading-print-failed = Nie udało się przygotować stron do druku. Spróbuj ponownie za chwilę.
 
 ## The email's own view (Show original)
 

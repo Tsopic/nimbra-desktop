@@ -209,6 +209,8 @@ reading-print-no-subject = (konu yok)
 # Who a printed message went to; { $names } is a list of names.
 reading-print-to = kime: { $names }
 reading-print-cc = bilgi: { $names }
+reading-print-opened-pdf = Bu masaüstünde yazdırma penceresi yok, bu yüzden PDF olarak açıldı. Oradan yazdırın.
+reading-print-failed = Sayfalar yazdırmaya hazırlanamadı. Birazdan yeniden deneyin.
 
 ## The email's own view (Show original)
 

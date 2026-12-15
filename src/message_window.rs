@@ -770,6 +770,8 @@ impl Render for MessageWindow {
                 .into_any_element()
         });
         div()
+            // Its last pixels at a fractional scale (`ui::backdrop`).
+            .children(crate::ui::backdrop(t.surface))
             .relative()
             .flex()
             .flex_col()
@@ -890,6 +892,10 @@ impl Render for MessageWindow {
                 if this.mail_views.pointer_moved(event.position) {
                     cx.notify();
                 }
+            }))
+            // Its own frame where the desktop draws none (`csd`).
+            .children(crate::csd::frame(window, &t, false, |window, cx| {
+                window.dispatch_action(Box::new(HideWindow), cx)
             }))
     }
 }

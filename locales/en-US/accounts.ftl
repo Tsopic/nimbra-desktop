@@ -81,6 +81,7 @@ accounts-incoming = Incoming (IMAP)
 accounts-outgoing = Outgoing (SMTP)
 accounts-port = Port
 accounts-security = Security
+accounts-smtp-own-login = Use a different login for the outgoing server (SMTP)
 accounts-password-hint = Password or app password
 accounts-username-hint = Usually your address
 # The Gmail form’s app password field.
@@ -120,6 +121,8 @@ accounts-servers-not-found = Nimbra could not find this account’s servers. Che
 accounts-whole-address = Type your whole email address.
 accounts-paste-token = Paste the API token.
 accounts-type-password = Type the account’s password.
+accounts-smtp-login-missing = Type the outgoing server’s username and password.
+accounts-smtp-login-refused = The outgoing (SMTP) server did not take its username and password.
 # { $provider } is a provider’s name, such as Yahoo.
 accounts-oauth-missing = { $provider } accounts need { $provider }’s own sign-in, which Nimbra does not have yet.
 accounts-microsoft-off = Signing in with Microsoft is off in this preview copy.

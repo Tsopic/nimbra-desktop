@@ -200,6 +200,8 @@ reading-print-no-subject = (제목 없음)
 # Who a printed message went to; { $names } is a list of names.
 reading-print-to = 받는 사람: { $names }
 reading-print-cc = 참조: { $names }
+reading-print-opened-pdf = 이 데스크톱에는 인쇄 대화상자가 없어 PDF로 열었습니다. 거기에서 인쇄하십시오.
+reading-print-failed = 인쇄할 페이지를 준비하지 못했습니다. 잠시 후 다시 시도하십시오.
 
 ## The email's own view (Show original)
 

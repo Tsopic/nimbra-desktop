@@ -209,6 +209,8 @@ reading-print-no-subject = (sans objet)
 # Who a printed message went to; { $names } is a list of names.
 reading-print-to = à { $names }
 reading-print-cc = cc { $names }
+reading-print-opened-pdf = Ce bureau n'a pas de fenêtre d'impression : le document s'est ouvert en PDF. Imprimez-le depuis là.
+reading-print-failed = Impossible de préparer les pages pour l'impression. Réessayez dans un instant.
 
 ## The email's own view (Show original)
 

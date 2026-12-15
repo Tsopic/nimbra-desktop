@@ -46,6 +46,9 @@ static GOOGLE_LOGO: std::sync::LazyLock<Arc<gpui::Image>> = std::sync::LazyLock:
 /// has verified Nimbra.
 pub(super) const GOOGLE_SIGN_IN_FOR_NEW: bool = false;
 
+/// The narrowest a server's host field gets before its port and security wrap under it.
+const SERVER_HOST_MIN_W: f32 = 180.;
+
 /// Fastmail's page for making an API token.
 const FASTMAIL_TOKENS: &str = "https://app.fastmail.com/settings/security/tokens";
 
@@ -103,6 +106,13 @@ pub(super) struct AccountSheet {
     smtp_host: Entity<TextInput>,
     smtp_port: Entity<TextInput>,
     smtp_security: Security,
+    /// The outgoing server signs in with its own user name and password
+    /// (`Server::username`), typed in the two fields this shows.
+    smtp_login: bool,
+    /// The switch for `smtp_login`: a Tab stop after the outgoing server.
+    smtp_login_switch: FocusHandle,
+    smtp_username: Entity<TextInput>,
+    smtp_password: Entity<TextInput>,
     /// The certificates the user trusted for servers on this computer (incoming,
     /// outgoing), by fingerprint: `Server::certificate`.
     certificates: (Option<String>, Option<String>),
@@ -245,6 +255,10 @@ impl Nimbra {
         let imap_port = field(cx, "993");
         let smtp_host = field(cx, "smtp.example.com");
         let smtp_port = field(cx, "465");
+        let smtp_username = field(cx, "");
+        let smtp_password = field(cx, &t!("accounts-password-hint"));
+        smtp_password.update(cx, |input, _| input.set_secret(true));
+        let mut smtp_login = false;
         let mut manual = false;
         let mut security = (Security::Tls, Security::Tls);
         let mut certificates = (None, None);
@@ -271,6 +285,11 @@ impl Nimbra {
                     servers.imap.certificate.clone(),
                     servers.smtp.certificate.clone(),
                 );
+                // Its own password is typed again, as the account's is.
+                if let Some(name) = &servers.smtp.username {
+                    smtp_login = true;
+                    smtp_username.update(cx, |input, cx| input.set(name.clone(), usize::MAX, cx));
+                }
                 for (input, text) in [
                     (&username, servers.username.clone()),
                     (&imap_host, servers.imap.host.clone()),
@@ -310,7 +329,15 @@ impl Nimbra {
             }
         };
         let subscriptions = [
-            &email, &password, &username, &imap_host, &imap_port, &smtp_host, &smtp_port,
+            &email,
+            &password,
+            &username,
+            &imap_host,
+            &imap_port,
+            &smtp_host,
+            &smtp_port,
+            &smtp_username,
+            &smtp_password,
         ]
         .into_iter()
         .map(|input| cx.subscribe(input, enter))
@@ -353,6 +380,10 @@ impl Nimbra {
             smtp_host,
             smtp_port,
             smtp_security: security.1,
+            smtp_login,
+            smtp_login_switch: cx.focus_handle(),
+            smtp_username,
+            smtp_password,
             certificates,
             busy: false,
             slid: [(None, 0); 2],
@@ -409,6 +440,15 @@ impl Nimbra {
             .into_iter()
             .map(|input| input.read(cx).focus_handle(cx))
             .collect();
+        if sheet.manual {
+            order.push(sheet.smtp_login_switch.clone());
+            if sheet.smtp_login {
+                order.extend(
+                    [&sheet.smtp_username, &sheet.smtp_password]
+                        .map(|input| input.read(cx).focus_handle(cx)),
+                );
+            }
+        }
         if sheet.gmail {
             order.extend([sheet.how.clone(), sheet.steps.clone()]);
         } else if (sheet.jmap && sheet.fastmail)
@@ -582,6 +622,7 @@ impl Nimbra {
         } else {
             None
         };
+        let smtp_password = sheet.smtp_password.read(cx).text();
         sheet.busy = true;
         sheet.microsoft = false;
         sheet.error = None;
@@ -592,7 +633,7 @@ impl Nimbra {
             let address = email.clone();
             let outcome = cx
                 .background_executor()
-                .spawn(async move { find_and_check(&address, &password, typed) })
+                .spawn(async move { find_and_check(&address, &password, &smtp_password, typed) })
                 .await;
             this.update(cx, |this, cx| {
                 this.account_checked(attempt, email, outcome, cx)
@@ -664,6 +705,7 @@ impl Nimbra {
                 refused,
                 app_password,
                 ask_username,
+                outgoing_login,
                 fix,
             } => {
                 // Gmail's servers are right whatever the password, and so are those of a
@@ -692,17 +734,26 @@ impl Nimbra {
                 });
                 if ask_username {
                     sheet.type_username(&mut self.pending_focus, cx);
+                } else if outgoing_login {
+                    let input = sheet.smtp_password.clone();
+                    sheet.retype(&input, &mut self.pending_focus, cx);
                 } else if refused {
                     sheet.retype_password(&mut self.pending_focus, cx);
                 }
                 cx.notify();
             }
-            Checked::Works(servers, password) => {
+            Checked::Works(servers, password, smtp_password) => {
                 let for_account = sheet.for_account.clone();
                 let credential = Credential::Password(password);
-                if let Err(error) =
-                    self.keep_imap_account(for_account, email, credential, servers, true, cx)
-                    && let Some(sheet) = &mut self.account_sheet
+                if let Err(error) = self.keep_imap_account(
+                    for_account,
+                    email,
+                    credential,
+                    smtp_password,
+                    servers,
+                    true,
+                    cx,
+                ) && let Some(sheet) = &mut self.account_sheet
                 {
                     sheet.error = Some(error.into());
                     cx.notify();
@@ -773,7 +824,15 @@ impl Nimbra {
                     Ok((email, tokens, servers)) => {
                         let for_account = sheet.for_account.clone();
                         let credential = Credential::Microsoft(tokens);
-                        this.keep_imap_account(for_account, email, credential, servers, true, cx)
+                        this.keep_imap_account(
+                            for_account,
+                            email,
+                            credential,
+                            None,
+                            servers,
+                            true,
+                            cx,
+                        )
                     }
                     Err(error) => Err(error_text(&error).into()),
                 };
@@ -791,13 +850,16 @@ impl Nimbra {
 
     /// Keeps an account whose servers took its password or Microsoft sign-in: that in the
     /// keychain (off the main thread, as macOS may ask about it; the sheet says it is busy
-    /// meanwhile), the servers in the settings, and the account shown. Why not, if it is
-    /// not: at once, or where it was asked from once the keychain has answered.
+    /// meanwhile), with the outgoing server's own password if it has one, the servers in
+    /// the settings, and the account shown. Why not, if it is not: at once, or where it was
+    /// asked from once the keychain has answered.
+    #[allow(clippy::too_many_arguments)]
     pub(super) fn keep_imap_account(
         &mut self,
         for_account: Option<String>,
         email: String,
         credential: Credential,
+        smtp_password: Option<String>,
         servers: Servers,
         from_sheet: bool,
         cx: &mut Context<Self>,
@@ -828,7 +890,7 @@ impl Nimbra {
             let key = id.clone();
             let saved = cx
                 .background_executor()
-                .spawn(async move { save_credential(&key, credential) })
+                .spawn(async move { save_credential(&key, credential, smtp_password) })
                 .await;
             this.update(cx, |this, cx| {
                 // Closed or started again (the sheet), or another account shown meanwhile:
@@ -1422,17 +1484,34 @@ impl Nimbra {
                           host: &Entity<TextInput>,
                           port: &Entity<TextInput>,
                           secured: AnyElement| {
+            // One line when the sheet is wide enough; on a narrow one the host keeps the
+            // whole width and its port and security go under it, rather than squeezing it.
+            // Side by side the host takes the room (it grows a thousand times faster); on a
+            // line of their own the port takes it.
             div()
                 .flex()
+                .flex_wrap()
                 .gap(dp(8.))
-                .child(div().flex_1().min_w(dp(0.)).child(field(label, host)))
                 .child(
                     div()
-                        .w(dp(76.))
-                        .flex_none()
-                        .child(field(&t!("accounts-port"), port)),
+                        .flex_1()
+                        .flex_grow(1000.)
+                        .min_w(dp(SERVER_HOST_MIN_W))
+                        .child(field(label, host)),
                 )
-                .child(div().w(dp(SWITCH_W)).flex_none().child(secured))
+                .child(
+                    div()
+                        .flex()
+                        .flex_grow(1.)
+                        .gap(dp(8.))
+                        .child(
+                            div()
+                                .flex_1()
+                                .min_w(dp(76.))
+                                .child(field(&t!("accounts-port"), port)),
+                        )
+                        .child(div().w(dp(SWITCH_W)).flex_none().child(secured)),
+                )
         };
         div()
             .flex()
@@ -1464,6 +1543,26 @@ impl Nimbra {
                         security("smtp-security", sheet.smtp_security, false, cx)
                             .into_any_element(),
                     ))
+                    .child(self.smtp_login_switch(t, cx))
+                    .when(sheet.smtp_login, |d| {
+                        d.child(
+                            div()
+                                .flex()
+                                .gap(dp(8.))
+                                .child(
+                                    div().flex_1().min_w(dp(0.)).child(field(
+                                        &t!("accounts-user-name"),
+                                        &sheet.smtp_username,
+                                    )),
+                                )
+                                .child(
+                                    div().flex_1().min_w(dp(0.)).child(field(
+                                        &t!("accounts-password"),
+                                        &sheet.smtp_password,
+                                    )),
+                                ),
+                        )
+                    })
             })
             .children(match &sheet.error {
                 None if sheet.conversion.is_some() => None,
@@ -1580,6 +1679,64 @@ impl Nimbra {
                 ),
             )
     }
+
+    /// "Use a different login for the outgoing server (SMTP)": a Tab stop,
+    /// flipped with Space or Return (in the sheet's links' context), or a click.
+    fn smtp_login_switch(&self, t: &Theme, cx: &mut Context<Self>) -> AnyElement {
+        let Some(sheet) = &self.account_sheet else {
+            return div().into_any_element();
+        };
+        let focus = &sheet.smtp_login_switch;
+        let (next, prev) = (focus.clone(), focus.clone());
+        let halo = shadow(t.violet.opacity(0.45), 0., 0., 3.);
+        div()
+            .id("account-smtp-login")
+            .key_context("AccountLink")
+            .flex()
+            .items_center()
+            .justify_between()
+            .gap(dp(12.))
+            .cursor_pointer()
+            // The words wrap onto more lines before the switch is pushed out of the sheet.
+            .child(
+                div()
+                    .flex_1()
+                    .min_w(dp(0.))
+                    .text_size(dp(13.))
+                    .text_color(t.text2)
+                    .child(t!("accounts-smtp-own-login")),
+            )
+            .child(
+                super::settings_window::switch(t, sheet.smtp_login)
+                    .flex_none()
+                    .track_focus(focus)
+                    .focus(move |s| s.shadow(vec![halo.clone()])),
+            )
+            .on_action(cx.listener(|this, _: &LinkOpen, _, cx| this.flip_smtp_login(cx)))
+            .on_action(cx.listener(move |this, _: &LinkNext, _, cx| {
+                this.account_sheet_tab(&next, false, cx)
+            }))
+            .on_action(
+                cx.listener(move |this, _: &LinkPrev, _, cx| {
+                    this.account_sheet_tab(&prev, true, cx)
+                }),
+            )
+            .on_click(cx.listener(|this, _, _, cx| this.flip_smtp_login(cx)))
+            .into_any_element()
+    }
+
+    /// Turns the outgoing server's own login on (the keyboard goes to its user name) or off.
+    fn flip_smtp_login(&mut self, cx: &mut Context<Self>) {
+        let Some(sheet) = &mut self.account_sheet else {
+            return;
+        };
+        sheet.smtp_login = !sheet.smtp_login;
+        if sheet.smtp_login {
+            let username = sheet.smtp_username.read(cx).focus_handle(cx);
+            self.account_sheet_focus(username);
+        }
+        cx.notify();
+    }
 }
 
 /// What finding the servers and checking the password came to.
@@ -1605,11 +1762,13 @@ enum Checked {
         /// iCloud refused a custom domain's address as the user name: it wants the
         /// account's iCloud address there (`icloud_wants_its_address`).
         ask_username: bool,
+        /// The outgoing server refused its own user name and password.
+        outgoing_login: bool,
         /// A certificate the user can still decide on, and what to do (its button).
         fix: Option<CertificateFix>,
     },
-    /// Both servers took it: the password as it is kept.
-    Works(Servers, String),
+    /// Both servers took it: the password as it is kept, and the outgoing server's own.
+    Works(Servers, String, Option<String>),
 }
 
 /// Runs off the main thread: discovery (unless the servers were typed), then a sign-in to
@@ -1629,7 +1788,12 @@ fn google_without_password(open: bool, set_up: bool) -> Result<(), Problem> {
     }
 }
 
-fn find_and_check(email: &str, typed_password: &str, typed: Option<Servers>) -> Checked {
+fn find_and_check(
+    email: &str,
+    typed_password: &str,
+    typed_smtp_password: &str,
+    typed: Option<Servers>,
+) -> Checked {
     // An address with JMAP goes on over it: Fastmail's with an API token when no password
     // is typed (one typed goes on over IMAP: a Fastmail app password, say), any other with
     // the password. Never for servers typed in.
@@ -1670,14 +1834,17 @@ fn find_and_check(email: &str, typed_password: &str, typed: Option<Servers>) -> 
     } else {
         "the account's"
     };
+    let smtp_password = servers
+        .smtp_has_own_login()
+        .then(|| servers.normalize_password(typed_smtp_password));
     let credential = Credential::Password(password.clone());
-    let secret = Secret::Password(password.clone());
+    let secret = Secret::Password(smtp_password.clone().unwrap_or_else(|| password.clone()));
     // Both servers at once: each sign-in is a few round trips, a second or more each on
     // a slow link, and neither waits on the other.
     let started = std::time::Instant::now();
     let (incoming, outgoing) = std::thread::scope(|scope| {
         let outgoing = scope.spawn(|| {
-            let result = crate::smtp::check_login(&servers.smtp, &servers.username, &secret);
+            let result = crate::smtp::check_login(&servers.smtp, servers.smtp_username(), &secret);
             (result, started.elapsed())
         });
         let incoming = crate::imap_mail::check_login(&servers, credential);
@@ -1722,7 +1889,7 @@ fn find_and_check(email: &str, typed_password: &str, typed: Option<Servers>) -> 
         servers.smtp.port,
         took.as_millis()
     );
-    Checked::Works(servers, password)
+    Checked::Works(servers, password, smtp_password)
 }
 
 /// What checking a JMAP sign-in came to.
@@ -1794,15 +1961,21 @@ fn failed(email: &str, servers: Servers, error: &anyhow::Error, which: &str) -> 
     let app_password = app_password(error);
     let ask_username = icloud_wants_its_address(email, &servers, app_password);
     let fix = certificate_fix(&servers, error, which);
+    let outgoing_login = which == "outgoing"
+        && servers.smtp_has_own_login()
+        && refused(error)
+        && app_password.is_none();
     Checked::Failed {
         why: match &fix {
             _ if ask_username => icloud_custom_domain(),
             Some(fix) => fix.explain(which),
+            None if outgoing_login => t!("accounts-smtp-login-refused"),
             None => explain(error, which, servers.is_gmail()),
         },
         refused: refused(error),
         app_password,
         ask_username,
+        outgoing_login,
         fix,
         servers,
     }
@@ -2634,10 +2807,13 @@ impl Nimbra {
             &sheet.imap_port,
             &sheet.smtp_host,
             &sheet.smtp_port,
+            &sheet.smtp_username,
+            &sheet.smtp_password,
         ] {
             input.update(cx, |input, cx| input.set(String::new(), 0, cx));
         }
         sheet.manual = false;
+        sheet.smtp_login = false;
         sheet.imap_security = Security::Tls;
         sheet.smtp_security = Security::Tls;
         sheet.slid = [(None, 0); 2];
@@ -3106,9 +3282,19 @@ impl AccountSheet {
         pending_focus: &mut Option<FocusHandle>,
         cx: &mut Context<Nimbra>,
     ) {
-        self.password
-            .update(cx, |input, cx| input.select_all_text(cx));
-        let focus = self.password.read(cx).focus_handle(cx);
+        let input = self.password.clone();
+        self.retype(&input, pending_focus, cx);
+    }
+
+    /// Puts the keyboard in `input`, its text selected to type over.
+    fn retype(
+        &mut self,
+        input: &Entity<TextInput>,
+        pending_focus: &mut Option<FocusHandle>,
+        cx: &mut Context<Nimbra>,
+    ) {
+        input.update(cx, |input, cx| input.select_all_text(cx));
+        let focus = input.read(cx).focus_handle(cx);
         // The window the form is in takes it (see `focus`).
         if self.in_settings {
             self.focus = Some(focus);
@@ -3163,36 +3349,60 @@ fn typed_servers(sheet: &AccountSheet, cx: &mut Context<Nimbra>) -> anyhow::Resu
             ),
             &sheet.certificates.0,
         ),
-        smtp: trusting(
-            Server::new(
-                &sheet.smtp_host.read(cx).text(),
-                port(&sheet.smtp_port, "outgoing")?,
-                sheet.smtp_security,
+        smtp: outgoing_login(
+            trusting(
+                Server::new(
+                    &sheet.smtp_host.read(cx).text(),
+                    port(&sheet.smtp_port, "outgoing")?,
+                    sheet.smtp_security,
+                ),
+                &sheet.certificates.1,
             ),
-            &sheet.certificates.1,
-        ),
+            sheet.smtp_login.then(|| {
+                (
+                    sheet.smtp_username.read(cx).text(),
+                    sheet.smtp_password.read(cx).text(),
+                )
+            }),
+        )?,
     };
     servers.check()?;
     Ok(servers)
 }
 
+/// The outgoing server signing in with its own user name and password (`own`, when the
+/// switch is on: both are needed), or as the account.
+fn outgoing_login(smtp: Server, own: Option<(String, String)>) -> anyhow::Result<Server> {
+    match own {
+        None => Ok(smtp),
+        Some((name, password)) if name.trim().is_empty() || password.is_empty() => {
+            anyhow::bail!(t!("accounts-smtp-login-missing").to_string())
+        }
+        Some((name, _)) => Ok(smtp.signing_in_as(&name)),
+    }
+}
+
 /// Saves an account's sign-in in the keychain, and forgets whichever it signed in with
-/// before. Blocking: macOS may ask first.
+/// before; with a password, the outgoing server's own (`smtp_password`), or forgets the one
+/// it had. Blocking: macOS may ask first.
 fn save_credential(
     id: &str,
     credential: Credential,
+    smtp_password: Option<String>,
 ) -> Result<(Credential, Option<String>), SharedString> {
+    let unsaved = |error: anyhow::Error| SharedString::from(format!("{error:#}"));
     match credential {
         Credential::Password(password) => {
-            crate::servers::store_password(id, &password)
-                .map_err(|error| SharedString::from(format!("{error:#}")))?;
+            crate::servers::store_password(id, &password).map_err(unsaved)?;
+            match smtp_password {
+                Some(smtp) => crate::servers::store_smtp_password(id, &smtp).map_err(unsaved)?,
+                None => crate::servers::forget_smtp_password(id),
+            }
             crate::microsoft::forget_refresh_token(id);
             Ok((Credential::Password(password), None))
         }
         Credential::Microsoft(tokens) => {
-            let saved = tokens
-                .saved_as(id)
-                .map_err(|error| SharedString::from(format!("{error:#}")))?;
+            let saved = tokens.saved_as(id).map_err(unsaved)?;
             crate::servers::forget_password(id);
             Ok((
                 Credential::Microsoft(Arc::new(saved)),
@@ -3217,10 +3427,13 @@ mod tests {
     #[test]
     fn a_google_address_with_no_password_goes_to_google_and_microsofts_to_microsoft() {
         for email in ["jo@gmail.com", "Jo@GoogleMail.com"] {
-            assert!(matches!(find_and_check(email, "", None), Checked::Google));
+            assert!(matches!(
+                find_and_check(email, "", "", None),
+                Checked::Google
+            ));
         }
         assert!(matches!(
-            find_and_check("jo@outlook.com", "", None),
+            find_and_check("jo@outlook.com", "", "", None),
             Checked::OAuth("Microsoft")
         ));
     }
@@ -3240,7 +3453,7 @@ mod tests {
     fn a_pasted_line_break_alone_is_no_password() {
         let gmail = crate::servers::gmail("jo@gmail.com");
         assert!(matches!(
-            find_and_check("jo@gmail.com", " \r\n", Some(gmail)),
+            find_and_check("jo@gmail.com", " \r\n", "", Some(gmail)),
             Checked::NoPassword
         ));
     }
@@ -3509,12 +3722,75 @@ mod tests {
         for email in ["jo@fastmail.com", "Jo@FastMail.fm"] {
             assert!(
                 matches!(
-                    find_and_check(email, " ", None),
+                    find_and_check(email, " ", "", None),
                     Checked::Jmap { fastmail: true }
                 ),
                 "{email}"
             );
         }
+    }
+
+    #[test]
+    fn the_outgoing_server_signs_in_with_its_own_login_only_when_it_is_on() {
+        let smtp = || Server::new("smtp.relay.example", 587, Security::StartTls);
+        let own = |name: &str, password: &str| Some((name.to_string(), password.to_string()));
+        assert_eq!(outgoing_login(smtp(), None).unwrap().username, None);
+        assert_eq!(
+            outgoing_login(smtp(), own(" relay-user ", "secret"))
+                .unwrap()
+                .username
+                .as_deref(),
+            Some("relay-user")
+        );
+        // On, both are needed.
+        for (name, password) in [("", "secret"), (" ", "secret"), ("relay-user", "")] {
+            let error = outgoing_login(smtp(), own(name, password)).unwrap_err();
+            assert_eq!(
+                error.to_string(),
+                "Type the outgoing server’s username and password."
+            );
+        }
+    }
+
+    #[test]
+    fn an_outgoing_server_refusing_its_own_login_says_so() {
+        let servers = |own: bool| {
+            let smtp = Server::new("smtp.relay.example", 587, Security::StartTls);
+            Servers {
+                username: "me@example.com".into(),
+                imap: Server::new("imap.example.com", 993, Security::Tls),
+                smtp: if own {
+                    smtp.signing_in_as("relay-user")
+                } else {
+                    smtp
+                },
+            }
+        };
+        let refused = || anyhow::Error::from(crate::smtp::AuthFailed);
+        let Checked::Failed {
+            why,
+            outgoing_login,
+            ..
+        } = failed("me@example.com", servers(true), &refused(), "outgoing")
+        else {
+            panic!("not a failure");
+        };
+        assert!(outgoing_login);
+        assert_eq!(
+            why,
+            "The outgoing (SMTP) server did not take its username and password."
+        );
+        // Signing in as the account, it is the account's password.
+        let Checked::Failed {
+            why,
+            outgoing_login,
+            ..
+        } = failed("me@example.com", servers(false), &refused(), "outgoing")
+        else {
+            panic!("not a failure");
+        };
+        assert!(!outgoing_login);
+        assert!(why.starts_with("The outgoing (SMTP) server did not take that password."));
     }
 
     #[test]
@@ -3560,7 +3836,7 @@ mod tests {
             smtp: Server::new("smtp.fastmail.com", 465, Security::Tls),
         };
         assert!(matches!(
-            find_and_check("jo@fastmail.com", "", Some(servers)),
+            find_and_check("jo@fastmail.com", "", "", Some(servers)),
             Checked::NoPassword
         ));
     }
@@ -3601,10 +3877,10 @@ mod live {
     #[ignore]
     fn live_the_sheet_checks_both_servers() {
         assert!(matches!(
-            find_and_check("sheet@example.org", "pass", Some(local())),
-            Checked::Works(_, _)
+            find_and_check("sheet@example.org", "pass", "", Some(local())),
+            Checked::Works(..)
         ));
-        match find_and_check("sheet@example.org", "wrong", Some(local())) {
+        match find_and_check("sheet@example.org", "wrong", "", Some(local())) {
             Checked::Failed { why, refused, .. } => {
                 assert!(
                     refused && why.contains("did not take that password"),
@@ -3615,7 +3891,7 @@ mod live {
         }
         let mut closed = local();
         closed.imap.port = 1;
-        match find_and_check("sheet@example.org", "pass", Some(closed)) {
+        match find_and_check("sheet@example.org", "pass", "", Some(closed)) {
             Checked::Failed { why, refused, .. } => {
                 assert!(!refused && why.contains("could not be reached"), "{why}")
             }

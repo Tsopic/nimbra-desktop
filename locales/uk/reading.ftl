@@ -227,6 +227,8 @@ reading-print-no-subject = (без теми)
 # Who a printed message went to; { $names } is a list of names.
 reading-print-to = кому: { $names }
 reading-print-cc = копія: { $names }
+reading-print-opened-pdf = На цій стільниці немає вікна друку, тож відкрився PDF. Надрукуйте його звідти.
+reading-print-failed = Не вдалося підготувати сторінки до друку. Спробуйте ще раз за мить.
 
 ## The email's own view (Show original)
 

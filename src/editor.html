@@ -673,8 +673,9 @@ body { font: 15px/1.6 Geist, -apple-system, BlinkMacSystemFont, sans-serif; -web
     else if (is(event, 'italic')) run('italic');
     else if (is(event, 'underline')) run('underline');
     else if (is(event, 'link')) run('link');
-    else if (mod && event.shiftKey && key === '7') run('insertOrderedList');
-    else if (mod && event.shiftKey && key === '8') run('insertUnorderedList');
+    // By the key's place, as `is` reads keys: with Shift, ⇧7 types "&" on most layouts.
+    else if (mod && event.shiftKey && pressed(event) === '7') run('insertOrderedList');
+    else if (mod && event.shiftKey && pressed(event) === '8') run('insertUnorderedList');
     else if (mod && key === 'z') {
       event.preventDefault();
       document.execCommand(event.shiftKey ? 'redo' : 'undo');

@@ -348,6 +348,24 @@ works once there is a stable release.
   fails, save the profile again. The keychain item can't be read while the screen is locked.
 - **A release went out broken.** Don't delete or move its tag. Fix the problem and release the next patch version.
 
+## Updating WebKit on Linux
+
+The Linux packages carry their own WPE WebKit, which shows every email, so keep it current: move to a new version when
+[wpewebkit.org](https://wpewebkit.org/release/) announces one, above all for its security advisories (WSA). A release
+never builds WebKit: it downloads the build `linux/wpe.lock` pins and checks its SHA-256, so forgetting this breaks
+nothing, it only leaves people on the older WebKit.
+
+1. `scripts/wpe-bump.sh source <version>` (for example `2.56.1`): checks the tarball's signature and writes its version
+   and SHA-256 to the lock and the Flatpak manifest. Commit and push it on a branch.
+2. `scripts/wpe-bump.sh build`: runs the `wpe` workflow on that branch (about two hours, on GitHub's free runners),
+   waits for it, and pins the two builds it published as the pre-release `wpe-<version>-<build>`. Commit the lock and
+   open a pull request; its Linux checks run the AppImage on Debian, Fedora, openSUSE and Arch with the new WebKit.
+3. Merge it, and release as usual.
+
+A change to WebKit's build options or patches (`linux/wpewebkit/`, `patches/wpewebkit-*.patch`) needs a new build
+number for the same version: raise `build` in the lock, then step 2. How the build works:
+[platforms.md](platforms.md#wpe-webkit).
+
 ## Later
 
 - **Attesting nimbra-core's releases** in its own repo, for those who use the engine on its own.

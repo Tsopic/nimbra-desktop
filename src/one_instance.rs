@@ -59,7 +59,9 @@ mod platform {
 
 /// Linux: the running Nimbra listens on a Unix socket in the user's runtime folder (only
 /// they can reach it); a second one hands it the `mailto:` links it was started with (from
-/// the desktop's mail handler), which also brings its window forward, and ends.
+/// the desktop's mail handler), which also brings its window forward, and ends. It hands
+/// over its activation token too (`TOKEN`), which lets the window come forward on Wayland
+/// rather than only be marked as wanting attention.
 #[cfg(target_os = "linux")]
 mod platform {
     use std::io::{Read, Write};
@@ -72,6 +74,9 @@ mod platform {
     /// At most this much is read from a second Nimbra: a few links.
     const MOST: u64 = 64 * 1024;
     const MOST_LINKS: usize = 16;
+    /// A line that hands over the second launch's activation token (`activation`). Not a
+    /// link, so a Nimbra from before it took tokens passes over it.
+    const TOKEN: &str = "activation-token ";
 
     pub fn claim() -> bool {
         let links = links_in(std::env::args().skip(1));
@@ -80,7 +85,7 @@ mod platform {
             post(Event::OpenUrls(links));
             return true;
         };
-        if hand_over(&socket, &links) {
+        if hand_over(&socket, &links, crate::activation::from_launch()) {
             return false;
         }
         // None listening there: what is left is from a Nimbra that has ended.
@@ -88,7 +93,9 @@ mod platform {
         match UnixListener::bind(&socket) {
             Ok(listener) => listen(listener),
             // Another one started at the same moment and took it.
-            Err(_) if hand_over(&socket, &links) => return false,
+            Err(_) if hand_over(&socket, &links, crate::activation::from_launch()) => {
+                return false;
+            }
             Err(_) => {}
         }
         if !links.is_empty() {
@@ -104,15 +111,30 @@ mod platform {
             .collect()
     }
 
-    /// Sends `links` (none: only to come forward) to the Nimbra listening at `socket`.
-    /// Whether one was.
-    fn hand_over(socket: &std::path::Path, links: &[String]) -> bool {
+    /// Sends `links` (none: only to come forward), and the activation `token` to come
+    /// forward with, to the Nimbra listening at `socket`. Whether one was.
+    fn hand_over(socket: &std::path::Path, links: &[String], token: Option<String>) -> bool {
         let Ok(mut stream) = UnixStream::connect(socket) else {
             return false;
         };
+        stream.write_all(message(links, token).as_bytes()).is_ok()
+    }
+
+    /// What a second launch sends: its links, a line each, then its token's line.
+    pub(super) fn message(links: &[String], token: Option<String>) -> String {
         let mut message = links.join("\n");
         message.push('\n');
-        stream.write_all(message.as_bytes()).is_ok()
+        if let Some(token) = token.filter(|token| crate::activation::usable(token)) {
+            message.push_str(TOKEN);
+            message.push_str(&token);
+            message.push('\n');
+        }
+        message
+    }
+
+    /// The token in a second launch's message, if it sent one.
+    pub(super) fn token_in(message: &str) -> Option<&str> {
+        message.lines().find_map(|line| line.strip_prefix(TOKEN))
     }
 
     fn listen(listener: UnixListener) {
@@ -123,6 +145,10 @@ mod platform {
                     let mut text = String::new();
                     if stream.take(MOST).read_to_string(&mut text).is_err() {
                         continue;
+                    }
+                    // Kept before the window is brought forward for the links.
+                    if let Some(token) = token_in(&text) {
+                        crate::activation::offer(token);
                     }
                     post(Event::OpenUrls(links_in(text.lines().map(str::to_string))));
                 }
@@ -174,5 +200,20 @@ mod tests {
             super::platform::links_in(args.into_iter()),
             vec!["mailto:a@b.c".to_string(), "MAILTO:c@d.e".to_string()]
         );
+    }
+
+    #[test]
+    fn a_second_launch_hands_over_its_links_and_token() {
+        use super::platform::{links_in, message, token_in};
+        let links = vec!["mailto:a@b.c".to_string()];
+        let sent = message(&links, Some("4f1c-9b0d".into()));
+        assert_eq!(sent, "mailto:a@b.c\nactivation-token 4f1c-9b0d\n");
+        assert_eq!(token_in(&sent), Some("4f1c-9b0d"));
+        // The token's line is no link.
+        assert_eq!(links_in(sent.lines().map(str::to_string)), links);
+        // None, or one that could not be a token: only the links.
+        assert_eq!(message(&links, None), "mailto:a@b.c\n");
+        assert_eq!(message(&[], Some("two words".into())), "\n");
+        assert_eq!(token_in("mailto:a@b.c\n"), None);
     }
 }

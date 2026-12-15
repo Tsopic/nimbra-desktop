@@ -233,7 +233,6 @@ pub fn set_open_at_login(_on: bool) -> Result<(), String> {
 /// browser with the AppImage's GTK, and needs a helper the AppImage doesn't carry.
 #[cfg(target_os = "linux")]
 pub fn open_link(link: &str) {
-    use gtk::gio;
     if std::env::var_os("NIMBRA_APPIMAGE_ENV").is_some() {
         let mut command = std::process::Command::new("xdg-open");
         command

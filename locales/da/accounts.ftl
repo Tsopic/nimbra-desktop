@@ -81,6 +81,7 @@ accounts-incoming = Indgående (IMAP)
 accounts-outgoing = Udgående (SMTP)
 accounts-port = Port
 accounts-security = Sikkerhed
+accounts-smtp-own-login = Brug et andet login til den udgående server (SMTP)
 accounts-password-hint = Adgangskode eller app-adgangskode
 accounts-username-hint = Som regel din adresse
 # The Gmail form’s app password field.
@@ -120,6 +121,8 @@ accounts-servers-not-found = Nimbra kunne ikke finde kontoens servere. Tjek dem 
 accounts-whole-address = Skriv hele din e-mailadresse.
 accounts-paste-token = Indsæt API-tokenet.
 accounts-type-password = Skriv kontoens adgangskode.
+accounts-smtp-login-missing = Skriv den udgående servers brugernavn og adgangskode.
+accounts-smtp-login-refused = Den udgående (SMTP) server godtog ikke sit brugernavn og sin adgangskode.
 # { $provider } is a provider’s name, such as Yahoo.
 accounts-oauth-missing = { $provider }-konti kræver { $provider }s eget login, som Nimbra ikke har endnu.
 accounts-microsoft-off = Login med Microsoft er slået fra i denne prøveudgave.

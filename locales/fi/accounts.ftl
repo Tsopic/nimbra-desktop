@@ -81,6 +81,7 @@ accounts-incoming = Saapuva (IMAP)
 accounts-outgoing = Lähtevä (SMTP)
 accounts-port = Portti
 accounts-security = Suojaus
+accounts-smtp-own-login = Käytä lähtevän postin palvelimelle (SMTP) eri kirjautumistietoja
 accounts-password-hint = Salasana tai sovellussalasana
 accounts-username-hint = Yleensä osoitteesi
 # The Gmail form’s app password field.
@@ -120,6 +121,8 @@ accounts-servers-not-found = Nimbra ei löytänyt tämän tilin palvelimia. Tark
 accounts-whole-address = Kirjoita koko sähköpostiosoitteesi.
 accounts-paste-token = Liitä API-tunnus.
 accounts-type-password = Kirjoita tilin salasana.
+accounts-smtp-login-missing = Kirjoita lähtevän postin palvelimen käyttäjänimi ja salasana.
+accounts-smtp-login-refused = Lähtevän postin (SMTP) palvelin ei hyväksynyt käyttäjänimeään ja salasanaansa.
 # { $provider } is a provider’s name, such as Yahoo.
 accounts-oauth-missing = Palvelun { $provider } tilit vaativat palvelun oman kirjautumisen, jota Nimbrassa ei vielä ole.
 accounts-microsoft-off = Microsoft-kirjautuminen ei ole käytössä tässä esiversiossa.

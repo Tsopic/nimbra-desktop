@@ -58,6 +58,8 @@ actions-menu-spam = Spam
 actions-menu-nowhere = Ende s’ka ku të zhvendoset.
 
 actions-menu-copy = Kopjo
+actions-menu-open-link = Hap lidhjen
+actions-menu-copy-link = Kopjo lidhjen
 
 # The composer's signature menu.
 actions-menu-no-signature = Pa nënshkrim

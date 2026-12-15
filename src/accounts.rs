@@ -161,6 +161,7 @@ impl Nimbra {
                                 Some(account),
                                 email.clone(),
                                 Credential::Microsoft(Arc::new(tokens)),
+                                None,
                                 crate::microsoft::servers(&email),
                                 false,
                                 cx,

@@ -221,6 +221,11 @@ reading-print-no-subject = (no subject)
 # Who a printed message went to; { $names } is a list of names.
 reading-print-to = to { $names }
 reading-print-cc = cc { $names }
+# Linux, where the desktop has no print dialog for apps: the pages opened in the
+# PDF viewer instead.
+reading-print-opened-pdf = No print dialog on this desktop, so it opened as a PDF. Print it from there.
+# Linux: the pages could not be made into a PDF to print.
+reading-print-failed = Couldn't get the pages ready to print. Try again in a moment.
 
 ## The email's own view (Show original)
 

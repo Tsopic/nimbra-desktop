@@ -58,6 +58,8 @@ actions-menu-spam = Roskaposti
 actions-menu-nowhere = Tätä ei voi vielä siirtää minnekään.
 
 actions-menu-copy = Kopioi
+actions-menu-open-link = Avaa linkki
+actions-menu-copy-link = Kopioi linkki
 
 # The composer's signature menu.
 actions-menu-no-signature = Ei allekirjoitusta

@@ -81,6 +81,7 @@ accounts-incoming = Hyrëse (IMAP)
 accounts-outgoing = Dalëse (SMTP)
 accounts-port = Porta
 accounts-security = Siguria
+accounts-smtp-own-login = Përdor një hyrje tjetër për serverin dalës (SMTP)
 accounts-password-hint = Fjalëkalim ose fjalëkalim aplikacioni
 accounts-username-hint = Zakonisht adresa juaj
 # The Gmail form’s app password field.
@@ -120,6 +121,8 @@ accounts-servers-not-found = Nimbra nuk i gjeti dot serverët e kësaj llogarie.
 accounts-whole-address = Shkruani adresën e plotë të emailit.
 accounts-paste-token = Ngjitni tokenin API.
 accounts-type-password = Shkruani fjalëkalimin e llogarisë.
+accounts-smtp-login-missing = Shkruani emrin e përdoruesit dhe fjalëkalimin e serverit dalës.
+accounts-smtp-login-refused = Serveri dalës (SMTP) nuk e pranoi emrin e tij të përdoruesit dhe fjalëkalimin.
 # { $provider } is a provider’s name, such as Yahoo.
 accounts-oauth-missing = Llogaritë { $provider } kërkojnë hyrjen e vetë { $provider }, të cilën Nimbra nuk e ka ende.
 accounts-microsoft-off = Hyrja me Microsoft është e çaktivizuar në këtë kopje paraprake.

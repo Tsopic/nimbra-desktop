@@ -58,6 +58,8 @@ actions-menu-spam = Søppelpost
 actions-menu-nowhere = Ingen steder å flytte dette til ennå.
 
 actions-menu-copy = Kopier
+actions-menu-open-link = Åpne lenke
+actions-menu-copy-link = Kopier lenke
 
 # The composer's signature menu.
 actions-menu-no-signature = Ingen signatur

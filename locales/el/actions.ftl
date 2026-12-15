@@ -58,6 +58,8 @@ actions-menu-spam = Ανεπιθύμητα
 actions-menu-nowhere = Δεν υπάρχει ακόμη πού να μετακινηθεί.
 
 actions-menu-copy = Αντιγραφή
+actions-menu-open-link = Άνοιγμα συνδέσμου
+actions-menu-copy-link = Αντιγραφή συνδέσμου
 
 # The composer's signature menu.
 actions-menu-no-signature = Χωρίς υπογραφή

@@ -896,12 +896,14 @@ impl Nimbra {
                 .unwrap_or_default(),
             _ => self.labels.iter().map(|l| l.name.clone()).collect(),
         };
+        // Shown as the sidebar names them (one inside the inbox without its part), looked
+        // for by their whole names.
+        let holder = keyboard::inbox_holder(labels.iter().map(String::as_str)).map(str::to_string);
         let places = system
-            .chain(
-                labels
-                    .into_iter()
-                    .map(|name| (name.clone().into(), in_word(&name), label_icon)),
-            )
+            .chain(labels.iter().map(|name| {
+                let shown = keyboard::shown_label(name, holder.as_deref());
+                (shown.to_string().into(), in_word(name), label_icon)
+            }))
             .filter(|(name, word, _)| {
                 name.to_lowercase().contains(&value) || word[3..].contains(&value)
             })
@@ -2152,12 +2154,18 @@ impl Nimbra {
                                                 super::list::row_tag(
                                                     t,
                                                     mail,
-                                                    first
-                                                        .map(|(index, label)| (label, tint(index))),
+                                                    first.map(|(index, label)| {
+                                                        (
+                                                            self.label_shown(account, &label.name),
+                                                            tint(index),
+                                                        )
+                                                    }),
                                                 )
                                                 .into_iter()
                                                 .chain(second.map(|(index, label)| {
-                                                    (short(&label.name, 18), tint(index))
+                                                    let name =
+                                                        self.label_shown(account, &label.name);
+                                                    (short(name, 18), tint(index))
                                                 }))
                                                 .map(|(label, tint)| pill(t, &label, tint)),
                                             )

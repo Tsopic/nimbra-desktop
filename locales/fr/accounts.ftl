@@ -81,6 +81,7 @@ accounts-incoming = Entrant (IMAP)
 accounts-outgoing = Sortant (SMTP)
 accounts-port = Port
 accounts-security = Sécurité
+accounts-smtp-own-login = Utiliser un autre identifiant pour le serveur sortant (SMTP)
 accounts-password-hint = Mot de passe ou mot de passe d’application
 accounts-username-hint = En général, votre adresse
 # The Gmail form’s app password field.
@@ -120,6 +121,8 @@ accounts-servers-not-found = Nimbra n’a pas trouvé les serveurs de ce compte.
 accounts-whole-address = Saisissez votre adresse e-mail complète.
 accounts-paste-token = Collez le jeton d’API.
 accounts-type-password = Saisissez le mot de passe du compte.
+accounts-smtp-login-missing = Saisissez le nom d’utilisateur et le mot de passe du serveur sortant.
+accounts-smtp-login-refused = Le serveur sortant (SMTP) n’a pas accepté son nom d’utilisateur et son mot de passe.
 # { $provider } is a provider’s name, such as Yahoo.
 accounts-oauth-missing = Les comptes { $provider } nécessitent la connexion propre à { $provider }, que Nimbra n’a pas encore.
 accounts-microsoft-off = La connexion avec Microsoft est désactivée dans cette version d’essai.

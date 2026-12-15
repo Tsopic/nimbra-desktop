@@ -1,0 +1,41 @@
+--- a/src/lib.c
++++ b/src/lib.c
+@@ -39,6 +39,9 @@
+ #include <gmodule.h>
+ #include <glib/gstdio.h>
+ #include <locale.h>
++#ifndef _WIN32
++#include <dlfcn.h>
++#endif
+ 
+ #ifdef _WIN32
+ #include <windows.h>
+@@ -880,6 +883,28 @@
+ enchant_load_providers (EnchantBroker * broker)
+ {
+ 	char *module_dir = enchant_relocate (PKGLIBDIR "-" ENCHANT_MAJOR_VERSION);
++#ifndef _WIN32
++	/* Nimbra: the modules beside this library, wherever it was moved
++	   (<libdir>/enchant-2), before the folder it was built for. */
++	Dl_info info;
++	if (dladdr ((void *) enchant_broker_init, &info) && info.dli_fname)
++		{
++			char *real = realpath (info.dli_fname, NULL);
++			if (real)
++				{
++					char *dir = g_path_get_dirname (real);
++					char *beside = g_build_filename (dir, "enchant-" ENCHANT_MAJOR_VERSION, NULL);
++					if (g_file_test (beside, G_FILE_TEST_IS_DIR))
++						{
++							free (module_dir);
++							module_dir = strdup (beside);
++						}
++					g_free (beside);
++					g_free (dir);
++					free (real);
++				}
++		}
++#endif
+ 	if (module_dir)
+ 		enchant_load_providers_in_dir (broker, module_dir);
+ 	free (module_dir);

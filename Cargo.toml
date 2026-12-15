@@ -2,7 +2,7 @@
 name = "nimbra"
 # `src/bin/nimbra-mcp.rs` is the assistants' helper; `cargo run` runs the app.
 default-run = "nimbra"
-version = "0.1.64"
+version = "0.1.66"
 edition = "2024"
 # GPUI 0.3 follows the latest stable Rust.
 rust-version = "1.100"
@@ -11,7 +11,7 @@ rust-version = "1.100"
 # The mail engine, shared with the iOS app (github.com/nimbra-mail/core), pinned to a
 # release tag. To build against a local checkout in ../core instead, run
 # `scripts/local-core.sh on` (a gitignored Cargo patch; see docs/development.md).
-nimbra-core = { git = "https://github.com/nimbra-mail/core", tag = "v0.1.77" }
+nimbra-core = { git = "https://github.com/nimbra-mail/core", tag = "v0.1.78" }
 anyhow = "1.0.105"
 base64 = "0.22"
 # With month and day names in each language Nimbra speaks, for dates off macOS (`when.rs`).
@@ -21,12 +21,12 @@ chrono = { version = "0.4.45", features = ["unstable-locales"] }
 ego-tree = "0.11"
 futures = "0.3"
 getrandom = "0.2"
-# Without the default `wayland` feature: on Linux GPUI draws through X11 (XWayland in a
-# Wayland session), where WebKitGTK can be embedded in its window (`src/webview/linux.rs`).
-gpui = { version = "0.3.0", default-features = false, features = ["font-kit", "windows-manifest", "x11"] }
+# On Linux GPUI draws through Wayland in a Wayland session and through X11 in an X11 one
+# (NIMBRA_X11=1 holds it to X11, through XWayland; `src/session.rs`).
+gpui = { version = "0.3.0", default-features = false, features = ["font-kit", "windows-manifest", "wayland", "x11"] }
 # The platform GPUI runs on (`gpui_platform::application()` in `src/main.rs`). Shaders are
 # compiled when the app starts, so building needs no Metal toolchain.
-gpui_platform = { version = "0.3.0", default-features = false, features = ["font-kit", "runtime_shaders", "x11"] }
+gpui_platform = { version = "0.3.0", default-features = false, features = ["font-kit", "runtime_shaders", "wayland", "x11"] }
 # Already built for gpui (same version and formats): pictures are laid onto white once,
 # when they arrive (`pictures::on_white`), and an email's picture is read once, off the
 # main thread (`mail_views::picture`; TIFF on macOS).
@@ -62,7 +62,7 @@ rmcp = { version = "~3.13", default-features = false, features = ["client", "ser
 # Reads the translations' syntax, to check every language's messages against English's.
 fluent-syntax = "0.12"
 # The same engine with its test helpers (temporary stores), for the app's own tests.
-nimbra-core = { git = "https://github.com/nimbra-mail/core", tag = "v0.1.77", features = ["test-support"] }
+nimbra-core = { git = "https://github.com/nimbra-mail/core", tag = "v0.1.78", features = ["test-support"] }
 # GPUI's test app and windows (`TestAppContext`), to drive the app's views in tests.
 gpui = { version = "0.3.0", default-features = false, features = ["test-support"] }
 
@@ -122,29 +122,36 @@ windows = { version = "0.62", features = [
 # says where an installed one is.
 libsqlite3-sys = { version = "0.40", optional = true }
 
-# What wry does not pass on for WebKitGTK (`src/webview/linux.rs`, `src/gtk_loop.rs`), at the
-# versions wry uses; and D-Bus for notifications, the unread badge and the desktop's settings.
+# Linux's own: GLib for WPE WebKit's thread (`src/webview/wpe/`) and GIO for the default
+# apps (`src/freedesktop.rs`, `src/system.rs`); D-Bus for notifications, the unread badge
+# and the desktop's settings; and X11's pointer (`src/x11.rs`), on the x11rb GPUI uses.
 [target.'cfg(target_os = "linux")'.dependencies]
-cairo-rs = { version = "0.22", features = ["png"] }
+# The print portal (`src/print_linux/`), at the version GPUI already uses for its portals;
+# with the window's handle (`raw_handle`), exported on Wayland (`wayland`: xdg-foreign, on
+# the system libwayland GPUI uses), so the dialog is the window's.
+ashpd = { version = "0.13", default-features = false, features = [
+    "async-io", "print", "raw_handle", "wayland",
+] }
+# The printed pages' pictures, compressed in the PDF (`src/print_linux/pdf.rs`); already
+# built for the image crates.
+flate2 = "1"
 # Checks that the tarball's update is Nimbra's (src/update_linux.rs): verifying only.
 ed25519-dalek = { version = "3", default-features = false }
-gdkx11 = "0.19"
-gtk = "0.19"
+gio = "0.22"
+glib = "0.22"
 libc = "0.2"
-webkit2gtk = { version = "3", features = ["v2_38"] }
-x11-dl = "2.21"
+x11rb = "0.13"
 zbus = "5"
 
+# The Windows exe's icon and version details (build.rs), compiled with the Windows SDK's
+# resource compiler. Only used when building on Windows.
 [build-dependencies]
-# Native notification panel, compiled only when targeting macOS.
-cc = "1"
-# Windows icon and version details compiled with the Windows SDK's resource compiler.
 winresource = "0.1"
 
 [features]
 vendored-openssl = ["libsqlite3-sys/bundled-sqlcipher-vendored-openssl"]
 
-[target.'cfg(any(target_os = "macos", target_os = "windows", target_os = "linux"))'.dependencies]
+[target.'cfg(any(target_os = "macos", target_os = "windows"))'.dependencies]
 wry = "0.58"
 
 # GPUI 0.3.0 with Nimbra's patch (patches/gpui.patch says what it changes and why): the

@@ -1,0 +1,127 @@
+diff --git a/Source/WebKit/Shared/ProcessExecutablePath.h b/Source/WebKit/Shared/ProcessExecutablePath.h
+--- a/Source/WebKit/Shared/ProcessExecutablePath.h
++++ b/Source/WebKit/Shared/ProcessExecutablePath.h
+@@ -34,5 +34,12 @@ String executablePathOfNetworkProcess();
+ #if ENABLE(GPU_PROCESS)
+ String executablePathOfGPUProcess();
+ #endif
++#if USE(GLIB)
++// The folder libWPEWebKit was loaded from, when the helper processes are installed beside it
++// (<folder>/wpe-webkit-<api>/): a copy moved away from the prefix it was built for, as an
++// application carries it. Empty for a copy in its own prefix.
++const String& relocatedLibraryDirectory();
++String relocatedPackageLibraryDirectory();
++#endif
+ 
+ }
+diff --git a/Source/WebKit/Shared/glib/ProcessExecutablePathGLib.cpp b/Source/WebKit/Shared/glib/ProcessExecutablePathGLib.cpp
+--- a/Source/WebKit/Shared/glib/ProcessExecutablePathGLib.cpp
++++ b/Source/WebKit/Shared/glib/ProcessExecutablePathGLib.cpp
+@@ -27,7 +27,11 @@
+ #include "config.h"
+ #include "ProcessExecutablePath.h"
+ 
++#include <dlfcn.h>
++#include <stdlib.h>
+ #include <glib.h>
++#include <wtf/NeverDestroyed.h>
++#include <wtf/glib/GUniquePtr.h>
+ #include <wtf/FileSystem.h>
+ 
+ namespace WebKit {
+@@ -42,8 +46,44 @@ static String getExecutablePath()
+ }
+ #endif
+ 
++const String& relocatedLibraryDirectory()
++{
++    static NeverDestroyed<String> directory = [] {
++        Dl_info info;
++        if (!dladdr(reinterpret_cast<const void*>(&relocatedLibraryDirectory), &info) || !info.dli_fname)
++            return String();
++        // Resolved, so the sandbox binds the folder by a path with no links or "..".
++        std::unique_ptr<char, decltype(&free)> library(realpath(info.dli_fname, nullptr), free);
++        if (!library)
++            return String();
++        CString path = FileSystem::fileSystemRepresentation(FileSystem::parentPath(FileSystem::stringFromFileSystemRepresentation(library.get())));
++        if (path.isNull() || !g_strcmp0(path.data(), LIBDIR))
++            return String();
++        GUniquePtr<char> helpers(g_build_filename(path.data(), FileSystem::pathFileName(FileSystem::stringFromFileSystemRepresentation(PKGLIBEXECDIR)).utf8().data(), nullptr));
++        if (!g_file_test(helpers.get(), G_FILE_TEST_IS_DIR))
++            return String();
++        return FileSystem::stringFromFileSystemRepresentation(path.data());
++    }();
++    return directory.get();
++}
++
++String relocatedPackageLibraryDirectory()
++{
++    const auto& directory = relocatedLibraryDirectory();
++    if (directory.isNull())
++        return { };
++    return FileSystem::pathByAppendingComponent(directory, FileSystem::pathFileName(FileSystem::stringFromFileSystemRepresentation(PKGLIBEXECDIR)));
++}
++
+ static String findWebKitProcess(const ASCIILiteral processName)
+ {
++    auto relocated = relocatedPackageLibraryDirectory();
++    if (!relocated.isNull()) {
++        String processPath = FileSystem::pathByAppendingComponent(relocated, processName);
++        if (FileSystem::fileExists(processPath))
++            return processPath;
++    }
++
+ #if ENABLE(DEVELOPER_MODE)
+     static const char* execDirectory = g_getenv("WEBKIT_EXEC_PATH");
+     if (execDirectory) {
+diff --git a/Source/WebKit/UIProcess/API/glib/WebKitWebContext.cpp b/Source/WebKit/UIProcess/API/glib/WebKitWebContext.cpp
+--- a/Source/WebKit/UIProcess/API/glib/WebKitWebContext.cpp
++++ b/Source/WebKit/UIProcess/API/glib/WebKitWebContext.cpp
+@@ -52,6 +52,7 @@
+ #include "WebKitWebsitePoliciesPrivate.h"
+ #include "WebNotificationManagerProxy.h"
+ #include "WebProcessMessages.h"
++#include "ProcessExecutablePath.h"
+ #include "WebURLSchemeHandler.h"
+ #include "WebsiteDataStore.h"
+ #include "WebsiteDataType.h"
+@@ -347,6 +348,15 @@ static const char* injectedBundleDirectory()
+     if (bundleDirectory && g_file_test(bundleDirectory, G_FILE_TEST_IS_DIR))
+         return bundleDirectory;
+ 
++    static NeverDestroyed<CString> relocatedBundlePath = [] {
++        auto relocated = relocatedPackageLibraryDirectory();
++        if (relocated.isNull())
++            return CString();
++        return FileSystem::fileSystemRepresentation(FileSystem::pathByAppendingComponent(relocated, "injected-bundle"_s));
++    }();
++    if (!relocatedBundlePath.get().isNull())
++        return relocatedBundlePath.get().data();
++
+     static const char* injectedBundlePath = PKGLIBDIR G_DIR_SEPARATOR_S "injected-bundle" G_DIR_SEPARATOR_S;
+     return injectedBundlePath;
+ }
+diff --git a/Source/WebKit/UIProcess/Launcher/glib/BubblewrapLauncher.cpp b/Source/WebKit/UIProcess/Launcher/glib/BubblewrapLauncher.cpp
+--- a/Source/WebKit/UIProcess/Launcher/glib/BubblewrapLauncher.cpp
++++ b/Source/WebKit/UIProcess/Launcher/glib/BubblewrapLauncher.cpp
+@@ -20,6 +20,7 @@
+ 
+ #if ENABLE(BUBBLEWRAP_SANDBOX)
+ 
++#include "ProcessExecutablePath.h"
+ #include "XDGDBusProxy.h"
+ #include <fcntl.h>
+ #include <glib.h>
+@@ -845,6 +846,12 @@ GRefPtr<GSubprocess> bubblewrapSpawn(GSubprocessLauncher* launcher, const Proces
+         "--ro-bind-try", PKGLIBEXECDIR, PKGLIBEXECDIR,
+     };
+ 
++    // A copy moved away from its prefix: its libraries and helpers, wherever they are.
++    if (const auto& relocated = relocatedLibraryDirectory(); !relocated.isNull()) {
++        auto path = FileSystem::fileSystemRepresentation(relocated);
++        sandboxArgs.appendList<CString>({ "--ro-bind-try", path, path });
++    }
++
+     if (enableDebugPermissions()) {
+         const char* dataDir = g_get_user_data_dir();
+         GUniquePtr<char> rrOutputDir(g_build_filename(dataDir, "rr", nullptr));

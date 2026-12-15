@@ -1,5 +1,7 @@
 //! Notification Center's authorization, separate from Nimbra's new-mail switch.
 //! A denied app can still have an enabled alert style in its saved settings.
+// Off a Mac only the tests use it.
+#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum Access {
     #[default]
@@ -22,10 +24,6 @@ impl Access {
             2 | 4 => Self::Ready,
             _ => Self::Failed,
         }
-    }
-
-    pub fn needs_setup(self) -> bool {
-        matches!(self, Self::NotAsked | Self::Denied | Self::Quiet)
     }
 }
 
@@ -82,20 +80,5 @@ mod tests {
         assert!(current.accept(after, Access::Ready));
         assert!(!current.accept(before, Access::Denied));
         assert_eq!(current.access, Access::Ready);
-    }
-
-    #[test]
-    fn only_actionable_permissions_offer_setup_in_the_sidebar() {
-        for status in [Access::NotAsked, Access::Denied, Access::Quiet] {
-            assert!(status.needs_setup());
-        }
-        for status in [
-            Access::Ready,
-            Access::Failed,
-            Access::Checking,
-            Access::Unbundled,
-        ] {
-            assert!(!status.needs_setup());
-        }
     }
 }

@@ -81,6 +81,7 @@ accounts-incoming = Вхідна (IMAP)
 accounts-outgoing = Вихідна (SMTP)
 accounts-port = Порт
 accounts-security = Захист
+accounts-smtp-own-login = Використовувати інший вхід для сервера вихідної пошти (SMTP)
 accounts-password-hint = Пароль або пароль застосунку
 accounts-username-hint = Зазвичай ваша адреса
 # The Gmail form’s app password field.
@@ -120,6 +121,8 @@ accounts-servers-not-found = Nimbra не вдалося знайти серве�
 accounts-whole-address = Введіть повну адресу електронної пошти.
 accounts-paste-token = Вставте токен API.
 accounts-type-password = Введіть пароль облікового запису.
+accounts-smtp-login-missing = Введіть ім’я користувача й пароль сервера вихідної пошти.
+accounts-smtp-login-refused = Сервер вихідної пошти (SMTP) не прийняв свої ім’я користувача й пароль.
 # { $provider } is a provider’s name, such as Yahoo.
 accounts-oauth-missing = Облікові записи { $provider } потребують власного входу { $provider }, якого в Nimbra ще немає.
 accounts-microsoft-off = Вхід через Microsoft вимкнено в цій попередній версії.
