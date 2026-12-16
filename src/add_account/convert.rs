@@ -76,6 +76,9 @@ fn replace_imap(
     if let Some(budget) = settings.account_budget.remove(old) {
         settings.account_budget.insert(id.to_owned(), budget);
     }
+    if settings.muted_accounts.remove(old) {
+        settings.muted_accounts.insert(id.to_owned());
+    }
     if settings.background_push.remove(old) {
         settings.background_push.insert(id.to_owned());
     }
@@ -880,6 +883,7 @@ mod tests {
         settings
             .account_budget
             .insert("ab".into(), nimbra_core::mailstore::CacheBudget::Gb1);
+        settings.muted_accounts.insert("ab".into());
         let signature = settings.add_signature("ab").unwrap();
         settings.set_default_signature("ab", Some(&signature));
         settings.alias_signature.insert(
@@ -909,6 +913,7 @@ mod tests {
             settings.budget_for("ef"),
             nimbra_core::mailstore::CacheBudget::Gb1
         );
+        assert_eq!(settings.muted_accounts, ["ef".into()].into());
         assert!(!settings.account_budget.contains_key("ab"));
         assert_eq!(settings.sync_for("ef"), SyncLimit::Recent500);
         assert_eq!(settings.keep_mail_for("ef"), Window::ThreeMonths);

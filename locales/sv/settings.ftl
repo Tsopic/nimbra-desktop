@@ -379,6 +379,7 @@ settings-shortcuts-preset-detail =
 # Settings › Notifications
 
 settings-notify = Meddela mig om ny e-post
+settings-mute-new-mail = Stäng av notiser om ny e-post
 # Under a switch the system's settings keep from working.
 settings-notifications-blocked = Avstängt för Nimbra i { -notification-settings }.
 # Setup in the macOS Notifications pane. Allow Notifications is the system switch.

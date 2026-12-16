@@ -374,6 +374,7 @@ settings-shortcuts-preset-detail =
 # Settings › Notifications
 
 settings-notify = 새로운 메일 알림
+settings-mute-new-mail = 새 메일 알림 끄기
 # Under a switch the system's settings keep from working.
 settings-notifications-blocked = { -notification-settings }에서 Nimbra에 대해 꺼져 있습니다.
 # Setup in the macOS Notifications pane. Allow Notifications is the system switch.

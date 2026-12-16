@@ -121,31 +121,31 @@ folder in [`locales/`](locales/), with one [Fluent](https://projectfluent.org) f
 <!-- i18n:start -->
 | Language | Translated | Coverage |
 | --- | --- | --- |
-| English (`en-US`) | 2281 of 2281 | 100% |
-| Deutsch (`de`) | 2281 of 2281 | 100% |
-| Français (`fr`) | 2281 of 2281 | 100% |
-| Español (`es`) | 2281 of 2281 | 100% |
-| Italiano (`it`) | 2281 of 2281 | 100% |
-| Português (Brasil) (`pt-BR`) | 2281 of 2281 | 100% |
-| Português (Portugal) (`pt-PT`) | 2281 of 2281 | 100% |
-| Shqip (`sq`) | 2281 of 2281 | 100% |
-| Nederlands (`nl`) | 2281 of 2281 | 100% |
-| Dansk (`da`) | 2281 of 2281 | 100% |
-| Svenska (`sv`) | 2281 of 2281 | 100% |
-| Norsk bokmål (`nb`) | 2281 of 2281 | 100% |
-| Polski (`pl`) | 2281 of 2281 | 100% |
-| Čeština (`cs`) | 2281 of 2281 | 100% |
-| Türkçe (`tr`) | 2281 of 2281 | 100% |
-| Русский (`ru`) | 2281 of 2281 | 100% |
-| Українська (`uk`) | 2281 of 2281 | 100% |
-| 日本語 (`ja`) | 2281 of 2281 | 100% |
-| 한국어 (`ko`) | 2281 of 2281 | 100% |
-| 简体中文 (`zh-Hans`) | 2281 of 2281 | 100% |
-| 繁體中文 (`zh-Hant`) | 2281 of 2281 | 100% |
-| Suomi (`fi`) | 2281 of 2281 | 100% |
-| Magyar (`hu`) | 2281 of 2281 | 100% |
-| Română (`ro`) | 2281 of 2281 | 100% |
-| Ελληνικά (`el`) | 2281 of 2281 | 100% |
+| English (`en-US`) | 2282 of 2282 | 100% |
+| Deutsch (`de`) | 2282 of 2282 | 100% |
+| Français (`fr`) | 2282 of 2282 | 100% |
+| Español (`es`) | 2282 of 2282 | 100% |
+| Italiano (`it`) | 2282 of 2282 | 100% |
+| Português (Brasil) (`pt-BR`) | 2282 of 2282 | 100% |
+| Português (Portugal) (`pt-PT`) | 2282 of 2282 | 100% |
+| Shqip (`sq`) | 2282 of 2282 | 100% |
+| Nederlands (`nl`) | 2282 of 2282 | 100% |
+| Dansk (`da`) | 2282 of 2282 | 100% |
+| Svenska (`sv`) | 2282 of 2282 | 100% |
+| Norsk bokmål (`nb`) | 2282 of 2282 | 100% |
+| Polski (`pl`) | 2282 of 2282 | 100% |
+| Čeština (`cs`) | 2282 of 2282 | 100% |
+| Türkçe (`tr`) | 2282 of 2282 | 100% |
+| Русский (`ru`) | 2282 of 2282 | 100% |
+| Українська (`uk`) | 2282 of 2282 | 100% |
+| 日本語 (`ja`) | 2282 of 2282 | 100% |
+| 한국어 (`ko`) | 2282 of 2282 | 100% |
+| 简体中文 (`zh-Hans`) | 2282 of 2282 | 100% |
+| 繁體中文 (`zh-Hant`) | 2282 of 2282 | 100% |
+| Suomi (`fi`) | 2282 of 2282 | 100% |
+| Magyar (`hu`) | 2282 of 2282 | 100% |
+| Română (`ro`) | 2282 of 2282 | 100% |
+| Ελληνικά (`el`) | 2282 of 2282 | 100% |
 <!-- i18n:end -->
 
 - **Changing app text?** Translate every new or changed message in every supported language in the same pull

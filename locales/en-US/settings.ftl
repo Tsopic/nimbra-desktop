@@ -381,6 +381,7 @@ settings-shortcuts-preset-detail =
 # Settings › Notifications
 
 settings-notify = Notify me about new mail
+settings-mute-new-mail = Mute new mail notifications
 # Under a switch the system's settings keep from working.
 settings-notifications-blocked = Turned off for Nimbra in { -notification-settings }.
 settings-notify-about = Notify about

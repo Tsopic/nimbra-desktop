@@ -11,7 +11,7 @@ rust-version = "1.100"
 # Integration preview of the matching core changes. Return to the official
 # release tag once those APIs land. For a local checkout in ../core, see
 # docs/development.md and set the Cargo patch source to the same URL.
-nimbra-core = { git = "https://github.com/Tsopic/nimbra-core", rev = "7852b30669633f83085361830efe3ee57da423d6", features = ["jmap-shared"] }
+nimbra-core = { git = "https://github.com/Tsopic/nimbra-core", rev = "f5ec87352a04c41bdf8da1b07282feeb5ff532cb", features = ["jmap-shared"] }
 anyhow = "1.0.105"
 base64 = "0.22"
 # With month and day names in each language Nimbra speaks, for dates off macOS (`when.rs`).
@@ -63,7 +63,7 @@ rmcp = { version = "~3.13", default-features = false, features = ["client", "ser
 # Reads the translations' syntax, to check every language's messages against English's.
 fluent-syntax = "0.12"
 # The same engine with its test helpers (temporary stores), for the app's own tests.
-nimbra-core = { git = "https://github.com/Tsopic/nimbra-core", rev = "7852b30669633f83085361830efe3ee57da423d6", features = ["test-support"] }
+nimbra-core = { git = "https://github.com/Tsopic/nimbra-core", rev = "f5ec87352a04c41bdf8da1b07282feeb5ff532cb", features = ["test-support"] }
 # GPUI's test app and windows (`TestAppContext`), to drive the app's views in tests.
 gpui = { version = "0.3.0", default-features = false, features = ["test-support"] }
 

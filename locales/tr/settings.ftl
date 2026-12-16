@@ -379,6 +379,7 @@ settings-shortcuts-preset-detail =
 # Settings › Notifications
 
 settings-notify = Yeni postalar için bildirim gönder
+settings-mute-new-mail = Yeni e-posta bildirimlerini sessize al
 # Under a switch the system's settings keep from working.
 settings-notifications-blocked = { -notification-settings } bölümünde Nimbra için kapalı.
 # Setup in the macOS Notifications pane. Allow Notifications is the system switch.
