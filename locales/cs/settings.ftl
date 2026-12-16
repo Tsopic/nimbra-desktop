@@ -418,6 +418,7 @@ settings-shortcuts-preset-detail =
 # Settings › Notifications
 
 settings-notify = Upozorňovat na novou poštu
+settings-mute-new-mail = Ztlumit oznámení o nové poště
 # Under a switch the system's settings keep from working.
 settings-notifications-blocked = Pro Nimbru vypnuto v: { -notification-settings }.
 # Setup in the macOS Notifications pane. Allow Notifications is the system switch.

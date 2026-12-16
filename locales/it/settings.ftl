@@ -395,6 +395,7 @@ settings-shortcuts-preset-detail =
 # Settings › Notifications
 
 settings-notify = Avvisami della nuova posta
+settings-mute-new-mail = Silenzia le notifiche dei nuovi messaggi
 # Under a switch the system's settings keep from working.
 settings-notifications-blocked = Disattivate per Nimbra { $os ->
         [linux] nelle impostazioni di notifica del desktop

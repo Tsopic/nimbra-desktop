@@ -5019,6 +5019,35 @@ impl SettingsWindow {
         });
     }
 
+    /// Both Settings pages edit the same account, even if the inbox on screen changes.
+    fn mute_switch(
+        &self,
+        t: &Theme,
+        account: String,
+        index: usize,
+        cx: &mut Context<Self>,
+    ) -> Stateful<Div> {
+        let muted = self
+            .owner
+            .read(cx)
+            .settings
+            .muted_accounts
+            .contains(&account);
+        let id = ("mute-account", index);
+        switch(t, muted)
+            .id(id)
+            .stop(self.stops.get(id, cx).round(10.5), t)
+            .on_click(cx.listener(move |this, _, _, cx| {
+                this.set(cx, |n| {
+                    if n.account_ref(&account).is_some()
+                        && !n.settings.muted_accounts.remove(&account)
+                    {
+                        n.settings.muted_accounts.insert(account.clone());
+                    }
+                });
+            }))
+    }
+
     /// Accounts › an account (its pencil): what it is called in the sidebar, its colour,
     /// and signing in again (or, for its own servers, changing them).
     fn account_page(
@@ -5128,7 +5157,20 @@ impl SettingsWindow {
         let mut sign_in = vec![sign_in_row];
         sign_in.extend(self.jmap_row(t, &account, cx));
         let mut out = vec![
-            group(t, None, vec![name_row, color_row]),
+            group(
+                t,
+                None,
+                vec![
+                    name_row,
+                    color_row,
+                    row(
+                        t,
+                        &t!("settings-mute-new-mail"),
+                        "",
+                        self.mute_switch(t, account.id.clone(), 0, cx),
+                    ),
+                ],
+            ),
             group(t, Some(&t!("settings-account-sign-in")), sign_in),
             self.smime_group(t, &account, cx),
         ];
@@ -7506,10 +7548,32 @@ impl SettingsWindow {
             })
             .collect();
         rows.extend([about_row, sound_row, pictures_row, badge_row, counts_row]);
-        vec![
-            group(t, None, rows),
-            group(t, Some(&t!("settings-notification-buttons")), buttons),
-        ]
+        let mut groups = vec![group(t, None, rows)];
+        let accounts: Vec<_> = self
+            .owner
+            .read(cx)
+            .settings
+            .accounts
+            .iter()
+            .map(|a| (a.id.clone(), a.shown_name().to_owned(), a.email.clone()))
+            .collect();
+        if !accounts.is_empty() {
+            let switches = accounts
+                .into_iter()
+                .enumerate()
+                .map(|(i, (id, name, email))| {
+                    let detail = if name == email { "" } else { &email };
+                    row(t, &name, detail, self.mute_switch(t, id, i, cx))
+                })
+                .collect();
+            groups.push(group(t, Some(&t!("settings-mute-new-mail")), switches));
+        }
+        groups.push(group(
+            t,
+            Some(&t!("settings-notification-buttons")),
+            buttons,
+        ));
+        groups
     }
 
     fn privacy(&mut self, t: &Theme, cx: &mut Context<Self>) -> Vec<AnyElement> {

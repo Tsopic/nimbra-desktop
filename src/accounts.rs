@@ -1607,6 +1607,7 @@ impl Nimbra {
             forget_previews(&gone);
         });
         self.settings.accounts.retain(|a| a.id != account);
+        self.settings.muted_accounts.remove(&account);
         self.forget_db(&account);
         self.others.remove(&account);
         self.notify_feeds.remove(&account);

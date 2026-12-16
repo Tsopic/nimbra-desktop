@@ -391,6 +391,7 @@ settings-shortcuts-preset-detail =
 # Settings › Notifications
 
 settings-notify = Ilmoita uusista viesteistä
+settings-mute-new-mail = Mykistä uusien viestien ilmoitukset
 # Under a switch the system's settings keep from working.
 settings-notifications-blocked = Poistettu käytöstä Nimbralta { -notification-settings }.
 # Setup in the macOS Notifications pane. Allow Notifications is the system switch.

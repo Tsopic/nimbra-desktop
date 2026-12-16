@@ -72,6 +72,9 @@ fn replace_imap(
     if let Some(aliases) = settings.alias_signature.remove(old) {
         settings.alias_signature.insert(id.to_owned(), aliases);
     }
+    if settings.muted_accounts.remove(old) {
+        settings.muted_accounts.insert(id.to_owned());
+    }
     settings.forget_label_colors(old);
     settings.sidebar_order.remove(&format!("labels:{old}"));
     true
@@ -710,6 +713,7 @@ mod tests {
             default_account: Some("ab".into()),
             ..Settings::default()
         };
+        settings.muted_accounts.insert("ab".into());
         let signature = settings.add_signature("ab").unwrap();
         settings.set_default_signature("ab", Some(&signature));
         settings.alias_signature.insert(
@@ -728,6 +732,7 @@ mod tests {
         expected.jmap = Some(session());
         assert_eq!(settings.accounts[1], expected);
         assert_eq!(settings.active, "ef");
+        assert_eq!(settings.muted_accounts, ["ef".into()].into());
         assert_eq!(settings.default_account.as_deref(), Some("ef"));
         assert_eq!(settings.signature(&signature).unwrap().account, "ef");
         assert_eq!(settings.default_signature["ef"], signature);

@@ -391,6 +391,7 @@ settings-shortcuts-preset-detail =
 # Settings › Notifications
 
 settings-notify = M’avertir des nouveaux messages
+settings-mute-new-mail = Désactiver les notifications de nouveaux messages
 # Under a switch the system's settings keep from working.
 settings-notifications-blocked = Désactivées pour Nimbra dans { -notification-settings }.
 # Setup in the macOS Notifications pane. Allow Notifications is the system switch.

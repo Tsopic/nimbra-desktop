@@ -402,6 +402,7 @@ settings-shortcuts-preset-detail =
 # Settings › Notifications
 
 settings-notify = Уведомлять о новой почте
+settings-mute-new-mail = Отключить уведомления о новых письмах
 # Under a switch the system's settings keep from working.
 settings-notifications-blocked = Отключено для Nimbra { -notification-settings }.
 # Setup in the macOS Notifications pane. Allow Notifications is the system switch.
