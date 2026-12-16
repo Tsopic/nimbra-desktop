@@ -384,6 +384,7 @@ settings-shortcuts-preset-detail =
 # Settings › Notifications
 
 settings-notify = Notifică-mă despre mesajele noi
+settings-mute-new-mail = Dezactivează notificările pentru mesaje noi
 # Under a switch the system's settings keep from working.
 settings-notifications-blocked = Dezactivat pentru Nimbra în { -notification-settings }.
 # Setup in the macOS Notifications pane. Allow Notifications is the system switch.

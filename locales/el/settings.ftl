@@ -379,6 +379,7 @@ settings-shortcuts-preset-detail =
 # Settings › Notifications
 
 settings-notify = Γνωστοποίηση για νέα μηνύματα
+settings-mute-new-mail = Σίγαση ειδοποιήσεων για νέα μηνύματα
 # Under a switch the system's settings keep from working.
 settings-notifications-blocked = Απενεργοποιημένες για το Nimbra στις { -notification-settings }.
 # Setup in the macOS Notifications pane. Allow Notifications is the system switch.

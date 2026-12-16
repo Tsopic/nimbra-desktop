@@ -394,6 +394,7 @@ settings-shortcuts-preset-detail =
 # Settings › Notifications
 
 settings-notify = Powiadamiaj o nowej poczcie
+settings-mute-new-mail = Wycisz powiadomienia o nowych wiadomościach
 # Under a switch the system's settings keep from working.
 settings-notifications-blocked = Wyłączone dla Nimbry w { -notification-settings }.
 # Setup in the macOS Notifications pane. Allow Notifications is the system switch.

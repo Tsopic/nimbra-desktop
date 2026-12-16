@@ -379,6 +379,7 @@ settings-shortcuts-preset-detail =
 # Settings › Notifications
 
 settings-notify = Értesítés új levelekről
+settings-mute-new-mail = Új levelek értesítéseinek némítása
 # Under a switch the system's settings keep from working.
 settings-notifications-blocked = A Nimbra számára kikapcsolva itt: { -notification-settings }.
 # Setup in the macOS Notifications pane. Allow Notifications is the system switch.

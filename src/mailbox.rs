@@ -1842,47 +1842,29 @@ impl Nimbra {
                         this.arrived(&account, rows, cx);
                     }
                     this.settings
-                        .notifications
+                        .notifies_account(&account)
                         .then(|| this.notification_pictures())
                 }) else {
                     continue;
                 };
-                let extra = news.more;
-                let fresh = news.fresh;
-                let (summaries, faces) = cx
+                let (news, faces) = cx
                     .background_executor()
                     .spawn(async move {
                         let faces = faces_of(&news.named, pictures.as_ref());
-                        (news.named, faces)
+                        (news, faces)
                     })
                     .await;
                 this.update(cx, |this, _| {
-                    if !this.settings.notifications || this.client_for(Some(&account)).is_none() {
+                    if this.client_for(Some(&account)).is_none() {
                         return;
                     }
-                    for (mail, face) in summaries.iter().zip(&faces) {
-                        crate::notify::show_from(
-                            &format!("acct:{account}:{}", mail.id),
-                            &mail.sender,
-                            &mail.subject,
-                            this.settings.notify_sound,
-                            Some(crate::notify::Sender {
-                                name: &mail.sender,
-                                address: &mail.sender_address,
-                                picture: face.as_deref(),
-                            }),
-                        );
-                    }
-                    if extra > 0 {
-                        crate::notify::show(
-                            &format!("acct:{account}:more"),
-                            "Nimbra",
-                            &t!("app-mailbox-more-new", n = extra),
-                            this.settings.notify_sound,
-                        );
-                    }
-                    // Count only; never log senders or subjects.
-                    eprintln!("nimbra: {} new unread threads", fresh.len());
+                    deliver_new_mail(
+                        &this.settings,
+                        &account,
+                        &news,
+                        &faces,
+                        crate::notify::show_from,
+                    );
                 })
                 .ok();
             }
@@ -2026,7 +2008,11 @@ impl Nimbra {
                         .unwrap_or_default();
                     let stamp = this.update(cx, |this, _| this.tally.stamp()).unwrap_or(0);
                     let pictures = this
-                        .update(cx, |this, _| this.notification_pictures())
+                        .update(cx, |this, _| {
+                            this.settings
+                                .notifies_account(&id)
+                                .then(|| this.notification_pictures())
+                        })
                         .ok()
                         .flatten();
                     let (screen_filed, notify_filed) = this
@@ -2095,8 +2081,10 @@ impl Nimbra {
                                 .filter(|_| !swept)
                                 .and_then(|counts| counts.get("INBOX"))
                                 .map_or_else(|| listing::inbox_unread(&*client), |c| c.0);
-                            let faces = faces_of(&news.named, pictures.as_ref());
-                            let (summaries, extra) = (news.named, news.more);
+                            let alerts = pictures.map(|pictures| {
+                                let faces = faces_of(&news.named, pictures.as_ref());
+                                (news, faces)
+                            });
                             // Snoozes and scheduled sends kept with this account.
                             let woken = store.as_ref().map_or_else(Vec::new, |store| {
                                 nimbra_core::snooze::carry_out_due(
@@ -2106,18 +2094,14 @@ impl Nimbra {
                                     || writes.begin(),
                                 )
                             });
-                            anyhow::Ok((
-                                at, summaries, extra, changed, unread, woken, rows, faces, counts,
-                            ))
+                            anyhow::Ok((at, alerts, changed, unread, woken, rows, counts))
                         })
                         .await;
                     this.update(cx, |this, cx| {
                         this.feed_checked(&id, checked.as_ref().err(), cx)
                     })
                     .ok();
-                    let Ok((at, summaries, extra, changed, unread, woken, rows, faces, counts)) =
-                        checked
-                    else {
+                    let Ok((at, alerts, changed, unread, woken, rows, counts)) = checked else {
                         continue; // offline or signed out: next time
                     };
                     feeds.insert(id.clone(), at);
@@ -2155,20 +2139,16 @@ impl Nimbra {
                         }
                         // In All inboxes first, so the notification opens a thread that is there.
                         this.arrived(&id, rows, cx);
+                        if let Some((news, faces)) = alerts {
+                            deliver_new_mail(
+                                &this.settings,
+                                &id,
+                                &news,
+                                &faces,
+                                crate::notify::show_from,
+                            );
+                        }
                         if this.settings.notifications {
-                            for (mail, face) in summaries.iter().zip(&faces) {
-                                crate::notify::show_from(
-                                    &format!("acct:{id}:{}", mail.id),
-                                    &mail.sender,
-                                    &mail.subject,
-                                    this.settings.notify_sound,
-                                    Some(crate::notify::Sender {
-                                        name: &mail.sender,
-                                        address: &mail.sender_address,
-                                        picture: face.as_deref(),
-                                    }),
-                                );
-                            }
                             // Back from a snooze, as when the account is the one shown.
                             for item in &woken {
                                 let whose = item.mail.account.as_deref().unwrap_or(&id);
@@ -2180,14 +2160,6 @@ impl Nimbra {
                                         t!("app-mailbox-back-from-snooze")
                                     },
                                     &item.mail.subject,
-                                    this.settings.notify_sound,
-                                );
-                            }
-                            if extra > 0 {
-                                crate::notify::show(
-                                    &format!("acct:{id}:more"),
-                                    "Nimbra",
-                                    &t!("app-mailbox-more-new", n = extra),
                                     this.settings.notify_sound,
                                 );
                             }
@@ -4221,6 +4193,43 @@ fn more_of_account(
     Ok((rows, next))
 }
 
+/// Each feed produces a batch for just one account, including its overflow count.
+/// Check again after picture lookup in case the user muted it while we waited.
+fn deliver_new_mail(
+    settings: &crate::settings::Settings,
+    account: &str,
+    news: &nimbra_core::notifying::NewMail,
+    faces: &[Option<Vec<u8>>],
+    mut show: impl FnMut(&str, &str, &str, bool, Option<crate::notify::Sender<'_>>),
+) {
+    if !settings.notifies_account(account) || news.fresh.is_empty() {
+        return;
+    }
+    for (mail, face) in news.named.iter().zip(faces) {
+        show(
+            &format!("acct:{account}:{}", mail.id),
+            &mail.sender,
+            &mail.subject,
+            settings.notify_sound,
+            Some(crate::notify::Sender {
+                name: &mail.sender,
+                address: &mail.sender_address,
+                picture: face.as_deref(),
+            }),
+        );
+    }
+    if news.more > 0 {
+        show(
+            &format!("acct:{account}:more"),
+            "Nimbra",
+            &t!("app-mailbox-more-new", n = news.more),
+            settings.notify_sound,
+            None,
+        );
+    }
+    eprintln!("nimbra: {} new unread threads", news.fresh.len());
+}
+
 /// Where notification pictures are looked up, and the sources to ask.
 pub(super) type NotificationPictures = (
     std::sync::Arc<dyn super::pictures::Lookup>,
@@ -4804,6 +4813,66 @@ mod filed_mail_tests {
         assert!(Arc::ptr_eq(&opened.store, &store));
         assert!(!working.any());
         assert_eq!(opened.mails.unwrap().len(), crate::data::inbox().len());
+    }
+
+    #[test]
+    fn muting_one_feed_silences_its_threads_and_summary_but_keeps_unread_rows() {
+        let fake = Fake::new("me@example.com");
+        for id in ["a", "b", "c", "d"] {
+            fake.add(Fake::thread(id, &["INBOX", "Label_1", "UNREAD"], 2));
+        }
+        fake.add(Fake::thread("filed", &["Label_1", "UNREAD"], 1));
+        let client: Arc<mail::Client> = fake;
+        let inbox = ["a", "b", "c", "d"].map(String::from);
+        let news = news_of(
+            &*client,
+            None,
+            &inbox,
+            vec!["a".into(), "filed".into()],
+            true,
+        );
+        let rows = arrivals(&*client, &news, &inbox);
+        let faces = faces_of(&news.named, None);
+        assert_eq!(news.more, 2);
+        assert_eq!(rows.len(), 4);
+        assert!(rows.iter().all(|row| row.unread));
+
+        // Two feeds can use the same thread ids. The selected account can change
+        // and a mute can be applied while pictures are being fetched.
+        let mut settings = crate::settings::Settings {
+            active: "team".into(),
+            notify_sound: true,
+            ..Default::default()
+        };
+        let alerts = |settings: &crate::settings::Settings, account: &str| {
+            let mut shown = Vec::new();
+            deliver_new_mail(
+                settings,
+                account,
+                &news,
+                &faces,
+                |id, _, _, sound, sender| {
+                    shown.push((id.to_owned(), sound, sender.is_some()));
+                },
+            );
+            shown
+        };
+        settings.muted_accounts.insert("team".into());
+        assert!(alerts(&settings, "team").is_empty());
+        let shown = alerts(&settings, "");
+        assert_eq!(shown.len(), 4);
+        assert_eq!(shown[0], ("acct::a".into(), true, true));
+        assert_eq!(shown[3], ("acct::more".into(), true, false));
+        settings.active.clear();
+        assert!(alerts(&settings, "team").is_empty());
+        settings.muted_accounts.clear();
+        settings.notify_sound = false;
+        let shown = alerts(&settings, "team");
+        assert_eq!(shown[0], ("acct:team:a".into(), false, true));
+        assert!(shown.iter().all(|(_, sound, _)| !sound));
+        settings.notifications = false;
+        assert!(alerts(&settings, "team").is_empty());
+        assert!(alerts(&settings, "").is_empty());
     }
 
     #[test]

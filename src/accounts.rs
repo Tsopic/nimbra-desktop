@@ -1754,6 +1754,7 @@ impl Nimbra {
             forget_previews(&gone);
         });
         self.settings.accounts.retain(|a| a.id != account);
+        self.settings.muted_accounts.remove(&account);
         self.settings.account_budget.remove(&account);
         self.settings.background_push.remove(&account);
         self.settings.account_sync.remove(&account);
