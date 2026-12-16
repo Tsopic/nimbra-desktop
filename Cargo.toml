@@ -11,7 +11,7 @@ rust-version = "1.100"
 # The mail engine, shared with the iOS app (github.com/nimbra-mail/core), pinned to a
 # release tag. To build against a local checkout in ../core instead, run
 # `scripts/local-core.sh on` (a gitignored Cargo patch; see docs/development.md).
-nimbra-core = { git = "https://github.com/nimbra-mail/core", tag = "v0.1.88" }
+nimbra-core = { git = "https://github.com/nimbra-mail/core", rev = "ec297efd086463c9ffc6aeebfc0a2b9b82ffb2c0" }
 anyhow = "1.0.105"
 base64 = "0.23"
 # With month and day names in each language Nimbra speaks, for dates off macOS (`when.rs`).
@@ -68,7 +68,7 @@ rmcp = { version = "~3.15", default-features = false, features = ["client", "ser
 # Reads the translations' syntax, to check every language's messages against English's.
 fluent-syntax = "0.12"
 # The same engine with its test helpers (temporary stores), for the app's own tests.
-nimbra-core = { git = "https://github.com/nimbra-mail/core", tag = "v0.1.88", features = ["test-support"] }
+nimbra-core = { git = "https://github.com/nimbra-mail/core", rev = "ec297efd086463c9ffc6aeebfc0a2b9b82ffb2c0", features = ["test-support"] }
 # GPUI's test app and windows (`TestAppContext`), to drive the app's views in tests.
 gpui = { version = "0.3.0", default-features = false, features = ["test-support"] }
 
@@ -174,4 +174,4 @@ gpui_renderer_d3d11 = { path = "third_party/gpui/gpui_renderer_d3d11" }
 # imap-proto 0.16.7 with the NIL transfer encoding iCloud sends accepted and the PREVIEW
 # fetch attribute (RFC 8970) read, from nimbra-core (its vendor/imap-proto/NIMBRA.md). Keep
 # its tag on nimbra-core's. Drop it once the imap crate uses an imap-proto that does both.
-imap-proto = { git = "https://github.com/nimbra-mail/core", rev = "1f94321ce0c0ba0f439825c48b10165322a5f62e" }
+imap-proto = { git = "https://github.com/nimbra-mail/core", rev = "ec297efd086463c9ffc6aeebfc0a2b9b82ffb2c0" }
