@@ -632,7 +632,9 @@ impl Nimbra {
             let address = email.clone();
             let outcome = cx
                 .background_executor()
-                .spawn(async move { find_and_check(&address, &password, &smtp_password, typed) })
+                .spawn(async move {
+                    find_and_check(&address, &password, &smtp_password, typed, !chose_password)
+                })
                 .await;
             this.update(cx, |this, cx| {
                 this.account_checked(attempt, email, outcome, cx)
@@ -1844,12 +1846,17 @@ fn find_and_check(
     typed_password: &str,
     typed_smtp_password: &str,
     typed: Option<Servers>,
+    jmap_allowed: bool,
 ) -> Checked {
     // An address with JMAP goes on over it: Fastmail's with an API token when no password
     // is typed (one typed goes on over IMAP: a Fastmail app password, say), any other with
-    // the password. Never for servers typed in.
+    // the password. Never for servers typed in, nor once "Use IMAP instead" was chosen
+    // (`jmap_allowed` false).
     let jmap = |typed_password: &str| {
         let none_typed = typed_password.trim().is_empty();
+        if !jmap_allowed {
+            return None;
+        }
         crate::jmap::discover(email)
             .ok()
             .flatten()
@@ -3546,12 +3553,12 @@ mod tests {
     fn a_google_address_with_no_password_goes_to_google_and_microsofts_to_microsoft() {
         for email in ["jo@gmail.com", "Jo@GoogleMail.com"] {
             assert!(matches!(
-                find_and_check(email, "", "", None),
+                find_and_check(email, "", "", None, true),
                 Checked::Google
             ));
         }
         assert!(matches!(
-            find_and_check("jo@outlook.com", "", "", None),
+            find_and_check("jo@outlook.com", "", "", None, true),
             Checked::OAuth("Microsoft")
         ));
     }
@@ -3571,7 +3578,7 @@ mod tests {
     fn a_pasted_line_break_alone_is_no_password() {
         let gmail = crate::servers::gmail("jo@gmail.com");
         assert!(matches!(
-            find_and_check("jo@gmail.com", " \r\n", "", Some(gmail)),
+            find_and_check("jo@gmail.com", " \r\n", "", Some(gmail), true),
             Checked::NoPassword
         ));
     }
@@ -3840,12 +3847,22 @@ mod tests {
         for email in ["jo@fastmail.com", "Jo@FastMail.fm"] {
             assert!(
                 matches!(
-                    find_and_check(email, " ", "", None),
+                    find_and_check(email, " ", "", None, true),
                     Checked::Jmap { fastmail: true }
                 ),
                 "{email}"
             );
         }
+    }
+
+    #[test]
+    fn use_imap_instead_never_goes_back_to_jmap() {
+        // Once IMAP was chosen for an address with JMAP, its sign-in stays on IMAP: here,
+        // with no password, it asks for one rather than for an API token.
+        assert!(matches!(
+            find_and_check("jo@fastmail.com", "", "", None, false),
+            Checked::NoPassword
+        ));
     }
 
     #[test]
@@ -3954,7 +3971,7 @@ mod tests {
             smtp: Server::new("smtp.fastmail.com", 465, Security::Tls),
         };
         assert!(matches!(
-            find_and_check("jo@fastmail.com", "", "", Some(servers)),
+            find_and_check("jo@fastmail.com", "", "", Some(servers), true),
             Checked::NoPassword
         ));
     }
@@ -3995,10 +4012,10 @@ mod live {
     #[ignore]
     fn live_the_sheet_checks_both_servers() {
         assert!(matches!(
-            find_and_check("sheet@example.org", "pass", "", Some(local())),
+            find_and_check("sheet@example.org", "pass", "", Some(local()), true),
             Checked::Works(..)
         ));
-        match find_and_check("sheet@example.org", "wrong", "", Some(local())) {
+        match find_and_check("sheet@example.org", "wrong", "", Some(local()), true) {
             Checked::Failed { why, refused, .. } => {
                 assert!(
                     refused && why.contains("did not take that password"),
@@ -4009,7 +4026,7 @@ mod live {
         }
         let mut closed = local();
         closed.imap.port = 1;
-        match find_and_check("sheet@example.org", "pass", "", Some(closed)) {
+        match find_and_check("sheet@example.org", "pass", "", Some(closed), true) {
             Checked::Failed { why, refused, .. } => {
                 assert!(!refused && why.contains("could not be reached"), "{why}")
             }
