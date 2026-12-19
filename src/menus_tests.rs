@@ -5,7 +5,7 @@
 use super::*;
 use crate::app::app_tests::{
     asked_of, inbox, launched_after, launched_with, left_on_all_inboxes, open_the_top, rows,
-    server_with, signed_in,
+    server_with, signed_in, signed_in_to,
 };
 use gpui::VisualTestContext;
 use nimbra_core::testing::Fake;
@@ -814,4 +814,334 @@ fn a_rows_menu_copies_the_link_to_its_latest_email() {
             .as_deref(),
         Some("nimbra://message/%3Cw1%2Bx@work.example%3E")
     );
+}
+
+struct RawFake {
+    inner: Arc<Fake>,
+    raw: Vec<u8>,
+    downloads: std::sync::Mutex<Vec<(String, String)>>,
+}
+
+impl mail::Provider for RawFake {
+    fn profile(&self) -> anyhow::Result<(String, String)> {
+        self.inner.profile()
+    }
+    fn writes(&self) -> u64 {
+        self.inner.writes()
+    }
+    fn forget_rows(&self) {
+        self.inner.forget_rows()
+    }
+    fn keep_rows_in(&self, store: &Arc<crate::store::Store>) {
+        self.inner.keep_rows_in(store)
+    }
+    fn history(&self, start: &str) -> anyhow::Result<mail::Changes> {
+        self.inner.history(start)
+    }
+    fn wait_for_change(&self, timeout: Duration) -> bool {
+        self.inner.wait_for_change(timeout)
+    }
+    fn attachment_flags(
+        &self,
+        view: View,
+        label_id: Option<&str>,
+        ids: &[String],
+        newest_ms: i64,
+    ) -> anyhow::Result<Vec<mail::Attached>> {
+        self.inner.attachment_flags(view, label_id, ids, newest_ms)
+    }
+    fn search_count(&self, query: &str) -> anyhow::Result<Option<mail::SearchCount>> {
+        self.inner.search_count(query)
+    }
+    fn threads_page(
+        &self,
+        view: View,
+        label_id: Option<&str>,
+        limit: usize,
+        page: Option<&str>,
+    ) -> anyhow::Result<(Vec<mail::Summary>, Option<String>)> {
+        self.inner.threads_page(view, label_id, limit, page)
+    }
+    fn lists_messages(&self) -> bool {
+        self.inner.lists_messages()
+    }
+    fn lists_messages_cheaply(&self) -> bool {
+        self.inner.lists_messages_cheaply()
+    }
+    fn fill_page(&self) -> usize {
+        self.inner.fill_page()
+    }
+    fn messages_page(
+        &self,
+        view: View,
+        label_id: Option<&str>,
+        limit: usize,
+        page: Option<&str>,
+    ) -> anyhow::Result<(Vec<mail::Summary>, Option<String>)> {
+        self.inner.messages_page(view, label_id, limit, page)
+    }
+    fn message_rows(
+        &self,
+        threads: &[String],
+        recipient: bool,
+    ) -> anyhow::Result<Vec<Option<Vec<mail::Summary>>>> {
+        self.inner.message_rows(threads, recipient)
+    }
+    fn message(&self, id: &str) -> anyhow::Result<mail::Message> {
+        self.inner.message(id)
+    }
+    fn page_after(
+        &self,
+        view: View,
+        label_id: Option<&str>,
+        count: usize,
+    ) -> anyhow::Result<Option<String>> {
+        self.inner.page_after(view, label_id, count)
+    }
+    fn summary(&self, id: &str, recipient: bool) -> anyhow::Result<mail::Summary> {
+        self.inner.summary(id, recipient)
+    }
+    fn thread(&self, id: &str) -> anyhow::Result<Vec<mail::Message>> {
+        self.inner.thread(id)
+    }
+    fn download(&self, message_id: &str, attachment_id: &str) -> anyhow::Result<Vec<u8>> {
+        self.downloads
+            .lock()
+            .unwrap()
+            .push((message_id.to_string(), attachment_id.to_string()));
+        if attachment_id == mail::ORIGINAL {
+            Ok(self.raw.clone())
+        } else {
+            self.inner.download(message_id, attachment_id)
+        }
+    }
+    fn change(&self, id: &str, change: mail::Change) -> anyhow::Result<()> {
+        self.inner.change(id, change)
+    }
+    fn draft_for_thread(&self, thread_id: &str) -> anyhow::Result<mail::Draft> {
+        self.inner.draft_for_thread(thread_id)
+    }
+    fn draft(&self, id: &str) -> anyhow::Result<mail::Draft> {
+        self.inner.draft(id)
+    }
+    fn save_draft(
+        &self,
+        id: Option<&str>,
+        outgoing: &mail::Outgoing,
+    ) -> anyhow::Result<mail::SavedDraft> {
+        self.inner.save_draft(id, outgoing)
+    }
+    fn send_draft(&self, id: &str, outgoing: &mail::Outgoing) -> anyhow::Result<()> {
+        self.inner.send_draft(id, outgoing)
+    }
+    fn keep_as_draft(
+        &self,
+        id: Option<&str>,
+        outgoing: &mail::Outgoing,
+    ) -> anyhow::Result<mail::SavedDraft> {
+        self.inner.keep_as_draft(id, outgoing)
+    }
+    fn send_saved_draft(&self, id: &str) -> anyhow::Result<()> {
+        self.inner.send_saved_draft(id)
+    }
+    fn delete_draft(&self, id: &str) -> anyhow::Result<()> {
+        self.inner.delete_draft(id)
+    }
+    fn send_message(&self, outgoing: &mail::Outgoing) -> anyhow::Result<()> {
+        self.inner.send_message(outgoing)
+    }
+    fn delete_thread(&self, id: &str) -> anyhow::Result<()> {
+        self.inner.delete_thread(id)
+    }
+    fn labels(&self) -> anyhow::Result<Vec<mail::Label>> {
+        self.inner.labels()
+    }
+    fn create_label(&self, name: &str) -> anyhow::Result<mail::Label> {
+        self.inner.create_label(name)
+    }
+    fn rename_label(&self, id: &str, name: &str) -> anyhow::Result<()> {
+        self.inner.rename_label(id, name)
+    }
+    fn delete_label(&self, id: &str) -> anyhow::Result<()> {
+        self.inner.delete_label(id)
+    }
+    fn add_label(&self, id: &str, label_id: &str) -> anyhow::Result<()> {
+        self.inner.add_label(id, label_id)
+    }
+    fn remove_label(&self, id: &str, label_id: &str) -> anyhow::Result<()> {
+        self.inner.remove_label(id, label_id)
+    }
+    fn relabel(&self, id: &str, add: &[&str], remove: &[&str]) -> anyhow::Result<()> {
+        self.inner.relabel(id, add, remove)
+    }
+    fn counts(&self, label_ids: &[String]) -> HashMap<String, (u32, u32)> {
+        self.inner.counts(label_ids)
+    }
+    fn count_clock(&self) -> Option<&nimbra_core::listing::CountClock> {
+        self.inner.count_clock()
+    }
+    fn unread_elsewhere(&self) -> anyhow::Result<u32> {
+        self.inner.unread_elsewhere()
+    }
+}
+
+#[test]
+fn view_source_sits_beside_forward_as_attachment_and_hides_when_unavailable() {
+    let work = server_with("me@work.example", "w1");
+    let mut app = gpui::TestAppContext::single();
+    let (_one, _, nimbra, cx) = launched_with(&mut app, std::slice::from_ref(&work));
+    open_the_top(cx);
+    let actions = nimbra.read_with(cx, |n, _| {
+        assert!(n.menu_state().source);
+        n.message_menu(0)
+            .into_iter()
+            .map(|(a, _, _)| a)
+            .collect::<Vec<_>>()
+    });
+    let fwd = actions
+        .iter()
+        .position(|a| *a == MessageAction::ForwardAsAttachment)
+        .expect("Forward as attachment is offered");
+    let src = actions
+        .iter()
+        .position(|a| *a == MessageAction::ViewSource)
+        .expect("View source is offered");
+    assert_eq!(src, fwd + 1);
+
+    // Without a key, View source is hidden.
+    nimbra.update(cx, |n, _| {
+        n.mails[0].header.key.clear();
+    });
+    let no_key = nimbra.read_with(cx, |n, _| {
+        assert!(!n.menu_state().source);
+        n.message_menu(0)
+            .into_iter()
+            .any(|(a, _, _)| a == MessageAction::ViewSource)
+    });
+    assert!(!no_key);
+
+    // In Drafts, View source is hidden even with a key.
+    nimbra.update(cx, |n, _| {
+        n.mails[0].header.key = "w1-1".into();
+        n.mailbox = View::Drafts;
+    });
+    let in_drafts = nimbra.read_with(cx, |n, _| {
+        assert!(!n.menu_state().source);
+        n.message_menu(0)
+            .into_iter()
+            .any(|(a, _, _)| a == MessageAction::ViewSource)
+    });
+    assert!(!in_drafts);
+}
+
+#[test]
+fn view_source_downloads_original_toggles_headers_and_copies() {
+    let fake = server_with("me@work.example", "w1");
+    let raw_eml = concat!(
+        "Received: from mx.example.com by mail.work.example; Sat, 19 Dec 2026 11:00:00 +0000\r\n",
+        "Authentication-Results: mail.work.example; spf=pass; dkim=pass; dmarc=pass\r\n",
+        "From: Alice <alice@example.com>\r\n",
+        "To: me@work.example\r\n",
+        "Subject: Subject w1\r\n",
+        "Message-ID: <w1@example.com>\r\n",
+        "\r\n",
+        "Hello raw body line\r\n"
+    );
+    let expected_headers = raw_eml.split_once("\r\n\r\n").unwrap().0;
+    let client = Arc::new(RawFake {
+        inner: fake,
+        raw: raw_eml.as_bytes().to_vec(),
+        downloads: std::sync::Mutex::new(Vec::new()),
+    });
+    let mut app = gpui::TestAppContext::single();
+    let (_one, nimbra, cx) = signed_in_to(&mut app, "me@work.example", client.clone());
+    open_the_top(cx);
+
+    // Command palette lists both View and Copy raw message (.eml) while a message with a key is open.
+    nimbra.update(cx, |n, cx| {
+        n.open_palette(palette::PaletteMode::Commands, cx)
+    });
+    cx.run_until_parked();
+    nimbra.read_with(cx, |n, _| {
+        assert!(
+            n.palette_rows
+                .iter()
+                .any(|r| r.run == palette::PaletteRun::ViewSource)
+        );
+        assert!(
+            n.palette_rows
+                .iter()
+                .any(|r| r.run == palette::PaletteRun::CopySource)
+        );
+    });
+    nimbra.update(cx, |n, cx| n.close_palette(cx));
+    cx.run_until_parked();
+
+    toolbar(&nimbra, cx, Menu::Message(0));
+    choose(&nimbra, cx, Menu::Message(0), |n| {
+        n.message_actions
+            .iter()
+            .position(|a| *a == MessageAction::ViewSource)
+    });
+    cx.run_until_parked();
+
+    assert_eq!(
+        *client.downloads.lock().unwrap(),
+        vec![("w1-1".to_string(), mail::ORIGINAL.to_string())]
+    );
+    nimbra.read_with(cx, |n, _| {
+        assert!(n.modal_open());
+        let source = n.raw_source.as_ref().expect("raw source modal open");
+        assert_eq!(source.tab, raw_source::SourceTab::Full);
+        let raw_source::SourceState::Ready(raw) = &source.state else {
+            panic!("expected ready raw source state");
+        };
+        assert_eq!(raw.preview_for(raw_source::SourceTab::Full).0, raw_eml);
+        assert_eq!(
+            raw.preview_for(raw_source::SourceTab::Headers).0,
+            expected_headers
+        );
+    });
+
+    nimbra.update(cx, |n, cx| {
+        n.set_raw_source_tab(raw_source::SourceTab::Headers, cx);
+        n.copy_raw_source(raw_source::SourceTab::Headers, cx);
+    });
+    assert_eq!(
+        cx.read_from_clipboard()
+            .and_then(|item| item.text())
+            .as_deref(),
+        Some(expected_headers)
+    );
+
+    nimbra.update(cx, |n, cx| {
+        n.copy_raw_source(raw_source::SourceTab::Full, cx);
+    });
+    assert_eq!(
+        cx.read_from_clipboard()
+            .and_then(|item| item.text())
+            .as_deref(),
+        Some(raw_eml)
+    );
+
+    // Escape closes the modal cleanly.
+    cx.simulate_keystrokes("escape");
+    cx.run_until_parked();
+    nimbra.read_with(cx, |n, _| {
+        assert!(n.raw_source.is_none());
+        assert!(!n.modal_open());
+    });
+}
+
+#[test]
+fn demo_mode_hides_view_source_in_message_menu() {
+    let mut app = gpui::TestAppContext::single();
+    let (_one, nimbra, cx) = crate::app::app_tests::open(&mut app);
+    assert!(nimbra.read_with(cx, |n, _| n.is_demo()));
+    let has_view_source = nimbra.read_with(cx, |n, _| {
+        n.message_menu(0)
+            .into_iter()
+            .any(|(a, _, _)| a == MessageAction::ViewSource)
+    });
+    assert!(!has_view_source);
 }

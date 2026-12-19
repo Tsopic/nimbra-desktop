@@ -122,3 +122,7 @@ palette-enter-run = Kjør
 palette-hint-navigate = Naviger
 palette-hint-commands = Kommandoer
 palette-hint-close = Lukk
+
+menu-message-view-source = Vis kildekode (.eml)
+palette-view-source = Vis rå melding (.eml)
+palette-copy-source = Kopier rå melding (.eml)

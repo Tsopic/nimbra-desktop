@@ -211,3 +211,5 @@ actions-swipe-button-unstar = スター解除
 actions-swipe-button-unstar-tip = スターを外す
 actions-message-deleted = メッセージをゴミ箱に移動しました
 actions-menu-send-now = 今すぐ送信
+
+actions-menu-view-source = ソースを表示 (.eml)

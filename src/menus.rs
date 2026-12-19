@@ -38,6 +38,8 @@ pub(super) enum MessageAction {
     AiTranslate,
     /// The message as it arrived, attached to a new one (`ComposeKind::ForwardAsAttachment`).
     ForwardAsAttachment,
+    /// The raw RFC 5322 message (.eml), shown in the source viewer (`raw_source.rs`).
+    ViewSource,
     /// The link to it (`message_links`), by its Message-ID.
     CopyLink,
     Print,
@@ -3276,6 +3278,13 @@ impl Nimbra {
                 "forward",
                 t!("actions-menu-forward-attachment"),
             ));
+            if !demo && !header.key.is_empty() {
+                items.push((
+                    MessageAction::ViewSource,
+                    "file-code",
+                    t!("actions-menu-view-source"),
+                ));
+            }
             if nimbra_core::links::message_link(&header.message_id).is_some() {
                 items.push((
                     MessageAction::CopyLink,
@@ -3562,6 +3571,12 @@ impl Nimbra {
                 }
                 Some(MessageAction::ForwardAsAttachment) => {
                     self.forward_message_as_attachment(at, cx)
+                }
+                Some(MessageAction::ViewSource) => {
+                    let host = self
+                        .more_from
+                        .filter(|h| h.downcast::<MessageWindow>().is_some());
+                    self.view_message_source(at, host, cx)
                 }
                 Some(MessageAction::CopyLink) => {
                     if let Some(header) = self.message_header_at(at) {

@@ -34,6 +34,9 @@ use nimbra_core::accounts::Kind as AccountKind;
 mod message_window;
 use message_window::MessageWindow;
 
+#[path = "raw_source.rs"]
+mod raw_source;
+
 #[path = "skeleton.rs"]
 mod skeleton;
 
@@ -270,6 +273,8 @@ actions!(
         MenuForwardMessage,
         /// Message › Forward as Attachment (no shortcut).
         MenuForwardAsAttachment,
+        /// Message › View Source (.eml) (no shortcut).
+        MenuViewSource,
         MenuMarkDone,
         MenuMarkUnread,
         MenuStar,
@@ -1351,6 +1356,8 @@ pub struct Nimbra {
     leaving: HashSet<ThreadKey>,
     /// A question waiting for a yes (delete forever, delete a label).
     confirm: Option<Ask>,
+    raw_source: Option<raw_source::RawSource>,
+    raw_source_seq: u64,
     /// Writing help's cards for the open conversation (`ai_ui`): one for the whole of it and
     /// one for each message asked about from its own ⋯, each until it is closed.
     ai_cards: Vec<ai_ui::AiCard>,
@@ -2111,6 +2118,8 @@ impl Nimbra {
             left_folder: HashMap::new(),
             leaving: HashSet::new(),
             confirm: None,
+            raw_source: None,
+            raw_source_seq: 0,
             ai_cards: Vec::new(),
             ai_choices: Vec::new(),
             ai_menu_window: None,
@@ -2827,6 +2836,7 @@ impl Nimbra {
             || self.confirm.is_some()
             || self.new_label.is_some()
             || self.news.is_some()
+            || self.raw_source_over_main()
     }
 
     /// Follows a sheet or dialog opening and closing over the main window (`modal_open`),
@@ -4991,6 +5001,11 @@ impl Nimbra {
                     this.print_selected(crate::print::Scope::Message, cx)
                 }))
             })
+            .when(enabled.source, |d| {
+                d.on_action(cx.listener(|this, _: &MenuViewSource, _, cx| {
+                    this.view_message_source(0, None, cx)
+                }))
+            })
             .when(enabled.answer, |d| {
                 d.on_action(cx.listener(|this, _: &MenuReply, _, cx| {
                     this.open_compose(ComposeKind::Reply, cx)
@@ -5062,6 +5077,8 @@ impl Nimbra {
                     this.close_finder(cx);
                 } else if this.confirm.take().is_some() {
                     cx.notify();
+                } else if this.raw_source_over_main() {
+                    this.close_raw_source(cx);
                 } else if this.compose.is_none() && this.close_reader_ai_card(cx) {
                 } else if this.new_label.is_some() {
                     this.close_new_label(cx);
@@ -5387,6 +5404,9 @@ impl Nimbra {
             })
             .when(self.confirm.is_some(), |d| {
                 d.child(self.confirm_view(&t, cx))
+            })
+            .when(self.raw_source_over_main(), |d| {
+                d.child(self.raw_source_view(&t, viewport, cx))
             })
             .when(self.news.is_some(), |d| {
                 d.child(self.news_view(&t, viewport, cx))

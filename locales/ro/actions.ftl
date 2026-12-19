@@ -219,3 +219,5 @@ actions-swipe-button-unstar = Fără stea
 actions-swipe-button-unstar-tip = Elimină steaua
 actions-message-deleted = Mesaj mutat la coș
 actions-menu-send-now = Trimite acum
+
+actions-menu-view-source = Vezi sursa (.eml)

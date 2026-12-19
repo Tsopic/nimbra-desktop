@@ -122,3 +122,7 @@ palette-enter-run = Futtatás
 palette-hint-navigate = Navigálás
 palette-hint-commands = Parancsok
 palette-hint-close = Bezárás
+
+menu-message-view-source = Forrás megtekintése (.eml)
+palette-view-source = Nyers üzenet megtekintése (.eml)
+palette-copy-source = Nyers üzenet másolása (.eml)

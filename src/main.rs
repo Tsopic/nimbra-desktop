@@ -121,10 +121,10 @@ use app::{
     MenuCommandPalette, MenuCompose, MenuForwardAsAttachment, MenuForwardMessage, MenuMarkDone,
     MenuMarkUnread, MenuMoveTo, MenuReload, MenuReply, MenuReplyAll, MenuReportSpam, MenuSearch,
     MenuShortcuts, MenuSnooze, MenuStar, MenuToggleList, MenuToggleOriginal, MenuToggleSidebar,
-    MenuToggleTheme, MenuTrash, MenuUndo, Minimize, Nimbra, OpenSettings, OpenSidebarRow, Print,
-    PrintMessage, Quit, ReleaseNotes, Reload, ReportProblem, ShowAll, TextBigger, TextDefault,
-    TextSmaller, ToggleList, ToggleTheme, UseDarkAppearance, UseLightAppearance,
-    UseSystemAppearance, ZoomIn, ZoomOut,
+    MenuToggleTheme, MenuTrash, MenuUndo, MenuViewSource, Minimize, Nimbra, OpenSettings,
+    OpenSidebarRow, Print, PrintMessage, Quit, ReleaseNotes, Reload, ReportProblem, ShowAll,
+    TextBigger, TextDefault, TextSmaller, ToggleList, ToggleTheme, UseDarkAppearance,
+    UseLightAppearance, UseSystemAppearance, ZoomIn, ZoomOut,
 };
 
 /// Icons are compiled into the binary so the app has no runtime file dependencies.
@@ -615,6 +615,7 @@ fn app_menus() -> Vec<gpui::Menu> {
                     t!("menu-message-forward-as-attachment"),
                     MenuForwardAsAttachment,
                 ),
+                MenuItem::action(t!("menu-message-view-source"), MenuViewSource),
                 MenuItem::separator(),
                 MenuItem::action(
                     with_key(t!("menu-message-mark-done"), "mark-done"),

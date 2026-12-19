@@ -219,3 +219,5 @@ actions-swipe-button-star-tip = Star
 actions-swipe-button-unstar = Unstar
 actions-swipe-button-unstar-tip = Remove star
 actions-message-deleted = Message moved to Trash
+
+actions-menu-view-source = View source (.eml)

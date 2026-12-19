@@ -215,3 +215,5 @@ actions-swipe-button-unstar = Fjern
 actions-swipe-button-unstar-tip = Fjern stjerne
 actions-message-deleted = Meldingen er flyttet til papirkurven
 actions-menu-send-now = Send nå
+
+actions-menu-view-source = Vis kildekode (.eml)

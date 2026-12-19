@@ -221,3 +221,5 @@ actions-swipe-button-unstar = Без зірочки
 actions-swipe-button-unstar-tip = Зняти зірочку
 actions-message-deleted = Лист переміщено в кошик
 actions-menu-send-now = Надіслати зараз
+
+actions-menu-view-source = Показати вихідний код (.eml)

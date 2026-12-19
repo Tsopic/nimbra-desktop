@@ -223,3 +223,5 @@ actions-swipe-button-unstar = Bez gwiazdki
 actions-swipe-button-unstar-tip = Usuń gwiazdkę
 actions-message-deleted = Wiadomość przeniesiona do kosza
 actions-menu-send-now = Wyślij teraz
+
+actions-menu-view-source = Pokaż źródło (.eml)

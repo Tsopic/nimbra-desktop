@@ -221,3 +221,5 @@ actions-swipe-button-unstar = Снять
 actions-swipe-button-unstar-tip = Снять пометку
 actions-message-deleted = Письмо перемещено в корзину
 actions-menu-send-now = Отправить сейчас
+
+actions-menu-view-source = Показать исходник (.eml)

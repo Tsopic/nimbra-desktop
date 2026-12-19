@@ -215,3 +215,5 @@ actions-swipe-button-unstar = Χωρίς αστέρι
 actions-swipe-button-unstar-tip = Αφαίρεση αστεριού
 actions-message-deleted = Το μήνυμα μετακινήθηκε στον Κάδο
 actions-menu-send-now = Αποστολή τώρα
+
+actions-menu-view-source = Προβολή πηγαίου κώδικα (.eml)

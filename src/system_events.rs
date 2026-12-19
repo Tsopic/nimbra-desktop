@@ -148,6 +148,8 @@ pub(super) struct MenuState {
     pub undo: bool,
     /// Original formatting or the reader, for a message that has both.
     pub original: bool,
+    /// Raw RFC 5322 source (.eml) viewer for the open message.
+    pub source: bool,
 }
 
 impl Nimbra {
@@ -158,6 +160,14 @@ impl Nimbra {
         // No split with no row lit: nothing is aimed at (`aimless`).
         let open = !modal && !self.aimless() && self.visible().contains(&self.selected);
         let targets = !modal && !self.palette && !self.aimless() && !self.targets().is_empty();
+        let source = open
+            && !self.palette
+            && !self.is_demo()
+            && self.mailbox.base() != View::Drafts
+            && self
+                .mails
+                .get(self.selected)
+                .is_some_and(|m| !m.header.key.is_empty());
         MenuState {
             open,
             answer: open && !self.palette && self.compose.is_none(),
@@ -167,6 +177,7 @@ impl Nimbra {
             undo: !modal && self.can_undo(),
             original: open
                 && (self.original || self.mails.get(self.selected).is_some_and(|m| m.has_html())),
+            source,
         }
     }
 

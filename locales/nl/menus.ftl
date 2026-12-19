@@ -122,3 +122,7 @@ palette-enter-run = Voer uit
 palette-hint-navigate = Navigeer
 palette-hint-commands = Opdrachten
 palette-hint-close = Sluit
+
+menu-message-view-source = Bron weergeven (.eml)
+palette-view-source = Ruw bericht weergeven (.eml)
+palette-copy-source = Ruw bericht kopiëren (.eml)

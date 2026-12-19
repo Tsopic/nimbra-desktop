@@ -124,3 +124,7 @@ palette-enter-run = Spustit
 palette-hint-navigate = Pohyb
 palette-hint-commands = Příkazy
 palette-hint-close = Zavřít
+
+menu-message-view-source = Zobrazit zdroj (.eml)
+palette-view-source = Zobrazit surovou zprávu (.eml)
+palette-copy-source = Kopírovat surovou zprávu (.eml)

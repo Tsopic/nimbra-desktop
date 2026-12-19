@@ -24,6 +24,10 @@ pub(super) enum PaletteRun {
     MoveMode,
     /// Label…: the toolbar's menu of labels.
     Labels,
+    /// Opens the raw RFC 5322 `.eml` viewer for the open message.
+    ViewSource,
+    /// Copies the open message's raw RFC 5322 `.eml` to the clipboard.
+    CopySource,
     /// Opens a mailbox, a label or an account, as its sidebar row does.
     Go(SidebarRow),
     Move(MoveTarget),
@@ -302,7 +306,7 @@ impl Nimbra {
             key,
             run,
         };
-        let (this, app): (Vec<_>, Vec<_>) = COMMANDS
+        let (mut this, app): (Vec<_>, Vec<_>) = COMMANDS
             .iter()
             .filter(|(_, _, conversation)| open || !conversation)
             // Where the mail is in folders, a label would only move it, as Move to does.
@@ -337,6 +341,43 @@ impl Nimbra {
                 Some((conversation, row(icon, name.to_string(), key, run)))
             })
             .partition(|(conversation, _)| *conversation);
+        let can_view_source = open
+            && !self.is_demo()
+            && self.mailbox.base() != View::Drafts
+            && self
+                .mails
+                .get(self.selected)
+                .is_some_and(|m| !m.header.key.is_empty());
+        if can_view_source {
+            let at = this
+                .iter()
+                .position(|(_, r)| matches!(r.run, PaletteRun::Command("toggle-original")))
+                .map_or(this.len(), |i| i + 1);
+            this.insert(
+                at,
+                (
+                    true,
+                    row(
+                        "file-code",
+                        t!("palette-view-source").to_string(),
+                        SharedString::default(),
+                        PaletteRun::ViewSource,
+                    ),
+                ),
+            );
+            this.insert(
+                at + 1,
+                (
+                    true,
+                    row(
+                        "copy",
+                        t!("palette-copy-source").to_string(),
+                        SharedString::default(),
+                        PaletteRun::CopySource,
+                    ),
+                ),
+            );
+        }
         let strip = |rows: Vec<(bool, PaletteRow)>| rows.into_iter().map(|(_, r)| r).collect();
         let mut go = Vec::new();
         for sidebar_row in self.sidebar_now().rows() {
@@ -561,6 +602,8 @@ impl Nimbra {
                     this.toggle_menu(Menu::Labels, window, cx)
                 }));
             }
+            PaletteRun::ViewSource => self.view_message_source(0, None, cx),
+            PaletteRun::CopySource => self.copy_message_source(0, cx),
             PaletteRun::Go(sidebar_row) => self.go_to_row(sidebar_row, cx),
             PaletteRun::Move(target) => {
                 if let (MoveTarget::Label(id), Some(account)) = (&target, self.targets_account()) {

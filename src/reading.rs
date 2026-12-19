@@ -28,7 +28,7 @@ pub(super) fn exact_date(timestamp_ms: i64) -> String {
     crate::when::millis(timestamp_ms, crate::when::LONG_SECONDS)
 }
 
-fn downloads_dir() -> anyhow::Result<std::path::PathBuf> {
+pub(super) fn downloads_dir() -> anyhow::Result<std::path::PathBuf> {
     crate::folders::downloads().ok_or_else(|| anyhow::anyhow!("no home folder"))
 }
 
@@ -102,7 +102,7 @@ enum Target {
 
 /// Writes `bytes` to `path`, which the user named in the Save dialog (replacing what is
 /// there, as they agreed to).
-fn save_at(path: &std::path::Path, bytes: &[u8]) -> anyhow::Result<()> {
+pub(super) fn save_at(path: &std::path::Path, bytes: &[u8]) -> anyhow::Result<()> {
     use std::io::Write as _;
     let mut options = std::fs::OpenOptions::new();
     options.write(true).create(true).truncate(true);
@@ -943,6 +943,7 @@ impl Nimbra {
             || self.news.is_some()
             || self.account_sheet_over_main()
             || self.confirm.is_some()
+            || self.raw_source_over_main()
             || self.list_fills();
         !covered && self.visible().contains(&self.selected)
     }
@@ -3371,13 +3372,6 @@ impl Nimbra {
                 None => summary.to_string(),
             }
         };
-        let person = |p: &mail::Person| {
-            if p.name.is_empty() {
-                p.address.clone()
-            } else {
-                format!("{} <{}>", p.name, p.address)
-            }
-        };
         let source_index = index;
         let reply_button =
             |name: &'static str, tip_text: SharedString, kind: ComposeKind, id: usize| {
@@ -3747,8 +3741,17 @@ impl Nimbra {
             // As far from what is over and under it as from the pane's side: 8 is the
             // header's own gap over it, and 12 the gap under the header to the email's line.
             .when(open && !header.from.address.is_empty(), |d| {
+                let raw_target = (!self.is_demo()
+                    && !header.key.is_empty()
+                    && self.mailbox.base() != View::Drafts)
+                    .then(|| {
+                        (
+                            self.account_of(mail).to_string(),
+                            mail.shown_subject().to_string(),
+                        )
+                    });
                 d.child(
-                    self.details_card(t, header, &card_thread, index, &person, cx)
+                    self.details_card(t, header, &card_thread, index, raw_target, cx)
                         .mt(dp(ORIGINAL_SIDE - 8.))
                         .when(original, |card| card.mb(dp(ORIGINAL_SIDE - ORIGINAL_GAP))),
                 )
@@ -3864,9 +3867,16 @@ impl Nimbra {
         header: &crate::data::Header,
         thread: &str,
         index: usize,
-        person: &dyn Fn(&mail::Person) -> String,
+        raw_target: Option<(String, String)>,
         cx: &mut Context<Self>,
     ) -> Div {
+        let person = |p: &mail::Person| {
+            if p.name.is_empty() {
+                p.address.clone()
+            } else {
+                format!("{} <{}>", p.name, p.address)
+            }
+        };
         let copied = |key: &str| {
             self.copied
                 .as_ref()
@@ -4191,11 +4201,46 @@ impl Nimbra {
                 div()
                     .flex()
                     .justify_end()
+                    .gap(dp(4.))
                     // As much room above Copy all as the card leaves below it.
                     .pt(dp(8.))
                     .mt(dp(2.))
                     .border_t_1()
                     .border_color(t.border)
+                    .when_some(raw_target, |d, (account, subject)| {
+                        let key = header.key.clone();
+                        let from = header.from.label().to_string();
+                        d.child(
+                            div()
+                                .id(("detail-view-source", index))
+                                .flex()
+                                .items_center()
+                                .gap(dp(6.))
+                                .px(dp(8.))
+                                .py(dp(4.))
+                                .rounded(dp(7.))
+                                .cursor_pointer()
+                                .text_color(t.text2)
+                                .font_weight(FontWeight::MEDIUM)
+                                .hover(move |s| s.bg(hover))
+                                .press(t)
+                                .child(icon("file-code", 13., t.text2))
+                                .child(t!("reading-view-eml"))
+                                .on_click(cx.listener(move |this, _, window, cx| {
+                                    let host = window
+                                        .root::<MessageWindow>()
+                                        .map(|_| window.window_handle());
+                                    this.open_raw_source(
+                                        account.clone(),
+                                        key.clone(),
+                                        subject.clone(),
+                                        from.clone(),
+                                        host,
+                                        cx,
+                                    )
+                                })),
+                        )
+                    })
                     .child(
                         div()
                             .id(("detail-copy-all", index))

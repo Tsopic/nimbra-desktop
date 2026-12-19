@@ -223,3 +223,5 @@ actions-swipe-button-unstar = Bez hvězdičky
 actions-swipe-button-unstar-tip = Odebrat hvězdičku
 actions-message-deleted = Zpráva přesunuta do koše
 actions-menu-send-now = Odeslat hned
+
+actions-menu-view-source = Zobrazit zdroj (.eml)
