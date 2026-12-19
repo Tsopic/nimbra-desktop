@@ -123,6 +123,6 @@ palette-hint-navigate = Navigálás
 palette-hint-commands = Parancsok
 palette-hint-close = Bezárás
 
-menu-message-view-source = Forrás megtekintése (.eml)
-palette-view-source = Nyers üzenet megtekintése (.eml)
-palette-copy-source = Nyers üzenet másolása (.eml)
+menu-message-view-source = Forrás megtekintése
+palette-view-source = Forrás megtekintése
+palette-copy-source = Forrás másolása

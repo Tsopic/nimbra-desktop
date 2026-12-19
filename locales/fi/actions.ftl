@@ -216,4 +216,4 @@ actions-swipe-button-unstar-tip = Poista tähti
 actions-message-deleted = Viesti siirretty roskakoriin
 actions-menu-send-now = Lähetä nyt
 
-actions-menu-view-source = Näytä lähdekoodi (.eml)
+actions-menu-view-source = Näytä lähdekoodi

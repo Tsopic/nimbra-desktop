@@ -126,6 +126,6 @@ palette-hint-navigate = Навигация
 palette-hint-commands = Команды
 palette-hint-close = Закрыть
 
-menu-message-view-source = Показать исходник (.eml)
-palette-view-source = Показать исходное сообщение (.eml)
-palette-copy-source = Копировать исходное сообщение (.eml)
+menu-message-view-source = Показать исходный код
+palette-view-source = Показать исходный код
+palette-copy-source = Копировать исходный код

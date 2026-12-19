@@ -1057,7 +1057,7 @@ fn view_source_downloads_original_toggles_headers_and_copies() {
     let (_one, nimbra, cx) = signed_in_to(&mut app, "me@work.example", client.clone());
     open_the_top(cx);
 
-    // Command palette lists both View and Copy raw message (.eml) while a message with a key is open.
+    // The command palette lists both View source and Copy source while a message with a key is open.
     nimbra.update(cx, |n, cx| {
         n.open_palette(palette::PaletteMode::Commands, cx)
     });
@@ -1096,9 +1096,12 @@ fn view_source_downloads_original_toggles_headers_and_copies() {
         let raw_source::SourceState::Ready(raw) = &source.state else {
             panic!("expected ready raw source state");
         };
-        assert_eq!(raw.preview_for(raw_source::SourceTab::Full).0, raw_eml);
         assert_eq!(
-            raw.preview_for(raw_source::SourceTab::Headers).0,
+            raw.preview_for(raw_source::SourceTab::Full).0.as_str(),
+            raw_eml
+        );
+        assert_eq!(
+            raw.preview_for(raw_source::SourceTab::Headers).0.as_str(),
             expected_headers
         );
     });

@@ -123,6 +123,6 @@ palette-hint-navigate = Navegar
 palette-hint-commands = Comandos
 palette-hint-close = Cerrar
 
-menu-message-view-source = Ver código fuente (.eml)
-palette-view-source = Ver mensaje sin formato (.eml)
-palette-copy-source = Copiar mensaje sin formato (.eml)
+menu-message-view-source = Ver código fuente
+palette-view-source = Ver código fuente
+palette-copy-source = Copiar código fuente

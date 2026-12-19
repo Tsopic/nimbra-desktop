@@ -216,4 +216,4 @@ actions-swipe-button-unstar-tip = Ne plus suivre
 actions-message-deleted = Message placé dans la corbeille
 actions-menu-send-now = Envoyer maintenant
 
-actions-menu-view-source = Afficher la source (.eml)
+actions-menu-view-source = Afficher la source

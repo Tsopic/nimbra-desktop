@@ -123,6 +123,6 @@ palette-hint-navigate = Liiku
 palette-hint-commands = Komennot
 palette-hint-close = Sulje
 
-menu-message-view-source = Näytä lähdekoodi (.eml)
-palette-view-source = Näytä raaka viesti (.eml)
-palette-copy-source = Kopioi raaka viesti (.eml)
+menu-message-view-source = Näytä lähdekoodi
+palette-view-source = Näytä lähdekoodi
+palette-copy-source = Kopioi lähdekoodi

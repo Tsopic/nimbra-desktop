@@ -124,6 +124,6 @@ palette-hint-navigate = Navigare
 palette-hint-commands = Comenzi
 palette-hint-close = Închide
 
-menu-message-view-source = Vezi sursa (.eml)
-palette-view-source = Vezi mesajul brut (.eml)
-palette-copy-source = Copiază mesajul brut (.eml)
+menu-message-view-source = Vezi sursa
+palette-view-source = Vezi sursa
+palette-copy-source = Copiază sursa

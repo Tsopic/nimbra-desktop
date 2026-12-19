@@ -222,4 +222,4 @@ actions-swipe-button-unstar-tip = Снять пометку
 actions-message-deleted = Письмо перемещено в корзину
 actions-menu-send-now = Отправить сейчас
 
-actions-menu-view-source = Показать исходник (.eml)
+actions-menu-view-source = Показать исходный код

@@ -123,6 +123,6 @@ palette-hint-navigate = 瀏覽
 palette-hint-commands = 指令
 palette-hint-close = 關閉
 
-menu-message-view-source = 檢視原始檔 (.eml)
-palette-view-source = 檢視原始郵件 (.eml)
-palette-copy-source = 複製原始郵件 (.eml)
+menu-message-view-source = 檢視原始檔
+palette-view-source = 檢視原始檔
+palette-copy-source = 複製原始檔

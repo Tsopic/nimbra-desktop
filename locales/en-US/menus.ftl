@@ -126,6 +126,6 @@ palette-hint-navigate = Navigate
 palette-hint-commands = Commands
 palette-hint-close = Close
 
-menu-message-view-source = View Source (.eml)
-palette-view-source = View raw message (.eml)
-palette-copy-source = Copy raw message (.eml)
+menu-message-view-source = View Source
+palette-view-source = View source
+palette-copy-source = Copy source

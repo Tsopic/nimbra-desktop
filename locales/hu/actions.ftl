@@ -216,4 +216,4 @@ actions-swipe-button-unstar-tip = Csillag eltávolítása
 actions-message-deleted = Az üzenet a Kukába került
 actions-menu-send-now = Küldés most
 
-actions-menu-view-source = Forrás megtekintése (.eml)
+actions-menu-view-source = Forrás megtekintése

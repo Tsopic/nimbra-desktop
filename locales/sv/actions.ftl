@@ -216,4 +216,4 @@ actions-swipe-button-unstar-tip = Ta bort stjärna
 actions-message-deleted = Meddelandet flyttades till papperskorgen
 actions-menu-send-now = Skicka nu
 
-actions-menu-view-source = Visa källkod (.eml)
+actions-menu-view-source = Visa källkod

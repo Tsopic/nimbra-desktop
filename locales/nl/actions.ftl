@@ -216,4 +216,4 @@ actions-swipe-button-unstar-tip = Verwijder ster
 actions-message-deleted = Bericht verplaatst naar prullenmand
 actions-menu-send-now = Nu verzenden
 
-actions-menu-view-source = Bron weergeven (.eml)
+actions-menu-view-source = Bron weergeven

@@ -216,4 +216,4 @@ actions-swipe-button-unstar-tip = Remover estrela
 actions-message-deleted = Mensagem movida para a Lixeira
 actions-menu-send-now = Enviar agora
 
-actions-menu-view-source = Ver código-fonte (.eml)
+actions-menu-view-source = Ver código-fonte

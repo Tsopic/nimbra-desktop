@@ -212,4 +212,4 @@ actions-swipe-button-unstar-tip = 별표 제거
 actions-message-deleted = 메시지를 휴지통으로 이동함
 actions-menu-send-now = 지금 보내기
 
-actions-menu-view-source = 원본 보기 (.eml)
+actions-menu-view-source = 원본 보기

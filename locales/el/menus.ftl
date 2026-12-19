@@ -123,6 +123,6 @@ palette-hint-navigate = Πλοήγηση
 palette-hint-commands = Εντολές
 palette-hint-close = Κλείσιμο
 
-menu-message-view-source = Προβολή πηγαίου κώδικα (.eml)
-palette-view-source = Προβολή ακατέργαστου μηνύματος (.eml)
-palette-copy-source = Αντιγραφή ακατέργαστου μηνύματος (.eml)
+menu-message-view-source = Προβολή πηγαίου κώδικα
+palette-view-source = Προβολή πηγαίου κώδικα
+palette-copy-source = Αντιγραφή πηγαίου κώδικα

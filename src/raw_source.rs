@@ -19,14 +19,17 @@ pub(super) enum SourceTab {
 }
 
 /// Decoded previews and exact raw bytes of a downloaded RFC 5322 message.
+///
+/// The previews are built once, when the bytes arrive, as `SharedString`s: a frame clones a
+/// handle to the text instead of copying up to `PREVIEW_LIMIT` bytes.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(super) struct RawMessage {
     pub(super) bytes: Arc<Vec<u8>>,
     /// Byte offset where the header block ends (before `\r\n\r\n` or `\n\n`).
     pub(super) header_end: usize,
-    pub(super) full_preview: String,
+    pub(super) full_preview: SharedString,
     pub(super) full_truncated: bool,
-    pub(super) headers_preview: String,
+    pub(super) headers_preview: SharedString,
     pub(super) headers_truncated: bool,
 }
 
@@ -39,9 +42,9 @@ impl RawMessage {
         Self {
             bytes: Arc::new(bytes),
             header_end,
-            full_preview,
+            full_preview: full_preview.into(),
             full_truncated,
-            headers_preview,
+            headers_preview: headers_preview.into(),
             headers_truncated,
         }
     }
@@ -53,7 +56,7 @@ impl RawMessage {
         }
     }
 
-    pub(super) fn preview_for(&self, tab: SourceTab) -> (&str, bool) {
+    pub(super) fn preview_for(&self, tab: SourceTab) -> (&SharedString, bool) {
         match tab {
             SourceTab::Full => (&self.full_preview, self.full_truncated),
             SourceTab::Headers => (&self.headers_preview, self.headers_truncated),
@@ -169,7 +172,24 @@ pub(super) fn eml_filename(subject: &str, key: &str) -> String {
     } else {
         stem
     };
-    format!("{stem}.eml")
+    format!("{}.eml", not_reserved_on_windows(stem))
+}
+
+/// Windows won't create a file named after a device (CON, PRN, AUX, NUL, COM1-9, LPT1-9),
+/// whatever its case and whatever follows its first dot ("nul.txt.eml" too), so `_` goes
+/// after such a name: "CON.eml" is saved as "CON_.eml".
+fn not_reserved_on_windows(stem: String) -> String {
+    let (name, rest) = stem.split_at(stem.find('.').unwrap_or(stem.len()));
+    let upper = name.trim_end().to_ascii_uppercase();
+    let reserved = matches!(upper.as_str(), "CON" | "PRN" | "AUX" | "NUL")
+        || ((upper.starts_with("COM") || upper.starts_with("LPT"))
+            && upper.len() == 4
+            && matches!(upper.as_bytes()[3], b'1'..=b'9'));
+    if reserved {
+        format!("{name}_{rest}")
+    } else {
+        stem
+    }
 }
 
 /// Converts raw bytes into clipboard text if within `CLIPBOARD_LIMIT`.
@@ -654,7 +674,7 @@ impl Nimbra {
                             .line_height(dp(17.))
                             .text_color(t.text)
                             .whitespace_nowrap()
-                            .child(preview.to_string()),
+                            .child(preview.clone()),
                     )
                     .into_any_element()
             }
@@ -963,6 +983,23 @@ mod tests {
     }
 
     #[test]
+    fn eml_filename_avoids_windows_device_names() {
+        assert_eq!(eml_filename("CON", "k1"), "CON_.eml");
+        assert_eq!(eml_filename("nul", "k1"), "nul_.eml");
+        assert_eq!(eml_filename("Aux.txt", "k1"), "Aux_.txt.eml");
+        assert_eq!(eml_filename("prn.tar.gz", "k1"), "prn_.tar.gz.eml");
+        assert_eq!(eml_filename("com1", "k1"), "com1_.eml");
+        assert_eq!(eml_filename("LPT9.log", "k1"), "LPT9_.log.eml");
+        // The fallback to the message's key is checked as well.
+        assert_eq!(eml_filename("", "con"), "con_.eml");
+        // Only the exact device names: these are ordinary.
+        assert_eq!(eml_filename("COM0", "k1"), "COM0.eml");
+        assert_eq!(eml_filename("COM10", "k1"), "COM10.eml");
+        assert_eq!(eml_filename("Console", "k1"), "Console.eml");
+        assert_eq!(eml_filename("Re: nul pointer", "k1"), "Re nul pointer.eml");
+    }
+
+    #[test]
     fn clipboard_text_respects_size_limit() {
         assert_eq!(
             clipboard_text(b"From: a@example.com").as_deref(),
@@ -978,7 +1015,7 @@ mod tests {
         bytes.extend(std::iter::repeat_n(b'B', PREVIEW_LIMIT + 10));
         let raw = RawMessage::from_bytes(bytes);
         assert_eq!(
-            raw.preview_for(SourceTab::Headers).0,
+            raw.preview_for(SourceTab::Headers).0.as_str(),
             "From: alice@example.com\r\nSubject: Test"
         );
         assert!(!raw.preview_for(SourceTab::Headers).1);

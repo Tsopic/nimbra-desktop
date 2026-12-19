@@ -123,6 +123,6 @@ palette-hint-navigate = 탐색
 palette-hint-commands = 명령
 palette-hint-close = 닫기
 
-menu-message-view-source = 원본 보기 (.eml)
-palette-view-source = 원본 메시지 보기 (.eml)
-palette-copy-source = 원본 메시지 복사 (.eml)
+menu-message-view-source = 원본 보기
+palette-view-source = 원본 보기
+palette-copy-source = 원본 복사
