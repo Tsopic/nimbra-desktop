@@ -122,3 +122,7 @@ palette-enter-run = Ekzekuto
 palette-hint-navigate = Lëviz
 palette-hint-commands = Komandat
 palette-hint-close = Mbyll
+
+menu-message-view-source = Shfaq burimin (.eml)
+palette-view-source = Shfaq mesazhin e papërpunuar (.eml)
+palette-copy-source = Kopjo mesazhin e papërpunuar (.eml)

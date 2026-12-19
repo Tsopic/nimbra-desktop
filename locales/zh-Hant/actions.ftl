@@ -212,3 +212,5 @@ actions-swipe-button-unstar = 取消星號
 actions-swipe-button-unstar-tip = 移除星號
 actions-message-deleted = 郵件已移到垃圾桶
 actions-menu-send-now = 立即傳送
+
+actions-menu-view-source = 檢視原始檔 (.eml)

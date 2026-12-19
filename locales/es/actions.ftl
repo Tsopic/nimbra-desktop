@@ -215,3 +215,5 @@ actions-swipe-button-unstar = Quitar
 actions-swipe-button-unstar-tip = Quitar estrella
 actions-message-deleted = Mensaje movido a la papelera
 actions-menu-send-now = Enviar ahora
+
+actions-menu-view-source = Ver código fuente (.eml)

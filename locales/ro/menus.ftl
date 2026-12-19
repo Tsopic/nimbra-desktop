@@ -123,3 +123,7 @@ palette-enter-run = Rulează
 palette-hint-navigate = Navigare
 palette-hint-commands = Comenzi
 palette-hint-close = Închide
+
+menu-message-view-source = Vezi sursa (.eml)
+palette-view-source = Vezi mesajul brut (.eml)
+palette-copy-source = Copiază mesajul brut (.eml)

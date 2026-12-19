@@ -215,3 +215,5 @@ actions-swipe-button-unstar = Yıldızı kaldır
 actions-swipe-button-unstar-tip = Yıldızı kaldır
 actions-message-deleted = İleti çöp kutusuna taşındı
 actions-menu-send-now = Şimdi gönder
+
+actions-menu-view-source = Kaynağı görüntüle (.eml)

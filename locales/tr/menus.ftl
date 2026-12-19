@@ -122,3 +122,7 @@ palette-enter-run = Çalıştır
 palette-hint-navigate = Gezin
 palette-hint-commands = Komutlar
 palette-hint-close = Kapat
+
+menu-message-view-source = Kaynağı görüntüle (.eml)
+palette-view-source = Ham iletiyi görüntüle (.eml)
+palette-copy-source = Ham iletiyi kopyala (.eml)

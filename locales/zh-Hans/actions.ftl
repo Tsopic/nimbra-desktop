@@ -211,3 +211,5 @@ actions-swipe-button-unstar = 取消星标
 actions-swipe-button-unstar-tip = 移除星标
 actions-message-deleted = 邮件已移到废纸篓
 actions-menu-send-now = 立即发送
+
+actions-menu-view-source = 查看源文件 (.eml)

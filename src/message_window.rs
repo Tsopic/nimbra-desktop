@@ -446,6 +446,10 @@ impl Render for MessageWindow {
             self.scroll.scroll_to_bottom();
         }
         let full_reply = compose.is_some() && reply_rect.is_none() && dock.is_none();
+        let raw_source = self
+            .owner
+            .update(cx, |n, cx| n.hosted_raw_source(&t, window, cx));
+        let covered = full_reply || raw_source.is_some();
         let original = self.original && m.has_html() && m.loaded;
         let thread = self.thread();
         // The open messages' emails, shown, and the folded ones' loaded hidden, as in the
@@ -485,7 +489,7 @@ impl Render for MessageWindow {
             look,
             &self.account,
             text_scale,
-            !full_reply,
+            !covered,
             cover,
             window,
         ) {
@@ -795,12 +799,28 @@ impl Render for MessageWindow {
                 .child(watch)
                 .on_action(cx.listener(|this, _: &crate::input::Copy, _, cx| this.copy(cx)))
                 // The same single-letter keys as in the main window, unless a reply is open here.
-                .key_context(if compose.is_some() {
+                .key_context(if raw_source.is_some() {
+                    crate::shortcuts::MODAL
+                } else if compose.is_some() {
                     "Composer"
                 } else {
                     "Mail"
                 })
                 .track_focus(&self.focus)
+                .on_action(cx.listener(|this, _: &Dismiss, window, cx| {
+                    let here = window.window_handle();
+                    this.owner.update(cx, |n, cx| {
+                        if n.raw_source_in(here) {
+                            n.close_raw_source(cx);
+                        }
+                    });
+                }))
+                .on_action(cx.listener(|this, _: &MenuViewSource, window, cx| {
+                    let here = window.window_handle();
+                    this.on_thread(window, cx, |n, _, cx| {
+                        n.view_message_source(0, Some(here), cx)
+                    });
+                }))
                 // ⌘W: with a reply open here that has something in it, asks about the draft
                 // first; otherwise closes the window.
                 .on_action(cx.listener(|this, _: &HideWindow, window, cx| {
@@ -900,6 +920,7 @@ impl Render for MessageWindow {
                 // Floating over the conversation, or docked under it (`hosted_compose`).
                 .child(body)
                 .children(compose)
+                .children(raw_source)
                 // A menu opened here, drawn here (`menus::NOTICES_IN_WINDOW`).
                 .children(
                     self.owner

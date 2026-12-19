@@ -215,3 +215,5 @@ actions-swipe-button-unstar = Togli
 actions-swipe-button-unstar-tip = Rimuovi da Speciali
 actions-message-deleted = Messaggio spostato nel Cestino
 actions-menu-send-now = Invia ora
+
+actions-menu-view-source = Visualizza sorgente (.eml)

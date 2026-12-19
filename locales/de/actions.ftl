@@ -215,3 +215,5 @@ actions-swipe-button-unstar = Kein Stern
 actions-swipe-button-unstar-tip = Stern entfernen
 actions-message-deleted = Nachricht in den Papierkorb verschoben
 actions-menu-send-now = Jetzt senden
+
+actions-menu-view-source = Quelltext anzeigen (.eml)

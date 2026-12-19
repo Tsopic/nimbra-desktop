@@ -122,3 +122,7 @@ palette-enter-run = 実行
 palette-hint-navigate = 選択
 palette-hint-commands = コマンド
 palette-hint-close = 閉じる
+
+menu-message-view-source = ソースを表示 (.eml)
+palette-view-source = 生のメッセージを表示 (.eml)
+palette-copy-source = 生のメッセージをコピー (.eml)

@@ -215,3 +215,5 @@ actions-swipe-button-unstar = Pa yll
 actions-swipe-button-unstar-tip = Hiq yllin
 actions-message-deleted = Mesazhi u zhvendos në kosh
 actions-menu-send-now = Dërgo tani
+
+actions-menu-view-source = Shfaq burimin (.eml)
