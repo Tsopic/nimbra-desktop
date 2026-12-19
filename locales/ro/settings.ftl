@@ -213,6 +213,12 @@ settings-newest-first = Cel mai nou mesaj primul
 settings-newest-first-detail = Conversațiile se deschid cu ultimul mesaj sus.
 settings-conversations = Grupează mesajele în conversații
 settings-conversations-detail = Răspunsurile stau împreună pe un rând. Dezactivat, lista arată fiecare e-mail separat.
+settings-deduplicate-mail = Combină e-mailurile duplicat
+settings-deduplicate-mail-detail = Afișează copiile redirecționate între conturi pe un singur rând și notifică o singură dată.
+settings-duplicate-unread = Stare necitit pentru duplicate
+settings-duplicate-unread-detail = Alege dacă un rând combinat rămâne necitit cât timp orice copie este necitită, sau devine citit odată ce orice copie este citită.
+settings-duplicate-unread-any-unread = Necitit dacă orice copie este necitită
+settings-duplicate-unread-any-read = Citit dacă orice copie este citită
 settings-pictures = Poze de profil
 
 # The mail text size's names, in Settings and over each message.

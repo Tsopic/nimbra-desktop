@@ -9,6 +9,17 @@ use crate::{mail, smime};
 // The stored rows are the engine's: both apps list and keep the same ones.
 pub use nimbra_core::listing::{Earlier, Header, Row};
 
+/// Unmerged flags of a grouped primary row before cross-account deduplication, so
+/// flattening restores the primary account's exact state for caches and actions.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct PrimaryFlags {
+    pub unread: bool,
+    pub starred: bool,
+    pub timestamp_ms: i64,
+    pub has_attachments: Option<bool>,
+    pub has_invite: Option<bool>,
+}
+
 /// A list row as the Mac draws it: the engine's `Row` (what is stored), with its avatar,
 /// time label and what the sample data shows beside it.
 #[derive(Clone, Default)]
@@ -27,6 +38,11 @@ pub struct Mail {
     /// The sample data's earlier messages: their avatar colour and time label, which real
     /// mail takes from the sender and the date.
     pub sample: Vec<(Tone, &'static str)>,
+    /// Duplicate copies of this message from other accounts, grouped under this primary
+    /// row when `Settings::deduplicate_mail` is enabled in cross-account views. Never persisted.
+    pub duplicates: Vec<Mail>,
+    /// Original flags of this row before cross-account grouping.
+    pub primary_flags: Option<PrimaryFlags>,
 }
 
 impl Deref for Mail {
@@ -123,6 +139,147 @@ impl Mail {
         }
     }
 
+    /// Builds a displayed row from a cross-account deduplicated group while keeping the
+    /// primary copy's original unmerged flags for flattening and per-account actions.
+    pub fn from_grouped(grouped: nimbra_core::listing::Grouped<Mail>) -> Self {
+        let mut mail = grouped.primary;
+        let has_duplicates = !grouped.duplicates.is_empty();
+        if has_duplicates {
+            let raw = mail.primary_flags.take().unwrap_or(PrimaryFlags {
+                unread: mail.unread,
+                starred: mail.starred,
+                timestamp_ms: mail.timestamp_ms,
+                has_attachments: mail.has_attachments,
+                has_invite: mail.has_invite,
+            });
+            let time_changed = mail.timestamp_ms != grouped.timestamp_ms;
+            mail.unread = grouped.unread;
+            mail.starred = grouped.starred;
+            mail.has_attachments = grouped.has_attachments;
+            mail.has_invite = grouped.has_invite;
+            mail.timestamp_ms = grouped.timestamp_ms;
+            if time_changed {
+                mail.refresh_time();
+            }
+            mail.primary_flags = Some(raw);
+            mail.duplicates = grouped.duplicates;
+        } else if let Some(raw) = mail.primary_flags.take() {
+            let time_changed = mail.timestamp_ms != raw.timestamp_ms;
+            mail.unread = raw.unread;
+            mail.starred = raw.starred;
+            mail.has_attachments = raw.has_attachments;
+            mail.has_invite = raw.has_invite;
+            mail.timestamp_ms = raw.timestamp_ms;
+            if time_changed {
+                mail.refresh_time();
+            }
+            mail.duplicates.clear();
+        }
+        mail
+    }
+
+    /// Restores the primary row's unmerged flags and returns it followed by all duplicates.
+    pub fn into_raw_copies(mut self) -> Vec<Mail> {
+        let duplicates = std::mem::take(&mut self.duplicates);
+        if let Some(raw) = self.primary_flags.take() {
+            let time_changed = self.timestamp_ms != raw.timestamp_ms;
+            self.unread = raw.unread;
+            self.starred = raw.starred;
+            self.has_attachments = raw.has_attachments;
+            self.has_invite = raw.has_invite;
+            self.timestamp_ms = raw.timestamp_ms;
+            if time_changed {
+                self.refresh_time();
+            }
+        }
+        let mut out = Vec::with_capacity(1 + duplicates.len());
+        out.push(self);
+        for dup in duplicates {
+            out.extend(dup.into_raw_copies());
+        }
+        out
+    }
+
+    /// Cloned equivalent of [`Mail::into_raw_copies`].
+    pub fn raw_copies(&self) -> Vec<Mail> {
+        self.clone().into_raw_copies()
+    }
+
+    /// The primary row's unmerged copy without any grouped duplicates.
+    pub fn raw_primary(&self) -> Mail {
+        let mut primary = self.clone();
+        primary.duplicates.clear();
+        if let Some(raw) = primary.primary_flags.take() {
+            let time_changed = primary.timestamp_ms != raw.timestamp_ms;
+            primary.unread = raw.unread;
+            primary.starred = raw.starred;
+            primary.has_attachments = raw.has_attachments;
+            primary.has_invite = raw.has_invite;
+            primary.timestamp_ms = raw.timestamp_ms;
+            if time_changed {
+                primary.refresh_time();
+            }
+        }
+        primary
+    }
+
+    /// The primary copy's own unread flag before cross-account merging.
+    pub fn raw_unread(&self) -> bool {
+        self.primary_flags
+            .as_ref()
+            .map_or(self.unread, |f| f.unread)
+    }
+
+    /// The primary copy's own starred flag before cross-account merging.
+    pub fn raw_starred(&self) -> bool {
+        self.primary_flags
+            .as_ref()
+            .map_or(self.starred, |f| f.starred)
+    }
+
+    /// Updates the primary copy's unmerged unread flag (and displayed flag when ungrouped).
+    pub fn set_primary_unread(&mut self, unread: bool) {
+        if let Some(raw) = &mut self.primary_flags {
+            raw.unread = unread;
+        }
+        self.unread = unread;
+    }
+
+    /// Updates the primary copy's unmerged starred flag (and displayed flag when ungrouped).
+    pub fn set_primary_starred(&mut self, starred: bool) {
+        if let Some(raw) = &mut self.primary_flags {
+            raw.starred = starred;
+        }
+        self.starred = starred;
+    }
+
+    /// `(account, thread_id)` for the primary row and every duplicate copy.
+    pub fn all_copy_targets<'a>(&'a self, shown_account: &'a str) -> Vec<(&'a str, &'a str)> {
+        std::iter::once(self)
+            .chain(self.duplicates.iter())
+            .filter_map(|m| {
+                let id = m.id.as_deref()?;
+                let account = m.account.as_deref().unwrap_or(shown_account);
+                Some((account, id))
+            })
+            .collect()
+    }
+
+    /// `(thread_id, account)` keys for the primary row and every duplicate copy.
+    pub fn all_copy_keys(&self, shown_account: &str) -> Vec<(String, String)> {
+        self.all_copy_targets(shown_account)
+            .into_iter()
+            .map(|(account, id)| (id.to_string(), account.to_string()))
+            .collect()
+    }
+
+    /// Whether the primary row or any grouped duplicate matches `(account, id)`.
+    pub fn matches_copy(&self, shown_account: &str, account: &str, id: &str) -> bool {
+        self.all_copy_targets(shown_account)
+            .into_iter()
+            .any(|(a, tid)| a == account && tid == id)
+    }
+
     /// Whether any message of the thread has HTML of its own, so the original view has
     /// something to show.
     pub fn has_html(&self) -> bool {
@@ -165,6 +322,11 @@ impl Mail {
 /// engine's `listing::merge`, which also reads again a draft thread whose date moved).
 pub fn merge(cached: &[Mail], fresh: Vec<Mail>) -> Vec<Mail> {
     nimbra_core::listing::merge(cached, fresh)
+}
+
+/// Flattens grouped rows back to their individual per-account copies with unmerged flags.
+pub fn flatten_mails(mails: Vec<Mail>) -> Vec<Mail> {
+    mails.into_iter().flat_map(Mail::into_raw_copies).collect()
 }
 
 /// Whether a thread has a draft in it (Gmail's DRAFT label on the thread).

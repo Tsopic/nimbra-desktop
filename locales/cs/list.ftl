@@ -133,3 +133,4 @@ list-section-rest = VŠE OSTATNÍ
 
 list-drag-other-account = Tyto konverzace patří k jinému účtu.
 list-drag-already-in-inbox = Už je v doručené poště.
+list-duplicate-also-in = Také v { $accounts }

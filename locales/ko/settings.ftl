@@ -213,6 +213,12 @@ settings-newest-first = 최신 메시지 먼저
 settings-newest-first-detail = 대화를 열면 최신 메시지가 맨 위에 표시됩니다.
 settings-conversations = 메시지를 대화로 묶기
 settings-conversations-detail = 답장이 한 줄에 함께 표시됩니다. 끄면 목록에 이메일이 하나씩 따로 표시됩니다.
+settings-deduplicate-mail = 중복 이메일 합치기
+settings-deduplicate-mail-detail = 계정 간 전달된 사본을 한 줄로 표시하고 알림을 한 번만 보냅니다.
+settings-duplicate-unread = 중복 항목 읽지 않음 상태
+settings-duplicate-unread-detail = 사본 중 하나라도 읽지 않았으면 읽지 않음으로 유지할지, 하나라도 읽으면 읽음으로 표시할지 선택합니다.
+settings-duplicate-unread-any-unread = 사본 중 하나라도 읽지 않았으면 읽지 않음
+settings-duplicate-unread-any-read = 사본 중 하나라도 읽었으면 읽음
 settings-pictures = 프로필 사진
 
 # The mail text size's names, in Settings and over each message.

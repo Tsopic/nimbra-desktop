@@ -234,3 +234,4 @@ reading-smime-mismatch-detail = Allekirjoitus on kelvollinen, mutta sen varmenne
 reading-smime-invalid-detail = Viesti on muuttunut allekirjoittamisen jälkeen, tai allekirjoitus on vahingoittunut.
 reading-smime-encrypted-detail = Tämä viesti salattiin sinulle, ja sen salaus purettiin tässä { -device }.
 reading-smime-locked-detail = Tämä viesti on salattu varmenteelle, jota ei ole tässä { -device }. Tuo se Asetuksissa, niin voit lukea viestin.
+reading-also-in = Myös tilillä { $accounts }

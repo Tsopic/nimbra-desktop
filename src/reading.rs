@@ -3709,6 +3709,37 @@ impl Nimbra {
                                 )
                             }),
                     )
+                    // Understated indicator listing other accounts holding a copy.
+                    .children((index == 0 && !mail.duplicates.is_empty()).then(|| {
+                        let accounts: String = mail
+                            .duplicates
+                            .iter()
+                            .map(|dup| {
+                                let id = self.account_of(dup);
+                                self.settings
+                                    .accounts
+                                    .iter()
+                                    .find(|a| a.id == id)
+                                    .map_or(id, |a| a.email.as_str())
+                            })
+                            .collect::<Vec<_>>()
+                            .join(", ");
+                        div().flex().items_center().h(dp(HEADER_LINE)).child(
+                            div()
+                                .flex_none()
+                                .flex()
+                                .items_center()
+                                .px(dp(7.))
+                                .py(dp(1.5))
+                                .rounded(dp(5.))
+                                .bg(t.raised)
+                                .border_1()
+                                .border_color(t.border)
+                                .text_size(dp(11.5))
+                                .text_color(t.text3)
+                                .child(t!("reading-also-in", accounts = accounts)),
+                        )
+                    }))
                     // Where its folded line has it, so nothing moves as the message opens.
                     .map(|d| {
                         let mut what = attached(header);

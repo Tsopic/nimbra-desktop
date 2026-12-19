@@ -234,3 +234,4 @@ reading-smime-mismatch-detail = İmza geçerli, ancak sertifikası gönderenin a
 reading-smime-invalid-detail = İleti imzalandıktan sonra değişti ya da imza bozuk.
 reading-smime-encrypted-detail = Bu ileti sizin için şifrelendi ve bu { -device } üzerinde şifresi çözüldü.
 reading-smime-locked-detail = Bu ileti, bu { -device } üzerinde olmayan bir sertifika için şifrelenmiş. Okumak için sertifikayı Ayarlar’da içe aktarın.
+reading-also-in = Şurada da var: { $accounts }

@@ -269,3 +269,4 @@ reading-smime-locked-detail = Tato zpráva je zašifrovaná pro certifikát, kte
         [windows] tomto PC
        *[linux] tomto počítači
     } není. Importuj ho v Nastavení a zprávu si přečteš.
+reading-also-in = Také v { $accounts }

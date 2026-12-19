@@ -234,3 +234,4 @@ reading-smime-mismatch-detail = Az aláírás érvényes, de a tanúsítványa n
 reading-smime-invalid-detail = Az üzenet az aláírás után megváltozott, vagy az aláírás sérült.
 reading-smime-encrypted-detail = Ezt az üzenetet Önnek titkosították, és ezen a { -device } lett visszafejtve.
 reading-smime-locked-detail = Ez az üzenet egy olyan tanúsítványhoz van titkosítva, amely nincs ezen a { -device }. Importálja a Beállításokban, hogy elolvashassa.
+reading-also-in = Itt is: { $accounts }

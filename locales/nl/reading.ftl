@@ -234,3 +234,4 @@ reading-smime-mismatch-detail = De handtekening is geldig, maar het certificaat 
 reading-smime-invalid-detail = Het bericht is veranderd nadat het is ondertekend, of de handtekening is beschadigd.
 reading-smime-encrypted-detail = Dit bericht is voor jou versleuteld en op deze { -device } ontsleuteld.
 reading-smime-locked-detail = Dit bericht is versleuteld voor een certificaat dat niet op deze { -device } staat. Importeer het in Instellingen om het te lezen.
+reading-also-in = Ook in { $accounts }

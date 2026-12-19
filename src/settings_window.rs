@@ -3506,6 +3506,8 @@ impl SettingsWindow {
     fn appearance(&mut self, t: &Theme, cx: &mut Context<Self>) -> Vec<AnyElement> {
         let n = self.owner.read(cx);
         let conversations = n.settings.conversations;
+        let deduplicate_mail = n.settings.deduplicate_mail;
+        let duplicate_unread = n.settings.duplicate_unread;
         let several_accounts = n.settings.on_accounts().count() > 1;
         let (theme, dark_emails, colors, size, zoom, newest_first, subject_own_line, look) = (
             n.settings.theme,
@@ -3866,6 +3868,49 @@ impl SettingsWindow {
                         .update(cx, |n, cx| n.set_conversations(!conversations, cx));
                 })),
         );
+        let deduplicate_row = row(
+            t,
+            &t!("settings-deduplicate-mail"),
+            &t!("settings-deduplicate-mail-detail"),
+            switch(t, deduplicate_mail)
+                .id("deduplicate-mail")
+                .stop(self.stops.get("deduplicate-mail", cx).round(10.5), t)
+                .on_click(cx.listener(move |this, _, _, cx| {
+                    this.owner
+                        .update(cx, |n, cx| n.set_deduplicate_mail(!deduplicate_mail, cx));
+                })),
+        );
+        let duplicate_unread_row = deduplicate_mail.then(|| {
+            let label = t!("settings-duplicate-unread");
+            let any_unread = t!("settings-duplicate-unread-any-unread");
+            let any_read = t!("settings-duplicate-unread-any-read");
+            let options = [any_unread.as_ref(), any_read.as_ref()];
+            let picked = match duplicate_unread {
+                nimbra_core::settings::DuplicateUnread::AnyUnread => 0,
+                nimbra_core::settings::DuplicateUnread::AnyRead => 1,
+            };
+            row(
+                t,
+                &label,
+                &t!("settings-duplicate-unread-detail"),
+                self.choice_with(
+                    t,
+                    "duplicate-unread",
+                    &label,
+                    &options,
+                    picked,
+                    cx,
+                    |this, i, cx| {
+                        let mode = match i {
+                            1 => nimbra_core::settings::DuplicateUnread::AnyRead,
+                            _ => nimbra_core::settings::DuplicateUnread::AnyUnread,
+                        };
+                        this.owner
+                            .update(cx, |n, cx| n.set_duplicate_unread(mode, cx));
+                    },
+                ),
+            )
+        });
         // Every window draws them, or not, from its next frame (`scrollbars.rs`).
         let scrollbars = crate::scrollbars::shown();
         let scrollbars_row = row(
@@ -3933,7 +3978,8 @@ impl SettingsWindow {
                     .chain(preview_row)
                     .chain([unread_row])
                     .chain(account_colors_row)
-                    .chain([order_row, conversations_row])
+                    .chain([order_row, conversations_row, deduplicate_row])
+                    .chain(duplicate_unread_row)
                     .collect(),
             ),
             group(t, Some(&t!("settings-row-buttons")), row_buttons),

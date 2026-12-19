@@ -123,3 +123,4 @@ list-section-rest = AL HET ANDERE
 
 list-drag-other-account = Die gesprekken horen bij een ander account.
 list-drag-already-in-inbox = Staat al in de inbox.
+list-duplicate-also-in = Ook in { $accounts }

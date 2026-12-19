@@ -213,6 +213,12 @@ settings-newest-first = Najnowsza wiadomość na górze
 settings-newest-first-detail = Wątki otwierają się z najnowszą wiadomością na górze.
 settings-conversations = Grupuj wiadomości w wątki
 settings-conversations-detail = Odpowiedzi są razem w jednym wierszu. Po wyłączeniu lista pokazuje każdą wiadomość osobno.
+settings-deduplicate-mail = Łącz zduplikowane e-maile
+settings-deduplicate-mail-detail = Wyświetla przekazywane kopie na różnych kontach jako jeden wiersz i powiadamia tylko raz.
+settings-duplicate-unread = Stan nieprzeczytania duplikatów
+settings-duplicate-unread-detail = Wybierz, czy połączony wiersz pozostaje nieprzeczytany, dopóki dowolna kopia jest nieprzeczytana, czy staje się przeczytany po przeczytaniu dowolnej kopii.
+settings-duplicate-unread-any-unread = Nieprzeczytany, jeśli dowolna kopia jest nieprzeczytana
+settings-duplicate-unread-any-read = Przeczytany, jeśli dowolna kopia jest przeczytana
 settings-pictures = Zdjęcia profilowe
 
 # The mail text size's names, in Settings and over each message.

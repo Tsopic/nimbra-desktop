@@ -216,6 +216,12 @@ settings-newest-first = 最新郵件優先
 settings-newest-first-detail = 打開對話時，最新的郵件會顯示在最上方。
 settings-conversations = 將郵件分組為對話
 settings-conversations-detail = 回覆會合併在同一列。關閉後，列表會個別顯示每封郵件。
+settings-deduplicate-mail = 合併重複郵件
+settings-deduplicate-mail-detail = 將跨帳戶轉寄的副本顯示為一行，並僅通知一次。
+settings-duplicate-unread = 重複郵件未讀狀態
+settings-duplicate-unread-detail = 選擇當任一副本未讀時保持未讀，或當任一副本已讀時標記為已讀。
+settings-duplicate-unread-any-unread = 任一副本未讀則為未讀
+settings-duplicate-unread-any-read = 任一副本已讀則為已讀
 settings-pictures = 個人資料圖片
 
 # The mail text size's names, in Settings and over each message.

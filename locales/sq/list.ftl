@@ -123,3 +123,4 @@ list-section-rest = GJITHÇKA TJETËR
 
 list-drag-other-account = Ato biseda i përkasin një llogarie tjetër.
 list-drag-already-in-inbox = Është tashmë në kutinë hyrëse.
+list-duplicate-also-in = Edhe në { $accounts }

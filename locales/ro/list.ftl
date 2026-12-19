@@ -128,3 +128,4 @@ list-section-rest = TOATE CELELALTE
 
 list-drag-other-account = Acele conversații aparțin altui cont.
 list-drag-already-in-inbox = Deja în Inbox.
+list-duplicate-also-in = Și în { $accounts }

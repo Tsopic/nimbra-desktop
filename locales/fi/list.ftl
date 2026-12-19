@@ -123,3 +123,4 @@ list-section-rest = KAIKKI MUU
 
 list-drag-other-account = Nuo keskustelut kuuluvat toiselle tilille.
 list-drag-already-in-inbox = Jo saapuneissa.
+list-duplicate-also-in = Myös tilillä { $accounts }

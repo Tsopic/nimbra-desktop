@@ -252,3 +252,4 @@ reading-smime-mismatch-detail = Подпись действительна, но 
 reading-smime-invalid-detail = Письмо изменилось после подписи, или подпись повреждена.
 reading-smime-encrypted-detail = Это письмо было зашифровано для вас и расшифровано на этом { -device }.
 reading-smime-locked-detail = Это письмо зашифровано для сертификата, которого нет на этом { -device }. Импортируйте его в Настройках, чтобы прочитать письмо.
+reading-also-in = Также в { $accounts }

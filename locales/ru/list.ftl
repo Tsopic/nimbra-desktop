@@ -133,3 +133,4 @@ list-section-rest = ВСЁ ОСТАЛЬНОЕ
 
 list-drag-other-account = Эти цепочки принадлежат другому аккаунту.
 list-drag-already-in-inbox = Уже во входящих.
+list-duplicate-also-in = Также в { $accounts }

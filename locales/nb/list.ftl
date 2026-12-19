@@ -123,3 +123,4 @@ list-section-rest = ALT ANNET
 
 list-drag-other-account = De samtalene hører til en annen konto.
 list-drag-already-in-inbox = Allerede i innboksen.
+list-duplicate-also-in = Også i { $accounts }

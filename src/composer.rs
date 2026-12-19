@@ -832,11 +832,27 @@ impl Nimbra {
             in_drafts_at: now_ms(),
             checked_at: 0,
             save_failed: false,
-            // A new message is from the account shown; an answer from its message's.
+            // A new message is from the account shown; an answer from its message's
+            // (preferring the copy's account directly addressed in To / delivered_to).
             account: if kind == ComposeKind::New {
                 self.new_message_account()
             } else {
-                source.as_ref().and_then(|s| s.account.clone())
+                source.as_ref().and_then(|s| {
+                    if matches!(kind, ComposeKind::Reply | ComposeKind::ReplyAll)
+                        && let Some(mail) = self.mails.get(self.selected)
+                        && !mail.duplicates.is_empty()
+                        && let Some(thread) = s.thread.as_deref()
+                        && mail.matches_copy(
+                            &self.account_id,
+                            s.account.as_deref().unwrap_or(&self.account_id),
+                            thread,
+                        )
+                    {
+                        self.preferred_reply_account(mail, &s.header)
+                    } else {
+                        s.account.clone()
+                    }
+                })
             },
             from: None,
             quoted: None,

@@ -225,3 +225,4 @@ reading-smime-mismatch-detail = 서명은 유효하지만, 인증서가 보낸 �
 reading-smime-invalid-detail = 서명된 후 메시지가 변경되었거나 서명이 손상되었습니다.
 reading-smime-encrypted-detail = 이 메시지는 사용자용으로 암호화되었으며 이 { -device }에서 복호화되었습니다.
 reading-smime-locked-detail = 이 메시지는 이 { -device }에 없는 인증서용으로 암호화되어 있습니다. 읽으려면 설정에서 인증서를 가져오십시오.
+reading-also-in = { $accounts }에도 있음

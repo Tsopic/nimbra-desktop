@@ -213,6 +213,12 @@ settings-newest-first = Сначала новые письма
 settings-newest-first-detail = Цепочки открываются с последним письмом вверху.
 settings-conversations = Группировать письма в цепочки
 settings-conversations-detail = Ответы собраны в одной строке. Если выключено, список показывает каждое письмо отдельно.
+settings-deduplicate-mail = Объединять дубликаты писем
+settings-deduplicate-mail-detail = Показывать пересланные копии между аккаунтами одной строкой и уведомлять только один раз.
+settings-duplicate-unread = Статус непрочитанного для дубликатов
+settings-duplicate-unread-detail = Выберите, оставлять ли объединённую строку непрочитанной, пока непрочитана хотя бы одна копия, или отмечать её прочитанной, когда прочитана хотя бы одна копия.
+settings-duplicate-unread-any-unread = Непрочитано, если хотя бы одна копия не прочитана
+settings-duplicate-unread-any-read = Прочитано, если хотя бы одна копия прочитана
 settings-pictures = Фото профилей
 
 # The mail text size's names, in Settings and over each message.

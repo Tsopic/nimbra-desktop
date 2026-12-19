@@ -213,6 +213,12 @@ settings-newest-first = Nyeste melding først
 settings-newest-first-detail = Samtaler åpnes med den nyeste meldingen øverst.
 settings-conversations = Grupper meldinger i samtaler
 settings-conversations-detail = Svar står samlet på én rad. Slått av viser listen hver e-post for seg.
+settings-deduplicate-mail = Slå sammen duplikate e-poster
+settings-deduplicate-mail-detail = Vis videresendte kopier på tvers av kontoer som én rad og varsle én gang.
+settings-duplicate-unread = Ulest status for duplikater
+settings-duplicate-unread-detail = Velg om en sammenslått rad forblir ulest mens en kopi er ulest, eller blir lest så snart en kopi er lest.
+settings-duplicate-unread-any-unread = Ulest hvis en kopi er ulest
+settings-duplicate-unread-any-read = Lest hvis en kopi er lest
 settings-pictures = Profilbilder
 
 # The mail text size's names, in Settings and over each message.

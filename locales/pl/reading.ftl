@@ -252,3 +252,4 @@ reading-smime-mismatch-detail = Podpis jest prawidłowy, ale jego certyfikat dot
 reading-smime-invalid-detail = Wiadomość zmieniła się po podpisaniu albo podpis jest uszkodzony.
 reading-smime-encrypted-detail = Ta wiadomość została zaszyfrowana dla ciebie i odszyfrowana na tym { -device }.
 reading-smime-locked-detail = Ta wiadomość jest zaszyfrowana dla certyfikatu, którego nie ma na tym { -device }. Zaimportuj go w Ustawieniach, aby ją przeczytać.
+reading-also-in = Także w { $accounts }

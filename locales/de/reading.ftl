@@ -234,3 +234,4 @@ reading-smime-mismatch-detail = Die Signatur ist gültig, aber ihr Zertifikat gi
 reading-smime-invalid-detail = Die Nachricht wurde nach dem Signieren verändert, oder die Signatur ist beschädigt.
 reading-smime-encrypted-detail = Diese Nachricht wurde für dich verschlüsselt und auf diesem { -device } entschlüsselt.
 reading-smime-locked-detail = Diese Nachricht ist für ein Zertifikat verschlüsselt, das nicht auf diesem { -device } ist. Importiere es in den Einstellungen, um sie zu lesen.
+reading-also-in = Auch in { $accounts }

@@ -123,3 +123,4 @@ list-section-rest = MINDEN MÁS
 
 list-drag-other-account = Ezek a beszélgetések egy másik fiókhoz tartoznak.
 list-drag-already-in-inbox = Már a Bejövőben van.
+list-duplicate-also-in = Itt is: { $accounts }

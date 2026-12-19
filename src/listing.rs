@@ -57,6 +57,82 @@ pub fn relist<T: Clone, K: Hash + Eq>(
     }
 }
 
+/// Like [`relist`], but matches grouped cross-account rows stably when a primary account
+/// swaps or a duplicate copy joins or leaves: first by primary key, then by any shared copy
+/// key (`(thread_id, account)`), then by any shared canonical Message-ID.
+pub fn relist_grouped<T: Clone, K: Hash + Eq>(
+    old: &[T],
+    mut fresh: Vec<T>,
+    history: &[usize],
+    primary: impl Fn(&T) -> K,
+    copy_keys: impl Fn(&T) -> Vec<K>,
+    msg_ids: impl Fn(&T) -> Vec<String>,
+    at: impl Fn(&T) -> i64,
+) -> Relisted<T> {
+    let build_index = |rows: &[T]| {
+        let mut by_primary: HashMap<K, usize> = HashMap::new();
+        let mut by_copy: HashMap<K, usize> = HashMap::new();
+        let mut by_msg_id: HashMap<String, usize> = HashMap::new();
+        for (i, row) in rows.iter().enumerate() {
+            by_primary.entry(primary(row)).or_insert(i);
+            for key in copy_keys(row) {
+                by_copy.entry(key).or_insert(i);
+            }
+            for id in msg_ids(row) {
+                by_msg_id.entry(id).or_insert(i);
+            }
+        }
+        (by_primary, by_copy, by_msg_id)
+    };
+    let find = |row: &T,
+                by_primary: &HashMap<K, usize>,
+                by_copy: &HashMap<K, usize>,
+                by_msg_id: &HashMap<String, usize>| {
+        by_primary
+            .get(&primary(row))
+            .copied()
+            .or_else(|| {
+                copy_keys(row)
+                    .into_iter()
+                    .find_map(|key| by_copy.get(&key).copied())
+            })
+            .or_else(|| {
+                msg_ids(row)
+                    .into_iter()
+                    .find_map(|id| by_msg_id.get(&id).copied())
+            })
+    };
+
+    let mut back = Vec::new();
+    let mut absent = Vec::new();
+    {
+        let (by_primary, by_copy, by_msg_id) = build_index(&fresh);
+        for (position, &row) in history.iter().enumerate() {
+            let Some(thread) = old.get(row) else { continue };
+            match find(thread, &by_primary, &by_copy, &by_msg_id) {
+                Some(idx) if at(&fresh[idx]) > at(thread) => back.push(position),
+                Some(_) => {}
+                None => absent.push(row),
+            }
+        }
+    }
+    absent.sort_unstable();
+    absent.dedup();
+    for row in absent {
+        fresh.insert(row.min(fresh.len()), old[row].clone());
+    }
+    let (by_primary, by_copy, by_msg_id) = build_index(&fresh);
+    let moved = old
+        .iter()
+        .map(|t| find(t, &by_primary, &by_copy, &by_msg_id))
+        .collect();
+    Relisted {
+        list: fresh,
+        moved,
+        back,
+    }
+}
+
 /// Puts rows that came late (an account that answered a search after the others) into
 /// `list`, newest first, each just after the last row as new as it (so a row kept at the top
 /// out of date order stays there). Rows already listed (by `key`) are left out, and the
@@ -288,5 +364,70 @@ mod tests {
                 "search {search}, done {done}, answered {answered}, heard {heard}, failed {failed}"
             );
         }
+    }
+
+    #[derive(Clone, Debug, PartialEq, Eq)]
+    struct GroupRow {
+        primary: (&'static str, &'static str),
+        copies: Vec<(&'static str, &'static str)>,
+        ids: Vec<&'static str>,
+        at: i64,
+    }
+
+    #[test]
+    fn relist_grouped_tracks_rows_across_primary_swap_and_preserves_cleared() {
+        let old = vec![
+            GroupRow {
+                primary: ("a1", "acc-a"),
+                copies: vec![("a1", "acc-a"), ("b1", "acc-b")],
+                ids: vec!["<m1@example.com>"],
+                at: 100,
+            },
+            GroupRow {
+                primary: ("a2", "acc-a"),
+                copies: vec![("a2", "acc-a")],
+                ids: vec!["<m2@example.com>"],
+                at: 50,
+            },
+        ];
+        // Primary swapped from acc-a to acc-b; cleared row a2 is absent from fresh.
+        let fresh = vec![GroupRow {
+            primary: ("b1", "acc-b"),
+            copies: vec![("b1", "acc-b"), ("a1", "acc-a")],
+            ids: vec!["<m1@example.com>"],
+            at: 100,
+        }];
+        let out = relist_grouped(
+            &old,
+            fresh,
+            &[1],
+            |r| r.primary,
+            |r| r.copies.clone(),
+            |r| r.ids.iter().map(|s| s.to_string()).collect(),
+            |r| r.at,
+        );
+        assert_eq!(out.list.len(), 2);
+        assert_eq!(out.moved[0], Some(0));
+        assert_eq!(out.moved[1], Some(1));
+        assert!(out.back.is_empty());
+
+        // A cleared grouped row matching only by shared Message-ID with a newer timestamp returns.
+        let fresh_newer = vec![GroupRow {
+            primary: ("b2", "acc-b"),
+            copies: vec![("b2", "acc-b")],
+            ids: vec!["<m2@example.com>"],
+            at: 200,
+        }];
+        let out = relist_grouped(
+            &old,
+            fresh_newer,
+            &[1],
+            |r| r.primary,
+            |r| r.copies.clone(),
+            |r| r.ids.iter().map(|s| s.to_string()).collect(),
+            |r| r.at,
+        );
+        assert_eq!(out.back, vec![0]);
+        assert_eq!(out.moved[1], Some(0));
     }
 }

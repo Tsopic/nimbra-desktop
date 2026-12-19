@@ -213,6 +213,12 @@ settings-newest-first = 新しいメッセージを先頭に
 settings-newest-first-detail = 会話を開くと、最新のメッセージがいちばん上に表示されます。
 settings-conversations = メッセージを会話にまとめる
 settings-conversations-detail = 返信を1行にまとめて表示します。オフにすると、メールを1通ずつ表示します。
+settings-deduplicate-mail = 重複したメールをまとめる
+settings-deduplicate-mail-detail = アカウント間で転送されたコピーを1行にまとめ、通知を1回だけ送ります。
+settings-duplicate-unread = 重複メールの未読状態
+settings-duplicate-unread-detail = いずれかのコピーが未読のあいだ未読のままにするか、いずれかが既読になったら既読にするかを選択します。
+settings-duplicate-unread-any-unread = いずれかが未読なら未読
+settings-duplicate-unread-any-read = いずれかが既読なら既読
 settings-pictures = プロフィール画像
 
 # The mail text size's names, in Settings and over each message.

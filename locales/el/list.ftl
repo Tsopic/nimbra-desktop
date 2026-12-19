@@ -123,3 +123,4 @@ list-section-rest = ΟΛΑ ΤΑ ΥΠΟΛΟΙΠΑ
 
 list-drag-other-account = Αυτές οι συζητήσεις ανήκουν σε άλλον λογαριασμό.
 list-drag-already-in-inbox = Βρίσκεται ήδη στα Εισερχόμενα.
+list-duplicate-also-in = Επίσης σε { $accounts }

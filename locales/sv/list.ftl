@@ -123,3 +123,4 @@ list-section-rest = ALLT ANNAT
 
 list-drag-other-account = De konversationerna hör till ett annat konto.
 list-drag-already-in-inbox = Redan i inkorgen.
+list-duplicate-also-in = Även i { $accounts }

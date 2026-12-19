@@ -856,6 +856,7 @@ impl Nimbra {
         self.selected = 0;
         self.palette = false;
         self.removed_by.clear();
+        self.removed_duplicates.clear();
         self.moved.clear();
         self.left_folder.clear();
         crate::integration::end_pauses();
@@ -1296,7 +1297,7 @@ impl Nimbra {
     /// stays where it is (`list_anchor`).
     pub(super) fn install(&mut self, fresh: Vec<Mail>, cx: &mut Context<Self>) {
         let anchor = self.list_anchor();
-        let mut fresh = fresh;
+        let mut fresh = crate::data::flatten_mails(fresh);
         // With what was changed here and is not listed yet (`pending`): what left this
         // mailbox elsewhere is left out, but the rows cleared here stay for Undo.
         let shown = self.account_id.clone();
@@ -1304,7 +1305,7 @@ impl Nimbra {
             .history
             .iter()
             .filter_map(|&i| self.mails.get(i))
-            .filter_map(|m| Some((m.id.clone()?, self.account_of(m).to_string())))
+            .flat_map(|m| m.all_copy_keys(&shown))
             .collect();
         let key_of = |m: &Mail| -> Option<ThreadKey> {
             Some((
@@ -1337,14 +1338,37 @@ impl Nimbra {
         if inbox_like(self.mailbox) {
             self.unsnooze_answered(&fresh);
         }
+        let (fresh, overlap) = self.deduplicate_rows(self.mailbox, fresh);
+        if self.mailbox == View::ALL_INBOXES {
+            self.duplicate_unread_overlap = overlap;
+        } else if !self.settings.deduplicate_mail {
+            self.duplicate_unread_overlap = 0;
+        }
         // Everything kept by position follows its thread into the new list.
-        let relisted = crate::listing::relist(
-            &self.mails,
-            fresh,
-            &self.history,
-            |m| self.thread_key(m),
-            |m| m.timestamp_ms,
-        );
+        let relisted = if self.should_dedup(self.mailbox) {
+            crate::listing::relist_grouped(
+                &self.mails,
+                fresh,
+                &self.history,
+                |m| self.thread_key(m),
+                |m| m.all_copy_keys(&self.account_id),
+                |m| {
+                    m.all_message_ids()
+                        .into_iter()
+                        .filter_map(|id| mail::dedup_message_id(&id))
+                        .collect()
+                },
+                |m| m.timestamp_ms,
+            )
+        } else {
+            crate::listing::relist(
+                &self.mails,
+                fresh,
+                &self.history,
+                |m| self.thread_key(m),
+                |m| m.timestamp_ms,
+            )
+        };
         self.mails = crate::data::merge(&self.mails, relisted.list);
         let now = |row: usize| relisted.moved.get(row).copied().flatten();
         for &position in relisted.back.iter().rev() {

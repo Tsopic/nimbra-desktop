@@ -237,3 +237,4 @@ reading-smime-mismatch-detail = Nënshkrimi është i vlefshëm, por certifikata
 reading-smime-invalid-detail = Mesazhi ndryshoi pasi u nënshkrua, ose nënshkrimi është i dëmtuar.
 reading-smime-encrypted-detail = Ky mesazh u enkriptua për ju dhe u deshifrua në këtë { -device }.
 reading-smime-locked-detail = Ky mesazh është enkriptuar për një certifikatë që nuk është në këtë { -device }. Importojeni te Preferencat për ta lexuar.
+reading-also-in = Edhe në { $accounts }

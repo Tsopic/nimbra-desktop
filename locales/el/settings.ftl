@@ -213,6 +213,12 @@ settings-newest-first = Πρώτα το νεότερο μήνυμα
 settings-newest-first-detail = Οι συζητήσεις ανοίγουν με το πιο πρόσφατο μήνυμα στην κορυφή.
 settings-conversations = Ομαδοποίηση μηνυμάτων σε συζητήσεις
 settings-conversations-detail = Οι απαντήσεις μένουν μαζί σε μία γραμμή. Όταν είναι ανενεργό, η λίστα δείχνει κάθε email χωριστά.
+settings-deduplicate-mail = Συγχώνευση διπλότυπων email
+settings-deduplicate-mail-detail = Εμφάνιση προωθημένων αντιγράφων σε διαφορετικούς λογαριασμούς ως μία γραμμή και ειδοποίηση μία φορά.
+settings-duplicate-unread = Κατάσταση μη αναγνωσμένων διπλοτύπων
+settings-duplicate-unread-detail = Επιλέξτε αν μια συγχωνευμένη γραμμή παραμένει μη αναγνωσμένη όσο κάποιο αντίγραφο είναι μη αναγνωσμένο ή γίνεται αναγνωσμένη μόλις διαβαστεί κάποιο αντίγραφο.
+settings-duplicate-unread-any-unread = Μη αναγνωσμένο αν κάποιο αντίγραφο είναι μη αναγνωσμένο
+settings-duplicate-unread-any-read = Αναγνωσμένο αν κάποιο αντίγραφο είναι αναγνωσμένο
 settings-pictures = Εικόνες προφίλ
 
 # The mail text size's names, in Settings and over each message.

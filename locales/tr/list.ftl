@@ -123,3 +123,4 @@ list-section-rest = DİĞER HER ŞEY
 
 list-drag-other-account = Bu görüşmeler başka bir hesaba ait.
 list-drag-already-in-inbox = Zaten gelen kutusunda.
+list-duplicate-also-in = Şurada da var: { $accounts }

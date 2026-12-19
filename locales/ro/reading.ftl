@@ -243,3 +243,4 @@ reading-smime-mismatch-detail = Semnătura este validă, dar certificatul ei est
 reading-smime-invalid-detail = Mesajul s-a schimbat după ce a fost semnat sau semnătura este deteriorată.
 reading-smime-encrypted-detail = Acest mesaj a fost criptat pentru dvs. și decriptat pe acest { -device }.
 reading-smime-locked-detail = Acest mesaj este criptat pentru un certificat care nu se află pe acest { -device }. Importați-l în Setări pentru a-l citi.
+reading-also-in = Și în { $accounts }

@@ -133,3 +133,4 @@ list-section-rest = РЕШТА
 
 list-drag-other-account = Ці розмови належать іншому обліковому запису.
 list-drag-already-in-inbox = Уже у «Вхідних».
+list-duplicate-also-in = Також у { $accounts }

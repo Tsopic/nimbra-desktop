@@ -250,3 +250,4 @@ reading-smime-mismatch-detail = The signature is valid, but its certificate is f
 reading-smime-invalid-detail = The message changed after it was signed, or the signature is damaged.
 reading-smime-encrypted-detail = This message was encrypted for you, and decrypted on this { -device }.
 reading-smime-locked-detail = This message is encrypted for a certificate that isn’t on this { -device }. Import it in Settings to read it.
+reading-also-in = Also in { $accounts }

@@ -234,3 +234,4 @@ reading-smime-mismatch-detail = A assinatura é válida, mas o certificado é de
 reading-smime-invalid-detail = A mensagem foi alterada depois de ser assinada, ou a assinatura está danificada.
 reading-smime-encrypted-detail = Esta mensagem foi encriptada para si e desencriptada neste { -device }.
 reading-smime-locked-detail = Esta mensagem está encriptada para um certificado que não está neste { -device }. Importe-o nas Definições para a ler.
+reading-also-in = Também em { $accounts }

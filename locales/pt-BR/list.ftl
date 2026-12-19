@@ -123,3 +123,4 @@ list-section-rest = TODO O RESTO
 
 list-drag-other-account = Essas conversas pertencem a outra conta.
 list-drag-already-in-inbox = Já está na Caixa de Entrada.
+list-duplicate-also-in = Também em { $accounts }

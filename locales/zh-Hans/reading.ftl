@@ -225,3 +225,4 @@ reading-smime-mismatch-detail = 签名有效，但其证书属于另一个地址
 reading-smime-invalid-detail = 邮件在签名后被更改，或签名已损坏。
 reading-smime-encrypted-detail = 这封邮件是为你加密的，并已在这台{ -device }上解密。
 reading-smime-locked-detail = 这封邮件是为一个不在这台{ -device }上的证书加密的。请在设置中导入该证书以阅读邮件。
+reading-also-in = 同时位于 { $accounts }

@@ -213,6 +213,12 @@ settings-newest-first = Legújabb üzenet elöl
 settings-newest-first-detail = A beszélgetések a legutóbbi üzenettel felül nyílnak meg.
 settings-conversations = Üzenetek csoportosítása beszélgetésekbe
 settings-conversations-detail = A válaszok egy sorban vannak együtt. Kikapcsolva a lista minden e-mailt külön mutat.
+settings-deduplicate-mail = Ismétlődő e-mailek összevonása
+settings-deduplicate-mail-detail = A fiókok között továbbított másolatok megjelenítése egyetlen sorban és egyszeri értesítés.
+settings-duplicate-unread = Ismétlődők olvasatlan állapota
+settings-duplicate-unread-detail = Válassza ki, hogy az összevont sor olvasatlan maradjon-e, amíg bármelyik másolat olvasatlan, vagy olvasott legyen-e, amint bármelyik másolatot elolvasták.
+settings-duplicate-unread-any-unread = Olvasatlan, ha bármelyik másolat olvasatlan
+settings-duplicate-unread-any-read = Olvasott, ha bármelyik másolat olvasott
 settings-pictures = Profilképek
 
 # The mail text size's names, in Settings and over each message.

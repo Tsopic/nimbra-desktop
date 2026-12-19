@@ -225,3 +225,4 @@ reading-smime-mismatch-detail = 簽章有效，但其憑證屬於另一個地址
 reading-smime-invalid-detail = 郵件在簽署後遭到變更，或簽章已損毀。
 reading-smime-encrypted-detail = 這封郵件是為你加密的，並已在這部{ -device }上解密。
 reading-smime-locked-detail = 這封郵件是為不在這部{ -device }上的憑證加密的。請在設定中輸入該憑證以閱讀郵件。
+reading-also-in = 同時位於 { $accounts }

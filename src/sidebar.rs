@@ -244,6 +244,11 @@ impl Nimbra {
                 (false, false) => of(self.account_counts.get(&a.id)),
             })
             .sum();
+        let sum = if view == View::ALL_INBOXES && self.settings.deduplicate_mail {
+            sum.saturating_sub(self.duplicate_unread_overlap)
+        } else {
+            sum
+        };
         Some((sum, total))
     }
 

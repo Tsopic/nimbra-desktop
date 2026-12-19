@@ -118,3 +118,4 @@ list-section-rest = 其他所有
 
 list-drag-other-account = 这些对话属于另一个账户。
 list-drag-already-in-inbox = 已在收件箱中。
+list-duplicate-also-in = 同时位于 { $accounts }

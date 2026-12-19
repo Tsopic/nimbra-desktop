@@ -123,3 +123,4 @@ list-section-rest = ALLES ANDERE
 
 list-drag-other-account = Diese Konversationen gehören zu einem anderen Konto.
 list-drag-already-in-inbox = Bereits im Posteingang.
+list-duplicate-also-in = Auch in { $accounts }

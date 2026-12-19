@@ -213,6 +213,12 @@ settings-newest-first = Mensagem mais recente primeiro
 settings-newest-first-detail = As conversas abrem com a mensagem mais recente no topo.
 settings-conversations = Agrupar mensagens em conversas
 settings-conversations-detail = As respostas ficam juntas em uma linha. Desativado, a lista mostra cada e-mail separadamente.
+settings-deduplicate-mail = Combinar e-mails duplicados
+settings-deduplicate-mail-detail = Mostra cópias encaminhadas entre contas como uma única linha e notifica apenas uma vez.
+settings-duplicate-unread = Estado não lido de duplicados
+settings-duplicate-unread-detail = Escolha se uma linha combinada continua não lida enquanto qualquer cópia estiver não lida, ou fica lida quando qualquer cópia for lida.
+settings-duplicate-unread-any-unread = Não lido se qualquer cópia estiver não lida
+settings-duplicate-unread-any-read = Lido se qualquer cópia estiver lida
 settings-pictures = Fotos de perfil
 
 # The mail text size's names, in Settings and over each message.

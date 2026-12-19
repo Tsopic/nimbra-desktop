@@ -213,6 +213,12 @@ settings-newest-first = Спершу найновіший лист
 settings-newest-first-detail = Розмови відкриваються з останнім листом угорі.
 settings-conversations = Групувати листи в розмови
 settings-conversations-detail = Відповіді стоять разом в одному рядку. Якщо вимкнено, список показує кожен лист окремо.
+settings-deduplicate-mail = Об'єднувати дублікати листів
+settings-deduplicate-mail-detail = Показувати переслані копії між обліковими записами одним рядком і сповіщати лише один раз.
+settings-duplicate-unread = Стан непрочитаного для дублікатів
+settings-duplicate-unread-detail = Виберіть, чи залишати об'єднаний рядок непрочитаним, доки непрочитана будь-яка копія, чи позначати його прочитаним, коли прочитано будь-яку копію.
+settings-duplicate-unread-any-unread = Непрочитано, якщо будь-яка копія не прочитана
+settings-duplicate-unread-any-read = Прочитано, якщо будь-яка копія прочитана
 settings-pictures = Зображення профілів
 
 # The mail text size's names, in Settings and over each message.

@@ -234,3 +234,4 @@ reading-smime-mismatch-detail = Signaturen er gyldig, men dens certifikat gælde
 reading-smime-invalid-detail = Beskeden er ændret, efter den blev signeret, eller signaturen er beskadiget.
 reading-smime-encrypted-detail = Beskeden blev krypteret til dig og dekrypteret på denne { -device }.
 reading-smime-locked-detail = Beskeden er krypteret til et certifikat, der ikke er på denne { -device }. Importér det i Indstillinger for at læse den.
+reading-also-in = Også i { $accounts }

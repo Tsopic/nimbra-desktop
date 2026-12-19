@@ -213,6 +213,12 @@ settings-newest-first = 最新邮件在前
 settings-newest-first-detail = 打开对话时，最新的邮件显示在顶部。
 settings-conversations = 将邮件分组为对话
 settings-conversations-detail = 回复合并在同一行。关闭后，列表会单独显示每封邮件。
+settings-deduplicate-mail = 合并重复邮件
+settings-deduplicate-mail-detail = 将跨账户转发的副本显示为一行，并仅通知一次。
+settings-duplicate-unread = 重复邮件未读状态
+settings-duplicate-unread-detail = 选择当任一副本未读时保持未读，还是当任一副本已读时标记为已读。
+settings-duplicate-unread-any-unread = 任一副本未读则为未读
+settings-duplicate-unread-any-read = 任一副本已读则为已读
 settings-pictures = 头像
 
 # The mail text size's names, in Settings and over each message.

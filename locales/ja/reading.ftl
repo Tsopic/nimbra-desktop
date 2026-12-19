@@ -225,3 +225,4 @@ reading-smime-mismatch-detail = 署名は有効ですが、証明書は差出人
 reading-smime-invalid-detail = メッセージが署名後に変更されたか、署名が破損しています。
 reading-smime-encrypted-detail = このメッセージはあなた宛てに暗号化され、この{ -device }で復号されました。
 reading-smime-locked-detail = このメッセージは、この{ -device }にない証明書宛てに暗号化されています。読むには、設定で証明書を読み込んでください。
+reading-also-in = { $accounts } にもあります
