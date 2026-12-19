@@ -830,7 +830,9 @@ impl Nimbra {
             return;
         }
         if let Some(row) = self
-            .row_of(&thread, &account)
+            .mails
+            .iter()
+            .position(|m| m.matches_copy(&self.account_id, &account, &thread))
             .filter(|row| !self.done[*row] && self.visible().contains(row))
         {
             match change {
@@ -839,9 +841,16 @@ impl Nimbra {
                     self.remove_quietly(row, change, cx);
                     return;
                 }
+                mail::Change::Trash => {
+                    self.remove_quietly(row, change, cx);
+                    return;
+                }
                 mail::Change::MarkRead => {
                     self.set_unread(row, false, cx);
-                    crate::notify::withdraw(&account, &thread);
+                    for (dup_account, dup_id) in self.mails[row].all_copy_targets(&self.account_id)
+                    {
+                        crate::notify::withdraw(dup_account, dup_id);
+                    }
                     return;
                 }
                 _ => {}
@@ -862,7 +871,38 @@ impl Nimbra {
             .detach();
             return;
         };
-        self.sync_thread(client, account, thread, change, false, cx);
+        self.sync_thread(client, account.clone(), thread.clone(), change, false, cx);
+        if self.look.deduplicate_mail {
+            // Find any known duplicate copies sharing the same canonical Message-ID.
+            let msg_ids: Vec<String> = self
+                .mails
+                .iter()
+                .chain(self.cache.values().flatten())
+                .flat_map(|m| m.raw_copies())
+                .find(|m| m.id.as_deref() == Some(thread.as_str()) && self.account_of(m) == account)
+                .map(|m| m.all_message_ids())
+                .unwrap_or_default();
+            let mut acted: HashSet<(String, String)> = HashSet::new();
+            acted.insert((account.clone(), thread.clone()));
+            for mid in msg_ids {
+                for (dup_account, dup_id) in self.duplicate_copies_of_message_id(&mid) {
+                    if !acted.insert((dup_account.clone(), dup_id.clone())) {
+                        continue;
+                    }
+                    if let Some(dup_client) = self.client_for(Some(&dup_account)) {
+                        self.sync_thread(
+                            dup_client,
+                            dup_account.clone(),
+                            dup_id.clone(),
+                            change,
+                            false,
+                            cx,
+                        );
+                    }
+                    crate::notify::withdraw(&dup_account, &dup_id);
+                }
+            }
+        }
     }
 
     /// Carries out the notification answers whose account has connected since. One that
@@ -975,14 +1015,20 @@ impl Nimbra {
         }
         let shown = (self.connection.is_some() && !off_badge(&self.settings, &self.account_id))
             .then(|| self.inbox_unread());
-        badge(
+        let raw = badge(
             self.settings.badge_count,
             &self.account_id,
             shown,
             &self.account_unread,
             &self.unread_elsewhere,
             |id| self.others.contains_key(id) && !off_badge(&self.settings, id),
-        )
+        );
+        let overlap = if self.look.deduplicate_mail {
+            self.duplicate_unread_overlap
+        } else {
+            0
+        };
+        raw.saturating_sub(overlap)
     }
 
     /// Whether the badge counts every folder now, so each account's unread outside its

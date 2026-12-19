@@ -298,6 +298,12 @@ settings-newest-first = Senaste meddelandet först
 settings-newest-first-detail = Konversationer öppnas med det senaste meddelandet överst.
 settings-conversations = Gruppera meddelanden i konversationer
 settings-conversations-detail = Svar hamnar tillsammans på en rad. Avstängt visar listan varje mejl för sig.
+settings-deduplicate-mail = Slå ihop duplicerade mejl
+settings-deduplicate-mail-detail = Visa vidarebefordrade kopior mellan konton som en rad och avisera en gång.
+settings-duplicate-unread = Oläst status för dubbletter
+settings-duplicate-unread-detail = Välj om en sammanslagen rad förblir oläst medan någon kopia är oläst, eller markeras som läst så snart någon kopia är läst.
+settings-duplicate-unread-any-unread = Oläst om någon kopia är oläst
+settings-duplicate-unread-any-read = Läst om någon kopia är läst
 settings-pictures = Profilbilder
 
 # The mail text size's names, in Settings and over each message.

@@ -256,3 +256,5 @@ reading-source-saved = Enregistré : { $name }
 reading-message-a11y = Message de { $sender }, { $when }
 reading-attachments-a11y = Pièces jointes
 reading-labels-a11y = Libellés
+
+reading-also-in = Aussi dans { $accounts }

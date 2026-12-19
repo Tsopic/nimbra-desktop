@@ -164,3 +164,5 @@ list-row-invite-a11y = Запрошення
 list-row-attachments-a11y = Вкладення
 list-loading-a11y = Завантаження пошти
 list-loading-more-a11y = Завантаження інших розмов
+
+list-duplicate-also-in = Також у { $accounts }

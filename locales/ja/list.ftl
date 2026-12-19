@@ -143,3 +143,5 @@ list-row-invite-a11y = 招待
 list-row-attachments-a11y = 添付ファイル
 list-loading-a11y = メールを読み込み中
 list-loading-more-a11y = さらに会話を読み込み中
+
+list-duplicate-also-in = { $accounts } にもあります

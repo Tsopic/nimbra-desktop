@@ -256,3 +256,5 @@ reading-source-saved = Mentve: { $name }
 reading-message-a11y = Üzenet tőle: { $sender }, { $when }
 reading-attachments-a11y = Mellékletek
 reading-labels-a11y = Címkék
+
+reading-also-in = Itt is: { $accounts }

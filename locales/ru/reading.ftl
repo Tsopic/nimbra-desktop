@@ -274,3 +274,5 @@ reading-source-saved = Сохранено: { $name }
 reading-message-a11y = Письмо от { $sender }, { $when }
 reading-attachments-a11y = Вложения
 reading-labels-a11y = Ярлыки
+
+reading-also-in = Также в { $accounts }

@@ -274,3 +274,5 @@ reading-source-saved = Збережено: { $name }
 reading-message-a11y = Лист від { $sender }, { $when }
 reading-attachments-a11y = Вкладення
 reading-labels-a11y = Мітки
+
+reading-also-in = Також у { $accounts }

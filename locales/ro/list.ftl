@@ -157,3 +157,5 @@ list-row-invite-a11y = Invitație
 list-row-attachments-a11y = Atașamente
 list-loading-a11y = Se încarcă mesajele
 list-loading-more-a11y = Se încarcă mai multe conversații
+
+list-duplicate-also-in = Și în { $accounts }

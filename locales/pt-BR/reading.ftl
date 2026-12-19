@@ -256,3 +256,5 @@ reading-source-saved = Salvo: { $name }
 reading-message-a11y = Mensagem de { $sender }, { $when }
 reading-attachments-a11y = Anexos
 reading-labels-a11y = Marcadores
+
+reading-also-in = Também em { $accounts }

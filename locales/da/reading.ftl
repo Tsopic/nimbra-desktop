@@ -256,3 +256,5 @@ reading-source-saved = Gemte { $name }
 reading-message-a11y = Besked fra { $sender }, { $when }
 reading-attachments-a11y = Bilag
 reading-labels-a11y = Etiketter
+
+reading-also-in = Også i { $accounts }

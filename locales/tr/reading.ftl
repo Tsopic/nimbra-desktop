@@ -256,3 +256,5 @@ reading-source-saved = { $name } kaydedildi
 reading-message-a11y = { $sender } kişisinden ileti, { $when }
 reading-attachments-a11y = Ekler
 reading-labels-a11y = Etiketler
+
+reading-also-in = Şurada da var: { $accounts }

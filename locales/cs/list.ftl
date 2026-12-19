@@ -164,3 +164,5 @@ list-row-invite-a11y = Pozvánka
 list-row-attachments-a11y = Přílohy
 list-loading-a11y = Načítání pošty
 list-loading-more-a11y = Načítání dalších konverzací
+
+list-duplicate-also-in = Také v { $accounts }

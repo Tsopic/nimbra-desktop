@@ -298,6 +298,12 @@ settings-newest-first = Neueste Nachricht zuerst
 settings-newest-first-detail = Konversationen öffnen mit der neuesten Nachricht oben.
 settings-conversations = Nachrichten zu Konversationen gruppieren
 settings-conversations-detail = Antworten stehen zusammen in einer Zeile. Aus, zeigt die Liste jede E-Mail einzeln.
+settings-deduplicate-mail = Doppelte E-Mails zusammenfassen
+settings-deduplicate-mail-detail = Weitergeleitete Kopien über Konten hinweg als eine Zeile anzeigen und nur einmal benachrichtigen.
+settings-duplicate-unread = Ungelesen-Status von Duplikaten
+settings-duplicate-unread-detail = Wählen Sie, ob eine zusammengefasste Zeile ungelesen bleibt, solange eine Kopie ungelesen ist, oder als gelesen gilt, sobald eine Kopie gelesen wurde.
+settings-duplicate-unread-any-unread = Ungelesen, wenn eine Kopie ungelesen ist
+settings-duplicate-unread-any-read = Gelesen, wenn eine Kopie gelesen ist
 settings-pictures = Profilbilder
 
 # The mail text size's names, in Settings and over each message.

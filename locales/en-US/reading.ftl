@@ -275,3 +275,5 @@ reading-message-a11y = Message from { $sender }, { $when }
 reading-attachments-a11y = Attachments
 # The labels on a conversation, under its subject.
 reading-labels-a11y = Labels
+
+reading-also-in = Also in { $accounts }

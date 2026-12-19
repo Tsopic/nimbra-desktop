@@ -671,6 +671,16 @@ pub(crate) fn can_list_messages(view: View) -> bool {
 /// A thread, wherever it is in a list: its key and its account.
 type ThreadKey = (String, String);
 
+/// A secondary copy changed alongside a cleared primary row so Undo restores it too.
+#[derive(Clone, Debug)]
+pub(super) struct RemovedDuplicate {
+    pub(super) account: String,
+    pub(super) id: String,
+    pub(super) change: mail::Change,
+    pub(super) labels: Vec<String>,
+    pub(super) unread: bool,
+}
+
 /// What a menu or panel that acts on threads was opened for: the mailbox and the threads.
 #[derive(Clone)]
 struct MeantFor {
@@ -1817,6 +1827,12 @@ pub struct Nimbra {
     /// count by, after the count's floor at zero (`recount`), so that Undo moves it back by
     /// as much (`recount_back`).
     drafted: HashMap<ThreadKey, i32>,
+    /// Secondary copies changed alongside a cleared primary row, so one Undo restores all.
+    removed_duplicates: HashMap<ThreadKey, Vec<RemovedDuplicate>>,
+    /// Extra unread copies collapsed in the current (or cached) All inboxes listing.
+    duplicate_unread_overlap: u32,
+    /// Recently notified canonical Message-IDs across accounts for notification deduplication.
+    notified_ids: crate::dedup::Deduplicator,
     config: Option<gmail::Config>,
     /// Microsoft's sign-in (Outlook.com, Microsoft 365), when it is set up on this Mac.
     microsoft: Option<crate::microsoft::Config>,
@@ -2620,6 +2636,9 @@ impl Nimbra {
             unread_return: None,
             removed_by: HashMap::new(),
             drafted: HashMap::new(),
+            removed_duplicates: HashMap::new(),
+            duplicate_unread_overlap: 0,
+            notified_ids: crate::dedup::Deduplicator::new(),
             config,
             microsoft,
             connection: None,
@@ -3861,6 +3880,207 @@ impl Nimbra {
     /// The account a thread is from (`None` on a mail means the one shown).
     fn account_of<'a>(&'a self, mail: &'a Mail) -> &'a str {
         mail.account.as_deref().unwrap_or(&self.account_id)
+    }
+
+    /// Whether cross-account deduplication applies to `view`.
+    pub(super) fn should_dedup(&self, view: View) -> bool {
+        !self.is_demo()
+            && self.look.deduplicate_mail
+            && view.is_every()
+            && !matches!(
+                view.base(),
+                View::Scheduled | View::Snoozed | View::Reminders
+            )
+    }
+
+    /// Account priority for choosing the primary copy in a deduplicated group:
+    /// default account first, then `Settings::accounts` order, unknown last.
+    pub(super) fn account_rank(&self, account: Option<&str>) -> usize {
+        let id = account.unwrap_or(&self.account_id);
+        if self.settings.default_account() == Some(id) {
+            return 0;
+        }
+        self.settings
+            .accounts
+            .iter()
+            .position(|a| a.id == id)
+            .map_or(usize::MAX, |i| 1 + i)
+    }
+
+    /// Canonical Message-IDs of all currently active snoozes (across all accounts), used to
+    /// hide non-destructively snoozed copies in All inboxes while leaving secondary servers untouched.
+    pub(super) fn active_snoozed_message_ids(&self) -> HashSet<String> {
+        self.snoozed
+            .iter()
+            .chain(&self.snoozed_elsewhere)
+            .flat_map(|s| crate::dedup::row_message_ids(&s.mail))
+            .filter_map(|id| crate::dedup::dedup_message_id(&id))
+            .collect()
+    }
+
+    /// Flattens `rows` and, when deduplication applies to `view`, hides copies matching active
+    /// snoozes (in All inboxes) and groups duplicate messages across accounts.
+    pub(super) fn deduplicate_rows(&self, view: View, rows: Vec<Mail>) -> (Vec<Mail>, u32) {
+        let raw = crate::data::flatten_mails(rows);
+        if !self.should_dedup(view) {
+            return (raw, 0);
+        }
+        let raw = if view == View::ALL_INBOXES {
+            let snoozed_ids = self.active_snoozed_message_ids();
+            if snoozed_ids.is_empty() {
+                raw
+            } else {
+                raw.into_iter()
+                    .filter(|m| {
+                        !m.all_message_ids().into_iter().any(|id| {
+                            crate::dedup::dedup_message_id(&id)
+                                .is_some_and(|norm| snoozed_ids.contains(&norm))
+                        })
+                    })
+                    .collect()
+            }
+        } else {
+            raw
+        };
+        let groups =
+            crate::dedup::deduplicate(raw, self.look.duplicate_unread, |a| self.account_rank(a));
+        let overlap = if view == View::ALL_INBOXES {
+            crate::dedup::duplicate_unread_overlap(&groups)
+        } else {
+            0
+        };
+        let mails = groups.into_iter().map(Mail::from_grouped).collect();
+        (mails, overlap)
+    }
+
+    /// Recomputes `duplicate_unread_overlap` from the open All inboxes list (or its cache).
+    pub(super) fn refresh_duplicate_overlap(&mut self) {
+        if !self.look.deduplicate_mail || self.is_demo() {
+            self.duplicate_unread_overlap = 0;
+            return;
+        }
+        if self.mailbox == View::ALL_INBOXES {
+            let raw = crate::data::flatten_mails(self.listed());
+            let (_, overlap) = self.deduplicate_rows(View::ALL_INBOXES, raw);
+            self.duplicate_unread_overlap = overlap;
+        } else if let Some(cached) = self.cache.get(&View::ALL_INBOXES) {
+            let (_, overlap) = self.deduplicate_rows(View::ALL_INBOXES, cached.clone());
+            self.duplicate_unread_overlap = overlap;
+        }
+    }
+
+    /// Whether any loaded or cached copy matching canonical `msg_id` is already marked read.
+    pub(super) fn is_message_read_anywhere(&self, msg_id: &str) -> bool {
+        let Some(target) = crate::dedup::dedup_message_id(msg_id) else {
+            return false;
+        };
+        let matches_read = |m: &Mail| {
+            std::iter::once(m).chain(m.duplicates.iter()).any(|copy| {
+                let unread = if std::ptr::eq(copy, m) {
+                    copy.raw_unread()
+                } else {
+                    copy.unread
+                };
+                !unread
+                    && copy.all_message_ids().into_iter().any(|id| {
+                        crate::dedup::dedup_message_id(&id).as_deref() == Some(target.as_str())
+                    })
+            })
+        };
+        if self
+            .mails
+            .iter()
+            .zip(&self.done)
+            .any(|(m, done)| !*done && matches_read(m))
+        {
+            return true;
+        }
+        self.cache
+            .values()
+            .any(|rows| rows.iter().any(matches_read))
+    }
+
+    /// All known `(account, thread_id)` copies matching canonical `msg_id` in `mails` or `cache`.
+    pub(super) fn duplicate_copies_of_message_id(&self, msg_id: &str) -> Vec<(String, String)> {
+        let Some(target) = crate::dedup::dedup_message_id(msg_id) else {
+            return Vec::new();
+        };
+        let mut seen = HashSet::new();
+        let mut out = Vec::new();
+        let mut consider = |m: &Mail| {
+            for copy in std::iter::once(m).chain(m.duplicates.iter()) {
+                let Some(id) = copy.id.as_deref() else {
+                    continue;
+                };
+                let matches = copy.all_message_ids().into_iter().any(|mid| {
+                    crate::dedup::dedup_message_id(&mid).as_deref() == Some(target.as_str())
+                });
+                if matches {
+                    let pair = (self.account_of(copy).to_string(), id.to_string());
+                    if seen.insert(pair.clone()) {
+                        out.push(pair);
+                    }
+                }
+            }
+        };
+        for (m, done) in self.mails.iter().zip(&self.done) {
+            if !*done {
+                consider(m);
+            }
+        }
+        for rows in self.cache.values() {
+            for m in rows {
+                consider(m);
+            }
+        }
+        out
+    }
+
+    /// Picks the best account to reply from for a grouped row: prefers an account whose
+    /// email directly appears in `To:` (then `delivered_to`), falling back to primary.
+    pub(super) fn preferred_reply_account(
+        &self,
+        mail: &Mail,
+        header: &crate::data::Header,
+    ) -> Option<String> {
+        if mail.duplicates.is_empty() {
+            return mail.account.clone();
+        }
+        let account_email = |id: &str| {
+            self.settings
+                .accounts
+                .iter()
+                .find(|a| a.id == id)
+                .map(|a| a.email.to_ascii_lowercase())
+        };
+        let to_addrs: HashSet<String> = header
+            .to
+            .iter()
+            .map(|p| p.address.trim().to_ascii_lowercase())
+            .filter(|a| !a.is_empty())
+            .collect();
+        let delivered_addrs: HashSet<String> = header
+            .delivered_to
+            .iter()
+            .map(|a| a.trim().to_ascii_lowercase())
+            .filter(|a| !a.is_empty())
+            .collect();
+        let copies: Vec<&Mail> = std::iter::once(mail)
+            .chain(mail.duplicates.iter())
+            .collect();
+        for copy in &copies {
+            let id = self.account_of(copy);
+            if account_email(id).is_some_and(|addr| to_addrs.contains(&addr)) {
+                return Some(id.to_string());
+            }
+        }
+        for copy in &copies {
+            let id = self.account_of(copy);
+            if account_email(id).is_some_and(|addr| delivered_addrs.contains(&addr)) {
+                return Some(id.to_string());
+            }
+        }
+        mail.account.clone()
     }
 
     /// Where a thread is in the open mailbox's list.

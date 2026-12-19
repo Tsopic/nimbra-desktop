@@ -150,3 +150,5 @@ list-row-invite-a11y = Invito
 list-row-attachments-a11y = Allegati
 list-loading-a11y = Caricamento della posta
 list-loading-more-a11y = Caricamento di altre conversazioni
+
+list-duplicate-also-in = Anche in { $accounts }

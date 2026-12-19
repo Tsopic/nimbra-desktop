@@ -158,3 +158,5 @@ list-row-invite-a11y = Invitation
 list-row-attachments-a11y = Pièces jointes
 list-loading-a11y = Chargement du courrier
 list-loading-more-a11y = Chargement d’autres conversations
+
+list-duplicate-also-in = Aussi dans { $accounts }

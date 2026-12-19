@@ -164,3 +164,5 @@ list-row-invite-a11y = Zaproszenie
 list-row-attachments-a11y = Załączniki
 list-loading-a11y = Wczytywanie poczty
 list-loading-more-a11y = Wczytywanie kolejnych wątków
+
+list-duplicate-also-in = Także w { $accounts }

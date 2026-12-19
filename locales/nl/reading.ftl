@@ -256,3 +256,5 @@ reading-source-saved = { $name } opgeslagen
 reading-message-a11y = Bericht van { $sender }, { $when }
 reading-attachments-a11y = Bijlagen
 reading-labels-a11y = Labels
+
+reading-also-in = Ook in { $accounts }

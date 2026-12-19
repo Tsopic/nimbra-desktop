@@ -256,3 +256,5 @@ reading-source-saved = Lagret { $name }
 reading-message-a11y = Melding fra { $sender }, { $when }
 reading-attachments-a11y = Vedlegg
 reading-labels-a11y = Etiketter
+
+reading-also-in = Også i { $accounts }

@@ -274,3 +274,5 @@ reading-source-saved = Zapisano: { $name }
 reading-message-a11y = Wiadomość od { $sender }, { $when }
 reading-attachments-a11y = Załączniki
 reading-labels-a11y = Etykiety
+
+reading-also-in = Także w { $accounts }

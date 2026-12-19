@@ -256,3 +256,5 @@ reading-source-saved = Tallennettu: { $name }
 reading-message-a11y = Viesti lähettäjältä { $sender }, { $when }
 reading-attachments-a11y = Liitteet
 reading-labels-a11y = Tunnisteet
+
+reading-also-in = Myös tilillä { $accounts }

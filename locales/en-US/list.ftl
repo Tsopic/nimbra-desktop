@@ -166,3 +166,5 @@ list-row-attachments-a11y = Attachments
 list-loading-a11y = Loading mail
 # While the next page of the list loads.
 list-loading-more-a11y = Loading more conversations
+
+list-duplicate-also-in = Also in { $accounts }

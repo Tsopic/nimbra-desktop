@@ -247,3 +247,5 @@ reading-source-saved = { $name } を保存しました
 reading-message-a11y = { $sender } からのメッセージ、{ $when }
 reading-attachments-a11y = 添付ファイル
 reading-labels-a11y = ラベル
+
+reading-also-in = { $accounts } にもあります

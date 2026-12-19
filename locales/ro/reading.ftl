@@ -265,3 +265,5 @@ reading-source-saved = Salvat: { $name }
 reading-message-a11y = Mesaj de la { $sender }, { $when }
 reading-attachments-a11y = Atașamente
 reading-labels-a11y = Etichete
+
+reading-also-in = Și în { $accounts }

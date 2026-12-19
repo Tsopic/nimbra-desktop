@@ -60,7 +60,33 @@ impl ZeroLook {
     pub const ALL: [ZeroLook; 2] = [ZeroLook::Daylight, ZeroLook::Classic];
 }
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
+/// How a combined row of duplicate copies counts as unread (`ListLook::duplicate_unread`).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum DuplicateUnread {
+    /// A combined row is unread while any copy is unread.
+    #[default]
+    AnyUnread,
+    /// A combined row is read once any copy is read.
+    AnyRead,
+}
+
+/// An option a later version added reads as `AnyUnread`, so the rest of the layout kept
+/// beside it stays as it was.
+impl<'de> Deserialize<'de> for DuplicateUnread {
+    fn deserialize<D: serde::Deserializer<'de>>(from: D) -> Result<Self, D::Error> {
+        Ok(match String::deserialize(from)?.as_str() {
+            "anyread" => DuplicateUnread::AnyRead,
+            _ => DuplicateUnread::AnyUnread,
+        })
+    }
+}
+
+fn yes() -> bool {
+    true
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct ListLook {
     /// The list across the window; an opened conversation takes its place until Esc.
@@ -78,6 +104,30 @@ pub struct ListLook {
     pub two_line_preview: bool,
     /// What Inbox zero shows: the list's empty inbox, in every account and All inboxes.
     pub zero: ZeroLook,
+    /// Combine identical messages across accounts into one row in cross-account views. On
+    /// unless turned off (files kept before it too).
+    #[serde(default = "yes")]
+    pub deduplicate_mail: bool,
+    /// When duplicate copies across accounts share one row, whether it counts as unread
+    /// while any copy is unread or as read once any copy is read.
+    pub duplicate_unread: DuplicateUnread,
+}
+
+impl Default for ListLook {
+    fn default() -> Self {
+        Self {
+            no_split: false,
+            density: Density::default(),
+            separation: Separation::default(),
+            starred_first: false,
+            account_colors: false,
+            unread_stand_out: false,
+            two_line_preview: false,
+            zero: ZeroLook::default(),
+            deduplicate_mail: true,
+            duplicate_unread: DuplicateUnread::default(),
+        }
+    }
 }
 
 fn path() -> Option<std::path::PathBuf> {
@@ -148,5 +198,42 @@ mod tests {
             serde_json::from_str(r#"{"zero":"aurora","no_split":true}"#).unwrap();
         assert_eq!(unknown.zero, ZeroLook::Daylight);
         assert!(unknown.no_split);
+    }
+
+    #[test]
+    fn deduplication_defaults_on_and_round_trips() {
+        let none: ListLook = serde_json::from_str("{}").unwrap();
+        assert!(none.deduplicate_mail);
+        assert_eq!(none.duplicate_unread, DuplicateUnread::AnyUnread);
+        assert!(ListLook::default().deduplicate_mail);
+        assert_eq!(
+            ListLook::default().duplicate_unread,
+            DuplicateUnread::AnyUnread
+        );
+        for mode in [DuplicateUnread::AnyUnread, DuplicateUnread::AnyRead] {
+            let kept = ListLook {
+                deduplicate_mail: false,
+                duplicate_unread: mode,
+                ..ListLook::default()
+            };
+            let json = serde_json::to_string(&kept).unwrap();
+            let back: ListLook = serde_json::from_str(&json).unwrap();
+            assert!(!back.deduplicate_mail);
+            assert_eq!(back.duplicate_unread, mode);
+        }
+        assert_eq!(
+            serde_json::to_string(&DuplicateUnread::AnyUnread).unwrap(),
+            "\"anyunread\""
+        );
+        assert_eq!(
+            serde_json::to_string(&DuplicateUnread::AnyRead).unwrap(),
+            "\"anyread\""
+        );
+        // An unknown duplicate_unread value falls back to AnyUnread without disturbing other fields.
+        let unknown: ListLook =
+            serde_json::from_str(r#"{"duplicate_unread":"future","deduplicate_mail":false}"#)
+                .unwrap();
+        assert_eq!(unknown.duplicate_unread, DuplicateUnread::AnyUnread);
+        assert!(!unknown.deduplicate_mail);
     }
 }

@@ -291,3 +291,5 @@ reading-source-saved = Uloženo: { $name }
 reading-message-a11y = Zpráva od { $sender }, { $when }
 reading-attachments-a11y = Přílohy
 reading-labels-a11y = Štítky
+
+reading-also-in = Také v { $accounts }

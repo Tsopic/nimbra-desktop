@@ -1466,7 +1466,42 @@ impl Nimbra {
                                         },
                                     ))
                                     .when(snoozed.is_none() && scheduled_at.is_none(), |d| {
-                                        d.child(mono(
+                                        let dup_count = m.duplicates.len();
+                                        d.when(dup_count > 0, |d| {
+                                            let accounts: String = m
+                                                .duplicates
+                                                .iter()
+                                                .map(|dup| {
+                                                    let id = self.account_of(dup);
+                                                    self.settings
+                                                        .accounts
+                                                        .iter()
+                                                        .find(|a| a.id == id)
+                                                        .map_or(id, |a| a.email.as_str())
+                                                })
+                                                .collect::<Vec<_>>()
+                                                .join(", ");
+                                            let label =
+                                                t!("list-duplicate-also-in", accounts = accounts);
+                                            d.child(
+                                                div()
+                                                    .id(("dup-badge", i))
+                                                    .flex_none()
+                                                    .mr(dp(5.))
+                                                    .px(dp(4.))
+                                                    .py(dp(1.))
+                                                    .rounded(dp(4.))
+                                                    .bg(t.raised)
+                                                    .border_1()
+                                                    .border_color(t.border)
+                                                    .text_size(dp(10.))
+                                                    .font_family(crate::theme::MONO)
+                                                    .text_color(t.text3)
+                                                    .tooltip(tip(t.dark, label, ""))
+                                                    .child(format!("+{dup_count}")),
+                                            )
+                                        })
+                                        .child(mono(
                                             m.time.clone(),
                                             if stand_out && m.unread {
                                                 t.text2

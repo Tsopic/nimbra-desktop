@@ -247,3 +247,5 @@ reading-source-saved = 已保存 { $name }
 reading-message-a11y = 来自 { $sender } 的邮件，{ $when }
 reading-attachments-a11y = 附件
 reading-labels-a11y = 标签
+
+reading-also-in = 同时位于 { $accounts }

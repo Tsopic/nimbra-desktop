@@ -150,3 +150,5 @@ list-row-invite-a11y = Invitation
 list-row-attachments-a11y = Vedhæftede filer
 list-loading-a11y = Indlæser mail
 list-loading-more-a11y = Indlæser flere samtaler
+
+list-duplicate-also-in = Også i { $accounts }

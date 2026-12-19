@@ -256,3 +256,5 @@ reading-source-saved = Αποθηκεύτηκε: { $name }
 reading-message-a11y = Μήνυμα από { $sender }, { $when }
 reading-attachments-a11y = Συνημμένα
 reading-labels-a11y = Ετικέτες
+
+reading-also-in = Επίσης σε { $accounts }

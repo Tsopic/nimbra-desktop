@@ -154,3 +154,5 @@ list-row-invite-a11y = Convite
 list-row-attachments-a11y = Anexos
 list-loading-a11y = A carregar correio
 list-loading-more-a11y = A carregar mais conversas
+
+list-duplicate-also-in = Também em { $accounts }

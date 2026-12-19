@@ -259,3 +259,5 @@ reading-source-saved = U ruajt: { $name }
 reading-message-a11y = Mesazh nga { $sender }, { $when }
 reading-attachments-a11y = Bashkëngjitjet
 reading-labels-a11y = Etiketat
+
+reading-also-in = Edhe në { $accounts }
