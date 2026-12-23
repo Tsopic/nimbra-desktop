@@ -5300,6 +5300,15 @@ fn the_welcome_and_add_account_fit_a_narrow_tile() {
     );
 }
 
+/// Turns Combine duplicate emails on and opens All inboxes.
+fn combine_in_all_inboxes(nimbra: &Entity<Nimbra>, cx: &mut gpui::VisualTestContext) {
+    nimbra.update(cx, |n, cx| {
+        n.set_deduplicate_mail(true, cx);
+        n.select_mailbox(View::ALL_INBOXES, cx);
+    });
+    cx.run_until_parked();
+}
+
 /// Wraps `Fake` so `thread()` returns each message's real `Summary::message_ids` entry
 /// instead of `Fake::message_of`'s synthetic `<{thread_id}@example.com>`, avoiding races
 /// when background fill downloads a thread before cross-account listing runs.
@@ -5498,13 +5507,12 @@ fn dedup_summary(id: &str, labels: &[&str], at: i64, snippet: &str, msg_id: &str
     let mut s = Fake::thread(id, labels, at);
     s.snippet = snippet.into();
     s.message_ids = vec![msg_id.into()];
+    s.sender_address = "ana@example.com".into();
     s
 }
 
 #[gpui::test]
-fn deduplication_merges_copies_respects_unread_mode_and_keeps_distinct_alerts(
-    app: &mut gpui::TestAppContext,
-) {
+fn deduplication_merges_copies_and_keeps_distinct_alerts(app: &mut gpui::TestAppContext) {
     let now = chrono::Utc::now().timestamp_millis();
     let fake_a = Fake::new("primary@work.example");
     let fake_b = Fake::new("forward@gmail.example");
@@ -5541,8 +5549,7 @@ fn deduplication_merges_copies_respects_unread_mode_and_keeps_distinct_alerts(
     ));
 
     let (_one, ids, nimbra, cx) = launched_dedup(app, &[fake_a.clone(), fake_b.clone()]);
-    nimbra.update(cx, |n, cx| n.select_mailbox(View::ALL_INBOXES, cx));
-    cx.run_until_parked();
+    combine_in_all_inboxes(&nimbra, cx);
 
     nimbra.update(cx, |n, _| {
         assert_eq!(n.mails.len(), 3, "only the shared Message-ID collapses");
@@ -5557,7 +5564,7 @@ fn deduplication_merges_copies_respects_unread_mode_and_keeps_distinct_alerts(
             .collect();
         copy_ids.sort();
         assert_eq!(copy_ids, vec!["a-dup", "b-dup"]);
-        // Default DuplicateUnread::AnyUnread: row is unread, overlap is 0 (only 1 raw unread).
+        // Unread while any copy is; only one is, so none is extra.
         assert!(shared.unread);
         assert_eq!(n.duplicate_unread_overlap, 0);
 
@@ -5583,16 +5590,6 @@ fn deduplication_merges_copies_respects_unread_mode_and_keeps_distinct_alerts(
         assert_eq!(grouped[0].id.as_deref(), Some("y-filled"));
         assert_eq!(grouped[0].duplicates[0].id.as_deref(), Some("x-blank"));
         assert_eq!(overlap, 0);
-    });
-
-    // Switch to DuplicateUnread::AnyRead: row becomes read and overlap becomes 1.
-    nimbra.update(cx, |n, cx| {
-        n.set_duplicate_unread(crate::list_look::DuplicateUnread::AnyRead, cx);
-    });
-    nimbra.update(cx, |n, _| {
-        let shared = n.mails.iter().find(|m| !m.duplicates.is_empty()).unwrap();
-        assert!(!shared.unread);
-        assert_eq!(n.duplicate_unread_overlap, 1);
     });
 
     // Turn deduplication OFF: all 4 rows reappear with exact unmerged flags.
@@ -5636,8 +5633,7 @@ fn cross_account_actions_and_single_undo_restore_both_servers(app: &mut gpui::Te
     ));
 
     let (_one, _ids, nimbra, cx) = launched_dedup(app, &[fake_a.clone(), fake_b.clone()]);
-    nimbra.update(cx, |n, cx| n.select_mailbox(View::ALL_INBOXES, cx));
-    cx.run_until_parked();
+    combine_in_all_inboxes(&nimbra, cx);
 
     nimbra.update(cx, |n, _| {
         assert_eq!(n.mails.len(), 1);
@@ -5692,8 +5688,7 @@ fn non_destructive_snooze_leaves_secondary_inbox_untouched_and_hides_copy(
     ));
 
     let (_one, _ids, nimbra, cx) = launched_dedup(app, &[fake_a.clone(), fake_b.clone()]);
-    nimbra.update(cx, |n, cx| n.select_mailbox(View::ALL_INBOXES, cx));
-    cx.run_until_parked();
+    combine_in_all_inboxes(&nimbra, cx);
 
     let choice = super::threads::SnoozeChoice {
         icon: "clock",
@@ -5743,8 +5738,7 @@ fn late_rows_and_pagination_preserve_dedup_and_save_inboxes_keeps_both_caches(
     ));
 
     let (_one, ids, nimbra, cx) = launched_dedup(app, &[fake_a.clone(), fake_b.clone()]);
-    nimbra.update(cx, |n, cx| n.select_mailbox(View::ALL_INBOXES, cx));
-    cx.run_until_parked();
+    combine_in_all_inboxes(&nimbra, cx);
 
     // save_inboxes_from_all must keep both accounts' rows, not drop hidden duplicate.
     nimbra.update(cx, |n, cx| {
@@ -5794,6 +5788,170 @@ fn late_rows_and_pagination_preserve_dedup_and_save_inboxes_keeps_both_caches(
         };
         let chosen = n.preferred_reply_account(&n.mails[0], &header);
         assert_eq!(chosen.as_deref(), Some(ids[1].as_str()));
+    });
+}
+
+/// Two accounts with the same unread email in both inboxes ("a1", "b1").
+fn same_email_twice(now: i64) -> [Arc<Fake>; 2] {
+    let servers = [Fake::new("a@example.com"), Fake::new("b@example.com")];
+    for (fake, id) in servers.iter().zip(["a1", "b1"]) {
+        fake.add(dedup_summary(
+            id,
+            &["INBOX", "UNREAD"],
+            now - 10_000,
+            "Body",
+            "<same@example.com>",
+        ));
+    }
+    servers
+}
+
+fn has_label(fake: &Fake, id: &str, label: &str) -> bool {
+    fake.labels_of(id).iter().any(|l| l == label)
+}
+
+#[gpui::test]
+fn duplicates_stay_apart_until_turned_on_and_outside_the_inboxes(app: &mut gpui::TestAppContext) {
+    let now = chrono::Utc::now().timestamp_millis();
+    let servers = same_email_twice(now);
+    let (_one, _ids, nimbra, cx) = launched_dedup(app, &servers);
+    nimbra.update(cx, |n, cx| n.select_mailbox(View::ALL_INBOXES, cx));
+    cx.run_until_parked();
+    nimbra.update(cx, |n, _| {
+        assert_eq!(n.mails.len(), 2, "off unless turned on");
+        assert!(!n.should_dedup(View::ALL_INBOXES));
+        assert!(!n.combines_alerts(), "each account alerts, as before");
+    });
+    combine_in_all_inboxes(&nimbra, cx);
+    nimbra.update(cx, |n, _| {
+        assert_eq!(n.mails.len(), 1);
+        assert!(n.combines_alerts());
+        for view in [View::Sent, View::Trash, View::Search, View::Spam] {
+            assert!(!n.should_dedup(View::every(view)), "{view:?}");
+        }
+        assert!(!n.should_dedup(View::Inbox), "one account's own list");
+    });
+}
+
+#[gpui::test]
+fn every_way_to_star_a_combined_row_reaches_both_servers(app: &mut gpui::TestAppContext) {
+    let now = chrono::Utc::now().timestamp_millis();
+    let servers = same_email_twice(now);
+    let (_one, _ids, nimbra, cx) = launched_dedup(app, &servers);
+    combine_in_all_inboxes(&nimbra, cx);
+    let both = |starred: bool| {
+        assert_eq!(has_label(&servers[0], "a1", "STARRED"), starred);
+        assert_eq!(has_label(&servers[1], "b1", "STARRED"), starred);
+    };
+    nimbra.update(cx, |n, cx| n.star_row(0, cx));
+    cx.run_until_parked();
+    both(true);
+    nimbra.update(cx, |n, cx| n.star_row(0, cx));
+    cx.run_until_parked();
+    both(false);
+}
+
+/// A star that did not go out for one account comes off that copy alone, and the row shows
+/// what its copies add up to.
+#[test]
+fn a_change_taken_back_for_one_copy_leaves_the_other() {
+    let copy = |id: &str, account: &str| {
+        let summary = dedup_summary(id, &["INBOX"], 1, "Body", "<same@example.com>");
+        let mut mail = Mail::from_summary(summary);
+        mail.account = Some(account.into());
+        mail.starred = true;
+        mail
+    };
+    let mut groups = crate::dedup::deduplicate(vec![copy("a1", "a"), copy("b1", "b")], |_| 0);
+    let mut row = Mail::from_grouped(groups.remove(0));
+    row.take_back("a", "b", "b1", mail::Change::Star);
+    assert!(row.starred && row.raw_starred());
+    assert!(!row.duplicates[0].starred);
+    row.take_back("a", "a", "a1", mail::Change::Star);
+    assert!(!row.starred && !row.raw_starred());
+}
+
+/// Done in a notification is for the email it told about: never for a conversation of
+/// another account that only shares an older message with it.
+#[gpui::test]
+fn a_notification_action_reaches_true_copies_only(app: &mut gpui::TestAppContext) {
+    let now = chrono::Utc::now().timestamp_millis();
+    let servers = same_email_twice(now);
+    let mut longer = dedup_summary(
+        "b2",
+        &["INBOX", "UNREAD"],
+        now - 5_000,
+        "A reply",
+        "<reply@example.com>",
+    );
+    longer.message_ids = vec!["<other@example.com>".into(), "<reply@example.com>".into()];
+    servers[1].add(longer);
+    servers[0].add(dedup_summary(
+        "a2",
+        &["INBOX", "UNREAD"],
+        now - 6_000,
+        "First",
+        "<other@example.com>",
+    ));
+    let (_one, ids, nimbra, cx) = launched_dedup(app, &servers);
+    combine_in_all_inboxes(&nimbra, cx);
+    // From another mailbox, so the lists kept for a return are what is known.
+    nimbra.update(cx, |n, cx| n.select_mailbox(View::Sent, cx));
+    cx.run_until_parked();
+    for thread in ["a1", "a2"] {
+        let account = Some(ids[0].clone());
+        nimbra.update(cx, |n, cx| {
+            n.answer_notification(
+                account,
+                thread.into(),
+                crate::integration::NoteAction::Archive,
+                cx,
+            );
+        });
+        cx.run_until_parked();
+    }
+    assert!(!has_label(&servers[0], "a1", "INBOX"));
+    assert!(!has_label(&servers[1], "b1", "INBOX"), "the same email");
+    assert!(!has_label(&servers[0], "a2", "INBOX"));
+    assert!(
+        has_label(&servers[1], "b2", "INBOX"),
+        "another conversation"
+    );
+}
+
+#[gpui::test]
+fn a_new_reply_shows_though_an_older_copy_is_snoozed(app: &mut gpui::TestAppContext) {
+    let now = chrono::Utc::now().timestamp_millis();
+    let servers = same_email_twice(now);
+    let (_one, ids, nimbra, cx) = launched_dedup(app, &servers);
+    combine_in_all_inboxes(&nimbra, cx);
+    let choice = super::threads::SnoozeChoice {
+        icon: "clock",
+        label: "Later".into(),
+        hint: "tomorrow".into(),
+        until_ms: now + 3_600_000,
+        no_reply: false,
+    };
+    nimbra.update(cx, |n, cx| n.snooze(choice, cx));
+    cx.run_until_parked();
+    nimbra.update(cx, |n, _| {
+        let listed = |known: &[&str]| {
+            let mut summary = dedup_summary("b1", &["INBOX", "UNREAD"], now, "Body", "");
+            summary.message_ids = known.iter().map(|id| id.to_string()).collect();
+            let mut mail = Mail::from_summary(summary);
+            mail.account = Some(ids[1].clone());
+            n.deduplicate_rows(View::ALL_INBOXES, vec![mail]).0.len()
+        };
+        assert_eq!(
+            listed(&["<same@example.com>"]),
+            0,
+            "the snoozed email's copy"
+        );
+        assert_eq!(
+            listed(&["<same@example.com>", "<reply@example.com>"]),
+            1,
+            "a reply came"
+        );
     });
 }
 

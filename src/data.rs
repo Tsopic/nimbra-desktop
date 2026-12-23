@@ -285,6 +285,44 @@ impl Mail {
         self.starred = starred;
     }
 
+    /// Undoes `change` to the star or read state of the copy `(account, id)`, here alone (it
+    /// did not go out): the row then shows what its copies add up to.
+    pub fn take_back(
+        &mut self,
+        shown_account: &str,
+        account: &str,
+        id: &str,
+        change: mail::Change,
+    ) {
+        let is = |m: &Mail| {
+            m.id.as_deref() == Some(id) && m.account.as_deref().unwrap_or(shown_account) == account
+        };
+        let own = is(self);
+        match change {
+            mail::Change::Star | mail::Change::Unstar => {
+                let starred = change == mail::Change::Unstar;
+                if own {
+                    self.set_primary_starred(starred);
+                } else if let Some(copy) = self.duplicates.iter_mut().find(|m| is(m)) {
+                    copy.starred = starred;
+                }
+            }
+            mail::Change::MarkRead | mail::Change::MarkUnread => {
+                let unread = change == mail::Change::MarkRead;
+                if own {
+                    self.set_primary_unread(unread);
+                } else if let Some(copy) = self.duplicates.iter_mut().find(|m| is(m)) {
+                    copy.unread = unread;
+                }
+            }
+            _ => return,
+        }
+        if !self.duplicates.is_empty() {
+            self.starred = self.raw_starred() || self.duplicates.iter().any(|m| m.starred);
+            self.unread = self.raw_unread() || self.duplicates.iter().any(|m| m.unread);
+        }
+    }
+
     /// `(account, thread_id)` for the primary row and every duplicate copy.
     pub fn all_copy_targets<'a>(&'a self, shown_account: &'a str) -> Vec<(&'a str, &'a str)> {
         std::iter::once(self)
@@ -383,7 +421,13 @@ pub fn merge(cached: &[Mail], fresh: Vec<Mail>) -> Vec<Mail> {
 
 /// Flattens grouped rows back to their individual per-account copies with unmerged flags.
 pub fn flatten_mails(mails: Vec<Mail>) -> Vec<Mail> {
-    mails.into_iter().flat_map(Mail::into_raw_copies).collect()
+    let combined = mails.iter().any(|mail| !mail.duplicates.is_empty());
+    let mut flat: Vec<Mail> = mails.into_iter().flat_map(Mail::into_raw_copies).collect();
+    if combined {
+        // Each copy at its own date again.
+        flat.sort_by_key(|mail| std::cmp::Reverse(mail.timestamp_ms));
+    }
+    flat
 }
 
 /// `now`, a thread listed anew without its messages, with those `old` holds of it (`merge`

@@ -824,7 +824,7 @@ impl Nimbra {
 
     /// Archive or Mark as Read from a notification does what the same action does in the
     /// app, to the thread and account the notification is about; a click opens it.
-    fn answer_notification(
+    pub(super) fn answer_notification(
         &mut self,
         account: Option<String>,
         thread: String,
@@ -886,51 +886,28 @@ impl Nimbra {
             .detach();
             return;
         };
-        // Any known duplicate copies sharing the same canonical Message-ID change with it.
-        let mut targets = vec![(account.clone(), thread.clone(), client)];
-        if self.look.deduplicate_mail {
-            let msg_ids: Vec<String> = self
-                .mails
-                .iter()
-                .chain(self.cache.values().flatten())
-                .flat_map(|m| m.raw_copies())
-                .find(|m| m.id.as_deref() == Some(thread.as_str()) && self.account_of(m) == account)
-                .map(|m| m.all_message_ids())
-                .unwrap_or_default();
-            let mut acted: HashSet<(String, String)> = HashSet::new();
-            acted.insert((account, thread));
-            for mid in msg_ids {
-                for (dup_account, dup_id) in self.duplicate_copies_of_message_id(&mid) {
-                    if !acted.insert((dup_account.clone(), dup_id.clone())) {
-                        continue;
-                    }
-                    crate::notify::withdraw(&dup_account, &dup_id);
-                    if let Some(dup_client) = self.client_for(Some(&dup_account)) {
-                        targets.push((dup_account, dup_id, dup_client));
-                    }
-                }
-            }
-        }
-        for (account, thread, client) in targets {
-            // The new mail kept for when its mailbox opens (`arrived`), and the lists kept for
-            // a return, follow the change: they would show it as it came in.
-            let arrived = self.pending.rows_of(&account, &thread).next().cloned();
-            let known = arrived.or_else(|| {
-                self.cache
-                    .values()
-                    .flatten()
-                    .filter(|m| m.matches_copy(&self.account_id, &account, &thread))
-                    .flat_map(|m| m.raw_copies())
-                    .find(|m| {
-                        m.id.as_deref() == Some(thread.as_str()) && self.account_of(m) == account
-                    })
-            });
-            if let Some(mut mail) = known {
-                mail.account = Some(account.clone());
-                self.change_unlisted(&mail, &account, change, cx);
-            } else {
-                self.sync_thread(client, account, thread, change, false, cx);
-            }
+        // The new mail kept for when its mailbox opens (`arrived`), and the lists kept for a
+        // return, follow the change: they would show it as it came in.
+        let is = |m: &Mail| {
+            m.id.as_deref() == Some(thread.as_str())
+                && m.account.as_ref().unwrap_or(&self.account_id) == &account
+        };
+        let kept = self.cache.values().flatten().find(|m| is(m)).cloned();
+        let arrived = self.pending.rows_of(&account, &thread).next().cloned();
+        let Some(mut mail) = arrived.or(kept) else {
+            self.sync_thread(client, account, thread, change, false, cx);
+            return;
+        };
+        mail.account = Some(account.clone());
+        // Where the list shows it as one row with other accounts' copies, it is one here too.
+        let copies = if self.look.deduplicate_mail {
+            self.copies_elsewhere(&mail)
+        } else {
+            Vec::new()
+        };
+        self.change_unlisted(&mail, &account, change, cx);
+        for copy in copies {
+            self.change_copy(&copy, change, cx);
         }
     }
 
@@ -1063,12 +1040,19 @@ impl Nimbra {
             &self.unread_elsewhere,
             |id| self.others.contains_key(id) && !off_badge(&self.settings, id),
         );
-        let overlap = if self.look.deduplicate_mail {
+        // With an account off the badge, its copies are not in the number: which of the
+        // unread are extra is not known, and mail is never left uncounted.
+        let all = self
+            .settings
+            .accounts
+            .iter()
+            .all(|a| !off_badge(&self.settings, &a.id));
+        let extra = if self.look.deduplicate_mail && all {
             self.duplicate_unread_overlap
         } else {
             0
         };
-        raw.saturating_sub(overlap)
+        raw.saturating_sub(extra)
     }
 
     /// Whether the badge counts every folder now, so each account's unread outside its

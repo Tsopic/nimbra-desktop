@@ -233,9 +233,10 @@ impl Nimbra {
         let listed_there = self.lists_kept(self.mailbox);
         let cutoff = kept::window_of(&self.settings, &self.account_id)
             .cutoff_ms(chrono::Utc::now().timestamp_millis());
-        light(&self.mails, &self.done, &keep, |mail| {
+        // Each account's copy on its own, as the changes made to one find it.
+        crate::data::flatten_mails(light(&self.mails, &self.done, &keep, |mail| {
             listed_there && in_store(mail, cutoff)
-        })
+        }))
     }
 
     /// Saves the current listing (minus threads cleared from it) for a later return.
@@ -419,7 +420,7 @@ impl Nimbra {
         cx.notify();
     }
 
-    /// Settings › Appearance › Combine duplicate emails: re-applies deduplication to the
+    /// Settings › Reading › Combine duplicate emails: re-applies deduplication to the
     /// open cross-account list (or updates the cached overlap) and updates the badge.
     pub(super) fn set_deduplicate_mail(&mut self, on: bool, cx: &mut Context<Self>) {
         if self.look.deduplicate_mail == on {
@@ -431,29 +432,6 @@ impl Nimbra {
         if !on {
             self.duplicate_unread_overlap = 0;
         }
-        if self.mailbox.is_every() && !self.is_demo() && self.status == Status::Ready {
-            let flat = crate::data::flatten_mails(self.listed());
-            self.install(flat, cx);
-        } else {
-            self.refresh_duplicate_overlap();
-        }
-        self.update_badge();
-        cx.notify();
-    }
-
-    /// Settings › Appearance › Duplicate unread rule: re-applies deduplication to the open
-    /// cross-account list (or updates the cached overlap) and updates the badge.
-    pub(super) fn set_duplicate_unread(
-        &mut self,
-        mode: crate::list_look::DuplicateUnread,
-        cx: &mut Context<Self>,
-    ) {
-        if self.look.duplicate_unread == mode {
-            return;
-        }
-        let mut look = self.look;
-        look.duplicate_unread = mode;
-        self.set_look(look, cx);
         if self.mailbox.is_every() && !self.is_demo() && self.status == Status::Ready {
             let flat = crate::data::flatten_mails(self.listed());
             self.install(flat, cx);
@@ -1797,14 +1775,13 @@ impl Nimbra {
                     |m| m.account.clone().unwrap_or_else(|| shown.clone()),
                     |a| spaces::in_shown_space(&self.settings, a),
                 );
-                let (grouped, overlap) = self.deduplicate_rows(view, flat);
-                if view == View::ALL_INBOXES {
-                    self.duplicate_unread_overlap = overlap;
-                }
-                self.cache.insert(view, grouped);
+                self.cache.insert(view, flat);
             }
         }
         let here = lists(self.mailbox);
+        if self.mailbox != View::ALL_INBOXES {
+            self.refresh_duplicate_overlap();
+        }
         if !here || self.status != Status::Ready {
             return;
         }
@@ -2201,7 +2178,7 @@ impl Nimbra {
                             this.settings
                                 .notifies_account(&account)
                                 .then(|| this.notification_pictures()),
-                            this.look.deduplicate_mail,
+                            this.combines_alerts(),
                         )
                     })
                     .unwrap_or((None, false));
@@ -2397,7 +2374,7 @@ impl Nimbra {
                     this.screens_filed(),
                     this.notifies_filed(),
                     this.notifies_only(&id),
-                    this.look.deduplicate_mail,
+                    this.combines_alerts(),
                 )
             })
         });
@@ -2608,8 +2585,14 @@ impl Nimbra {
         .ok();
     }
 
+    /// Whether the same email in several accounts is told once, as the list then shows it
+    /// once (Combine duplicate emails).
+    pub(super) fn combines_alerts(&self) -> bool {
+        self.look.deduplicate_mail && self.settings.accounts.len() > 1
+    }
+
     /// Notifies about an account's new mail (`news`), leaving out what another account's copy
-    /// already told, or was read there, while duplicates are combined.
+    /// already told, or was read there.
     fn tell_new_mail(
         &mut self,
         account: &str,
@@ -2620,10 +2603,10 @@ impl Nimbra {
         let filtered = filter_new_mail_for_account(
             &self.settings,
             account,
-            self.look.deduplicate_mail,
+            self.combines_alerts(),
             news,
             &mut notified_ids,
-            |msg_id| self.is_message_read_anywhere(msg_id),
+            |email| self.is_read_elsewhere(account, email),
         );
         self.notified_ids = notified_ids;
         let Some(news) = filtered else { return };
@@ -4179,7 +4162,8 @@ impl Nimbra {
         let Some(thread) = mail.id.clone() else {
             return;
         };
-        let mut now = mail.clone();
+        // This account's copy alone, though the row stands for others' too.
+        let mut now = mail.raw_primary();
         match change {
             Star => now.starred = true,
             Unstar => now.starred = false,
@@ -5363,7 +5347,7 @@ fn filter_new_mail_for_account(
     deduplicate: bool,
     news: &nimbra_core::notifying::NewMail,
     notified_ids: &mut crate::dedup::Deduplicator,
-    already_read: impl Fn(&str) -> bool,
+    already_read: impl Fn(&crate::dedup::EmailKey) -> bool,
 ) -> Option<nimbra_core::notifying::NewMail> {
     if !settings.notifies_account(account) || news.fresh.is_empty() {
         return None;
@@ -6275,12 +6259,17 @@ mod filed_mail_tests {
 
     #[test]
     fn cross_account_notification_dedup_respects_mute_and_already_read() {
-        let mut s1 = Fake::thread("a1", &["INBOX", "UNREAD"], 100);
+        let sent_by_ana = |mut mail: mail::Summary| {
+            mail.sender_address = "ana@example.com".into();
+            mail
+        };
+        let mut s1 = sent_by_ana(Fake::thread("a1", &["INBOX", "UNREAD"], 100));
         s1.message_ids = vec!["<shared@EXAMPLE.COM>".into()];
-        let mut s2 = Fake::thread("b1", &["INBOX", "UNREAD"], 101);
+        let mut s2 = sent_by_ana(Fake::thread("b1", &["INBOX", "UNREAD"], 101));
         s2.message_ids = vec!["<shared@example.com>".into()];
-        let mut s3 = Fake::thread("b2", &["INBOX", "UNREAD"], 102);
+        let mut s3 = sent_by_ana(Fake::thread("b2", &["INBOX", "UNREAD"], 102));
         s3.message_ids = vec!["<other@example.com>".into()];
+        let shared = crate::dedup::EmailKey::of_summary(&s2).expect("a key");
 
         let news_a = nimbra_core::notifying::NewMail {
             fresh: vec!["a1".into()],
@@ -6322,7 +6311,7 @@ mod filed_mail_tests {
             true,
             &news_b,
             &mut fresh_dedup,
-            |mid| mid == "<shared@example.com>",
+            |email| *email == shared,
         )
         .expect("b2 should still notify");
         assert_eq!(ids(&filtered.fresh), ["b2"]);

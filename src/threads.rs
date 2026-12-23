@@ -1483,25 +1483,12 @@ impl Nimbra {
                 changed = true;
             }
             if !self.mails[index].duplicates.is_empty() {
-                let dup_count = self.mails[index].duplicates.len();
-                for dup_idx in 0..dup_count {
-                    if self.mails[index].duplicates[dup_idx].unread == unread {
-                        continue;
+                for at in 0..self.mails[index].duplicates.len() {
+                    let copy = self.mails[index].duplicates[at].clone();
+                    if copy.unread != unread && self.change_copy(&copy, change, cx) {
+                        self.mails[index].duplicates[at].unread = unread;
+                        changed = true;
                     }
-                    let dup = self.mails[index].duplicates[dup_idx].clone();
-                    let Some(id) = dup.id.clone() else {
-                        continue;
-                    };
-                    let account = self.account_of(&dup).to_string();
-                    self.recount_mail(&dup, change);
-                    self.mails[index].duplicates[dup_idx].unread = unread;
-                    if let Some(client) = self.client_for(Some(&account)) {
-                        self.sync_thread(client, account.clone(), id.clone(), change, false, cx);
-                    }
-                    if !unread {
-                        crate::notify::withdraw(&account, &id);
-                    }
-                    changed = true;
                 }
                 self.mails[index].unread = unread;
                 if self.mailbox == View::ALL_INBOXES {
@@ -1964,9 +1951,26 @@ impl Nimbra {
         cx.notify();
     }
 
-    /// Applies `change` to eligible duplicate copies grouped under row `index`, recounting
-    /// each copy's account, sending the server change, withdrawing notifications, and
-    /// optionally recording them so a single Undo restores every account.
+    /// Applies `change` to another account's `copy` of an email, here and on its server.
+    /// Not when that account is not connected: the copy then stays as it is (false).
+    pub(super) fn change_copy(
+        &mut self,
+        copy: &Mail,
+        change: mail::Change,
+        cx: &mut Context<Self>,
+    ) -> bool {
+        let account = self.account_of(copy).to_string();
+        let (Some(client), Some(id)) = (self.client_for(Some(&account)), copy.id.clone()) else {
+            return false;
+        };
+        self.recount_mail(copy, change);
+        self.reflect(&account, copy, change);
+        self.sync_thread(client, account, id, change, false, cx);
+        true
+    }
+
+    /// Applies `change` to the other accounts' copies that row `index` stands for, kept
+    /// under `record_for` so that its Undo restores them too.
     fn sync_duplicate_copies(
         &mut self,
         index: usize,
@@ -1974,54 +1978,24 @@ impl Nimbra {
         record_for: Option<ThreadKey>,
         cx: &mut Context<Self>,
     ) {
-        let Some(mail) = self.mails.get(index) else {
-            return;
-        };
-        if mail.duplicates.is_empty() {
-            return;
-        }
-        let dups = mail.duplicates.clone();
-        let all_inboxes = self.mailbox == View::ALL_INBOXES;
-        let mut recorded = Vec::new();
-        for dup in dups {
-            let Some(id) = dup.id.clone() else {
-                continue;
-            };
-            let eligible = match change {
-                mail::Change::Archive => all_inboxes || dup.labels.iter().any(|l| l == "INBOX"),
-                _ => true,
-            };
-            if !eligible {
-                continue;
-            }
-            let account = self.account_of(&dup).to_string();
-            self.recount_mail(&dup, change);
-            if matches!(
-                change,
-                mail::Change::Archive
-                    | mail::Change::Trash
-                    | mail::Change::Spam
-                    | mail::Change::MarkRead
-            ) {
-                crate::notify::withdraw(&account, &id);
-            }
-            if let Some(client) = self.client_for(Some(&account)) {
-                self.sync_thread(client, account.clone(), id.clone(), change, false, cx);
-            }
-            if record_for.is_some() {
-                recorded.push(crate::app::RemovedDuplicate {
-                    account,
-                    id,
+        let copies = self
+            .mails
+            .get(index)
+            .map_or_else(Vec::new, |mail| mail.duplicates.clone());
+        let mut changed = Vec::new();
+        for mail in copies {
+            if self.change_copy(&mail, change, cx) {
+                changed.push(crate::app::RemovedDuplicate {
+                    account: self.account_of(&mail).to_string(),
+                    mail,
                     change,
-                    labels: dup.labels.clone(),
-                    unread: dup.unread,
                 });
             }
         }
         if let Some(key) = record_for
-            && !recorded.is_empty()
+            && !changed.is_empty()
         {
-            self.removed_duplicates.insert(key, recorded);
+            self.removed_duplicates.insert(key, changed);
         }
     }
 
@@ -2233,22 +2207,10 @@ impl Nimbra {
                 None => self.sync(index, inverse, false, cx),
             }
         }
-        for dup in dups {
-            if let Some(inverse) = dup.change.inverse() {
-                let temp = Mail {
-                    row: crate::data::Row {
-                        id: Some(dup.id.clone()),
-                        account: Some(dup.account.clone()),
-                        labels: dup.labels,
-                        unread: dup.unread,
-                        ..Default::default()
-                    },
-                    ..Default::default()
-                };
-                self.recount_mail(&temp, inverse);
-                if let Some(client) = self.client_for(Some(&dup.account)) {
-                    self.sync_thread(client, dup.account, dup.id, inverse, false, cx);
-                }
+        for mut copy in dups {
+            if let Some(inverse) = copy.change.inverse() {
+                copy.mail.account = Some(copy.account);
+                self.change_copy(&copy.mail, inverse, cx);
             }
         }
         if self.mailbox == View::ALL_INBOXES {
@@ -2286,7 +2248,8 @@ impl Nimbra {
         cx.notify();
     }
 
-    fn set_row_starred(&mut self, index: usize, starred: bool, cx: &mut Context<Self>) {
+    /// Stars row `index`, or takes its star off, in every account it stands for.
+    pub(super) fn set_row_starred(&mut self, index: usize, starred: bool, cx: &mut Context<Self>) {
         let change = if starred {
             mail::Change::Star
         } else {
@@ -2296,19 +2259,10 @@ impl Nimbra {
             self.mails[index].set_primary_starred(starred);
             self.sync(index, change, false, cx);
         }
-        let dup_count = self.mails[index].duplicates.len();
-        for dup_idx in 0..dup_count {
-            if self.mails[index].duplicates[dup_idx].starred == starred {
-                continue;
-            }
-            let dup = self.mails[index].duplicates[dup_idx].clone();
-            let Some(id) = dup.id.clone() else {
-                continue;
-            };
-            let account = self.account_of(&dup).to_string();
-            self.mails[index].duplicates[dup_idx].starred = starred;
-            if let Some(client) = self.client_for(Some(&account)) {
-                self.sync_thread(client, account, id, change, false, cx);
+        for at in 0..self.mails[index].duplicates.len() {
+            let copy = self.mails[index].duplicates[at].clone();
+            if copy.starred != starred && self.change_copy(&copy, change, cx) {
+                self.mails[index].duplicates[at].starred = starred;
             }
         }
         self.mails[index].starred = starred;

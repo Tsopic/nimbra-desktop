@@ -303,11 +303,7 @@ settings-newest-first-detail = Le conversazioni si aprono con l’ultimo messagg
 settings-conversations = Raggruppa i messaggi in conversazioni
 settings-conversations-detail = Le risposte stanno insieme in una riga. Disattivato, l’elenco mostra ogni email a sé.
 settings-deduplicate-mail = Combina email duplicate
-settings-deduplicate-mail-detail = Mostra le copie inoltrate tra gli account in una sola riga e invia una sola notifica.
-settings-duplicate-unread = Stato da leggere dei duplicati
-settings-duplicate-unread-detail = Scegli se una riga combinata resta da leggere finché una copia è da leggere, o diventa letta appena una copia è letta.
-settings-duplicate-unread-any-unread = Da leggere se una copia è da leggere
-settings-duplicate-unread-any-read = Letto se una copia è letta
+settings-deduplicate-mail-detail = Quando la stessa email arriva in più account, Tutta la posta in arrivo la mostra in una sola riga e ricevi una sola notifica. Quello che fai vale per tutte le copie.
 settings-pictures = Immagini del profilo
 
 # The mail text size's names, in Settings and over each message.

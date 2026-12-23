@@ -4556,13 +4556,7 @@ impl Nimbra {
             RowAction::MarkUnread => self.set_unread(row, true, cx),
             RowAction::Star | RowAction::Unstar => {
                 let starred = action == RowAction::Star;
-                self.mails[row].starred = starred;
-                let change = if starred {
-                    mail::Change::Star
-                } else {
-                    mail::Change::Unstar
-                };
-                self.sync(row, change, false, cx);
+                self.set_row_starred(row, starred, cx);
             }
             RowAction::Done
             | RowAction::MoveToInbox

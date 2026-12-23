@@ -303,11 +303,7 @@ settings-newest-first-detail = Keskustelut avautuvat uusin viesti ylimpänä.
 settings-conversations = Ryhmittele viestit keskusteluiksi
 settings-conversations-detail = Vastaukset ovat yhdessä samalla rivillä. Pois päältä lista näyttää jokaisen viestin erikseen.
 settings-deduplicate-mail = Yhdistä kaksoiskappaleet
-settings-deduplicate-mail-detail = Näytä tilien välillä edelleenlähetetyt kopiot yhtenä rivinä ja ilmoita vain kerran.
-settings-duplicate-unread = Kaksoiskappaleiden lukematon tila
-settings-duplicate-unread-detail = Valitse pysyykö yhdistetty rivi lukemattomana, kun jokin kopio on lukematon, vai merkitäänkö se luetuksi, kun jokin kopio on luettu.
-settings-duplicate-unread-any-unread = Lukematon, jos jokin kopio on lukematon
-settings-duplicate-unread-any-read = Luettu, jos jokin kopio on luettu
+settings-deduplicate-mail-detail = Kun sama sähköposti saapuu usealle tilillesi, se näkyy Kaikissa saapuneissa yhtenä rivinä, ja saat siitä vain yhden ilmoituksen. Se, mitä teet sille, koskee kaikkia kopioita.
 settings-pictures = Profiilikuvat
 
 # The mail text size's names, in Settings and over each message.

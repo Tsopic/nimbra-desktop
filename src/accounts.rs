@@ -556,6 +556,10 @@ impl Nimbra {
             });
         }
         self.cache.insert(mailbox, mails.clone());
+        let (mails, overlap) = self.deduplicate_rows(mailbox, mails);
+        if mailbox == View::ALL_INBOXES {
+            self.duplicate_unread_overlap = overlap;
+        }
         self.mailbox = mailbox;
         self.done = vec![false; mails.len()];
         self.mails = mails;
@@ -1652,7 +1656,7 @@ impl Nimbra {
             .history
             .iter()
             .filter_map(|&i| self.mails.get(i))
-            .flat_map(|m| m.all_copy_keys(&shown))
+            .filter_map(|m| Some((m.id.clone()?, self.account_of(m).to_string())))
             .collect();
         let key_of = |m: &Mail| -> Option<ThreadKey> {
             Some((
@@ -1693,33 +1697,19 @@ impl Nimbra {
             self.duplicate_unread_overlap = 0;
         }
         // Everything kept by position follows its thread into the new list.
-        let relisted = if self.should_dedup(self.mailbox) {
-            crate::listing::relist_grouped(
-                &self.mails,
-                fresh,
-                &self.history,
-                |m| self.thread_key(m),
-                |m| m.all_copy_keys(&self.account_id),
-                |m| {
-                    m.all_message_ids()
-                        .into_iter()
-                        .filter_map(|id| crate::dedup::dedup_message_id(&id))
-                        .collect()
-                },
-                |m| m.timestamp_ms,
-            )
-        } else {
-            crate::listing::relist(
-                &self.mails,
-                fresh,
-                &self.history,
-                |m| {
-                    let elsewhere = m.account.as_deref().filter(|account| *account != shown);
-                    (message_window::key(m), elsewhere)
-                },
-                |m| m.timestamp_ms,
-            )
-        };
+        let mut relisted = crate::listing::relist(
+            &self.mails,
+            fresh,
+            &self.history,
+            |m| {
+                let elsewhere = m.account.as_deref().filter(|account| *account != shown);
+                (message_window::key(m), elsewhere)
+            },
+            |m| m.timestamp_ms,
+        );
+        if self.should_dedup(self.mailbox) {
+            relisted.follow_copies(&self.mails, |m| m.all_copy_keys(&shown));
+        }
         // The open conversation as the reader shows it, should it be listed anew below.
         let open = self
             .mails

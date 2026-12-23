@@ -306,11 +306,7 @@ settings-newest-first-detail = Conversations open with the latest message at the
 settings-conversations = Group messages into conversations
 settings-conversations-detail = Replies sit together in one row. Off, the list shows each email on its own.
 settings-deduplicate-mail = Combine duplicate emails
-settings-deduplicate-mail-detail = Show forwarded copies across accounts as one row and notify once.
-settings-duplicate-unread = Duplicate unread state
-settings-duplicate-unread-detail = Choose whether a combined row stays unread while any copy is unread, or becomes read once any copy is read.
-settings-duplicate-unread-any-unread = Unread if any copy is unread
-settings-duplicate-unread-any-read = Read if any copy is read
+settings-deduplicate-mail-detail = When the same email reaches several of your accounts, All inboxes shows it as one row and you’re alerted once. What you do to it applies to every copy.
 settings-pictures = Profile Pictures
 
 # The mail text size's names, in Settings and over each message.

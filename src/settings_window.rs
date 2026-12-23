@@ -4355,8 +4355,6 @@ impl SettingsWindow {
     fn appearance(&mut self, t: &Theme, cx: &mut Context<Self>) -> Vec<AnyElement> {
         let n = self.owner.read(cx);
         let conversations = n.settings.conversations;
-        let deduplicate_mail = n.look.deduplicate_mail;
-        let duplicate_unread = n.look.duplicate_unread;
         let (theme, dark_emails, colors, size, zoom, newest_first, subject_own_line, look) = (
             n.settings.theme,
             n.settings.dark_emails,
@@ -4793,59 +4791,6 @@ impl SettingsWindow {
                     }))
             },
         );
-        let deduplicate_row = self.setting_row(
-            t,
-            setting!(
-                Appearance,
-                "deduplicate-mail",
-                "settings-deduplicate-mail",
-                "settings-deduplicate-mail-detail",
-                keywords = ["duplicates", "deduplicate", "forwarded", "all inboxes"]
-            ),
-            |id| {
-                switch(t, id, deduplicate_mail)
-                    .stop(self.stops.get(id, cx).round(10.5), t)
-                    .on_click(cx.listener(move |this, _, _, cx| {
-                        this.owner
-                            .update(cx, |n, cx| n.set_deduplicate_mail(!deduplicate_mail, cx));
-                    }))
-            },
-        );
-        let duplicate_unread_setting = setting!(
-            Appearance,
-            "duplicate-unread",
-            "settings-duplicate-unread",
-            "settings-duplicate-unread-detail",
-            keywords = ["duplicates", "unread", "read"],
-            available = |n| n.look.deduplicate_mail
-        );
-        let duplicate_unread_row = deduplicate_mail.then(|| {
-            let any_unread = t!("settings-duplicate-unread-any-unread");
-            let any_read = t!("settings-duplicate-unread-any-read");
-            let options = [any_unread.as_ref(), any_read.as_ref()];
-            let picked = match duplicate_unread {
-                crate::list_look::DuplicateUnread::AnyUnread => 0,
-                crate::list_look::DuplicateUnread::AnyRead => 1,
-            };
-            self.setting_row(t, duplicate_unread_setting, |id| {
-                self.choice_with(
-                    t,
-                    id,
-                    &duplicate_unread_setting.label(),
-                    &options,
-                    picked,
-                    cx,
-                    |this, i, cx| {
-                        let mode = match i {
-                            1 => crate::list_look::DuplicateUnread::AnyRead,
-                            _ => crate::list_look::DuplicateUnread::AnyUnread,
-                        };
-                        this.owner
-                            .update(cx, |n, cx| n.set_duplicate_unread(mode, cx));
-                    },
-                )
-            })
-        });
         // The system's text size (Windows' Text size, GNOME's Large Text) times Interface
         // size, or Interface size alone (`display_prefs.rs`). A Mac has no text size to read.
         let display = crate::display_prefs::current();
@@ -5091,8 +5036,7 @@ impl SettingsWindow {
                     .chain(preview_row)
                     .chain([unread_row])
                     .chain(account_colors_row)
-                    .chain([order_row, conversations_row, deduplicate_row])
-                    .chain(duplicate_unread_row)
+                    .chain([order_row, conversations_row])
                     .collect(),
             ),
             group(
@@ -6060,6 +6004,17 @@ impl SettingsWindow {
             n.settings.space_next_unread,
             n.settings.attachments_above,
         );
+        // Only with several accounts can the same email be there twice.
+        let duplicates = setting!(
+            Reading,
+            "deduplicate-mail",
+            "settings-deduplicate-mail",
+            "settings-deduplicate-mail-detail",
+            keywords = ["duplicates", "deduplicate", "forwarded", "all inboxes"],
+            available = |n| n.settings.on_accounts().count() > 1,
+        );
+        let combined = n.look.deduplicate_mail;
+        let duplicates_shown = duplicates.is_available(n);
         let mark_label = setting!(
             Reading,
             "mark",
@@ -6117,7 +6072,17 @@ impl SettingsWindow {
                 |n, i| n.settings.attachments_above = i == 1,
             ),
         );
-        let rows = vec![
+        let duplicates_row = duplicates_shown.then(|| {
+            self.setting_row(t, duplicates, |id| {
+                switch(t, id, combined)
+                    .stop(self.stops.get(id, cx).round(10.5), t)
+                    .on_click(cx.listener(move |this, _, _, cx| {
+                        this.owner
+                            .update(cx, |n, cx| n.set_deduplicate_mail(!combined, cx));
+                    }))
+            })
+        });
+        let mut rows = vec![
             mark_row,
             self.toggle(
                 t,
@@ -6178,6 +6143,7 @@ impl SettingsWindow {
             ),
             files_row,
         ];
+        rows.extend(duplicates_row);
         let mut out = vec![group(t, None, rows)];
         out.extend(self.images_from(t, cx));
         out
