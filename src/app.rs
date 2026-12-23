@@ -4173,6 +4173,19 @@ impl Nimbra {
         mail.account.clone()
     }
 
+    /// The other accounts with a copy of `mail`, by address, or `None` when it has none.
+    pub(super) fn also_in(&self, mail: &Mail) -> Option<String> {
+        let accounts: Vec<String> = mail
+            .duplicates
+            .iter()
+            .map(|copy| {
+                let id = self.account_of(copy);
+                self.email_of(id).unwrap_or_else(|| id.to_string())
+            })
+            .collect();
+        (!accounts.is_empty()).then(|| accounts.join(", "))
+    }
+
     /// Where a thread is in the open mailbox's list.
     fn row_of(&self, key: &str, account: &str) -> Option<usize> {
         self.mails

@@ -1475,21 +1475,7 @@ impl Nimbra {
                                         },
                                     ))
                                     .when(snoozed.is_none() && scheduled_at.is_none(), |d| {
-                                        let dup_count = m.duplicates.len();
-                                        d.when(dup_count > 0, |d| {
-                                            let accounts: String = m
-                                                .duplicates
-                                                .iter()
-                                                .map(|dup| {
-                                                    let id = self.account_of(dup);
-                                                    self.settings
-                                                        .accounts
-                                                        .iter()
-                                                        .find(|a| a.id == id)
-                                                        .map_or(id, |a| a.email.as_str())
-                                                })
-                                                .collect::<Vec<_>>()
-                                                .join(", ");
+                                        d.when_some(self.also_in(m), |d, accounts| {
                                             let label =
                                                 t!("list-duplicate-also-in", accounts = accounts);
                                             d.child(
@@ -1507,7 +1493,7 @@ impl Nimbra {
                                                     .font_family(crate::theme::MONO)
                                                     .text_color(t.text3)
                                                     .tooltip(tip(t.dark, label, ""))
-                                                    .child(format!("+{dup_count}")),
+                                                    .child(format!("+{}", m.duplicates.len())),
                                             )
                                         })
                                         .child(mono(
@@ -4128,6 +4114,13 @@ impl Nimbra {
         }
         if state.attached.files {
             parts.push(t!("list-row-attachments-a11y").to_string());
+        }
+        // What the row's "+1" says in its tooltip.
+        if state.snoozed.is_none()
+            && state.scheduled_at.is_none()
+            && let Some(accounts) = self.also_in(m)
+        {
+            parts.push(t!("list-duplicate-also-in", accounts = accounts).to_string());
         }
         parts.extend(shows.iter().map(|label| label.to_string()));
         let preview = found_preview(m, &[]);

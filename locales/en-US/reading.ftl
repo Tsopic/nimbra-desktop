@@ -300,4 +300,6 @@ reading-more-files-a11y =
 # The labels on a conversation, under its subject.
 reading-labels-a11y = Labels
 
+# On an open email that came to other accounts too. { $accounts } is their addresses, separated
+# by commas.
 reading-also-in = Also in { $accounts }

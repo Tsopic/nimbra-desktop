@@ -366,3 +366,31 @@ fn the_palette_over_the_list_takes_the_announced_focus_from_the_row() {
     redraw(cx);
     assert!(!row_focused(cx), "{}", A11yTree::of(cx).dump());
 }
+
+/// A row that stands for copies in several accounts says which others have it (its "+1" is
+/// only a picture of that), and so does the open email.
+#[test]
+fn a_combined_row_and_its_email_say_which_other_accounts_have_a_copy() {
+    let mut app = gpui::TestAppContext::single();
+    let (_one, _ids, nimbra, cx) = launched_with(&mut app, &[two_threads()]);
+    nimbra.update(cx, |n, cx| {
+        let mut copy = n.mails[0].raw_primary();
+        copy.id = Some("elsewhere".into());
+        copy.account = Some("other@home.example".into());
+        n.mails[0].duplicates = vec![copy];
+        cx.notify();
+    });
+    screen_reader_on(cx);
+    let tree = A11yTree::of(cx);
+    let words = t!("list-duplicate-also-in", accounts = "other@home.example");
+    let rows = options(&tree);
+    let first = rows[0].label().unwrap_or_default();
+    assert!(first.contains(&*words), "{words:?} in {first:?}");
+    let second = rows[1].label().unwrap_or_default();
+    assert!(!second.contains("other@home.example"), "{second}");
+
+    super::app_tests::open_the_top(cx);
+    redraw(cx);
+    let said = t!("reading-also-in", accounts = "other@home.example");
+    A11yTree::of(cx).expect("Label", &said);
+}
