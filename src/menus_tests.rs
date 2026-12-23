@@ -507,6 +507,131 @@ fn h_with_several_picked_snoozes_each_of_them() {
 }
 
 #[test]
+fn typing_a_smart_snooze_time_selects_the_guess_first_and_snoozes_on_enter() {
+    crate::i18n::set(crate::i18n::Language::English);
+    let fake = inbox();
+    let mut app = gpui::TestAppContext::single();
+    let (_one, nimbra, cx) = signed_in(&mut app, fake.clone());
+    open_the_top(cx);
+    cx.simulate_keystrokes("h");
+    let menu = nimbra
+        .read_with(cx, |nimbra, _| nimbra.snooze_window)
+        .expect("the snooze menu opens");
+
+    // Type `7d`: the guessed option appears first and is selected.
+    let before = chrono::Local::now().date_naive();
+    cx.cx.simulate_keystrokes(menu.into(), "7 d");
+    cx.run_until_parked();
+    let after = chrono::Local::now().date_naive();
+    let (sel, guess_label, guess_ms) = menu
+        .read_with(cx, |view, _| {
+            (
+                view.sel,
+                view.guess.as_ref().map(|g| g.choice.label.clone()),
+                view.guess.as_ref().map(|g| g.choice.until_ms),
+            )
+        })
+        .expect("snooze menu still open");
+    assert_eq!(sel, Some(0));
+    assert_eq!(guess_label.as_deref(), Some("In 7 days"));
+    let expected_ms = guess_ms.expect("guessed timestamp");
+    // A week from today, at 9:00 (today read before and after typing, in case midnight
+    // came between).
+    let guessed = chrono::DateTime::from_timestamp_millis(expected_ms)
+        .unwrap()
+        .with_timezone(&chrono::Local);
+    let week_on = |day: chrono::NaiveDate| day + chrono::Days::new(7);
+    assert!(
+        [week_on(before), week_on(after)].contains(&guessed.date_naive()),
+        "{guessed}"
+    );
+    assert_eq!(guessed.format("%H:%M").to_string(), "09:00");
+
+    // Enter confirms the guessed time.
+    cx.cx.simulate_keystrokes(menu.into(), "enter");
+    cx.run_until_parked();
+    assert!(nimbra.read_with(cx, |n, _| n.snooze_window.is_none()));
+    let snoozed: Vec<(String, i64)> = nimbra.read_with(cx, |n, _| {
+        n.snoozed
+            .iter()
+            .map(|s| (s.thread_id.clone(), s.until_ms))
+            .collect()
+    });
+    assert_eq!(snoozed, vec![("t1".to_string(), expected_ms)]);
+}
+
+#[test]
+fn typing_unrecognized_snooze_text_does_not_pick_a_quick_time_on_enter() {
+    let fake = inbox();
+    let mut app = gpui::TestAppContext::single();
+    let (_one, nimbra, cx) = signed_in(&mut app, fake.clone());
+    open_the_top(cx);
+    cx.simulate_keystrokes("h");
+    let menu = nimbra
+        .read_with(cx, |nimbra, _| nimbra.snooze_window)
+        .expect("the snooze menu opens");
+
+    cx.cx.simulate_keystrokes(menu.into(), "z z z enter");
+    cx.run_until_parked();
+    // Menu stays open and nothing is snoozed.
+    assert!(nimbra.read_with(cx, |n, _| n.snooze_window.is_some()));
+    assert!(nimbra.read_with(cx, |n, _| n.snoozed.is_empty()));
+
+    // Escape still closes the menu from the input field.
+    cx.cx.simulate_keystrokes(menu.into(), "escape");
+    cx.run_until_parked();
+    assert!(nimbra.read_with(cx, |n, _| n.snooze_window.is_none()));
+    assert!(nimbra.read_with(cx, |n, _| n.snoozed.is_empty()));
+}
+
+#[test]
+fn typing_10m_is_minutes_10mo_months_and_down_passes_the_guess() {
+    crate::i18n::set(crate::i18n::Language::English);
+    let fake = inbox();
+    let mut app = gpui::TestAppContext::single();
+    let (_one, nimbra, cx) = signed_in(&mut app, fake.clone());
+    open_the_top(cx);
+    cx.simulate_keystrokes("h");
+    let menu = nimbra
+        .read_with(cx, |nimbra, _| nimbra.snooze_window)
+        .expect("the snooze menu opens");
+
+    // 10m = 10 minutes
+    cx.cx.simulate_keystrokes(menu.into(), "1 0 m");
+    cx.run_until_parked();
+    let label_10m = menu
+        .read_with(cx, |v, _| v.guess.as_ref().map(|g| g.choice.label.clone()))
+        .unwrap();
+    assert_eq!(label_10m.as_deref(), Some("In 10 minutes"));
+
+    // Continuing to 10mo switches to 10 months and stays selected at index 0.
+    cx.cx.simulate_keystrokes(menu.into(), "o");
+    cx.run_until_parked();
+    let (sel, label_10mo, first_quick_ms) = menu
+        .read_with(cx, |v, _| {
+            (
+                v.sel,
+                v.guess.as_ref().map(|g| g.choice.label.clone()),
+                v.choices[0].until_ms,
+            )
+        })
+        .unwrap();
+    assert_eq!(sel, Some(0));
+    assert_eq!(label_10mo.as_deref(), Some("In 10 months"));
+
+    // Pressing Down moves past the guessed row to the first quick time, and Enter picks it.
+    cx.cx.simulate_keystrokes(menu.into(), "down enter");
+    cx.run_until_parked();
+    let snoozed: Vec<(String, i64)> = nimbra.read_with(cx, |n, _| {
+        n.snoozed
+            .iter()
+            .map(|s| (s.thread_id.clone(), s.until_ms))
+            .collect()
+    });
+    assert_eq!(snoozed, vec![("t1".to_string(), first_quick_ms)]);
+}
+
+#[test]
 fn a_labels_x_in_the_reader_takes_it_off_the_thread_and_on_the_server() {
     let fake = Fake::new("me@example.com");
     fake.add(Fake::thread("t1", &["INBOX", "Label_9"], 1_000));
@@ -1297,5 +1422,30 @@ fn picked_rows_share_what_they_drag_and_another_row_drags_itself() {
         let other = n.dragged_threads_with(3, false, Some(&picked)).unwrap();
         assert_eq!(other.threads.len(), 1);
         assert_eq!(other.threads[0], n.thread_key(&n.mails[3]));
+    });
+}
+
+#[test]
+fn a_longer_undo_or_cancel_widens_the_pill_not_cuts_its_words() {
+    let mut app = gpui::TestAppContext::single();
+    let cx = app.add_empty_window();
+    cx.update(|_, cx| {
+        // Just past the narrowest pill, whatever the fonts here: a shorter text is held at
+        // that width, and a longer button would not show in it whole.
+        let mut says = "Перемещено в папку Работа".to_string();
+        while undo_width(&says, "Undo", None, false, cx) <= 300. {
+            says.push('а');
+        }
+        let button = |label: &str| crate::app::reading::button_width(label, cx);
+        let longer = button("Отменить") - button("Undo");
+        assert!(longer > 0.);
+        for (cancel, sending) in [(None, false), (None, true), (Some("Cancel"), false)] {
+            let width = |undo: &str| undo_width(&says, undo, cancel, sending, cx);
+            let wider = width("Отменить") - width("Undo");
+            // Each width is rounded up to a whole point.
+            assert!((wider - longer).abs() <= 1., "{wider} for {longer}");
+        }
+        let cancel = |label: &str| undo_width(&says, "Undo", Some(label), false, cx);
+        assert!(cancel("Скасувати") > cancel("Cancel"));
     });
 }

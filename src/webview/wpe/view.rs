@@ -223,7 +223,7 @@ impl WpeView {
 
     /// Creates the (hidden) web view, with `loaded` called each time a page has loaded.
     pub fn with_loaded(window: &gpui::Window, loaded: impl Fn() + 'static) -> Option<Self> {
-        Self::with_events(window, loaded, || {}, |_| {})
+        Self::with_events(window, loaded, || {}, |_| {}, || {})
     }
 
     pub fn with_events(
@@ -231,6 +231,8 @@ impl WpeView {
         loaded: impl Fn() + 'static,
         ended: impl Fn() + 'static,
         hovered: impl Fn(Option<String>) + 'static,
+        // The app draws the page: its window's own presses reach the app.
+        _pressed: impl Fn() + 'static,
     ) -> Option<Self> {
         if !super::installed() {
             return None;

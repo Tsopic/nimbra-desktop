@@ -277,7 +277,8 @@ prefer the workflow.
 The build (`scripts/build-macos-release.sh`, the same the workflow runs) makes `Nimbra.app`
 (`scripts/bundle-macos.sh`), signs, notarizes and staples it, packs `Nimbra-<version>.dmg` (`scripts/dmg-macos.sh`: it
 opens on the Inbox zero sky, `assets/dmg/background.png` and `@2x`, laid out by `scripts/dmg-settings.py` with
-[dmgbuild](https://dmgbuild.readthedocs.io), installed once into `~/.cache/nimbra`), signs, notarizes and staples that
+[dmgbuild](https://dmgbuild.readthedocs.io), installed once into `~/.cache/nimbra`, by the versions and hashes in
+`scripts/dmg-requirements.txt`), signs, notarizes and staples that
 too, and checks both with Gatekeeper; then the same for Intel Macs (`NIMBRA_MAC_TARGET=x86_64-apple-darwin`, with
 rustup's toolchain, since Homebrew's Rust builds only for this Mac). The Intel build reads its own feed,
 `latest-intel.json`, straight from the newest release, and under Rosetta the main one instead (`src/update.rs`). It is

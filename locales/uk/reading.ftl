@@ -149,6 +149,7 @@ reading-aside-in-trash-or-spam =
 reading-aside-show = Показати
 reading-message-deleted = Видалено
 reading-message-in-spam = У спамі
+reading-message-draft = Чернетка
 reading-aside-hide = Сховати
 # The line standing for the folded middle of a long conversation.
 reading-hidden-messages =
@@ -253,6 +254,18 @@ reading-smime-mismatch-detail = Підпис дійсний, але його с�
 reading-smime-invalid-detail = Лист змінився після підписання, або підпис пошкоджено.
 reading-smime-encrypted-detail = Цей лист зашифровано для вас і розшифровано на цьому { -device }.
 reading-smime-locked-detail = Цей лист зашифровано для сертифіката, якого немає на цьому { -device }. Імпортуйте його в Параметрах, щоб прочитати лист.
+reading-openpgp-unverified = Підписано, ключ не перевірено
+reading-openpgp-trusted-detail = Підпис дійсний, і ви перевірили цей ключ OpenPGP. Лист не змінювався відтоді, як його підписали.
+reading-openpgp-unverified-detail = Підпис дійсний. Щоб переконатися, що ключ належить відправникові, звірте з ним відбиток ключа, а потім позначте ключ як перевірений у Параметрах.
+reading-openpgp-mismatch-detail = Підпис дійсний, але його ключ OpenPGP належить іншій адресі, а не адресі відправника.
+reading-openpgp-locked-detail = Цей лист зашифровано за допомогою OpenPGP. Додайте свій ключ OpenPGP у Параметрах, щоб прочитати його.
+reading-openpgp-changed = Ключ OpenPGP для { $address } змінився. Перш ніж довіряти йому, уточніть у власника адреси, що новий відбиток справді його.
+reading-openpgp-changed-before = Було: { $fingerprint }
+reading-openpgp-changed-now = Стало: { $fingerprint }
+reading-openpgp-attached-key = До цього листа долучено ключ OpenPGP. Додайте його, щоб писати його власникові в зашифрованому вигляді.
+reading-openpgp-add-key = Додати ключ
+reading-openpgp-key-added = Ключ OpenPGP для { $address } додано.
+reading-openpgp-key-not-added = Не вдалося додати цей ключ.
 
 reading-view-eml = Показати вихідний код
 reading-source-title = Вихідний код листа
@@ -272,7 +285,16 @@ reading-source-saved = Збережено: { $name }
 ## For screen readers (VoiceOver, Narrator, Orca)
 
 reading-message-a11y = Лист від { $sender }, { $when }
+reading-message-draft-a11y = Чернетка від { $sender }, { $when }
 reading-attachments-a11y = Вкладення
+reading-more-files = Ще { $n }
+reading-more-files-a11y =
+    { $n ->
+        [one] Показати ще { $n } вкладення
+        [few] Показати ще { $n } вкладення
+        [many] Показати ще { $n } вкладень
+       *[other] Показати ще { $n } вкладення
+    }
 reading-labels-a11y = Мітки
 
 reading-also-in = Також у { $accounts }

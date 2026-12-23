@@ -15,7 +15,7 @@ use nimbra_core::signature_pictures::{self, PictureError};
 use std::path::PathBuf;
 
 /// Where a picture for the signature comes from.
-enum Source {
+pub(super) enum Source {
     File(PathBuf),
     Clipboard(Vec<u8>),
 }
@@ -157,8 +157,8 @@ impl SettingsWindow {
 
     /// Keeps the pictures (read and prepared in the background), then puts them into
     /// signature `id`'s text: at `at` or the cursor when its text editor is open, or else
-    /// at the start once it is.
-    fn add_signature_pictures(
+    /// at the start (once it is, or of the HTML when the text editor can't hold it).
+    pub(super) fn add_signature_pictures(
         &mut self,
         id: String,
         sources: Vec<Source>,
@@ -179,7 +179,7 @@ impl SettingsWindow {
             this.update(cx, |this, cx| {
                 this.sig_picture_busy = None;
                 match kept {
-                    Ok(pictures) => this.insert_signature_pictures(&id, pictures, at),
+                    Ok(pictures) => this.insert_signature_pictures(&id, pictures, at, cx),
                     Err(refused) => this.sig_picture_note = Some((id, refused_note(refused))),
                 }
                 cx.notify();
@@ -194,6 +194,7 @@ impl SettingsWindow {
         id: &str,
         pictures: Vec<InlineImage>,
         mut at: Option<(f32, f32)>,
+        cx: &mut Context<Self>,
     ) {
         if self.sig_loaded.as_ref() == Some(&(id.to_string(), SigMode::Text))
             && let Some(editor) = &self.sig_editor
@@ -207,6 +208,33 @@ impl SettingsWindow {
                 );
                 self.sig_images.insert(picture.id.clone(), picture);
             }
+            return;
+        }
+        let html = self
+            .owner
+            .read(cx)
+            .settings
+            .signature(id)
+            .map(|signature| signature.html.clone());
+        let Some(html) = html else {
+            return;
+        };
+        // The text editor never opens on a signature it can't hold (a table): they go at
+        // the start of its HTML.
+        if !crate::signature::fits_text_editor(&html) {
+            let added: String = pictures
+                .iter()
+                .map(|picture| format!("<div><img src=\"{}\"></div>", picture.data_uri))
+                .collect();
+            let added = crate::signature::from_message(&added);
+            self.sig_ai_edited(id);
+            self.change_signature(id, cx, |s| s.html = format!("{added}{html}"));
+            // Text only says that it can't show this signature.
+            if self.sig_mode == SigMode::Text {
+                self.sig_mode = SigMode::Preview;
+            }
+            self.sig_source = None;
+            self.sig_loaded = None;
             return;
         }
         // Chosen from another tab: the text editor opens with them in it.

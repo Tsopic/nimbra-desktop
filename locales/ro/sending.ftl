@@ -3,6 +3,7 @@
 
 # The undo pill while a sent message can still be taken back.
 sending-sending = Se trimite…
+sending-recovery-incomplete = Nimbra nu a putut verifica toate mesajele în așteptare. Verificați Trimise și Ciorne înainte de a trimite din nou.
 sending-sent = Mesaj trimis.
 # { $subject } is the message's subject, shortened.
 sending-sent-waiting = „{ $subject }”, care aștepta, a fost trimis.

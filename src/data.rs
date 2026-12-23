@@ -4,10 +4,10 @@ use gpui::SharedString;
 
 use crate::rich::{self, Block};
 use crate::theme::{Accent, Tone};
-use crate::{mail, smime};
+use crate::{mail, openpgp, smime};
 
 // The stored rows are the engine's: both apps list and keep the same ones.
-pub use nimbra_core::listing::{Earlier, Header, Row};
+pub use nimbra_core::listing::{Earlier, Header, Row, Shared};
 
 /// Unmerged flags of a grouped primary row before cross-account deduplication, so
 /// flattening restores the primary account's exact state for caches and actions.
@@ -24,7 +24,10 @@ pub struct PrimaryFlags {
 /// time label and what the sample data shows beside it.
 #[derive(Clone, Default)]
 pub struct Mail {
-    pub row: Row,
+    /// Shared between the lists that hold it (the open mailbox, the cached ones, an
+    /// account's left aside), so keeping a list copies no text; its own copy is made when
+    /// one of them changes it.
+    pub row: Shared<Row>,
     pub initials: SharedString,
     pub tone: Tone,
     pub time: SharedString,
@@ -81,7 +84,7 @@ impl From<Row> for Mail {
             tone: tone_for(&row.sender),
             time: time.into(),
             age,
-            row,
+            row: row.into(),
             ..Mail::default()
         }
     }
@@ -383,9 +386,40 @@ pub fn flatten_mails(mails: Vec<Mail>) -> Vec<Mail> {
     mails.into_iter().flat_map(Mail::into_raw_copies).collect()
 }
 
+/// `now`, a thread listed anew without its messages, with those `old` holds of it (`merge`
+/// leaves them out once the preview or the message count is another): what the reader shows
+/// until they are read again. Its labels and unread mark are as listed now.
+pub fn with_messages_of(old: &Mail, now: &Mail) -> Option<Mail> {
+    let mut as_before = now.clone();
+    as_before.snippet = old.snippet.clone();
+    as_before.thread = old.thread.clone();
+    as_before.timestamp_ms = old.timestamp_ms;
+    merge(std::slice::from_ref(old), vec![as_before]).pop()
+}
+
 /// Whether a thread has a draft in it (Gmail's DRAFT label on the thread).
-pub fn has_draft(mail: &Mail) -> bool {
-    mail.labels.iter().any(|label| label == "DRAFT")
+pub fn has_draft(row: &Row) -> bool {
+    row.labels.iter().any(|label| label == "DRAFT")
+}
+
+/// Whether the latest message of a row is the account's own copy (`Header::own_copy`). Its
+/// labels say so while the row is listed without its messages (`Row::loaded`).
+pub fn own_copy(row: &Row) -> bool {
+    let labelled = || {
+        row.message_labels
+            .iter()
+            .rfind(|labels| mail::Bin::of_labels(labels) == row.listed_in)
+            .is_some_and(|labels| labels.iter().any(|l| l == "SENT" || l == "DRAFT"))
+    };
+    row.header.own_copy || !row.loaded && labelled()
+}
+
+/// Who wrote a row's latest message, also while it is listed without its messages: its cast
+/// names its senders newest first.
+pub fn latest_writer(row: &Row) -> Option<&mail::Person> {
+    Some(&row.header.from)
+        .filter(|from| !from.address.is_empty())
+        .or_else(|| row.cast.senders.first())
 }
 
 /// Up to two initials: "Mira Kovač" gives "MK", "stripe" gives "S".
@@ -494,7 +528,8 @@ fn mail(
             participants: format!("{sender} and you"),
             loaded: true,
             ..Row::default()
-        },
+        }
+        .into(),
         initials: initials.into(),
         tone,
         time: time.into(),
@@ -683,6 +718,8 @@ fn sample_threads() -> Vec<Mail> {
                 own_copy: false,
                 delivered_to: Vec::new(),
                 bin: None,
+                protected_subject: None,
+                draft: false,
                 // Signed, so the sample shows S/MIME's badge.
                 security: smime::Security {
                     signature: Some(smime::Signature {
@@ -696,6 +733,7 @@ fn sample_threads() -> Vec<Mail> {
                         }),
                     }),
                     encryption: smime::Encryption::None,
+                    scheme: smime::Scheme::Smime,
                 },
             };
             m.participants = "Mira, Jonah and you · 3 messages".into();
@@ -781,6 +819,19 @@ fn sample_threads() -> Vec<Mail> {
             );
             m.thread = Some("5".into());
             m.unread = true;
+            // Encrypted and signed with OpenPGP, by a key not verified yet.
+            m.header = Header {
+                from: person("Jonah Reyes", "jonah@northwind.studio"),
+                to: vec![person("Luan Gjokaj", "luan@example.com")],
+                security: sample_openpgp_security(
+                    "Jonah Reyes",
+                    "jonah@northwind.studio",
+                    SAMPLE_JONAH_KEY,
+                    smime::Verdict::Untrusted,
+                    true,
+                ),
+                ..Header::default()
+            };
             m.brief = "Jonah finished the component audit. Two focus-ring edge cases in dark mode need a decision; everything else passes.".into();
             m.body = paragraphs(&[
                 "Hey,",
@@ -799,6 +850,17 @@ fn sample_threads() -> Vec<Mail> {
                 "7:30",
             );
             m.tag = Some(("Travel".into(), Accent::Sky));
+            // Her OpenPGP key attached, for the reader's Add key.
+            m.header = Header {
+                from: person("Ana Petrović", "ana@example.com"),
+                to: vec![person("Luan Gjokaj", "luan@example.com")],
+                attachments: vec![attachment(
+                    "OpenPGP_0x5C8E1F27A94D03B6.asc",
+                    "application/pgp-keys",
+                    3_180,
+                )],
+                ..Header::default()
+            };
             m.brief = "Flights for the Lisbon offsite are booked. Everyone lands Thursday afternoon; hotel confirmation is attached.".into();
             m.body = paragraphs(&[
                 "Hi all,",
@@ -883,6 +945,19 @@ fn sample_threads() -> Vec<Mail> {
                 "Wednesday",
             );
             m.age = crate::when::Age::ThisWeek;
+            // Signed with OpenPGP, by a key the user verified.
+            m.header = Header {
+                from: person("Daniel Osei", "daniel@example.com"),
+                to: vec![person("Luan Gjokaj", "luan@example.com")],
+                security: sample_openpgp_security(
+                    "Daniel Osei",
+                    "daniel@example.com",
+                    SAMPLE_DANIEL_KEY,
+                    smime::Verdict::Trusted,
+                    false,
+                ),
+                ..Header::default()
+            };
             m.body = paragraphs(&[
                 "Clause 4.2 is updated per legal. Ready to countersign when you are.",
             ])
@@ -955,6 +1030,7 @@ fn sample_threads() -> Vec<Mail> {
                 from: person("Luan Gjokaj", "luan@example.com"),
                 to: vec![person("Daniel Osei", "daniel@example.com")],
                 own_copy: true,
+                draft: true,
                 ..Header::default()
             };
             m.sample = vec![(Tone::Graphite, "Wed")];
@@ -992,6 +1068,37 @@ fn sample_threads() -> Vec<Mail> {
     ]
 }
 
+/// Emails the sample account sent from `own` before, for writing help to write like them
+/// (`ai::voice`): not listed anywhere.
+pub fn sample_sent(own: &str) -> Vec<Row> {
+    let mira = "mira@northwind.studio";
+    let jonah = "jonah@northwind.studio";
+    [
+        (mira, "hey Mira,\n\nyep saw it, looking tomorrow morning\n\nLuan"),
+        (mira, "hey Mira,\n\nnot this week, too much on fire. monday ok?\n\nLuan"),
+        (mira, "it's live! shout if anything looks off on the pricing page\n\nLuan"),
+        (jonah, "hey Jonah\n\nnew link to the mockup, only the pricing page moved. rest is the same\n\nLuan"),
+        (jonah, "2pm works, sending the invite\n\nLuan"),
+        ("ana@example.com", "hey Ana,\n\nthanks for this. honestly not sold on v2, we lose the simple part. 10 min tomorrow?\n\nLuan"),
+        ("billing@example.com", "Hello,\n\nI still haven't received the invoice for October. Can you send it again?\n\nThanks,\nLuan Gjokaj"),
+    ]
+    .iter()
+    .enumerate()
+    .map(|(i, (to, text))| Row {
+        header: Header {
+            message_id: format!("<sent-{i}@example.com>"),
+            from: person("Luan Gjokaj", own),
+            to: vec![person("", to)],
+            date_ms: 1_700_000_000_000 - i as i64 * 86_400_000,
+            own_copy: true,
+            ..Header::default()
+        },
+        body: nimbra_core::rich::from_text(text.split("\n\n").map(str::to_string).collect()).into(),
+        ..Row::default()
+    })
+    .collect()
+}
+
 /// The sample data's scheduled messages (Scheduled's rows with NIMBRA_DEMO=1): each draft,
 /// in how many days it sends and at what hour.
 /// The sample account's S/MIME certificate, so the composer shows Sign and Encrypt.
@@ -1002,6 +1109,127 @@ pub fn sample_certificate() -> smime::Certificate {
         issuer: "Northwind Certificate Authority".into(),
         expires_ms: 1_830_297_600_000,
         fingerprint: "9C:21:E4:07:B3:5A:18:6F".into(),
+    }
+}
+
+/// The sample people's OpenPGP keys' fingerprints, and the sample account's own.
+const SAMPLE_OWN_KEY: &str = "7B1E 94C2 0D5A 3F86 E417  2C9B 51A0 D8E3 6F42 9C1D";
+const SAMPLE_DANIEL_KEY: &str = "A3F0 2E71 9BC4 58D6 1E0F  7A2C 4D93 B6E1 08C5 F27A";
+const SAMPLE_JONAH_KEY: &str = "4E92 C7B1 06AD 3F58 E2C1  94B7 0D6F A835 1C2E 7B94";
+const SAMPLE_ANA_KEY: &str = "D17C 0B4E 92F3 6A85 C1D2  E038 5C8E 1F27 A94D 03B6";
+
+/// Sample mail: what "Attach my public key" attaches. Not a real key: sample mail never
+/// leaves this computer.
+pub const SAMPLE_PUBLIC_KEY: &str = "-----BEGIN PGP PUBLIC KEY BLOCK-----\n\
+Comment: Nimbra sample mail, not a real key\n\n-----END PGP PUBLIC KEY BLOCK-----\n";
+
+/// A sample person's OpenPGP key, as the book shows it.
+fn sample_key(name: &str, address: &str, fingerprint: &str, secret: bool) -> openpgp::KeyInfo {
+    openpgp::KeyInfo {
+        fingerprint: openpgp::Fingerprint::from_hex(fingerprint)
+            .unwrap_or_else(|| openpgp::Fingerprint::from_bytes(&[0; 20])),
+        user_ids: vec![format!("{name} <{address}>")],
+        addresses: vec![address.to_string()],
+        created_ms: 1_764_547_200_000,
+        expires_ms: Some(1_859_241_600_000),
+        algorithm: "Ed25519".into(),
+        can_sign: true,
+        can_encrypt: true,
+        has_secret: secret,
+    }
+}
+
+fn sample_known(
+    name: &str,
+    address: &str,
+    fingerprint: &str,
+    origin: openpgp::KeyOrigin,
+    trust: openpgp::Trust,
+) -> openpgp::KnownKey {
+    openpgp::KnownKey {
+        info: sample_key(name, address, fingerprint, false),
+        origin,
+        trust,
+        first_seen_ms: 1_764_547_200_000,
+        last_seen_ms: 1_766_361_600_000,
+    }
+}
+
+/// The sample account's OpenPGP key and the people's keys the sample book has (`NIMBRA_DEMO`):
+/// Daniel's, verified, and Jonah's, from his mail, not verified yet.
+pub fn sample_openpgp() -> (openpgp::KeyInfo, Vec<openpgp::KnownKey>) {
+    use openpgp::{KeyOrigin, Trust};
+    let own = sample_key("Luan Gjokaj", "luan@example.com", SAMPLE_OWN_KEY, true);
+    let book = vec![
+        openpgp::KnownKey {
+            info: openpgp::KeyInfo {
+                has_secret: false,
+                ..own.clone()
+            },
+            origin: KeyOrigin::Imported,
+            trust: Trust::Verified,
+            first_seen_ms: 1_764_547_200_000,
+            last_seen_ms: 1_764_547_200_000,
+        },
+        sample_known(
+            "Daniel Osei",
+            "daniel@example.com",
+            SAMPLE_DANIEL_KEY,
+            KeyOrigin::Imported,
+            Trust::Verified,
+        ),
+        sample_known(
+            "Jonah Reyes",
+            "jonah@northwind.studio",
+            SAMPLE_JONAH_KEY,
+            KeyOrigin::Autocrypt,
+            Trust::Unverified,
+        ),
+    ];
+    (own, book)
+}
+
+/// The key attached to a sample message from `address` (Ana's), as Add key adds it.
+pub fn sample_attached_key(address: &str) -> Option<openpgp::KnownKey> {
+    (address == "ana@example.com").then(|| {
+        sample_known(
+            "Ana Petrović",
+            "ana@example.com",
+            SAMPLE_ANA_KEY,
+            openpgp::KeyOrigin::Attached,
+            openpgp::Trust::Unverified,
+        )
+    })
+}
+
+/// Which of `recipients` the sample book has no key for.
+pub fn sample_missing_keys(recipients: &[String], book: &[openpgp::KnownKey]) -> Vec<String> {
+    recipients
+        .iter()
+        .filter(|address| !book.iter().any(|known| known.info.is_for(address)))
+        .cloned()
+        .collect()
+}
+
+/// A sample message's OpenPGP signature (and encryption, when `encrypted`).
+fn sample_openpgp_security(
+    name: &str,
+    address: &str,
+    fingerprint: &str,
+    verdict: smime::Verdict,
+    encrypted: bool,
+) -> smime::Security {
+    smime::Security {
+        signature: Some(smime::Signature {
+            verdict,
+            signer: Some(sample_key(name, address, fingerprint, false).certificate()),
+        }),
+        encryption: if encrypted {
+            smime::Encryption::Decrypted
+        } else {
+            smime::Encryption::None
+        },
+        scheme: smime::Scheme::OpenPgp,
     }
 }
 

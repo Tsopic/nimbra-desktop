@@ -3,6 +3,7 @@
 
 # The undo pill while a sent message can still be taken back.
 sending-sending = Skickar…
+sending-recovery-incomplete = Nimbra kunde inte kontrollera alla väntande meddelanden. Titta i Skickat och Utkast innan du skickar igen.
 sending-sent = Meddelandet har skickats.
 # { $subject } is the message's subject, shortened.
 sending-sent-waiting = Skickade ”{ $subject }”, som väntade.

@@ -39,10 +39,6 @@ pub fn links_in(args: impl Iterator<Item = String>) -> Vec<String> {
 mod platform {
     use windows::Win32::Foundation::{ERROR_ALREADY_EXISTS, GetLastError};
     use windows::Win32::System::Threading::CreateMutexW;
-    use windows::Win32::UI::WindowsAndMessaging::{
-        FindWindowW, IsIconic, IsWindowVisible, SW_RESTORE, SW_SHOW, SetForegroundWindow,
-        ShowWindow,
-    };
     use windows::core::w;
 
     use crate::integration::{Event, post};
@@ -78,28 +74,10 @@ mod platform {
         // which Windows lets put a window in front, while the running one may be refused and
         // only flash its taskbar button. A notification's buttons act in the background.
         if !handed || link.as_deref().is_some_and(crate::notify::brings_forward) {
-            bring_forward();
+            // A launch from the Start menu may put a window in front.
+            crate::notify::bring_forward();
         }
         false
-    }
-
-    /// The running Nimbra's main window (GPUI's window class, titled Nimbra), restored if
-    /// minimized and put in front. A launch from the Start menu may put a window in front.
-    fn bring_forward() {
-        // SAFETY: plain Win32 calls on a window handle Windows just gave.
-        unsafe {
-            let Ok(window) = FindWindowW(w!("Zed::Window"), w!("Nimbra")) else {
-                return;
-            };
-            // Hidden in the tray (`tray`): shown again.
-            if !IsWindowVisible(window).as_bool() {
-                let _ = ShowWindow(window, SW_SHOW);
-            }
-            if IsIconic(window).as_bool() {
-                let _ = ShowWindow(window, SW_RESTORE);
-            }
-            let _ = SetForegroundWindow(window);
-        }
     }
 }
 

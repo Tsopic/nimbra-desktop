@@ -149,6 +149,7 @@ reading-aside-in-trash-or-spam =
 reading-aside-show = Pokaż
 reading-message-deleted = Usunięta
 reading-message-in-spam = W spamie
+reading-message-draft = Wersja robocza
 reading-aside-hide = Ukryj
 # The line standing for the folded middle of a long conversation.
 reading-hidden-messages =
@@ -253,6 +254,18 @@ reading-smime-mismatch-detail = Podpis jest prawidłowy, ale jego certyfikat dot
 reading-smime-invalid-detail = Wiadomość zmieniła się po podpisaniu albo podpis jest uszkodzony.
 reading-smime-encrypted-detail = Ta wiadomość została zaszyfrowana dla ciebie i odszyfrowana na tym { -device }.
 reading-smime-locked-detail = Ta wiadomość jest zaszyfrowana dla certyfikatu, którego nie ma na tym { -device }. Zaimportuj go w Ustawieniach, aby ją przeczytać.
+reading-openpgp-unverified = Podpisano, klucz niezweryfikowany
+reading-openpgp-trusted-detail = Podpis jest prawidłowy, a ten klucz OpenPGP został przez ciebie zweryfikowany. Wiadomość nie zmieniła się od podpisania.
+reading-openpgp-unverified-detail = Podpis jest prawidłowy. Aby mieć pewność, że klucz należy do nadawcy, porównaj z nadawcą odcisk klucza, a potem oznacz klucz jako zweryfikowany w Ustawieniach.
+reading-openpgp-mismatch-detail = Podpis jest prawidłowy, ale jego klucz OpenPGP dotyczy innego adresu niż adres nadawcy.
+reading-openpgp-locked-detail = Ta wiadomość jest zaszyfrowana za pomocą OpenPGP. Dodaj swój klucz OpenPGP w Ustawieniach, aby ją przeczytać.
+reading-openpgp-changed = Klucz OpenPGP dla { $address } się zmienił. Zanim mu zaufasz, sprawdź z właścicielem adresu, że nowy odcisk należy do niego.
+reading-openpgp-changed-before = Wcześniej: { $fingerprint }
+reading-openpgp-changed-now = Teraz: { $fingerprint }
+reading-openpgp-attached-key = Do tej wiadomości dołączono klucz OpenPGP. Dodaj go, aby pisać do jego właściciela w sposób zaszyfrowany.
+reading-openpgp-add-key = Dodaj klucz
+reading-openpgp-key-added = Dodano klucz OpenPGP dla { $address }.
+reading-openpgp-key-not-added = Nie udało się dodać tego klucza.
 
 reading-view-eml = Pokaż źródło
 reading-source-title = Źródło wiadomości
@@ -272,7 +285,16 @@ reading-source-saved = Zapisano: { $name }
 ## For screen readers (VoiceOver, Narrator, Orca)
 
 reading-message-a11y = Wiadomość od { $sender }, { $when }
+reading-message-draft-a11y = Wersja robocza od { $sender }, { $when }
 reading-attachments-a11y = Załączniki
+reading-more-files = +{ $n } więcej
+reading-more-files-a11y =
+    { $n ->
+        [one] Pokaż { $n } załącznik więcej
+        [few] Pokaż { $n } załączniki więcej
+        [many] Pokaż { $n } załączników więcej
+       *[other] Pokaż { $n } załącznika więcej
+    }
 reading-labels-a11y = Etykiety
 
 reading-also-in = Także w { $accounts }

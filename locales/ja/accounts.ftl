@@ -58,6 +58,7 @@ accounts-fastmail-title = FastmailはAPIトークンでサインインします
 accounts-fastmail-body = Fastmailの設定で、メールへのアクセスと、Nimbraが送信できるようメール送信へのアクセスを付けてトークンを作成してください。パスワードはFastmailの外に出ません。
 accounts-jmap-title = このサーバーはJMAPに対応しています
 accounts-jmap-body = パスワードでサインインしてください。プロバイダがアプリパスワードやAPIキーを発行している場合は、それも使えます。
+accounts-jmap-foreign = { $asked } のJMAPサーバーとして示されているのは、別の組織の { $name } です。誰かがプロバイダーになりすましてパスワードを得ようとしているおそれがあります。プロバイダーから伝えられたサーバーである場合にのみ、そのサーバーで続けてください。
 accounts-make-api-token = APIトークンを作成
 accounts-google-review-title = GoogleはまだNimbraを審査中です
 accounts-google-review-body = それまでは、アプリパスワードでGmailを追加してください。1分ほどで済み、2段階認証プロセスをオンにする必要があります。
@@ -72,6 +73,8 @@ accounts-takes-tokens = このサーバーはAPIトークンにも対応して�
 accounts-use-token-instead = 代わりにAPIトークンを使う
 accounts-has-jmap = このサーバーはJMAPにも対応しています。
 accounts-use-jmap-instead = 代わりにJMAPを使う
+accounts-manual-prompt = サーバー設定をご存じですか？
+accounts-manual-setup = 手動で設定
 
 ## The form’s fields and buttons.
 
@@ -80,6 +83,7 @@ accounts-password = パスワード
 accounts-app-password = アプリパスワード
 accounts-api-token = APIトークン
 accounts-user-name = ユーザ名
+accounts-jmap-server = JMAPサーバー
 accounts-incoming = 受信（IMAP）
 accounts-outgoing = 送信（SMTP）
 accounts-port = ポート
@@ -131,6 +135,10 @@ accounts-oauth-missing = { $provider }のアカウントには{ $provider }独�
 accounts-microsoft-off = このプレビュー版では、Microsoftでのサインインはオフになっています。
 accounts-microsoft-unreachable = Microsoftのメールサーバーに接続できませんでした。接続を確認して、もう一度お試しください。
 accounts-no-jmap = このアドレスのJMAPサーバーが見つかりませんでした。アドレスを確認するか、「その他のアドレス」からパスワードで追加してください。
+accounts-jmap-not-found = このアドレスのJMAPサーバーが見つかりませんでした。上にサーバーのアドレスを入力するか、IMAPに切り替えてください。
+accounts-jmap-server-missing = JMAPサーバーのアドレスを入力してください。
+accounts-jmap-server-https = JMAPサーバーはHTTPSを使用する必要があります。
+accounts-jmap-server-invalid = 有効なJMAPサーバーのアドレスではありません。
 accounts-google-app-password-only = Googleアカウントのアプリパスワードを入力してください。新しいアカウントではまだGoogleサインインを使えません。
 accounts-server-unreachable = サーバーに接続できませんでした。接続を確認して、もう一度お試しください。
 accounts-icloud-custom-domain = 独自ドメインのアドレスの場合、iCloudではこのアドレスではなくiCloudアドレスでサインインします。それを下の「ユーザ名」に入力し（末尾は@icloud.com、@me.com、@mac.com）、account.apple.comで作成したApp用パスワードを使ってください。
@@ -164,12 +172,17 @@ accounts-certificate-other-name = { $which ->
         [incoming] 受信（IMAP）サーバーの証明書は別の名前 { $name } 用です。Nimbra はその名前を使い、証明書をいつもどおり確認します。
        *[outgoing] 送信（SMTP）サーバーの証明書は別の名前 { $name } 用です。Nimbra はその名前を使い、証明書をいつもどおり確認します。
     }
+# The same, but { $name } is a name of another organisation than the server asked for, { $asked }: its host, or an attacker. The button only fills in the name.
+accounts-certificate-foreign-name = { $which ->
+        [incoming] { $asked } の受信（IMAP）サーバーが、別の組織の名前 { $name } の証明書を示しました。誰かがプロバイダーになりすましてパスワードを得ようとしているおそれがあります。プロバイダーから伝えられた名前である場合にのみ、その名前で続けてください。
+       *[outgoing] { $asked } の送信（SMTP）サーバーが、別の組織の名前 { $name } の証明書を示しました。誰かがプロバイダーになりすましてパスワードを得ようとしているおそれがあります。プロバイダーから伝えられた名前である場合にのみ、その名前で続けてください。
+    }
 # A server on this computer (a program such as Proton Mail Bridge) has a certificate of its own. { $fingerprint } is its SHA-256 fingerprint.
 accounts-certificate-local = { $which ->
         [incoming] このコンピュータ上の受信（IMAP）サーバー（{ $host }）は、Proton Mail Bridge のように独自の証明書を使っています。そのようなプログラムを設定した場合にのみ信頼してください。SHA-256: { $fingerprint }
        *[outgoing] このコンピュータ上の送信（SMTP）サーバー（{ $host }）は、Proton Mail Bridge のように独自の証明書を使っています。そのようなプログラムを設定した場合にのみ信頼してください。SHA-256: { $fingerprint }
     }
-# The button under accounts-certificate-other-name.
+# The button under accounts-certificate-other-name and accounts-certificate-foreign-name.
 accounts-certificate-use-host = { $name } を使う
 # The button under accounts-certificate-local.
 accounts-certificate-trust = この証明書を信頼

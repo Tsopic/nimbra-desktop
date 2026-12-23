@@ -450,6 +450,17 @@ pub fn dragging_in(list: &str) -> bool {
     LISTS.with(|lists| lists.borrow().get(list).is_some_and(|l| l.live))
 }
 
+/// Whether the row `key` of `list` is in its place and shown: neither dragged nor aside for
+/// one that is, nor on its way back after (`slot`).
+pub fn at_rest(list: &str, key: u64) -> bool {
+    LISTS.with(|lists| {
+        lists
+            .borrow()
+            .get(list)
+            .is_none_or(|l| !l.live && l.hidden != Some(key) && !l.springs.contains_key(&key))
+    })
+}
+
 /// The row of `list`, a list that goes across (`slot_across`), that a card let go at
 /// `pointer` takes the place of: the one nearest along the row, with the pointer within
 /// an item's height above or below it (as the gap shows). None further off: the card

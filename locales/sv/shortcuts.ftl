@@ -41,6 +41,7 @@ shortcuts-action-report-spam = Rapportera som skräppost
 shortcuts-action-find-from = Hitta mejl från avsändaren
 shortcuts-action-find-with = Hitta all mejl med avsändaren
 shortcuts-action-find-subject = Hitta mejl med samma ämne
+shortcuts-action-copy-sender = Kopiera avsändarens adress
 shortcuts-action-reader-images = Visa eller dölj bilder i läsläge
 shortcuts-action-undo = Ångra
 shortcuts-action-sidebar-move-up = Flytta upp en rad i sidofältet

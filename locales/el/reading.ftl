@@ -139,6 +139,7 @@ reading-aside-in-trash-or-spam =
 reading-aside-show = Εμφάνιση
 reading-message-deleted = Διαγράφηκε
 reading-message-in-spam = Στα ανεπιθύμητα
+reading-message-draft = Πρόχειρο
 reading-aside-hide = Απόκρυψη
 # The line standing for the folded middle of a long conversation.
 reading-hidden-messages =
@@ -235,6 +236,18 @@ reading-smime-mismatch-detail = Η υπογραφή είναι έγκυρη, α�
 reading-smime-invalid-detail = Το μήνυμα άλλαξε αφού υπογράφηκε ή η υπογραφή είναι κατεστραμμένη.
 reading-smime-encrypted-detail = Αυτό το μήνυμα κρυπτογραφήθηκε για εσάς και αποκρυπτογραφήθηκε σε αυτόν τον { -device }.
 reading-smime-locked-detail = Αυτό το μήνυμα είναι κρυπτογραφημένο για πιστοποιητικό που δεν υπάρχει σε αυτόν τον { -device }. Εισαγάγετέ το στις Ρυθμίσεις για να το διαβάσετε.
+reading-openpgp-unverified = Υπογεγραμμένο, το κλειδί δεν έχει επαληθευτεί
+reading-openpgp-trusted-detail = Η υπογραφή είναι έγκυρη και έχετε επαληθεύσει αυτό το κλειδί OpenPGP. Το μήνυμα δεν έχει αλλάξει από τότε που υπογράφηκε.
+reading-openpgp-unverified-detail = Η υπογραφή είναι έγκυρη. Για να βεβαιωθείτε ότι το κλειδί ανήκει στον αποστολέα, συγκρίνετε μαζί του το αποτύπωμα του κλειδιού και, στη συνέχεια, επισημάνετέ το ως επαληθευμένο στις Ρυθμίσεις.
+reading-openpgp-mismatch-detail = Η υπογραφή είναι έγκυρη, αλλά το κλειδί OpenPGP της είναι για άλλη διεύθυνση από αυτή του αποστολέα.
+reading-openpgp-locked-detail = Αυτό το μήνυμα είναι κρυπτογραφημένο με OpenPGP. Προσθέστε το κλειδί OpenPGP σας στις Ρυθμίσεις για να το διαβάσετε.
+reading-openpgp-changed = Το κλειδί OpenPGP για { $address } άλλαξε. Πριν το εμπιστευτείτε, επιβεβαιώστε με τον κάτοχό του ότι το νέο αποτύπωμα είναι δικό του.
+reading-openpgp-changed-before = Πριν: { $fingerprint }
+reading-openpgp-changed-now = Τώρα: { $fingerprint }
+reading-openpgp-attached-key = Αυτό το μήνυμα έχει συνημμένο ένα κλειδί OpenPGP. Προσθέστε το για να γράφετε κρυπτογραφημένα στον κάτοχό του.
+reading-openpgp-add-key = Προσθήκη κλειδιού
+reading-openpgp-key-added = Προστέθηκε το κλειδί OpenPGP για { $address }.
+reading-openpgp-key-not-added = Δεν ήταν δυνατή η προσθήκη αυτού του κλειδιού.
 
 reading-view-eml = Προβολή πηγαίου κώδικα
 reading-source-title = Πηγαίος κώδικας μηνύματος
@@ -254,7 +267,14 @@ reading-source-saved = Αποθηκεύτηκε: { $name }
 ## For screen readers (VoiceOver, Narrator, Orca)
 
 reading-message-a11y = Μήνυμα από { $sender }, { $when }
+reading-message-draft-a11y = Πρόχειρο από { $sender }, { $when }
 reading-attachments-a11y = Συνημμένα
+reading-more-files = +{ $n } ακόμη
+reading-more-files-a11y =
+    { $n ->
+        [one] Εμφάνιση { $n } ακόμη συνημμένου
+       *[other] Εμφάνιση { $n } ακόμη συνημμένων
+    }
 reading-labels-a11y = Ετικέτες
 
 reading-also-in = Επίσης σε { $accounts }

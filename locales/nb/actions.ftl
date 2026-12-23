@@ -63,6 +63,7 @@ actions-menu-open-link = Åpne lenke
 actions-menu-copy-link = Kopier lenke
 actions-menu-copy-nimbra-link = Kopier Nimbra-lenke
 actions-link-copied = Lenken er kopiert
+actions-address-copied = Adressen er kopiert
 
 # The composer's signature menu.
 actions-menu-no-signature = Ingen signatur
@@ -90,7 +91,7 @@ actions-menu-hide-from-sidebar = Skjul fra sidepanelet
 # Puts a sidebar section's mailboxes back in their first order. { $section } is "split" (the Split Inbox), "labels" or another.
 actions-menu-reset-order =
     { $section ->
-        [split] Tilbakestill rekkefølgen i Delt innboks
+        [split] Tilbakestill rekkefølgen på innbokskategorier
         [labels] Tilbakestill rekkefølgen på etiketter
        *[other] Tilbakestill rekkefølgen på postbokser
     }
@@ -108,6 +109,8 @@ actions-menu-forward-attachment = Videresend som vedlegg
 actions-menu-print-conversation = Skriv ut samtalen
 actions-menu-print = Skriv ut
 actions-menu-avatar-color = Avatarfarge
+actions-menu-always-show-in = Vis alltid i…
+actions-menu-category-automatic = Automatisk
 actions-menu-block-name = Blokker { $name }
 actions-menu-unblock-name = Opphev blokkering av { $name }
 actions-menu-delete-message = Slett denne meldingen

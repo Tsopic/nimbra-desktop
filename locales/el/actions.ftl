@@ -63,6 +63,7 @@ actions-menu-open-link = Άνοιγμα συνδέσμου
 actions-menu-copy-link = Αντιγραφή συνδέσμου
 actions-menu-copy-nimbra-link = Αντιγραφή συνδέσμου Nimbra
 actions-link-copied = Ο σύνδεσμος αντιγράφηκε
+actions-address-copied = Η διεύθυνση αντιγράφηκε
 
 # The composer's signature menu.
 actions-menu-no-signature = Χωρίς υπογραφή
@@ -90,7 +91,7 @@ actions-menu-hide-from-sidebar = Απόκρυψη από την πλαϊνή σ�
 # Puts a sidebar section's mailboxes back in their first order. { $section } is "split" (the Split Inbox), "labels" or another.
 actions-menu-reset-order =
     { $section ->
-        [split] Επαναφορά σειράς Διαχωρισμένων εισερχομένων
+        [split] Επαναφορά σειράς κατηγοριών εισερχομένων
         [labels] Επαναφορά σειράς ετικετών
        *[other] Επαναφορά σειράς γραμματοκιβωτίων
     }
@@ -108,6 +109,8 @@ actions-menu-forward-attachment = Προώθηση ως συνημμένο
 actions-menu-print-conversation = Εκτύπωση συζήτησης
 actions-menu-print = Εκτύπωση
 actions-menu-avatar-color = Χρώμα avatar
+actions-menu-always-show-in = Εμφάνιση πάντα σε…
+actions-menu-category-automatic = Αυτόματα
 actions-menu-block-name = Αποκλεισμός { $name }
 actions-menu-unblock-name = Άρση αποκλεισμού { $name }
 actions-menu-delete-message = Διαγραφή αυτού του μηνύματος

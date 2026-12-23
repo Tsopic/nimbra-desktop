@@ -139,6 +139,7 @@ reading-aside-in-trash-or-spam =
 reading-aside-show = Mutatás
 reading-message-deleted = Törölve
 reading-message-in-spam = Spamben
+reading-message-draft = Piszkozat
 reading-aside-hide = Elrejtés
 # The line standing for the folded middle of a long conversation.
 reading-hidden-messages =
@@ -235,6 +236,18 @@ reading-smime-mismatch-detail = Az aláírás érvényes, de a tanúsítványa n
 reading-smime-invalid-detail = Az üzenet az aláírás után megváltozott, vagy az aláírás sérült.
 reading-smime-encrypted-detail = Ezt az üzenetet Önnek titkosították, és ezen a { -device } lett visszafejtve.
 reading-smime-locked-detail = Ez az üzenet egy olyan tanúsítványhoz van titkosítva, amely nincs ezen a { -device }. Importálja a Beállításokban, hogy elolvashassa.
+reading-openpgp-unverified = Aláírva, a kulcs nincs ellenőrizve
+reading-openpgp-trusted-detail = Az aláírás érvényes, és Ön ellenőrizte ezt az OpenPGP-kulcsot. Az üzenet az aláírás óta nem változott.
+reading-openpgp-unverified-detail = Az aláírás érvényes. Hogy biztos lehessen benne, hogy a kulcs a feladóé, vesse össze vele a kulcs ujjlenyomatát, majd jelölje ellenőrzöttnek a Beállításokban.
+reading-openpgp-mismatch-detail = Az aláírás érvényes, de az OpenPGP-kulcsa nem a feladó címéhez, hanem egy másik címhez tartozik.
+reading-openpgp-locked-detail = Ez az üzenet OpenPGP-vel van titkosítva. Adja hozzá az OpenPGP-kulcsát a Beállításokban, hogy elolvashassa.
+reading-openpgp-changed = Megváltozott ennek a címnek az OpenPGP-kulcsa: { $address }. Mielőtt megbízna benne, ellenőrizze a tulajdonosával, hogy az új ujjlenyomat az övé.
+reading-openpgp-changed-before = Korábban: { $fingerprint }
+reading-openpgp-changed-now = Most: { $fingerprint }
+reading-openpgp-attached-key = Ehhez az üzenethez egy OpenPGP-kulcs van csatolva. Adja hozzá, hogy titkosítva írhasson a tulajdonosának.
+reading-openpgp-add-key = Kulcs hozzáadása
+reading-openpgp-key-added = Hozzáadva ennek a címnek az OpenPGP-kulcsa: { $address }.
+reading-openpgp-key-not-added = Ezt a kulcsot nem sikerült hozzáadni.
 
 reading-view-eml = Forrás megtekintése
 reading-source-title = Az üzenet forrása
@@ -254,7 +267,14 @@ reading-source-saved = Mentve: { $name }
 ## For screen readers (VoiceOver, Narrator, Orca)
 
 reading-message-a11y = Üzenet tőle: { $sender }, { $when }
+reading-message-draft-a11y = Piszkozat tőle: { $sender }, { $when }
 reading-attachments-a11y = Mellékletek
+reading-more-files = +{ $n } további
+reading-more-files-a11y =
+    { $n ->
+        [one] { $n } további melléklet megjelenítése
+       *[other] { $n } további melléklet megjelenítése
+    }
 reading-labels-a11y = Címkék
 
 reading-also-in = Itt is: { $accounts }

@@ -139,6 +139,7 @@ reading-aside-in-trash-or-spam =
 reading-aside-show = Mostrar
 reading-message-deleted = Eliminado
 reading-message-in-spam = En spam
+reading-message-draft = Borrador
 reading-aside-hide = Ocultar
 # The line standing for the folded middle of a long conversation.
 reading-hidden-messages =
@@ -235,6 +236,18 @@ reading-smime-mismatch-detail = La firma es válida, pero su certificado es para
 reading-smime-invalid-detail = El mensaje cambió después de firmarse, o la firma está dañada.
 reading-smime-encrypted-detail = Este mensaje se cifró para ti y se descifró en este { -device }.
 reading-smime-locked-detail = Este mensaje está cifrado para un certificado que no está en este { -device }. Impórtalo en Ajustes para leerlo.
+reading-openpgp-unverified = Firmado, clave no verificada
+reading-openpgp-trusted-detail = La firma es válida y verificaste esta clave OpenPGP. El mensaje no ha cambiado desde que se firmó.
+reading-openpgp-unverified-detail = La firma es válida. Para asegurarte de que la clave es del remitente, compara su huella digital con él y luego márcala como verificada en Ajustes.
+reading-openpgp-mismatch-detail = La firma es válida, pero su clave OpenPGP es para una dirección distinta a la del remitente.
+reading-openpgp-locked-detail = Este mensaje está cifrado con OpenPGP. Añade tu clave OpenPGP en Ajustes para leerlo.
+reading-openpgp-changed = La clave OpenPGP de { $address } cambió. Antes de confiar en ella, comprueba con esa persona que la nueva huella digital es suya.
+reading-openpgp-changed-before = Antes: { $fingerprint }
+reading-openpgp-changed-now = Ahora: { $fingerprint }
+reading-openpgp-attached-key = Este mensaje trae una clave OpenPGP adjunta. Añádela para escribir a su propietario de forma cifrada.
+reading-openpgp-add-key = Añadir clave
+reading-openpgp-key-added = Se añadió la clave OpenPGP de { $address }.
+reading-openpgp-key-not-added = No se pudo añadir esa clave.
 
 reading-view-eml = Ver código fuente
 reading-source-title = Código fuente del mensaje
@@ -254,7 +267,14 @@ reading-source-saved = Guardado: { $name }
 ## For screen readers (VoiceOver, Narrator, Orca)
 
 reading-message-a11y = Mensaje de { $sender }, { $when }
+reading-message-draft-a11y = Borrador de { $sender }, { $when }
 reading-attachments-a11y = Adjuntos
+reading-more-files = +{ $n } más
+reading-more-files-a11y =
+    { $n ->
+        [one] Mostrar { $n } adjunto más
+       *[other] Mostrar { $n } adjuntos más
+    }
 reading-labels-a11y = Etiquetas
 
 reading-also-in = También en { $accounts }

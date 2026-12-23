@@ -63,6 +63,7 @@ actions-menu-open-link = Ouvrir le lien
 actions-menu-copy-link = Copier le lien
 actions-menu-copy-nimbra-link = Copier le lien Nimbra
 actions-link-copied = Lien copié
+actions-address-copied = Adresse copiée
 
 # The composer's signature menu.
 actions-menu-no-signature = Aucune signature
@@ -90,7 +91,7 @@ actions-menu-hide-from-sidebar = Masquer de la barre latérale
 # Puts a sidebar section's mailboxes back in their first order. { $section } is "split" (the Split Inbox), "labels" or another.
 actions-menu-reset-order =
     { $section ->
-        [split] Rétablir l’ordre de la boîte répartie
+        [split] Rétablir l’ordre des catégories de la boîte de réception
         [labels] Rétablir l’ordre des libellés
        *[other] Rétablir l’ordre des boîtes
     }
@@ -108,6 +109,8 @@ actions-menu-forward-attachment = Transférer en pièce jointe
 actions-menu-print-conversation = Imprimer la conversation
 actions-menu-print = Imprimer
 actions-menu-avatar-color = Couleur de l’avatar
+actions-menu-always-show-in = Toujours afficher dans…
+actions-menu-category-automatic = Automatique
 actions-menu-block-name = Bloquer { $name }
 actions-menu-unblock-name = Débloquer { $name }
 actions-menu-delete-message = Supprimer ce message

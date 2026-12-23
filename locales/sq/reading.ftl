@@ -142,6 +142,7 @@ reading-aside-in-trash-or-spam =
 reading-aside-show = Shfaq
 reading-message-deleted = I fshirë
 reading-message-in-spam = Në spam
+reading-message-draft = Skicë
 reading-aside-hide = Fshih
 # The line standing for the folded middle of a long conversation.
 reading-hidden-messages =
@@ -238,6 +239,18 @@ reading-smime-mismatch-detail = Nënshkrimi është i vlefshëm, por certifikata
 reading-smime-invalid-detail = Mesazhi ndryshoi pasi u nënshkrua, ose nënshkrimi është i dëmtuar.
 reading-smime-encrypted-detail = Ky mesazh u enkriptua për ju dhe u deshifrua në këtë { -device }.
 reading-smime-locked-detail = Ky mesazh është enkriptuar për një certifikatë që nuk është në këtë { -device }. Importojeni te Preferencat për ta lexuar.
+reading-openpgp-unverified = I nënshkruar, çelës i paverifikuar
+reading-openpgp-trusted-detail = Nënshkrimi është i vlefshëm dhe ju e keni verifikuar këtë çelës OpenPGP. Mesazhi nuk ka ndryshuar që kur u nënshkrua.
+reading-openpgp-unverified-detail = Nënshkrimi është i vlefshëm. Për t’u siguruar që çelësi është i dërguesit, krahasoni shenjën e gishtit me të, pastaj shënojeni si të verifikuar te Preferencat.
+reading-openpgp-mismatch-detail = Nënshkrimi është i vlefshëm, por çelësi i tij OpenPGP është për një adresë tjetër nga ajo e dërguesit.
+reading-openpgp-locked-detail = Ky mesazh është enkriptuar me OpenPGP. Shtoni çelësin tuaj OpenPGP te Preferencat për ta lexuar.
+reading-openpgp-changed = Çelësi OpenPGP për { $address } ndryshoi. Para se t’i besoni, verifikoni me pronarin që shenja e re e gishtit është e tij.
+reading-openpgp-changed-before = Më parë: { $fingerprint }
+reading-openpgp-changed-now = Tani: { $fingerprint }
+reading-openpgp-attached-key = Ky mesazh ka një çelës OpenPGP të bashkëngjitur. Shtojeni për t’i shkruar pronarit të tij të enkriptuar.
+reading-openpgp-add-key = Shto çelësin
+reading-openpgp-key-added = U shtua çelësi OpenPGP për { $address }.
+reading-openpgp-key-not-added = Ai çelës nuk mund të shtohej.
 
 reading-view-eml = Shfaq burimin
 reading-source-title = Burimi i mesazhit
@@ -257,7 +270,14 @@ reading-source-saved = U ruajt: { $name }
 ## For screen readers (VoiceOver, Narrator, Orca)
 
 reading-message-a11y = Mesazh nga { $sender }, { $when }
+reading-message-draft-a11y = Skicë nga { $sender }, { $when }
 reading-attachments-a11y = Bashkëngjitjet
+reading-more-files = +{ $n } të tjera
+reading-more-files-a11y =
+    { $n ->
+        [one] Shfaq edhe { $n } bashkëngjitje
+       *[other] Shfaq edhe { $n } bashkëngjitje
+    }
 reading-labels-a11y = Etiketat
 
 reading-also-in = Edhe në { $accounts }

@@ -103,6 +103,40 @@ compose-smime-missing =
         [one] Nuk mund të enkriptohet për { $addresses }: ende nuk ka certifikatë për këtë adresë. Një mesazh i nënshkruar prej saj sjell një të tillë.
        *[other] Nuk mund të enkriptohet për { $addresses }: ende nuk ka certifikata për këto adresa. Një mesazh i nënshkruar prej secilës sjell një të tillë.
     }
+compose-openpgp-sign = Nënshkruaje me çelësin tuaj OpenPGP
+compose-openpgp-signed = I nënshkruar me çelësin tuaj OpenPGP
+compose-openpgp-attach-key = Bashkëngjit çelësin tim publik
+compose-openpgp-key-attached = Çelësi juaj publik është bashkëngjitur
+compose-openpgp-key-not-attached = Çelësi juaj publik nuk mund të bashkëngjitej.
+compose-openpgp-no-key = Ky mesazh kërkon të nënshkruhet ose të enkriptohet, por kjo llogari nuk ka çelës OpenPGP në këtë { -device }. Çaktivizoni të dyja, ose shtoni një çelës te Preferencat.
+compose-openpgp-missing =
+    { $count ->
+        [one] Nuk mund të enkriptohet për { $addresses }: ende nuk ka çelës OpenPGP për këtë adresë.
+       *[other] Nuk mund të enkriptohet për { $addresses }: ende nuk ka çelësa OpenPGP për këto adresa.
+    }
+compose-openpgp-find =
+    { $count ->
+        [one] Gjej çelësin
+       *[other] Gjej çelësat
+    }
+compose-openpgp-finding =
+    { $count ->
+        [one] Po kërkohet çelësi…
+       *[other] Po kërkohen çelësat…
+    }
+compose-openpgp-none-on-domain =
+    { $count ->
+        [one] Domeni i kësaj adrese nuk publikon çelës. Mund të kërkoni te keys.openpgp.org, i cili kështu mëson çelësin e kujt kërkuat.
+       *[other] Domenet e këtyre adresave nuk publikojnë çelësa. Mund të kërkoni te keys.openpgp.org, i cili kështu mëson çelësat e kujt kërkuat.
+    }
+compose-openpgp-none-on-server =
+    { $count ->
+        [one] As keys.openpgp.org nuk ka çelës për këtë adresë. Kërkojini t’ju dërgojë çelësin e vet, ose çaktivizoni Enkriptimin.
+       *[other] As keys.openpgp.org nuk ka çelësa për këto adresa. Kërkojuni t’ju dërgojnë çelësat e tyre, ose çaktivizoni Enkriptimin.
+    }
+compose-openpgp-search-server = Kërko te keys.openpgp.org
+compose-openpgp-search-failed = Kërkimi nuk funksionoi: { $error }
+compose-openpgp-found = Çelësat u gjetën. Tani mund ta dërgoni të enkriptuar.
 compose-format-undo = Zhbëj
 compose-format-redo = Ribëj
 compose-format-font = Shkronja

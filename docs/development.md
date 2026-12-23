@@ -9,6 +9,7 @@ How to build and run Nimbra, open any screen directly, work on the engine beside
 - [Layout](#layout)
 - [Sidebar glass](#sidebar-glass)
 - [App icon](#app-icon)
+- [Desktop widgets](#desktop-widgets)
 - [Live tests](#live-tests)
 - [Releases](#releases)
 
@@ -80,8 +81,10 @@ modules, brought in by name in `src/main.rs`. Changes to how mail is fetched, ke
 - `src/editor.rs`, `src/editor.html`: the formatted message editor, a system web view running Nimbra's own page
 - `src/app.rs`: the app's state, key actions and the window's layout; the rest of the `Nimbra` type continues in `accounts.rs`, `mailbox.rs`, `threads.rs`, `labels.rs`, `finder.rs`, `composer.rs`, `outgoing.rs` and `menus.rs`
 - `src/sidebar.rs`, `src/list.rs`, `src/reading.rs`, `src/snooze_menu.rs`, `src/palette.rs`: the sidebar, the thread list (with Inbox Zero), the reading pane, the Snooze menu and the command palette
+- `src/snooze_parse.rs`: the times typed in the Snooze menu's field (`7d`, `16:30`, `mon 4pm`), read into a moment
 - `src/list_look.rs`, `src/when.rs`: the list's layout from Settings › Appearance (Reading pane, Density, Between messages, Preview on two lines, Make unread mail stand out and Account colors, kept in `list.json`), and the date groups and row times
 - `src/integration.rs`, `src/system_events.rs`, `src/notify.rs`, `src/system.rs`: what macOS tells the app (links, notification answers, wake, network, appearance, display options) and what the app does with it; notifications, the Dock badge and opening at login
+- `src/widgets.rs`, `src/widget_content.rs`, `macos/Widgets/`: the Mac's desktop widgets (see [Desktop widgets](#desktop-widgets))
 - `src/settings_window.rs`, `src/message_window.rs`, `src/add_account.rs`: the Settings window, a conversation in a window of its own, and the sheet that adds an IMAP account
 - `src/window_frame.rs`, `src/place.rs`: the main window's frame, and the account and mailbox it shows, across launches
 - `src/wallpaper.rs`, `src/blur.rs`: the sidebar's glass (see [Sidebar glass](#sidebar-glass))
@@ -116,6 +119,12 @@ The search panel, the Linux tray and the sidebar's Settings row use flat icons, 
 ### Alternate icons
 
 Settings › Appearance › App Icon offers fourteen alternates beside the default (`src/app_icon.rs`). They are designed in Figma (🎨 Brand · App icon › Alternate app icons), each a single 1024 px picture, and rendered to `assets/app-icons/<key>.png` (512 px, the icon 412 px in the middle, the Dock's margin around it) by `scripts/app-icons.py --import`, which puts each picture in a throwaway Icon Composer document so it gets the system's shape and edge. The pictures are not kept in the repository: export them again to render the alternates again. A picked icon is set as the Dock icon while the app runs. While it is closed, the Dock tile plug-in (`macos/DockTile`, built into `Contents/PlugIns` by `scripts/bundle-macos.sh` and signed before the app) shows it: it reads the choice from the app's preferences (`DockIcon`) and the picture from `Contents/Resources/AppIcons`, and the app tells it of a change with a distributed notification. Finder still shows the bundle's own icon. A Dock that ran before the plug-in was installed may need `killall Dock` to load it.
+
+## Desktop widgets
+
+The widgets (`macos/Widgets`, Swift) are a program of their own inside the app, `Contents/PlugIns/NimbraWidgets.appex`, that macOS starts when it wants one drawn. `scripts/widgets-macos.sh` builds it, called by `scripts/bundle-macos.sh`, and `scripts/sign-macos.sh` signs it with its own entitlements: macOS runs a widget only in a sandbox, and this one can reach nothing but one socket in Nimbra's data folder, `widget.sock`. It asks there what to show, and the running app answers (`src/widgets.rs`) with what `src/widget_content.rs` works out. Nothing is worked out until a widget has asked. When what a widget shows changes, the app asks macOS to draw it again, through a small Swift library in `Contents/Frameworks`, as Apple offers that to Swift alone; once the last one is taken off the desktop, it stops working it out. As it opens, the app ends the widgets' program if it is running: it outlives an update, and macOS refuses what the old one draws.
+
+`cargo run` has no widgets and answers none, and macOS runs none from an app left unsigned: without a certificate, bundle it with `NIMBRA_SIGN_IDENTITY=-`. Only a build signed by Nimbra's team can tell its own widgets from another program: any other answers whatever program of yours asks. With sample mail the app does not answer them, so that it never shows in the widgets of the Nimbra you use; `NIMBRA_WIDGETS=1` has it answer, for a copy with a home folder of its own. `/System/Library/CoreServices/WidgetKit Simulator.app` shows a widget at each size without placing it.
 
 ## Live tests
 

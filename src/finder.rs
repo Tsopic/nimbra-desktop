@@ -68,7 +68,7 @@ impl Hit {
         Hit {
             sender: mail.sender.clone().into(),
             subject: mail.subject.clone().into(),
-            snippet: mail.snippet.clone().into(),
+            snippet: mail.preview().to_string().into(),
             time: mail.time.clone(),
             unread: mail.unread,
             mail: Box::new(mail.clone()),
@@ -584,11 +584,11 @@ pub(super) fn found_preview(mail: &Mail, words: &[String]) -> String {
         static MADE: std::cell::RefCell<HashMap<Key, String>> = Default::default();
     }
     if words.is_empty() {
-        return mail.snippet.clone();
+        return mail.preview().to_string();
     }
     let key: Key = (
         mail.id.clone(),
-        mail.snippet.clone(),
+        mail.preview().to_string(),
         mail.body.len(),
         mail.earlier.len(),
         mail.html.as_deref().map_or(0, str::len),
@@ -612,7 +612,7 @@ fn preview_of(mail: &Mail, words: &[String]) -> String {
     let says = |text: &&str| !found_ranges(text, words).is_empty();
     let messages =
         || std::iter::once(&mail.body[..]).chain(mail.earlier.iter().map(|e| &e.blocks[..]));
-    let text = found_ranges(&mail.snippet, words)
+    let text = found_ranges(mail.preview(), words)
         .is_empty()
         .then(|| {
             // A message's own text first; a quote of one only when none says them.
@@ -623,7 +623,7 @@ fn preview_of(mail: &Mail, words: &[String]) -> String {
                 .or_else(|| quoted_line(mail, words).map(|(_, line)| line))
         })
         .flatten();
-    from_found(text.as_deref().unwrap_or(&mail.snippet), words)
+    from_found(text.as_deref().unwrap_or(mail.preview()), words)
 }
 
 /// `text` with the words found in it lit up, as Gmail lights them.
@@ -1561,11 +1561,14 @@ impl Nimbra {
             .iter()
             .chain(self.cache.values().flatten())
             .flat_map(|mail| {
-                std::iter::once(&mail.header).chain(mail.earlier.iter().map(|e| &e.header))
+                let row = (mail.authenticity, mail.sender_address.as_str());
+                std::iter::once(&mail.header)
+                    .chain(mail.earlier.iter().map(|e| &e.header))
+                    .map(|header| (header.authenticity, header.from.address.as_str()))
+                    .chain([row])
             })
-            .any(|header| {
-                header.authenticity == mail::Authenticity::Pass
-                    && header.from.address.eq_ignore_ascii_case(address)
+            .any(|(authenticity, from)| {
+                authenticity == mail::Authenticity::Pass && from.eq_ignore_ascii_case(address)
             });
         if passed {
             mail::Authenticity::Pass
@@ -1836,6 +1839,25 @@ impl Nimbra {
         if let Some(query) = self.related_query_at(row, related) {
             self.search_for(&query, None, cx);
         }
+    }
+
+    /// Copies the address of the person the thread at `row` is with (`related_person`: its
+    /// newest message's sender, or whom the user wrote to when that was them) and says so.
+    /// Nothing for a thread with no one else in it.
+    pub(super) fn copy_sender_address(&mut self, row: usize, cx: &mut Context<Self>) {
+        let Some(address) = self.sender_address_at(row) else {
+            return;
+        };
+        cx.write_to_clipboard(gpui::ClipboardItem::new_string(address));
+        self.tell(t!("actions-address-copied"));
+        cx.notify();
+    }
+
+    /// The address `copy_sender_address` copies for the thread at `row`.
+    pub(super) fn sender_address_at(&self, row: usize) -> Option<String> {
+        let mail = self.mails.get(row)?;
+        let own = self.own_addresses(self.account_of(mail));
+        related_person(&mail.row, &own).map(str::to_string)
     }
 
     /// The search `related` makes for the thread at `row`, if it has what it needs.
@@ -2972,6 +2994,7 @@ pub(super) fn related_person<'a>(row: &'a listing::Row, own: &[String]) -> Optio
         .to
         .iter()
         .chain(&row.header.cc)
+        .chain(&row.cast.recipients)
         .map(|person| person.address.trim())
         .find(|address| !address.is_empty() && !mine(address))
 }
@@ -3438,6 +3461,7 @@ mod tests {
             has_attachments: None,
             has_invite: None,
             people: Vec::new(),
+            shapes: Vec::new(),
         };
         let mails = found_mails(vec![
             (

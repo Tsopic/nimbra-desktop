@@ -102,6 +102,35 @@ compose-smime-missing =
     { $count ->
        *[other] 無法為 { $addresses } 加密：尚無對應的憑證。收到來自每個地址的簽署郵件後，即可取得憑證。
     }
+compose-openpgp-sign = 用你的 OpenPGP 金鑰簽署
+compose-openpgp-signed = 已用你的 OpenPGP 金鑰簽署
+compose-openpgp-attach-key = 附加我的公開金鑰
+compose-openpgp-key-attached = 已附加你的公開金鑰
+compose-openpgp-key-not-attached = 無法附加你的公開金鑰。
+compose-openpgp-no-key = 這封郵件要求簽署或加密，但此帳號在這部{ -device }上沒有 OpenPGP 金鑰。請關閉這兩項，或在設定中加入金鑰。
+compose-openpgp-missing =
+    { $count ->
+       *[other] 無法為 { $addresses } 加密：尚無對應的 OpenPGP 金鑰。
+    }
+compose-openpgp-find =
+    { $count ->
+       *[other] 尋找金鑰
+    }
+compose-openpgp-finding =
+    { $count ->
+       *[other] 正在尋找金鑰…
+    }
+compose-openpgp-none-on-domain =
+    { $count ->
+       *[other] 對方的網域沒有公布金鑰。你可以搜尋 keys.openpgp.org，但它會因此得知你在找誰的金鑰。
+    }
+compose-openpgp-none-on-server =
+    { $count ->
+       *[other] keys.openpgp.org 上也沒有對應的金鑰。請對方把金鑰寄給你，或關閉加密。
+    }
+compose-openpgp-search-server = 搜尋 keys.openpgp.org
+compose-openpgp-search-failed = 搜尋失敗：{ $error }
+compose-openpgp-found = 已找到金鑰。現在可以加密寄出了。
 compose-format-undo = 復原
 compose-format-redo = 重做
 compose-format-font = 字型

@@ -134,6 +134,7 @@ list-filters-a11y = Filter
 list-row-a11y = { $sender }, { $subject }, { $time }
 list-row-unread-a11y = Ulest
 list-row-starred-a11y = Stjernemerket
+list-row-draft = Utkast
 list-row-more-people-a11y =
     { $n ->
         [one] { $sender } og { $n } til

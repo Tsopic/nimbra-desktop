@@ -62,6 +62,7 @@ actions-menu-open-link = 打开链接
 actions-menu-copy-link = 拷贝链接
 actions-menu-copy-nimbra-link = 拷贝 Nimbra 链接
 actions-link-copied = 已拷贝链接
+actions-address-copied = 已拷贝地址
 
 # The composer's signature menu.
 actions-menu-no-signature = 无签名
@@ -89,7 +90,7 @@ actions-menu-hide-from-sidebar = 从边栏中隐藏
 # Puts a sidebar section's mailboxes back in their first order. { $section } is "split" (the Split Inbox), "labels" or another.
 actions-menu-reset-order =
     { $section ->
-        [split] 重置分类收件箱顺序
+        [split] 重置收件箱类别顺序
         [labels] 重置标签顺序
        *[other] 重置邮箱顺序
     }
@@ -107,6 +108,8 @@ actions-menu-forward-attachment = 作为附件转发
 actions-menu-print-conversation = 打印对话
 actions-menu-print = 打印
 actions-menu-avatar-color = 头像颜色
+actions-menu-always-show-in = 始终显示在…
+actions-menu-category-automatic = 自动
 actions-menu-block-name = 阻止{ $name }
 actions-menu-unblock-name = 取消阻止{ $name }
 actions-menu-delete-message = 删除此邮件

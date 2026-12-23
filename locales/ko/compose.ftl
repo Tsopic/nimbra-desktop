@@ -102,6 +102,35 @@ compose-smime-missing =
     { $count ->
        *[other] { $addresses }에 대해 암호화할 수 없습니다. 아직 인증서가 없습니다. 각 주소에서 서명된 메시지를 받으면 인증서가 생깁니다.
     }
+compose-openpgp-sign = OpenPGP 키로 서명
+compose-openpgp-signed = OpenPGP 키로 서명됨
+compose-openpgp-attach-key = 내 공개 키 첨부
+compose-openpgp-key-attached = 공개 키가 첨부됨
+compose-openpgp-key-not-attached = 공개 키를 첨부할 수 없습니다.
+compose-openpgp-no-key = 이 메시지는 서명하거나 암호화해야 하지만, 이 { -device }에 이 계정의 OpenPGP 키가 없습니다. 둘 다 끄거나 설정에서 키를 추가하십시오.
+compose-openpgp-missing =
+    { $count ->
+       *[other] { $addresses }에 대해 암호화할 수 없습니다. 아직 OpenPGP 키가 없습니다.
+    }
+compose-openpgp-find =
+    { $count ->
+       *[other] 키 찾기
+    }
+compose-openpgp-finding =
+    { $count ->
+       *[other] 키를 찾는 중…
+    }
+compose-openpgp-none-on-domain =
+    { $count ->
+       *[other] 상대방의 도메인에서 키를 게시하지 않습니다. keys.openpgp.org에서 검색할 수 있지만, 그러면 keys.openpgp.org가 누구의 키를 찾았는지 알게 됩니다.
+    }
+compose-openpgp-none-on-server =
+    { $count ->
+       *[other] keys.openpgp.org에도 키가 없습니다. 상대방에게 키를 보내 달라고 하거나 암호화를 끄십시오.
+    }
+compose-openpgp-search-server = keys.openpgp.org 검색
+compose-openpgp-search-failed = 검색하지 못했습니다: { $error }
+compose-openpgp-found = 키를 찾았습니다. 이제 암호화해서 보낼 수 있습니다.
 compose-format-undo = 실행 취소
 compose-format-redo = 다시 실행
 compose-format-font = 글꼴

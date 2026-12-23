@@ -33,6 +33,37 @@ const FILL_TICK: Duration = Duration::from_secs(2);
 /// How long the sidebar says the download finished before it folds the note away.
 const DOWNLOADED_FOR: Duration = Duration::from_secs(4);
 
+/// The most drafts the kept mail is looked at for (`drafts_listed`).
+const DRAFTS_LOOKED_AT: usize = 500;
+
+/// The sidebar's counts of `ids` as the server has them, Drafts' put right by the kept mail
+/// (`drafts_listed`). Blocking (network).
+pub(super) fn counts_of(
+    client: &mail::Client,
+    db: Option<&MailStore>,
+    ids: &[String],
+) -> crate::tally::Counts {
+    drafts_listed(db, client.counts(ids))
+}
+
+/// `counts` with no more drafts than Drafts lists, where the kept mail has all of it: Gmail
+/// can go on counting a conversation whose draft was sent or deleted, which showed a number
+/// beside an empty Drafts until it was opened, and again after. Blocking (disk).
+pub(super) fn drafts_listed(
+    db: Option<&MailStore>,
+    mut counts: crate::tally::Counts,
+) -> crate::tally::Counts {
+    if let Some((_, total)) = counts.get_mut("DRAFT")
+        && *total > 0
+        && let Some(db) = db
+        && let Ok(kept) = db.page_of(View::Drafts, None, None, DRAFTS_LOOKED_AT, false)
+        && kept.end
+    {
+        *total = (*total).min(kept.rows.len() as u32);
+    }
+    counts
+}
+
 /// Whether the server asked to slow down (too many requests, or the quota used up), after
 /// the engine's own tries.
 pub(super) fn is_busy(error: &anyhow::Error) -> bool {
@@ -125,6 +156,15 @@ pub(super) fn page_of(
 /// The most rows the store reads at once (`mailstore::page`).
 const MOST_AT_ONCE: usize = 500;
 
+/// How deep a check lists a mailbox again when `listed` of its rows are listed: as far as
+/// it is scrolled, but no further than the store reads at once. The rows below stay as they
+/// are (`with_rows_below`). Read as deep as listed, a check fed the next one: the rows it
+/// kept below its answer counted toward the next one's depth, so every check read further
+/// and the list grew with each one.
+pub(super) fn check_depth(listed: usize) -> usize {
+    listed.clamp(listing::PAGE, MOST_AT_ONCE)
+}
+
 /// A mailbox's newest rows, `count` of them however many that is: its first page
 /// (`page_of`), then on from it for as long as the store has them. Only the first page asks
 /// the server, so checking a long list costs no more requests than a short one. Blocking
@@ -199,7 +239,6 @@ pub(super) fn kept_mail(row: crate::data::Row, account: Option<&str>) -> Mail {
     if let Some(account) = account {
         mail.account = Some(account.to_string());
     }
-    mail.refresh_time();
     mail
 }
 
@@ -1173,13 +1212,9 @@ impl Nimbra {
 
     /// Keeps the messages of a thread just loaded, so it opens at once later, offline
     /// too. Without waiting. Never a reply on its way shown there (`outgoing::kept_row`).
-    pub(super) fn keep_loaded(&self, account: &str, row: crate::data::Row) {
+    pub(super) fn keep_loaded(&self, account: &str, row: &crate::data::Row) {
         if let Some(db) = self.db_of(account) {
-            let kept = match super::outgoing::kept_row(&row) {
-                std::borrow::Cow::Owned(kept) => Some(kept),
-                std::borrow::Cow::Borrowed(_) => None,
-            };
-            db.keep_content_soon(kept.unwrap_or(row));
+            db.keep_content_soon(super::outgoing::kept_row(row).into_owned());
         }
     }
 
@@ -1261,7 +1296,13 @@ impl Nimbra {
                 .counted
                 .is_none_or(|at| !at.stands(self.changes_seen()));
         let known_ids = listing::count_ids(self.labels.iter().map(|l| l.id.as_str()));
-        let depth = self.listed().len().max(listing::PAGE);
+        let listed = self.listed_rows().count();
+        let depth = check_depth(listed);
+        let below = self
+            .listed_rows()
+            .skip(depth)
+            .filter_map(|mail| mail.id.clone())
+            .collect();
         let messages = self.messages_in(view);
         // Once shown from the kept mail, checked against the server too, not only the
         // change feed: once a session, and at each reload.
@@ -1272,6 +1313,8 @@ impl Nimbra {
             label,
             messages,
             depth,
+            below,
+            listed,
             first,
             jmap,
             known_email,
@@ -1631,8 +1674,10 @@ impl Nimbra {
     }
 
     /// A search lists what the kept mail has at once, while the servers are asked
-    /// (`check`): their answer, which goes further back and knows their words, takes its
-    /// place when it comes. The account shown's kept mail for its own search; for every
+    /// (`check`): their answer, which goes further back, goes in beside it when it comes
+    /// (`with_found_here`), and it beside theirs when it comes after them. The kept mail
+    /// matches any case and accent, and words by their start, so it finds what a server may
+    /// not (Gmail matches whole words). The account shown's kept mail for its own search; for every
     /// account's (`View::every(View::Search)`), that of each account searched, newest first.
     /// Only what the kept mail surely finds (`MailStore::search`).
     /// Nothing when no account searched keeps mail.
@@ -1674,33 +1719,52 @@ impl Nimbra {
                 ))
                 .await;
             this.update(cx, |this, cx| {
-                // The servers answered first, or the search changed: their answer stands.
-                // Every account's check runs until the last account answers; it may be over
-                // before the kept mail answers (a server that failed or ran out of time),
-                // and its hits of accounts not heard from are still wanted.
-                let wanted = this.checks.is_current(check, view, &query)
-                    || (view.is_every() && this.checks.is_latest(check));
+                // The search changed, or another check started since: not for it. A check
+                // over already had its servers' answer (or every account's, failed or out of
+                // time): the kept mail's hits go in beside it.
+                let current = this.checks.is_current(check, view, &query);
                 if this.account_gen != generation
                     || this.mailbox != view
                     || this.query != query
-                    || !wanted
+                    || !this.checks.is_latest(check)
                     || mails.is_empty()
                 {
                     return;
                 }
-                // Some accounts' servers have answered already: the hits of those still to
-                // answer go in at their dates, and stay until their servers answer.
-                if view.is_every() && this.status != Status::Loading {
-                    let waiting: Vec<Mail> = mails
-                        .into_iter()
-                        .filter(|m| !this.search_heard_from(check, this.account_of(m)))
-                        .collect();
-                    if !waiting.is_empty() {
+                this.search_found_here = Some((check, mails.clone()));
+                // Some servers have answered already: the hits go in at their dates, those of
+                // accounts still to answer until their servers do, those of the others
+                // beside their answers (as new as their last rows, while they have more).
+                if !current || (view.is_every() && this.status != Status::Loading) {
+                    let pages = if view.is_every() {
+                        this.all_next.get(&view)
+                    } else {
+                        None
+                    };
+                    let more = |id: &str| {
+                        if view.is_every() {
+                            this.search_heard_from(check, id)
+                                && pages.is_some_and(|pages| pages.contains_key(id))
+                        } else {
+                            this.next_pages.contains_key(&view)
+                        }
+                    };
+                    let mut list = this.listed();
+                    let before = list.len();
+                    crate::listing::with_found_here(
+                        &mut list,
+                        mails,
+                        |m| this.account_of(m).to_string(),
+                        |id| more(id),
+                        |m| this.thread_key(m),
+                        |m| m.timestamp_ms,
+                    );
+                    if list.len() > before {
                         eprintln!(
-                            "nimbra: Search from the kept mail, waiting accounts ({} threads)",
-                            waiting.len()
+                            "nimbra: Search from the kept mail, beside the servers' ({} threads)",
+                            list.len() - before
                         );
-                        this.insert_late_rows(waiting, &HashSet::new(), cx);
+                        this.install_found_here(list, current, cx);
                         // Every server failed, but this Mac has matches: they show, not the
                         // error.
                         if matches!(this.status, Status::Failed(_)) {
@@ -1715,7 +1779,7 @@ impl Nimbra {
                     "nimbra: Search from the kept mail ({} threads)",
                     mails.len()
                 );
-                this.install(mails, cx);
+                this.install_found_here(mails, true, cx);
                 if this.status == Status::Loading {
                     this.status = Status::Ready;
                 }
@@ -1724,6 +1788,17 @@ impl Nimbra {
             .ok();
         })
         .detach();
+    }
+
+    /// Lists the kept mail's hits for a search (`search_kept_first`). While the servers are
+    /// still to answer (`waiting`), a result opened from the search panel waits for them
+    /// (`search_opened`), which keeps it listed while it is open even if they do not find it.
+    fn install_found_here(&mut self, rows: Vec<Mail>, waiting: bool, cx: &mut Context<Self>) {
+        let opened = self.search_opened.clone();
+        self.install(rows, cx);
+        if waiting {
+            self.search_opened = opened;
+        }
     }
 }
 
@@ -2122,6 +2197,7 @@ mod tests {
             has_attachments: None,
             has_invite: None,
             people: Vec::new(),
+            shapes: Vec::new(),
         });
         row.account = Some(account.into());
         Mail::from(row)
@@ -2174,6 +2250,29 @@ mod tests {
         let mut rows = listed.to_vec();
         let next = with_rows_below(&mut rows, Some(checked.clone()), listed.iter(), Some(&from));
         assert_eq!((ids(&rows).len(), next), (4, Some(checked)));
+    }
+
+    /// A list with rows older than the kept mail (a page past the window) grew by a page at
+    /// every check, down to every row kept (core#297).
+    #[test]
+    fn checks_list_no_deeper_than_they_did_before() {
+        let kept: Vec<Mail> = (0..5_000)
+            .map(|at| row(&format!("s{at}"), "", 10_000 - at))
+            .collect();
+        let past = (0..100).map(|at| row(&format!("p{at}"), "", 100 - at));
+        let mut listed: Vec<Mail> = kept[..500].iter().cloned().chain(past).collect();
+        let from = kept_token("from");
+        for _ in 0..5 {
+            // A check: the kept mail's newest rows, as deep as `check_depth` says.
+            let depth = check_depth(listed.len());
+            let mut rows = kept[..depth].to_vec();
+            let next = Some(kept_token("next"));
+            with_rows_below(&mut rows, next, listed.iter(), Some(&from));
+            listed = rows;
+        }
+        assert_eq!(listed.len(), 600);
+        assert_eq!(check_depth(listed.len()), 500);
+        assert_eq!(check_depth(3), listing::PAGE);
     }
 
     #[test]

@@ -63,6 +63,7 @@ actions-menu-open-link = Öppna länk
 actions-menu-copy-link = Kopiera länk
 actions-menu-copy-nimbra-link = Kopiera Nimbra-länk
 actions-link-copied = Länken har kopierats
+actions-address-copied = Adressen har kopierats
 
 # The composer's signature menu.
 actions-menu-no-signature = Ingen signatur
@@ -90,7 +91,7 @@ actions-menu-hide-from-sidebar = Göm i sidofältet
 # Puts a sidebar section's mailboxes back in their first order. { $section } is "split" (the Split Inbox), "labels" or another.
 actions-menu-reset-order =
     { $section ->
-        [split] Återställ ordningen i Delad inkorg
+        [split] Återställ ordningen för inkorgskategorier
         [labels] Återställ ordningen för etiketter
        *[other] Återställ ordningen för brevlådor
     }
@@ -108,6 +109,8 @@ actions-menu-forward-attachment = Vidarebefordra som bilaga
 actions-menu-print-conversation = Skriv ut konversationen
 actions-menu-print = Skriv ut
 actions-menu-avatar-color = Avatarfärg
+actions-menu-always-show-in = Visa alltid i…
+actions-menu-category-automatic = Automatiskt
 actions-menu-block-name = Blockera { $name }
 actions-menu-unblock-name = Avblockera { $name }
 actions-menu-delete-message = Radera det här meddelandet

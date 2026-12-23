@@ -139,6 +139,7 @@ reading-aside-in-trash-or-spam =
 reading-aside-show = Visa
 reading-message-deleted = Raderat
 reading-message-in-spam = I skräppost
+reading-message-draft = Utkast
 reading-aside-hide = Göm
 # The line standing for the folded middle of a long conversation.
 reading-hidden-messages =
@@ -235,6 +236,18 @@ reading-smime-mismatch-detail = Signaturen är giltig, men dess certifikat gäll
 reading-smime-invalid-detail = Meddelandet har ändrats efter att det signerades, eller så är signaturen skadad.
 reading-smime-encrypted-detail = Meddelandet krypterades för dig och dekrypterades på din { -device }.
 reading-smime-locked-detail = Meddelandet är krypterat för ett certifikat som inte finns på din { -device }. Importera det i Inställningar för att läsa det.
+reading-openpgp-unverified = Signerat, nyckeln ej verifierad
+reading-openpgp-trusted-detail = Signaturen är giltig och du har verifierat den här OpenPGP-nyckeln. Meddelandet har inte ändrats sedan det signerades.
+reading-openpgp-unverified-detail = Signaturen är giltig. För att vara säker på att nyckeln är avsändarens, jämför dess fingeravtryck med avsändaren och markera den sedan som verifierad i Inställningar.
+reading-openpgp-mismatch-detail = Signaturen är giltig, men dess OpenPGP-nyckel gäller en annan adress än avsändarens.
+reading-openpgp-locked-detail = Meddelandet är krypterat med OpenPGP. Lägg till din OpenPGP-nyckel i Inställningar för att läsa det.
+reading-openpgp-changed = OpenPGP-nyckeln för { $address } har ändrats. Innan du litar på den, kontrollera med personen att det nya fingeravtrycket är deras.
+reading-openpgp-changed-before = Före: { $fingerprint }
+reading-openpgp-changed-now = Nu: { $fingerprint }
+reading-openpgp-attached-key = Meddelandet har en bifogad OpenPGP-nyckel. Lägg till den för att skriva krypterat till dess ägare.
+reading-openpgp-add-key = Lägg till nyckel
+reading-openpgp-key-added = OpenPGP-nyckeln för { $address } har lagts till.
+reading-openpgp-key-not-added = Nyckeln kunde inte läggas till.
 
 reading-view-eml = Visa källkod
 reading-source-title = Meddelandets källkod
@@ -254,7 +267,14 @@ reading-source-saved = Sparade { $name }
 ## For screen readers (VoiceOver, Narrator, Orca)
 
 reading-message-a11y = Meddelande från { $sender }, { $when }
+reading-message-draft-a11y = Utkast från { $sender }, { $when }
 reading-attachments-a11y = Bilagor
+reading-more-files = +{ $n } till
+reading-more-files-a11y =
+    { $n ->
+        [one] Visa { $n } bilaga till
+       *[other] Visa { $n } bilagor till
+    }
 reading-labels-a11y = Etiketter
 
 reading-also-in = Även i { $accounts }

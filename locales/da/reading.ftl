@@ -139,6 +139,7 @@ reading-aside-in-trash-or-spam =
 reading-aside-show = Vis
 reading-message-deleted = Slettet
 reading-message-in-spam = I spam
+reading-message-draft = Kladde
 reading-aside-hide = Skjul
 # The line standing for the folded middle of a long conversation.
 reading-hidden-messages =
@@ -235,6 +236,18 @@ reading-smime-mismatch-detail = Signaturen er gyldig, men dens certifikat gælde
 reading-smime-invalid-detail = Beskeden er ændret, efter den blev signeret, eller signaturen er beskadiget.
 reading-smime-encrypted-detail = Beskeden blev krypteret til dig og dekrypteret på denne { -device }.
 reading-smime-locked-detail = Beskeden er krypteret til et certifikat, der ikke er på denne { -device }. Importér det i Indstillinger for at læse den.
+reading-openpgp-unverified = Signeret, nøgle ikke bekræftet
+reading-openpgp-trusted-detail = Signaturen er gyldig, og du har bekræftet denne OpenPGP-nøgle. Beskeden er ikke ændret, siden den blev signeret.
+reading-openpgp-unverified-detail = Signaturen er gyldig. For at være sikker på, at nøglen er afsenderens, skal du sammenligne dens fingeraftryk med afsenderen og derefter markere den som bekræftet i Indstillinger.
+reading-openpgp-mismatch-detail = Signaturen er gyldig, men dens OpenPGP-nøgle gælder en anden adresse end afsenderens.
+reading-openpgp-locked-detail = Beskeden er krypteret med OpenPGP. Tilføj din OpenPGP-nøgle i Indstillinger for at læse den.
+reading-openpgp-changed = OpenPGP-nøglen for { $address } er ændret. Før du stoler på den, så bekræft med ejeren, at det nye fingeraftryk er deres.
+reading-openpgp-changed-before = Før: { $fingerprint }
+reading-openpgp-changed-now = Nu: { $fingerprint }
+reading-openpgp-attached-key = Beskeden har en OpenPGP-nøgle vedhæftet. Tilføj den for at skrive krypteret til dens ejer.
+reading-openpgp-add-key = Tilføj nøgle
+reading-openpgp-key-added = OpenPGP-nøglen for { $address } er tilføjet.
+reading-openpgp-key-not-added = Nøglen kunne ikke tilføjes.
 
 reading-view-eml = Vis kildekode
 reading-source-title = Beskedens kildekode
@@ -254,7 +267,14 @@ reading-source-saved = Gemte { $name }
 ## For screen readers (VoiceOver, Narrator, Orca)
 
 reading-message-a11y = Besked fra { $sender }, { $when }
+reading-message-draft-a11y = Kladde fra { $sender }, { $when }
 reading-attachments-a11y = Bilag
+reading-more-files = +{ $n } mere
+reading-more-files-a11y =
+    { $n ->
+        [one] Vis { $n } vedhæftet fil mere
+       *[other] Vis { $n } vedhæftede filer mere
+    }
 reading-labels-a11y = Etiketter
 
 reading-also-in = Også i { $accounts }

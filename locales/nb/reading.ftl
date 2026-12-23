@@ -139,6 +139,7 @@ reading-aside-in-trash-or-spam =
 reading-aside-show = Vis
 reading-message-deleted = Slettet
 reading-message-in-spam = I søppelpost
+reading-message-draft = Utkast
 reading-aside-hide = Skjul
 # The line standing for the folded middle of a long conversation.
 reading-hidden-messages =
@@ -235,6 +236,18 @@ reading-smime-mismatch-detail = Signaturen er gyldig, men sertifikatet gjelder e
 reading-smime-invalid-detail = Meldingen er endret etter at den ble signert, eller signaturen er skadet.
 reading-smime-encrypted-detail = Denne meldingen ble kryptert for deg og dekryptert på denne { -device }.
 reading-smime-locked-detail = Denne meldingen er kryptert for et sertifikat som ikke finnes på denne { -device }. Importer det i Innstillinger for å lese den.
+reading-openpgp-unverified = Signert, nøkkelen er ikke bekreftet
+reading-openpgp-trusted-detail = Signaturen er gyldig, og du har bekreftet denne OpenPGP-nøkkelen. Meldingen er ikke endret siden den ble signert.
+reading-openpgp-unverified-detail = Signaturen er gyldig. For å være sikker på at nøkkelen tilhører avsenderen, sammenlign fingeravtrykket med vedkommende, og merk den deretter som bekreftet i Innstillinger.
+reading-openpgp-mismatch-detail = Signaturen er gyldig, men OpenPGP-nøkkelen gjelder en annen adresse enn avsenderens.
+reading-openpgp-locked-detail = Denne meldingen er kryptert med OpenPGP. Legg til OpenPGP-nøkkelen din i Innstillinger for å lese den.
+reading-openpgp-changed = OpenPGP-nøkkelen for { $address } er endret. Før du stoler på den, bør du sjekke med vedkommende at det nye fingeravtrykket er deres.
+reading-openpgp-changed-before = Før: { $fingerprint }
+reading-openpgp-changed-now = Nå: { $fingerprint }
+reading-openpgp-attached-key = Denne meldingen har en OpenPGP-nøkkel vedlagt. Legg den til for å skrive kryptert til eieren.
+reading-openpgp-add-key = Legg til nøkkel
+reading-openpgp-key-added = La til OpenPGP-nøkkelen for { $address }.
+reading-openpgp-key-not-added = Nøkkelen kunne ikke legges til.
 
 reading-view-eml = Vis kildekode
 reading-source-title = Meldingens kildekode
@@ -254,7 +267,14 @@ reading-source-saved = Lagret { $name }
 ## For screen readers (VoiceOver, Narrator, Orca)
 
 reading-message-a11y = Melding fra { $sender }, { $when }
+reading-message-draft-a11y = Utkast fra { $sender }, { $when }
 reading-attachments-a11y = Vedlegg
+reading-more-files = +{ $n } til
+reading-more-files-a11y =
+    { $n ->
+        [one] Vis { $n } vedlegg til
+       *[other] Vis { $n } vedlegg til
+    }
 reading-labels-a11y = Etiketter
 
 reading-also-in = Også i { $accounts }

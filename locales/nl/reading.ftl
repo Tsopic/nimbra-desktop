@@ -139,6 +139,7 @@ reading-aside-in-trash-or-spam =
 reading-aside-show = Toon
 reading-message-deleted = Verwijderd
 reading-message-in-spam = In spam
+reading-message-draft = Concept
 reading-aside-hide = Verberg
 # The line standing for the folded middle of a long conversation.
 reading-hidden-messages =
@@ -235,6 +236,18 @@ reading-smime-mismatch-detail = De handtekening is geldig, maar het certificaat 
 reading-smime-invalid-detail = Het bericht is veranderd nadat het is ondertekend, of de handtekening is beschadigd.
 reading-smime-encrypted-detail = Dit bericht is voor jou versleuteld en op deze { -device } ontsleuteld.
 reading-smime-locked-detail = Dit bericht is versleuteld voor een certificaat dat niet op deze { -device } staat. Importeer het in Instellingen om het te lezen.
+reading-openpgp-unverified = Ondertekend, sleutel niet geverifieerd
+reading-openpgp-trusted-detail = De handtekening is geldig en je hebt deze OpenPGP-sleutel geverifieerd. Het bericht is niet veranderd sinds het is ondertekend.
+reading-openpgp-unverified-detail = De handtekening is geldig. Vergelijk de vingerafdruk met de afzender om zeker te weten dat de sleutel van hen is, en markeer hem daarna als geverifieerd in Instellingen.
+reading-openpgp-mismatch-detail = De handtekening is geldig, maar de OpenPGP-sleutel is voor een ander adres dan dat van de afzender.
+reading-openpgp-locked-detail = Dit bericht is versleuteld met OpenPGP. Voeg je OpenPGP-sleutel toe in Instellingen om het te lezen.
+reading-openpgp-changed = De OpenPGP-sleutel van { $address } is veranderd. Controleer met hen of de nieuwe vingerafdruk van hen is voordat je hem vertrouwt.
+reading-openpgp-changed-before = Voorheen: { $fingerprint }
+reading-openpgp-changed-now = Nu: { $fingerprint }
+reading-openpgp-attached-key = Bij dit bericht zit een OpenPGP-sleutel. Voeg hem toe om de eigenaar versleuteld te schrijven.
+reading-openpgp-add-key = Voeg sleutel toe
+reading-openpgp-key-added = OpenPGP-sleutel van { $address } toegevoegd.
+reading-openpgp-key-not-added = Die sleutel kon niet worden toegevoegd.
 
 reading-view-eml = Bron weergeven
 reading-source-title = Bron van bericht
@@ -254,7 +267,14 @@ reading-source-saved = { $name } opgeslagen
 ## For screen readers (VoiceOver, Narrator, Orca)
 
 reading-message-a11y = Bericht van { $sender }, { $when }
+reading-message-draft-a11y = Concept van { $sender }, { $when }
 reading-attachments-a11y = Bijlagen
+reading-more-files = +{ $n } meer
+reading-more-files-a11y =
+    { $n ->
+        [one] Nog { $n } bijlage tonen
+       *[other] Nog { $n } bijlagen tonen
+    }
 reading-labels-a11y = Labels
 
 reading-also-in = Ook in { $accounts }

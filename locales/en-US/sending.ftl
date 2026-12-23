@@ -3,6 +3,7 @@
 
 # The undo pill while a sent message can still be taken back.
 sending-sending = Sending…
+sending-recovery-incomplete = Nimbra couldn’t check all pending messages. Check Sent and Drafts before sending again.
 sending-sent = Message sent.
 # { $subject } is the message's subject, shortened.
 sending-sent-waiting = Sent “{ $subject }”, which was waiting.

@@ -3,6 +3,7 @@
 
 # The undo pill while a sent message can still be taken back.
 sending-sending = Отправка…
+sending-recovery-incomplete = Nimbra не удалось проверить все ожидающие письма. Прежде чем отправлять снова, проверьте Отправленные и Черновики.
 sending-sent = Письмо отправлено.
 # { $subject } is the message's subject, shortened.
 sending-sent-waiting = Отправлено ожидавшее письмо «{ $subject }».

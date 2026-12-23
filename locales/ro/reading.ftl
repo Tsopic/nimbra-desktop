@@ -144,6 +144,7 @@ reading-aside-in-trash-or-spam =
 reading-aside-show = Afișează
 reading-message-deleted = Șters
 reading-message-in-spam = În spam
+reading-message-draft = Ciornă
 reading-aside-hide = Ascunde
 # The line standing for the folded middle of a long conversation.
 reading-hidden-messages =
@@ -244,6 +245,18 @@ reading-smime-mismatch-detail = Semnătura este validă, dar certificatul ei est
 reading-smime-invalid-detail = Mesajul s-a schimbat după ce a fost semnat sau semnătura este deteriorată.
 reading-smime-encrypted-detail = Acest mesaj a fost criptat pentru dvs. și decriptat pe acest { -device }.
 reading-smime-locked-detail = Acest mesaj este criptat pentru un certificat care nu se află pe acest { -device }. Importați-l în Setări pentru a-l citi.
+reading-openpgp-unverified = Semnat, cheie neverificată
+reading-openpgp-trusted-detail = Semnătura este validă și ați verificat această cheie OpenPGP. Mesajul nu s-a schimbat de când a fost semnat.
+reading-openpgp-unverified-detail = Semnătura este validă. Ca să fiți sigur că cheia este a expeditorului, comparați amprenta ei împreună cu acesta, apoi marcați-o ca verificată în Setări.
+reading-openpgp-mismatch-detail = Semnătura este validă, dar cheia ei OpenPGP este pentru altă adresă decât cea a expeditorului.
+reading-openpgp-locked-detail = Acest mesaj este criptat cu OpenPGP. Adăugați cheia dvs. OpenPGP în Setări pentru a-l citi.
+reading-openpgp-changed = Cheia OpenPGP pentru { $address } s-a schimbat. Înainte să aveți încredere în ea, verificați cu proprietarul că noua amprentă este a lui.
+reading-openpgp-changed-before = Înainte: { $fingerprint }
+reading-openpgp-changed-now = Acum: { $fingerprint }
+reading-openpgp-attached-key = Acest mesaj are atașată o cheie OpenPGP. Adăugați-o ca să îi puteți scrie criptat proprietarului ei.
+reading-openpgp-add-key = Adaugă cheia
+reading-openpgp-key-added = A fost adăugată cheia OpenPGP pentru { $address }.
+reading-openpgp-key-not-added = Cheia nu a putut fi adăugată.
 
 reading-view-eml = Vezi sursa
 reading-source-title = Sursa mesajului
@@ -263,7 +276,15 @@ reading-source-saved = Salvat: { $name }
 ## For screen readers (VoiceOver, Narrator, Orca)
 
 reading-message-a11y = Mesaj de la { $sender }, { $when }
+reading-message-draft-a11y = Ciornă de la { $sender }, { $when }
 reading-attachments-a11y = Atașamente
+reading-more-files = Încă { $n }
+reading-more-files-a11y =
+    { $n ->
+        [one] Arată încă { $n } atașament
+        [few] Arată încă { $n } atașamente
+       *[other] Arată încă { $n } de atașamente
+    }
 reading-labels-a11y = Etichete
 
 reading-also-in = Și în { $accounts }

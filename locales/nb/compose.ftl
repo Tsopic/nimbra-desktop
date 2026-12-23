@@ -103,6 +103,40 @@ compose-smime-missing =
         [one] Kan ikke kryptere for { $addresses }: det finnes ikke noe sertifikat for adressen ennå. En signert melding derfra gir deg et.
        *[other] Kan ikke kryptere for { $addresses }: det finnes ingen sertifikater for adressene ennå. En signert melding fra hver av dem gir deg et.
     }
+compose-openpgp-sign = Signer med OpenPGP-nøkkelen din
+compose-openpgp-signed = Signert med OpenPGP-nøkkelen din
+compose-openpgp-attach-key = Legg ved den offentlige nøkkelen min
+compose-openpgp-key-attached = Den offentlige nøkkelen din er lagt ved
+compose-openpgp-key-not-attached = Den offentlige nøkkelen din kunne ikke legges ved.
+compose-openpgp-no-key = Denne meldingen skal signeres eller krypteres, men kontoen har ingen OpenPGP-nøkkel på denne { -device }. Slå av begge, eller legg til en nøkkel i Innstillinger.
+compose-openpgp-missing =
+    { $count ->
+        [one] Kan ikke kryptere for { $addresses }: det finnes ingen OpenPGP-nøkkel for adressen ennå.
+       *[other] Kan ikke kryptere for { $addresses }: det finnes ingen OpenPGP-nøkler for adressene ennå.
+    }
+compose-openpgp-find =
+    { $count ->
+        [one] Finn nøkkel
+       *[other] Finn nøkler
+    }
+compose-openpgp-finding =
+    { $count ->
+        [one] Leter etter nøkkelen…
+       *[other] Leter etter nøklene…
+    }
+compose-openpgp-none-on-domain =
+    { $count ->
+        [one] Mottakerens eget domene publiserer ingen nøkkel. Du kan søke på keys.openpgp.org, som da får vite hvem sin nøkkel du lette etter.
+       *[other] Mottakernes egne domener publiserer ingen nøkler. Du kan søke på keys.openpgp.org, som da får vite hvem sine nøkler du lette etter.
+    }
+compose-openpgp-none-on-server =
+    { $count ->
+        [one] keys.openpgp.org har heller ingen nøkkel for adressen. Be mottakeren sende deg nøkkelen sin, eller slå av Krypter.
+       *[other] keys.openpgp.org har heller ingen nøkler for adressene. Be mottakerne sende deg nøklene sine, eller slå av Krypter.
+    }
+compose-openpgp-search-server = Søk på keys.openpgp.org
+compose-openpgp-search-failed = Søket mislyktes: { $error }
+compose-openpgp-found = Fant nøklene. Nå kan du sende meldingen kryptert.
 compose-format-undo = Angre
 compose-format-redo = Gjør om
 compose-format-font = Skrift

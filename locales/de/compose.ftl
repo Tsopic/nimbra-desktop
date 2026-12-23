@@ -103,6 +103,40 @@ compose-smime-missing =
         [one] Für { $addresses } kann nicht verschlüsselt werden: Für diese Adresse gibt es noch kein Zertifikat. Eine signierte Nachricht von ihr bringt eines mit.
        *[other] Für { $addresses } kann nicht verschlüsselt werden: Für diese Adressen gibt es noch keine Zertifikate. Eine signierte Nachricht von jeder Adresse bringt eines mit.
     }
+compose-openpgp-sign = Mit deinem OpenPGP-Schlüssel signieren
+compose-openpgp-signed = Mit deinem OpenPGP-Schlüssel signiert
+compose-openpgp-attach-key = Meinen öffentlichen Schlüssel anhängen
+compose-openpgp-key-attached = Dein öffentlicher Schlüssel ist angehängt
+compose-openpgp-key-not-attached = Dein öffentlicher Schlüssel konnte nicht angehängt werden.
+compose-openpgp-no-key = Diese Nachricht soll signiert oder verschlüsselt werden, aber für dieses Konto gibt es auf diesem { -device } keinen OpenPGP-Schlüssel. Schalte beides aus oder füge in den Einstellungen einen Schlüssel hinzu.
+compose-openpgp-missing =
+    { $count ->
+        [one] Für { $addresses } kann nicht verschlüsselt werden: Für diese Adresse gibt es noch keinen OpenPGP-Schlüssel.
+       *[other] Für { $addresses } kann nicht verschlüsselt werden: Für diese Adressen gibt es noch keine OpenPGP-Schlüssel.
+    }
+compose-openpgp-find =
+    { $count ->
+        [one] Schlüssel suchen
+       *[other] Schlüssel suchen
+    }
+compose-openpgp-finding =
+    { $count ->
+        [one] Schlüssel wird gesucht …
+       *[other] Schlüssel werden gesucht …
+    }
+compose-openpgp-none-on-domain =
+    { $count ->
+        [one] Die eigene Domain dieser Adresse veröffentlicht keinen Schlüssel. Du kannst auf keys.openpgp.org suchen. Der Dienst erfährt dann, wessen Schlüssel du gesucht hast.
+       *[other] Die eigenen Domains dieser Adressen veröffentlichen keine Schlüssel. Du kannst auf keys.openpgp.org suchen. Der Dienst erfährt dann, wessen Schlüssel du gesucht hast.
+    }
+compose-openpgp-none-on-server =
+    { $count ->
+        [one] Auch keys.openpgp.org hat keinen Schlüssel für diese Adresse. Bitte die Person, dir ihren Schlüssel zu schicken, oder schalte Verschlüsseln aus.
+       *[other] Auch keys.openpgp.org hat keine Schlüssel für diese Adressen. Bitte die Personen, dir ihre Schlüssel zu schicken, oder schalte Verschlüsseln aus.
+    }
+compose-openpgp-search-server = Auf keys.openpgp.org suchen
+compose-openpgp-search-failed = Die Suche hat nicht funktioniert: { $error }
+compose-openpgp-found = Schlüssel gefunden. Du kannst die Nachricht jetzt verschlüsselt senden.
 compose-format-undo = Rückgängig
 compose-format-redo = Wiederholen
 compose-format-font = Schriftart

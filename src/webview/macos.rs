@@ -102,18 +102,19 @@ impl HtmlView {
     /// Creates the (hidden) web view as a child of the app window, with `loaded` called
     /// each time a page has loaded (its images too).
     pub fn with_loaded(window: &gpui::Window, loaded: impl Fn() + 'static) -> Option<Self> {
-        Self::with_events(window, loaded, || {}, |_| {})
+        Self::with_events(window, loaded, || {}, |_| {}, || {})
     }
 
     /// As `with_loaded`, with `ended` called when the process drawing the page has
     /// gone (macOS ends one under memory pressure or after sleep): the view is blank
     /// from then on, until a page is loaded in it again. `hovered` gets the link under
-    /// the pointer as it moves.
+    /// the pointer as it moves, and `pressed` hears a click in the page as it starts.
     pub fn with_events(
         window: &gpui::Window,
         loaded: impl Fn() + 'static,
         ended: impl Fn() + 'static,
         hovered: impl Fn(Option<String>) + 'static,
+        pressed: impl Fn() + 'static,
     ) -> Option<Self> {
         // In memory only, shared with the other emails' views (`configuration`).
         let builder = WebViewBuilder::new()
@@ -166,6 +167,7 @@ impl HtmlView {
             unsafe { click::watch(webview) };
             // SAFETY: as above.
             unsafe { hover::watch(webview, std::rc::Rc::new(hovered)) };
+            press::watch(webview, std::rc::Rc::new(pressed));
             // SAFETY: a live object; the pointer is weak and reads as nil once it is gone.
             LAST.with(|last| last.replace(Some(objc2::rc::Weak::new(unsafe { &*webview }))));
             // SAFETY: main thread, a live WKWebView.
@@ -731,6 +733,98 @@ mod hover {
     }
 }
 
+/// A click in an email's page, as it starts, for the app to let go of what it had picked
+/// in its own text. The page keeps the click: one watch over the app's presses (AppKit's
+/// local monitor) finds the view under the pointer.
+mod press {
+    use std::cell::{Cell, RefCell};
+    use std::collections::HashMap;
+    use std::rc::Rc;
+
+    use objc2::runtime::AnyObject;
+    use objc2::{class, msg_send};
+
+    /// NSEventMaskLeftMouseDown.
+    const LEFT_DOWN_MASK: u64 = 1 << 1;
+
+    type Heard = Rc<dyn Fn()>;
+
+    thread_local! {
+        /// Each view's listener, by its view.
+        static HEARD: RefCell<HashMap<usize, Heard>> = RefCell::new(HashMap::new());
+        static WATCHING: Cell<bool> = const { Cell::new(false) };
+    }
+
+    pub(super) fn watch(view: *mut AnyObject, heard: Heard) {
+        HEARD.with(|map| map.borrow_mut().insert(view as usize, heard));
+        if WATCHING.with(|w| w.replace(true)) {
+            return;
+        }
+        let handler = block2::RcBlock::new(|event: *mut AnyObject| -> *mut AnyObject {
+            // SAFETY: AppKit calls this on the main thread with a live mouse-down event.
+            unsafe { pressed(event) };
+            event
+        });
+        // SAFETY: main thread; the monitor and its block live as long as the app.
+        unsafe {
+            let monitor: *mut AnyObject = msg_send![
+                class!(NSEvent),
+                addLocalMonitorForEventsMatchingMask: LEFT_DOWN_MASK,
+                handler: &*handler
+            ];
+            if !monitor.is_null() {
+                let _: *mut AnyObject = msg_send![monitor, retain];
+            }
+        }
+        std::mem::forget(handler);
+    }
+
+    pub(super) fn forget(view: *mut AnyObject) {
+        HEARD.with(|map| map.borrow_mut().remove(&(view as usize)));
+    }
+
+    /// Tells the view under the event's pointer, if it is an email's (or inside one).
+    unsafe fn pressed(event: *mut AnyObject) {
+        // SAFETY: a live event on the main thread; its window, content view and the view
+        // hit are checked for nil, and the listeners' views are live (dropped views go).
+        unsafe {
+            let window: *mut AnyObject = msg_send![event, window];
+            if window.is_null() {
+                return;
+            }
+            let content: *mut AnyObject = msg_send![window, contentView];
+            if content.is_null() {
+                return;
+            }
+            // `hitTest:` takes a point in the view's superview, the window's frame view.
+            let at: crate::appkit::NSPoint = msg_send![event, locationInWindow];
+            let frame: *mut AnyObject = msg_send![content, superview];
+            let at: crate::appkit::NSPoint = if frame.is_null() {
+                at
+            } else {
+                let none: *mut AnyObject = std::ptr::null_mut();
+                msg_send![frame, convertPoint: at, fromView: none]
+            };
+            let hit: *mut AnyObject = msg_send![content, hitTest: at];
+            if hit.is_null() {
+                return;
+            }
+            let heard = HEARD.with(|map| {
+                map.borrow()
+                    .iter()
+                    .find(|(view, _)| {
+                        let view = **view as *mut AnyObject;
+                        msg_send![hit, isDescendantOf: view]
+                    })
+                    .map(|(_, heard)| heard.clone())
+            });
+            if let Some(heard) = heard {
+                heard();
+            }
+        }
+    }
+}
+
 /// Puts `dark_mail.js` in, or takes it out. wry's own script calls always run in the
 /// page's world, so this goes to WebKit directly for a world the mail cannot reach.
 mod restyle {
@@ -1157,6 +1251,7 @@ impl Drop for HtmlView {
         let webview = self.view.webview();
         let webview = &*webview as *const _ as *mut objc2::runtime::AnyObject;
         hover::forget(webview);
+        press::forget(webview);
         if let Some(container) = self.clip.get() {
             let container = container as *mut objc2::runtime::AnyObject;
             // SAFETY: main thread, the container `place` made, which wry's web view

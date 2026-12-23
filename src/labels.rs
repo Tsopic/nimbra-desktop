@@ -843,15 +843,38 @@ impl Nimbra {
         })
     }
 
-    /// All inboxes' label by its name as shown (`label_shown`). Every account's are listed
-    /// together there, Proton Mail Bridge's by their whole names (`Sidebar::proton`).
-    pub(super) fn every_label_shown<'a>(&self, name: &'a str) -> &'a str {
+    /// What the shown account's labels are kept inside, or with `every` those of All
+    /// inboxes. Every account's are listed together there, Proton Mail Bridge's by their
+    /// whole names (`Sidebar::proton`). It reads every label, so a list of them asks once.
+    pub(super) fn label_holders(&self, every: bool) -> keyboard::Holders<'_> {
+        if !every {
+            return keyboard::Holders::of(self.labels_of(&self.account_id));
+        }
         let names = self.every_labels.iter().map(|l| l.name.as_str());
-        let holders = keyboard::Holders {
+        keyboard::Holders {
             inbox: keyboard::inbox_holder(names),
             proton: false,
+        }
+    }
+
+    /// The title of the label `view`, the shown account's or All inboxes': its name as
+    /// shown, `holders` those of the labels it is among (`label_holders`).
+    pub(super) fn label_title(&self, view: View, holders: keyboard::Holders) -> SharedString {
+        let shown = |name: &str| keyboard::shown_label(name, holders).to_string().into();
+        let title = match view.base() {
+            View::Label(index) if view.is_every() => {
+                self.every_labels.get(index).map(|label| shown(&label.name))
+            }
+            // A shared mailbox's folder after the mailbox's name, as a nested label's path.
+            View::Label(index) => self.labels.get(index).map(|label| {
+                match (&label.shared, self.shared_folder_name(label)) {
+                    (Some(shared), Some(folder)) => format!("{}/{folder}", shared.name).into(),
+                    _ => shown(&label.name),
+                }
+            }),
+            _ => None,
         };
-        keyboard::shown_label(name, holders)
+        title.unwrap_or_else(|| t!("app-view-label"))
     }
 
     /// The colour given to a label of `account`: picked on this device, else as its server
@@ -2329,17 +2352,22 @@ impl Nimbra {
         else {
             return;
         };
-        let from = from.unwrap_or_else(|| mail.header.from.clone());
+        let whole = from.is_none();
+        let from = from
+            .or_else(|| crate::data::latest_writer(mail).cloned())
+            .unwrap_or_default();
         let address = from.address.trim().to_lowercase();
         if !mail::is_address(&address) {
             return refuse(self, &t!("labels-block-open-first"), cx);
         }
-        let latest = mail
-            .header
-            .from
-            .address
-            .trim()
-            .eq_ignore_ascii_case(&address);
+        let latest = whole
+            || self
+                .message_header_at(0)
+                .unwrap_or_default()
+                .from
+                .address
+                .trim()
+                .eq_ignore_ascii_case(&address);
         let name = short(from.label(), 40);
         // Each account keeps its own blocked senders and Blocked label: the thread's.
         let account = self.account_of(mail).to_string();
@@ -2553,7 +2581,8 @@ impl Nimbra {
         let Some(store) = self.store_of(account).filter(|_| blocked) else {
             return;
         };
-        let address = mail.header.from.address.clone();
+        let address =
+            crate::data::latest_writer(mail).map_or_else(String::new, |from| from.address.clone());
         let working = self.writes.begin();
         cx.background_executor()
             .spawn(async move {

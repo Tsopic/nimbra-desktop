@@ -22,7 +22,12 @@ use nimbra_core::accounts::Kind;
 
 #[path = "add_account/convert.rs"]
 mod convert;
+#[path = "add_account/foreign.rs"]
+mod foreign;
+#[path = "add_account/jmap_url.rs"]
+mod jmap_url;
 pub(super) use convert::{finish_interrupted_switch, upgrade_domain};
+use jmap_url::{FASTMAIL_SESSION, JmapUrlError, normalize_jmap_url};
 
 fn next_attempt() -> u64 {
     use std::sync::atomic::{AtomicU64, Ordering};
@@ -95,13 +100,26 @@ pub(super) struct AccountSheet {
     /// The address last asked about for JMAP (lowercased), so leaving the field again
     /// with the same one asks no more.
     looked_up: Option<String>,
+    /// The JMAP server found for an address (lowercased email, discovered session), kept so
+    /// Continue does not discover twice and manual mode can pre-fill its URL.
+    discovered_jmap: Option<(String, crate::jmap::Discovered)>,
     /// The address whose JMAP server was turned down for a password ("Use a password
     /// instead"): it stays on the password form.
     chose_password: Option<String>,
+    /// The JMAP server of another organization the user agreed to (`foreign`), and the
+    /// address (lowercased) it is for.
+    agreed: Option<(String, String)>,
     email: Entity<TextInput>,
     password: Entity<TextInput>,
-    /// The server fields are shown: nothing was found, or the ones found did not work.
+    /// The server fields are shown: nothing was found, the ones found did not work, or the
+    /// user chose manual setup.
     manual: bool,
+    /// The protocol switch (IMAP / JMAP) in manual setup: a Tab stop before the server fields.
+    protocol: FocusHandle,
+    /// When the manual protocol switch last changed, and how many times (for its sliding pill).
+    protocol_slid: (Option<std::time::Instant>, u64),
+    /// Manual JMAP server URL (or host name, normalized to `/.well-known/jmap`).
+    jmap_url: Entity<TextInput>,
     username: Entity<TextInput>,
     imap_host: Entity<TextInput>,
     imap_port: Entity<TextInput>,
@@ -281,6 +299,7 @@ impl Nimbra {
         let password = field(cx, &t!("accounts-password-hint"));
         password.update(cx, |input, _| input.set_secret(true));
         let username = field(cx, &t!("accounts-username-hint"));
+        let jmap_url = field(cx, "https://mail.example.com/.well-known/jmap");
         let imap_host = field(cx, "imap.example.com");
         let imap_port = field(cx, "993");
         let smtp_host = field(cx, "smtp.example.com");
@@ -361,6 +380,7 @@ impl Nimbra {
         let subscriptions = [
             &email,
             &password,
+            &jmap_url,
             &username,
             &imap_host,
             &imap_port,
@@ -399,10 +419,15 @@ impl Nimbra {
             conversion: None,
             fastmail,
             looked_up: None,
+            discovered_jmap: None,
             chose_password: None,
+            agreed: None,
             email,
             password,
             manual,
+            protocol: cx.focus_handle().tab_stop(true),
+            protocol_slid: (None, 0),
+            jmap_url,
             username,
             imap_host,
             imap_port,
@@ -459,7 +484,7 @@ impl Nimbra {
     /// fields shown, then its links when they are shown (from the last, back to the first).
     /// In Settings it goes on through the window's own order, as on every page there.
     fn account_sheet_tab(&mut self, from: &FocusHandle, back: bool, cx: &mut Context<Self>) {
-        let footer = self.footer_link_shown(cx);
+        let footer = self.footer_link_shown();
         let choices = self.account_choices();
         let Some(sheet) = &self.account_sheet else {
             return;
@@ -525,7 +550,9 @@ impl Nimbra {
     /// Continue: finds the servers (unless they are typed in), checks the password with
     /// both, and keeps the account.
     /// The certificate fix shown is picked: the server's name put in its field, or its
-    /// certificate trusted, and the account checked again.
+    /// certificate trusted, and the account checked again. A name of someone else's is only
+    /// put in its field (or, for JMAP, kept), its warning left to read: Continue is for the
+    /// user to press.
     fn apply_certificate_fix(&mut self, cx: &mut Context<Self>) {
         let Some(sheet) = &mut self.account_sheet else {
             return;
@@ -541,6 +568,22 @@ impl Nimbra {
                     &sheet.smtp_host
                 };
                 field.update(cx, |input, cx| input.set(host, usize::MAX, cx));
+            }
+            CertificateFix::UseForeignHost { incoming, host, .. } => {
+                let field = if incoming {
+                    &sheet.imap_host
+                } else {
+                    &sheet.smtp_host
+                };
+                field.update(cx, |input, cx| input.set(host, usize::MAX, cx));
+                cx.notify();
+                return;
+            }
+            CertificateFix::UseForeignJmap { host, .. } => {
+                let address = sheet.email.read(cx).text().trim().to_lowercase();
+                sheet.agreed = Some((address, host));
+                cx.notify();
+                return;
             }
             CertificateFix::Trust {
                 incoming,
@@ -587,7 +630,39 @@ impl Nimbra {
         }
         if sheet.jmap {
             let token = password;
-            let fastmail = sheet.fastmail;
+            let (session, fastmail) =
+                if sheet.manual && sheet.for_account.is_none() && sheet.conversion.is_none() {
+                    let session_url = match normalize_jmap_url(&sheet.jmap_url.read(cx).text()) {
+                        Ok(url) => url,
+                        Err(error) => {
+                            sheet.error = Some(
+                                match error {
+                                    JmapUrlError::Empty => t!("accounts-jmap-server-missing"),
+                                    JmapUrlError::NotHttps => t!("accounts-jmap-server-https"),
+                                    JmapUrlError::Invalid => t!("accounts-jmap-server-invalid"),
+                                }
+                                .into(),
+                            );
+                            let input = sheet.jmap_url.clone();
+                            sheet.retype(&input, &mut self.pending_focus, cx);
+                            cx.notify();
+                            return;
+                        }
+                    };
+                    let typed_user = sheet.username.read(cx).text().trim().to_string();
+                    let login = (!typed_user.is_empty()
+                        && !typed_user.eq_ignore_ascii_case(&email))
+                    .then_some(typed_user);
+                    let fastmail = session_url == FASTMAIL_SESSION && login.is_none();
+                    (Some((session_url, login)), fastmail)
+                } else {
+                    let discovered = sheet
+                        .discovered_jmap
+                        .as_ref()
+                        .filter(|(addr, _)| addr == &email.to_lowercase())
+                        .map(|(_, found)| (found.session_url.clone(), None));
+                    (session.or(discovered), sheet.fastmail)
+                };
             if token.trim().is_empty() {
                 sheet.error = Some(
                     if fastmail {
@@ -601,6 +676,38 @@ impl Nimbra {
                 cx.notify();
                 return;
             }
+            let agreed = sheet.agreed_host(&email);
+            if let Some(conversion) = &sheet.conversion
+                && let Some(host) = foreign::unagreed_host(
+                    crate::jmap::foreign_host(&conversion.server.session_url, &email),
+                    agreed.as_deref(),
+                )
+            {
+                sheet.error = Some(foreign::problem(&email, host));
+                cx.notify();
+                return;
+            }
+            // A server of another organization gets nothing before the user agreed to it by
+            // name: one found for the address, and one in the manual field, typed or filled
+            // in from what was found.
+            let foreign = if sheet.for_account.is_some() || sheet.conversion.is_some() {
+                None
+            } else if sheet.manual {
+                session
+                    .as_ref()
+                    .and_then(|(url, _)| crate::jmap::foreign_host(url, &email))
+            } else {
+                sheet
+                    .discovered_jmap
+                    .as_ref()
+                    .filter(|(addr, _)| addr == &email.to_lowercase())
+                    .and_then(|(_, found)| found.foreign.clone())
+            };
+            if let Some(host) = foreign::unagreed_host(foreign, agreed.as_deref()) {
+                sheet.error = Some(foreign::problem(&email, host));
+                cx.notify();
+                return;
+            }
             sheet.busy = true;
             sheet.microsoft = false;
             sheet.error = None;
@@ -611,7 +718,9 @@ impl Nimbra {
                 let address = email.clone();
                 let outcome = cx
                     .background_executor()
-                    .spawn(async move { check_jmap(&address, session, fastmail, &token) })
+                    .spawn(async move {
+                        check_jmap(&address, session, agreed.as_deref(), fastmail, &token)
+                    })
                     .await;
                 this.update(cx, |this, cx| {
                     this.jmap_checked(attempt, email, outcome, cx)
@@ -691,7 +800,9 @@ impl Nimbra {
                     }
                 }
             }
-            Checked::Jmap { fastmail } => {
+            Checked::Jmap(found) => {
+                let fastmail = found.fastmail;
+                sheet.discovered_jmap = Some((email.to_lowercase(), found));
                 sheet.use_jmap(fastmail, cx);
                 // A password typed for a server that takes one goes on over JMAP at once.
                 if !fastmail && !sheet.password.read(cx).text().is_empty() {
@@ -1015,7 +1126,11 @@ impl Nimbra {
         {
             let account = self.settings.accounts.iter().find(|a| a.id == id).cloned();
             self.reset_account(id, cx);
-            self.connection = account.and_then(|account| signed_in(&account, credential));
+            self.connection = account.and_then(|account| {
+                let connection = signed_in(&account, credential)?;
+                connection.sort_inbox(crate::gmail_sorting::sorts(&self.settings, &account));
+                Some(connection)
+            });
             self.status = Status::Loading;
             self.open_store(cx);
         }
@@ -1049,9 +1164,38 @@ impl Nimbra {
                 }
             }
             JmapChecked::NotFound => {
-                sheet.error = Some(t!("accounts-no-jmap").into());
+                if sheet.for_account.is_none() && sheet.conversion.is_none() {
+                    sheet.manual = true;
+                    sheet.fastmail = false;
+                    sheet.error = Some(t!("accounts-jmap-not-found").into());
+                    let input = sheet.jmap_url.clone();
+                    sheet.retype(&input, &mut self.pending_focus, cx);
+                } else {
+                    sheet.error = Some(t!("accounts-no-jmap").into());
+                }
             }
-            JmapChecked::Failed(why) => {
+            JmapChecked::Foreign(host) => {
+                sheet.error = Some(foreign::problem(&email, host));
+            }
+            JmapChecked::Failed { why, session_url } => {
+                if !sheet.fastmail
+                    && !sheet.manual
+                    && sheet.for_account.is_none()
+                    && sheet.conversion.is_none()
+                    && let Some(url) = session_url
+                {
+                    sheet.manual = true;
+                    if sheet.jmap_url.read(cx).text().trim().is_empty() {
+                        sheet
+                            .jmap_url
+                            .update(cx, |input, cx| input.set(url, usize::MAX, cx));
+                    }
+                    if sheet.username.read(cx).text().trim().is_empty() {
+                        sheet
+                            .username
+                            .update(cx, |input, cx| input.set(email.clone(), usize::MAX, cx));
+                    }
+                }
                 sheet.error = Some(why.into());
                 sheet.retype_password(&mut self.pending_focus, cx);
             }
@@ -1175,6 +1319,9 @@ impl Nimbra {
         self.others.remove(&id);
         self.reset_account(id, cx);
         self.connection = nimbra_core::accounts::jmap_connection(&account, Some(token));
+        if let Some(connection) = &self.connection {
+            connection.sort_inbox(crate::gmail_sorting::sorts(&self.settings, &account));
+        }
         self.status = Status::Loading;
         self.open_store(cx);
         cx.notify();
@@ -1204,7 +1351,7 @@ impl Nimbra {
                 _ if asking_again => t!("app-status-sign-in-again"),
                 _ if sheet.gmail => "Gmail".into(),
                 _ if sheet.jmap && sheet.fastmail => "Fastmail".into(),
-                _ if sheet.jmap => "JMAP".into(),
+                _ if sheet.jmap && !sheet.manual => "JMAP".into(),
                 _ => t!("accounts-another-address"),
             }
         };
@@ -1394,7 +1541,7 @@ impl Nimbra {
             _ if sheet.choosing => (accounts, add),
             _ if sheet.gmail => (add, "Gmail".into()),
             _ if sheet.jmap && sheet.fastmail => (add, "Fastmail".into()),
-            _ if sheet.jmap => (add, "JMAP".into()),
+            _ if sheet.jmap && !sheet.manual => (add, "JMAP".into()),
             _ => (add, t!("accounts-another-address")),
         })
     }
@@ -1430,6 +1577,7 @@ impl Nimbra {
         for (input, label) in [
             (&sheet.email, t!("accounts-email")),
             (&sheet.password, password_label.clone()),
+            (&sheet.jmap_url, t!("accounts-jmap-server")),
             (&sheet.username, t!("accounts-user-name")),
             (&sheet.imap_host, t!("accounts-incoming")),
             (&sheet.imap_port, t!("accounts-incoming-port-a11y")),
@@ -1649,40 +1797,46 @@ impl Nimbra {
             })
             .child(field(&password_label, &sheet.password))
             .when(sheet.manual, |d| {
-                d.child(field(&t!("accounts-user-name"), &sheet.username))
-                    .child(server_row(
-                        &t!("accounts-incoming"),
-                        &sheet.imap_host,
-                        &sheet.imap_port,
-                        security("imap-security", sheet.imap_security, true, cx).into_any_element(),
-                    ))
-                    .child(server_row(
-                        &t!("accounts-outgoing"),
-                        &sheet.smtp_host,
-                        &sheet.smtp_port,
-                        security("smtp-security", sheet.smtp_security, false, cx)
-                            .into_any_element(),
-                    ))
-                    .child(self.smtp_login_switch(t, cx))
-                    .when(sheet.smtp_login, |d| {
-                        d.child(
-                            div()
-                                .flex()
-                                .gap(dp(8.))
-                                .child(
-                                    div().flex_1().min_w(dp(0.)).child(field(
+                d.when(!asking_again && !sheet.gmail, |d| {
+                    d.child(self.protocol_switch(t, cx))
+                })
+                .when(sheet.jmap, |d| {
+                    d.child(field(&t!("accounts-jmap-server"), &sheet.jmap_url))
+                        .child(field(&t!("accounts-user-name"), &sheet.username))
+                })
+                .when(!sheet.jmap, |d| {
+                    d.child(field(&t!("accounts-user-name"), &sheet.username))
+                        .child(server_row(
+                            &t!("accounts-incoming"),
+                            &sheet.imap_host,
+                            &sheet.imap_port,
+                            security("imap-security", sheet.imap_security, true, cx)
+                                .into_any_element(),
+                        ))
+                        .child(server_row(
+                            &t!("accounts-outgoing"),
+                            &sheet.smtp_host,
+                            &sheet.smtp_port,
+                            security("smtp-security", sheet.smtp_security, false, cx)
+                                .into_any_element(),
+                        ))
+                        .child(self.smtp_login_switch(t, cx))
+                        .when(sheet.smtp_login, |d| {
+                            d.child(
+                                div()
+                                    .flex()
+                                    .gap(dp(8.))
+                                    .child(div().flex_1().min_w(dp(0.)).child(field(
                                         &t!("accounts-user-name"),
                                         &sheet.smtp_username,
-                                    )),
-                                )
-                                .child(
-                                    div().flex_1().min_w(dp(0.)).child(field(
+                                    )))
+                                    .child(div().flex_1().min_w(dp(0.)).child(field(
                                         &t!("accounts-password"),
                                         &sheet.smtp_password,
-                                    )),
-                                ),
-                        )
-                    })
+                                    ))),
+                            )
+                        })
+                })
             })
             .children(match &sheet.error {
                 None if sheet.conversion.is_some() => None,
@@ -1847,6 +2001,213 @@ impl Nimbra {
             })
     }
 
+    /// "Protocol" (IMAP / JMAP) in manual server setup: a segmented switch with a sliding
+    /// highlight, ← / → picking an option and Space / Return toggling.
+    fn protocol_switch(&self, t: &Theme, cx: &mut Context<Self>) -> AnyElement {
+        let Some(sheet) = &self.account_sheet else {
+            return div().into_any_element();
+        };
+        const SWITCH_W: f32 = 156.;
+        const SWITCH_H: f32 = 36.;
+        let option_w = (SWITCH_W - 2. - 6. - 2.) / 2.;
+        let jmap = sheet.jmap;
+        let option = |index: usize, choice: bool, label: &'static str, cx: &mut Context<Self>| {
+            div()
+                .id(("account-protocol-option", index))
+                .role(Role::RadioButton)
+                .aria_label(label)
+                .aria_toggled(if jmap == choice {
+                    Toggled::True
+                } else {
+                    Toggled::False
+                })
+                .aria_selected(jmap == choice)
+                .aria_position_in_set(index + 1)
+                .aria_size_of_set(2)
+                .flex()
+                .flex_none()
+                .items_center()
+                .justify_center()
+                .w(dp(option_w))
+                .h_full()
+                .rounded(dp(7.))
+                .text_size(dp(13.))
+                .font_weight(FontWeight::MEDIUM)
+                .cursor_pointer()
+                .text_color(if jmap == choice { t.text } else { t.text2 })
+                .child(label)
+                .on_click(cx.listener(move |this, _, _, cx| {
+                    cx.stop_propagation();
+                    this.set_protocol(choice, cx);
+                }))
+        };
+        let x = |is_jmap: bool| if is_jmap { option_w + 2. } else { 0. };
+        let (to, from) = (x(jmap), x(!jmap));
+        let (changed, generation) = sheet.protocol_slid;
+        let sliding = !crate::system::reduces_motion()
+            && changed.is_some_and(|at| at.elapsed() < Duration::from_millis(260));
+        let pill = div()
+            .absolute()
+            .top(dp(3.))
+            .w(dp(option_w))
+            .h(dp(SWITCH_H - 2. - 6.))
+            .rounded(dp(7.))
+            .bg(t.raised)
+            .border_1()
+            .border_color(t.border)
+            .shadow(vec![shadow(
+                c(0x000000, if t.dark { 0.25 } else { 0.08 }),
+                1.,
+                3.,
+                0.,
+            )]);
+        let pill = if sliding {
+            pill.with_animation(
+                ("account-protocol", generation as usize),
+                Animation::new(Duration::from_millis(260)).with_easing(ease_out_quint()),
+                move |d, delta| d.left(dp(3. + from + (to - from) * delta)),
+            )
+            .into_any_element()
+        } else {
+            pill.left(dp(3. + to)).into_any_element()
+        };
+        let focus = &sheet.protocol;
+        let switch = div()
+            .id("account-protocol")
+            .role(Role::RadioGroup)
+            .aria_label(t!("accounts-protocol"))
+            .aria_value(if jmap { "JMAP" } else { "IMAP" })
+            .relative()
+            .flex()
+            .flex_none()
+            .gap(dp(2.))
+            .w(dp(SWITCH_W))
+            .h(dp(SWITCH_H))
+            .p(dp(3.))
+            .rounded(dp(10.))
+            .bg(t.hover)
+            .border_1()
+            .border_color(t.border)
+            .child(pill)
+            .child(option(0, false, "IMAP", cx))
+            .child(option(1, true, "JMAP", cx))
+            .child(super::settings_keys::ring(focus, 10., t));
+        div()
+            .key_context("AccountProtocol")
+            .on_action(cx.listener(|this, _: &ProtocolImap, _, cx| this.set_protocol(false, cx)))
+            .on_action(cx.listener(|this, _: &ProtocolJmap, _, cx| this.set_protocol(true, cx)))
+            .flex()
+            .flex_wrap()
+            .items_center()
+            .justify_between()
+            .gap(dp(8.))
+            .child(
+                div()
+                    .flex_1()
+                    .min_w(dp(0.))
+                    .text_size(dp(13.))
+                    .text_color(t.text2)
+                    .child(t!("accounts-protocol")),
+            )
+            .child(keyed(
+                switch,
+                focus,
+                |this, cx| {
+                    let next = this.account_sheet.as_ref().is_some_and(|s| !s.jmap);
+                    this.set_protocol(next, cx);
+                },
+                cx,
+            ))
+            .into_any_element()
+    }
+
+    /// Switches between IMAP and JMAP in manual server setup, keeping what was already typed
+    /// in each protocol's fields.
+    fn set_protocol(&mut self, jmap: bool, cx: &mut Context<Self>) {
+        let Some(sheet) = &mut self.account_sheet else {
+            return;
+        };
+        if sheet.jmap == jmap {
+            return;
+        }
+        sheet.jmap = jmap;
+        sheet.fastmail = false;
+        sheet.protocol_slid = (Some(std::time::Instant::now()), sheet.protocol_slid.1 + 1);
+        sheet.error = None;
+        let email = sheet.email.read(cx).text().trim().to_string();
+        if jmap {
+            sheet.password.update(cx, |input, cx| {
+                input.set_placeholder(&secret_hint(), cx);
+            });
+            if sheet.jmap_url.read(cx).text().trim().is_empty()
+                && let Some((_, found)) = sheet
+                    .discovered_jmap
+                    .as_ref()
+                    .filter(|(addr, _)| addr == &email.to_lowercase())
+            {
+                let url = found.session_url.clone();
+                sheet
+                    .jmap_url
+                    .update(cx, |input, cx| input.set(url, usize::MAX, cx));
+            }
+            if sheet.username.read(cx).text().trim().is_empty() && mail::is_address(&email) {
+                sheet
+                    .username
+                    .update(cx, |input, cx| input.set(email, usize::MAX, cx));
+            }
+        } else {
+            sheet.password.update(cx, |input, cx| {
+                input.set_placeholder(&t!("accounts-password-hint"), cx);
+            });
+            if mail::is_address(&email) {
+                sheet.chose_password = Some(email.to_lowercase());
+                if sheet.imap_host.read(cx).text().trim().is_empty()
+                    && sheet.smtp_host.read(cx).text().trim().is_empty()
+                {
+                    let keep_username = !sheet.username.read(cx).text().trim().is_empty();
+                    let servers = guess(&email);
+                    sheet.imap_security = servers.imap.security;
+                    sheet.smtp_security = servers.smtp.security;
+                    if !keep_username {
+                        sheet.username.update(cx, |input, cx| {
+                            input.set(servers.username.clone(), usize::MAX, cx)
+                        });
+                    }
+                    for (input, text) in [
+                        (&sheet.imap_host, servers.imap.host),
+                        (&sheet.imap_port, servers.imap.port.to_string()),
+                        (&sheet.smtp_host, servers.smtp.host),
+                        (&sheet.smtp_port, servers.smtp.port.to_string()),
+                    ] {
+                        input.update(cx, |input, cx| input.set(text, usize::MAX, cx));
+                    }
+                }
+            }
+        }
+        cx.notify();
+    }
+
+    /// Opens manual server setup (with the IMAP / JMAP protocol toggle) directly from the
+    /// Another address form.
+    fn open_manual_setup(&mut self, cx: &mut Context<Self>) {
+        let Some(sheet) = &mut self.account_sheet else {
+            return;
+        };
+        sheet.manual = true;
+        sheet.error = None;
+        let email = sheet.email.read(cx).text().trim().to_string();
+        if !sheet.jmap
+            && mail::is_address(&email)
+            && sheet.imap_host.read(cx).text().trim().is_empty()
+            && sheet.smtp_host.read(cx).text().trim().is_empty()
+        {
+            fill(sheet, &guess(&email), cx);
+        }
+        let protocol = sheet.protocol.clone();
+        self.account_sheet_focus(protocol);
+        cx.notify();
+    }
+
     /// "Use a different login for the outgoing server (SMTP)": a stop flipped with Space or
     /// Return, or a click (`keyed`).
     fn smtp_login_switch(&self, t: &Theme, cx: &mut Context<Self>) -> AnyElement {
@@ -1938,9 +2299,9 @@ impl Nimbra {
 enum Checked {
     /// A Google address with no password typed: signed in with Google instead.
     Google,
-    /// An address with JMAP (Fastmail's, or its domain's `.well-known/jmap`) and no
-    /// password typed: it signs in with an API token instead.
-    Jmap { fastmail: bool },
+    /// An address with JMAP (Fastmail's, or its server's `.well-known/jmap`) and no
+    /// password typed for Fastmail, or any non-Fastmail JMAP server.
+    Jmap(crate::jmap::Discovered),
     /// A provider that only takes its own sign-in (Microsoft).
     OAuth(&'static str),
     /// Servers found, but no password was typed to check them with.
@@ -2003,9 +2364,7 @@ fn find_and_check(
             .ok()
             .flatten()
             .filter(|found| none_typed || !found.fastmail)
-            .map(|found| Checked::Jmap {
-                fastmail: found.fastmail,
-            })
+            .map(Checked::Jmap)
     };
     let servers = match typed {
         Some(servers) => servers,
@@ -2098,18 +2457,27 @@ enum JmapChecked {
     Works(crate::jmap::Server, String),
     /// The address has no JMAP that can be found.
     NotFound,
-    /// The token was refused, or the server could not be reached: why, to show.
-    Failed(SharedString),
+    /// The server found is of another organization, and the user has not agreed to it:
+    /// nothing was sent there.
+    Foreign(String),
+    /// The token was refused, or the server could not be reached: why, to show, and the
+    /// session URL that was tried (when one was found or given).
+    Failed {
+        why: SharedString,
+        session_url: Option<String>,
+    },
 }
 
 /// Runs off the main thread: finds the address's JMAP session (unless signing in again
-/// to one, `session`, with the login it had), then checks that the secret opens it, can
+/// to one, `session`, with the login it had), stops at a server of another organization
+/// that is not the one `agreed` to (`foreign`), then checks that the secret opens it, can
 /// send, and sends as the address: Fastmail's API token (`jmap::check_login`), or for any
 /// other server the password or an API key (`jmap::check_password_or_token`; a login of
 /// its own, `jmap::check_password_login`). Network.
 fn check_jmap(
     email: &str,
     session: Option<(String, Option<String>)>,
+    agreed: Option<&str>,
     fastmail: bool,
     secret: &str,
 ) -> JmapChecked {
@@ -2121,14 +2489,27 @@ fn check_jmap(
     };
     let secret = match secret {
         Ok(secret) => secret,
-        Err(error) => return JmapChecked::Failed(error_text(&error).into()),
+        Err(error) => {
+            return JmapChecked::Failed {
+                why: error_text(&error).into(),
+                session_url: session.map(|(url, _)| url),
+            };
+        }
     };
     let (session, login) = match session {
         Some(kept) => kept,
         None => match crate::jmap::discover(email) {
-            Ok(Some(found)) => (found.session_url, None),
+            Ok(Some(found)) => match foreign::unagreed_host(found.foreign, agreed) {
+                Some(host) => return JmapChecked::Foreign(host),
+                None => (found.session_url, None),
+            },
             Ok(None) => return JmapChecked::NotFound,
-            Err(error) => return JmapChecked::Failed(explain_jmap(&error)),
+            Err(error) => {
+                return JmapChecked::Failed {
+                    why: explain_jmap(&error),
+                    session_url: None,
+                };
+            }
         },
     };
     let checked = if fastmail {
@@ -2141,7 +2522,10 @@ fn check_jmap(
     };
     match checked {
         Ok(server) => JmapChecked::Works(server, secret),
-        Err(error) => JmapChecked::Failed(explain_jmap(&error)),
+        Err(error) => JmapChecked::Failed {
+            why: explain_jmap(&error),
+            session_url: Some(session),
+        },
     }
 }
 
@@ -2160,7 +2544,7 @@ fn explain_jmap(error: &anyhow::Error) -> SharedString {
 fn failed(email: &str, servers: Servers, error: &anyhow::Error, which: &str) -> Checked {
     let app_password = app_password(error);
     let ask_username = icloud_wants_its_address(email, &servers, app_password);
-    let fix = certificate_fix(&servers, error, which);
+    let fix = certificate_fix(email, &servers, error, which);
     let outgoing_login = which == "outgoing"
         && servers.smtp_has_own_login()
         && refused(error)
@@ -2181,13 +2565,27 @@ fn failed(email: &str, servers: Servers, error: &anyhow::Error, which: &str) -> 
     }
 }
 
-/// What the user can do about a certificate a server showed (`tls::CertificateProblem`),
-/// offered as a button under why it failed.
+/// What the user can do about a certificate a server showed (`tls::CertificateProblem`), or
+/// about a JMAP server of another organization (`foreign`), offered as a button under why
+/// it failed.
 #[derive(Clone, Debug, PartialEq)]
 enum CertificateFix {
-    /// Reach the server by `host`, a name its certificate is for. Nothing is sent to it
-    /// before the user picks it: then it is signed in to, its certificate checked again.
+    /// Reach the server by `host`, a name its certificate is for and of the same
+    /// organisation (`same_organisation`). Nothing is sent to it before the user picks it:
+    /// then it is signed in to, its certificate checked again.
     UseHost { incoming: bool, host: String },
+    /// The same for a name of another organisation than the server `asked` for. It can be
+    /// the company that hosts the mail, or anyone on the way posing as the server with a
+    /// certificate of their own, so picking it signs in to nothing.
+    UseForeignHost {
+        incoming: bool,
+        host: String,
+        asked: String,
+    },
+    /// Sign in to the JMAP server `host`, of another organization than the address's domain
+    /// (`asked`), which only DNS names. It can be the company that hosts the mail, or
+    /// anyone on the way, so picking it signs in to nothing either.
+    UseForeignJmap { host: String, asked: String },
     /// Trust the certificate of a program on this computer (Proton Mail Bridge, say), by
     /// its SHA-256 fingerprint.
     Trust {
@@ -2206,6 +2604,17 @@ impl CertificateFix {
                 which = which,
                 name = host.clone()
             ),
+            CertificateFix::UseForeignHost { host, asked, .. } => t!(
+                "accounts-certificate-foreign-name",
+                which = which,
+                name = host.clone(),
+                asked = asked.clone()
+            ),
+            CertificateFix::UseForeignJmap { host, asked } => t!(
+                "accounts-jmap-foreign",
+                name = host.clone(),
+                asked = asked.clone()
+            ),
             CertificateFix::Trust {
                 host, fingerprint, ..
             } => t!(
@@ -2220,7 +2629,9 @@ impl CertificateFix {
     /// The button's words.
     fn label(&self) -> SharedString {
         match self {
-            CertificateFix::UseHost { host, .. } => {
+            CertificateFix::UseHost { host, .. }
+            | CertificateFix::UseForeignHost { host, .. }
+            | CertificateFix::UseForeignJmap { host, .. } => {
                 t!("accounts-certificate-use-host", name = host.clone())
             }
             CertificateFix::Trust { .. } => t!("accounts-certificate-trust"),
@@ -2238,12 +2649,26 @@ fn grouped(fingerprint: &str) -> String {
         .join(":")
 }
 
+/// Whether a server's name is of the same organisation as the server `asked` for or the
+/// address, by their registered domains (`mail::organisation`). No one else can have a
+/// certificate for such a name.
+fn same_organisation(name: &str, asked: &str, email: &str) -> bool {
+    let domain = email.rsplit_once('@').map_or("", |(_, domain)| domain);
+    mail::organisation(name).is_some_and(|theirs| {
+        [asked, domain]
+            .iter()
+            .any(|ours| mail::organisation(ours).as_ref() == Some(&theirs))
+    })
+}
+
 /// The fix to offer for a certificate `which` server ("incoming" or "outgoing") showed, if
 /// there is one. For one that is for other names, the first of those names whose server
 /// can be reached with its certificate checked, as the server is (TLS from the start), or
-/// whose name is found (STARTTLS, which needs the protocol to reach). No password goes
-/// there before the user picks it. Network.
+/// whose name is found (STARTTLS, which needs the protocol to reach): one of the same
+/// organisation (`same_organisation`) before any other. No password goes there before the
+/// user picks it. Network.
 fn certificate_fix(
+    email: &str,
     servers: &Servers,
     error: &anyhow::Error,
     which: &str,
@@ -2258,15 +2683,31 @@ fn certificate_fix(
     match error.downcast_ref::<crate::tls::CertificateProblem>()? {
         crate::tls::CertificateProblem::OtherName { host, names } => {
             let kind = if incoming { "imap" } else { "smtp" };
-            crate::tls::names_to_try(names, host, kind)
+            let (ours, foreign): (Vec<_>, Vec<_>) = crate::tls::names_to_try(names, host, kind)
                 .into_iter()
+                .partition(|name| same_organisation(name, host, email));
+            ours.into_iter()
+                .chain(foreign)
                 .find(|name| match server.security {
                     Security::Tls => crate::tls::connect(name, server.port).is_ok(),
                     Security::StartTls => (name.as_str(), server.port)
                         .to_socket_addrs()
                         .is_ok_and(|mut found| found.next().is_some()),
                 })
-                .map(|host| CertificateFix::UseHost { incoming, host })
+                .map(|name| {
+                    if same_organisation(&name, host, email) {
+                        CertificateFix::UseHost {
+                            incoming,
+                            host: name,
+                        }
+                    } else {
+                        CertificateFix::UseForeignHost {
+                            incoming,
+                            host: name,
+                            asked: host.clone(),
+                        }
+                    }
+                })
         }
         crate::tls::CertificateProblem::Local { host, fingerprint } => {
             Some(CertificateFix::Trust {
@@ -2794,6 +3235,10 @@ actions!(
         SecurityTls,
         /// → on it: STARTTLS.
         SecurityStartTls,
+        /// ← on the manual protocol switch: IMAP.
+        ProtocolImap,
+        /// → on it: JMAP.
+        ProtocolJmap,
     ]
 );
 
@@ -2812,6 +3257,8 @@ pub(crate) fn link_bindings() -> Vec<gpui::KeyBinding> {
         gpui::KeyBinding::new("up", ChoicePrev, cards),
         gpui::KeyBinding::new("left", SecurityTls, Some("AccountSecurity")),
         gpui::KeyBinding::new("right", SecurityStartTls, Some("AccountSecurity")),
+        gpui::KeyBinding::new("left", ProtocolImap, Some("AccountProtocol")),
+        gpui::KeyBinding::new("right", ProtocolJmap, Some("AccountProtocol")),
     ]
 }
 
@@ -3045,6 +3492,7 @@ impl Nimbra {
         for input in [
             &sheet.email,
             &sheet.password,
+            &sheet.jmap_url,
             &sheet.username,
             &sheet.imap_host,
             &sheet.imap_port,
@@ -3060,7 +3508,9 @@ impl Nimbra {
         sheet.imap_security = Security::Tls;
         sheet.smtp_security = Security::Tls;
         sheet.slid = [(None, 0); 2];
+        sheet.protocol_slid = (None, 0);
         sheet.looked_up = None;
+        sheet.discovered_jmap = None;
         sheet.chose_password = None;
         if sheet.gmail || sheet.jmap {
             sheet.gmail = false;
@@ -3210,7 +3660,7 @@ impl Nimbra {
         let Some(sheet) = &self.account_sheet else {
             return div().into_any_element();
         };
-        if sheet.jmap {
+        if sheet.jmap && (!sheet.manual || sheet.conversion.is_some()) {
             let actions = sheet.fastmail.then(|| {
                 link_button(
                     t,
@@ -3302,20 +3752,23 @@ impl Nimbra {
         sheet.looked_up = Some(email.clone());
         cx.spawn(async move |this, cx| {
             let address = email.clone();
-            let fastmail = cx
+            let found = cx
                 .background_executor()
                 .spawn(async move { crate::jmap::discover(&address).ok().flatten() })
-                .await
-                .map(|found| found.fastmail);
-            this.update(cx, |this, cx| this.jmap_looked_up(&email, fastmail, cx))
+                .await;
+            this.update(cx, |this, cx| this.jmap_looked_up(&email, found, cx))
                 .ok();
         })
         .detach();
     }
 
-    /// What `look_up_jmap` found for `email` (`fastmail`: whether its server is
-    /// Fastmail's; `None`: no JMAP).
-    fn jmap_looked_up(&mut self, email: &str, fastmail: Option<bool>, cx: &mut Context<Self>) {
+    /// What `look_up_jmap` found for `email` (`None`: no JMAP).
+    fn jmap_looked_up(
+        &mut self,
+        email: &str,
+        found: Option<crate::jmap::Discovered>,
+        cx: &mut Context<Self>,
+    ) {
         let Some(sheet) = &mut self.account_sheet else {
             return;
         };
@@ -3325,15 +3778,34 @@ impl Nimbra {
             return;
         }
         let password_typed = !sheet.password.read(cx).text().is_empty();
-        match fastmail {
-            Some(_) if sheet.chose_password.as_deref() == Some(email) => return,
-            Some(fastmail) if sheet.jmap => sheet.fastmail = fastmail,
+        match found {
+            Some(found) if sheet.chose_password.as_deref() == Some(email) => {
+                sheet.discovered_jmap = Some((email.to_string(), found));
+                return;
+            }
+            Some(found) if sheet.jmap => {
+                sheet.fastmail = found.fastmail;
+                sheet.discovered_jmap = Some((email.to_string(), found));
+            }
             // A password typed already goes on over IMAP for Fastmail (an app password), as
             // Continue would take it; another JMAP server takes it as it is.
-            Some(true) if password_typed => return,
-            Some(fastmail) => sheet.use_jmap(fastmail, cx),
-            None if sheet.jmap => sheet.use_password(cx),
-            None => return,
+            Some(found) if found.fastmail && password_typed => {
+                sheet.discovered_jmap = Some((email.to_string(), found));
+                return;
+            }
+            Some(found) => {
+                let fastmail = found.fastmail;
+                sheet.discovered_jmap = Some((email.to_string(), found));
+                sheet.use_jmap(fastmail, cx);
+            }
+            None if sheet.jmap => {
+                sheet.discovered_jmap = None;
+                sheet.use_password(cx);
+            }
+            None => {
+                sheet.discovered_jmap = None;
+                return;
+            }
         }
         cx.notify();
     }
@@ -3356,6 +3828,19 @@ impl Nimbra {
             return;
         };
         sheet.chose_password = None;
+        let typed = sheet.email.read(cx).text().trim().to_lowercase();
+        let cached = sheet
+            .discovered_jmap
+            .as_ref()
+            .filter(|(addr, _)| addr == &typed)
+            .map(|(_, found)| found.fastmail);
+        if let Some(fastmail) = cached {
+            sheet.use_jmap(fastmail, cx);
+            let password = sheet.password.read(cx).focus_handle(cx);
+            self.account_sheet_focus(password);
+            cx.notify();
+            return;
+        }
         sheet.looked_up = None;
         let password = sheet.password.read(cx).focus_handle(cx);
         self.account_sheet_focus(password);
@@ -3364,59 +3849,70 @@ impl Nimbra {
     }
 
     /// Whether a link shows under the form (`sign_in_switch_link`, `google_sign_in_link`).
-    fn footer_link_shown(&self, cx: &App) -> bool {
+    fn footer_link_shown(&self) -> bool {
         let Some(sheet) = &self.account_sheet else {
             return false;
         };
         if sheet.gmail {
             return self.config.is_some();
         }
-        if sheet.for_account.is_some() || sheet.choosing {
+        if sheet.for_account.is_some() || sheet.choosing || sheet.manual {
             return false;
         }
-        let typed = sheet.email.read(cx).text().trim().to_lowercase();
-        sheet.jmap || sheet.chose_password.as_deref() == Some(typed.as_str())
+        true
     }
 
     /// Under the form, past a line: a password instead of the API token for an address
-    /// with JMAP, or the token again once a password was chosen for it.
+    /// with JMAP, the token again once a password was chosen for it, or manual server
+    /// setup when adding another address.
     fn sign_in_switch_link(&self, t: &Theme, cx: &mut Context<Self>) -> Option<AnyElement> {
+        #[derive(Clone, Copy)]
+        enum FooterAction {
+            UseImap,
+            UseJmap,
+            Manual,
+        }
         let sheet = self.account_sheet.as_ref()?;
-        if sheet.for_account.is_some() || sheet.choosing || sheet.gmail {
+        if sheet.for_account.is_some() || sheet.choosing || sheet.gmail || sheet.manual {
             return None;
         }
         let typed = sheet.email.read(cx).text().trim().to_lowercase();
-        let (question, label, token) = if sheet.jmap && sheet.fastmail {
+        let (question, label, action) = if sheet.jmap && sheet.fastmail {
             (
                 t!("accounts-rather-imap"),
                 t!("accounts-use-password-instead"),
-                false,
+                FooterAction::UseImap,
             )
         } else if sheet.jmap {
             (
                 t!("accounts-rather-imap"),
                 t!("accounts-use-imap-instead"),
-                false,
+                FooterAction::UseImap,
             )
         } else if sheet.chose_password.as_deref() == Some(typed.as_str()) && sheet.fastmail {
             (
                 t!("accounts-takes-tokens"),
                 t!("accounts-use-token-instead"),
-                true,
+                FooterAction::UseJmap,
             )
         } else if sheet.chose_password.as_deref() == Some(typed.as_str()) {
             (
                 t!("accounts-has-jmap"),
                 t!("accounts-use-jmap-instead"),
-                true,
+                FooterAction::UseJmap,
             )
         } else {
-            return None;
+            (
+                t!("accounts-manual-prompt"),
+                t!("accounts-manual-setup"),
+                FooterAction::Manual,
+            )
         };
         let bright = t.text;
         Some(
             div()
                 .flex()
+                .flex_wrap()
                 .justify_center()
                 .gap(dp(4.))
                 .pt(dp(14.))
@@ -3437,12 +3933,10 @@ impl Nimbra {
                                 d,
                                 &sheet.other_way,
                                 bright,
-                                move |this, cx| {
-                                    if token {
-                                        this.use_token_instead(cx)
-                                    } else {
-                                        this.use_password_instead(cx)
-                                    }
+                                move |this, cx| match action {
+                                    FooterAction::UseJmap => this.use_token_instead(cx),
+                                    FooterAction::UseImap => this.use_password_instead(cx),
+                                    FooterAction::Manual => this.open_manual_setup(cx),
                                 },
                                 cx,
                             )
@@ -3518,18 +4012,25 @@ impl AccountSheet {
             order.insert(0, focus(&self.email));
         }
         if self.manual {
-            order.extend([
-                focus(&self.username),
-                focus(&self.imap_host),
-                focus(&self.imap_port),
-                self.security[0].clone(),
-                focus(&self.smtp_host),
-                focus(&self.smtp_port),
-                self.security[1].clone(),
-                self.smtp_login_switch.clone(),
-            ]);
-            if self.smtp_login {
-                order.extend([focus(&self.smtp_username), focus(&self.smtp_password)]);
+            if self.for_account.is_none() && !self.gmail {
+                order.push(self.protocol.clone());
+            }
+            if self.jmap {
+                order.extend([focus(&self.jmap_url), focus(&self.username)]);
+            } else {
+                order.extend([
+                    focus(&self.username),
+                    focus(&self.imap_host),
+                    focus(&self.imap_port),
+                    self.security[0].clone(),
+                    focus(&self.smtp_host),
+                    focus(&self.smtp_port),
+                    self.security[1].clone(),
+                    self.smtp_login_switch.clone(),
+                ]);
+                if self.smtp_login {
+                    order.extend([focus(&self.smtp_username), focus(&self.smtp_password)]);
+                }
             }
         }
         if self.gmail {
@@ -3544,6 +4045,14 @@ impl AccountSheet {
             order.push(self.other_way.clone());
         }
         order
+    }
+
+    /// The JMAP server of another organization agreed to for `email`, if one was.
+    fn agreed_host(&self, email: &str) -> Option<String> {
+        self.agreed
+            .as_ref()
+            .filter(|(address, _)| *address == email.trim().to_lowercase())
+            .map(|(_, host)| host.clone())
     }
 
     /// Turns the form into the JMAP one (`fastmail`: Fastmail's, with the API token in the
@@ -4113,7 +4622,7 @@ mod tests {
             assert!(
                 matches!(
                     find_and_check(email, " ", "", None, true),
-                    Checked::Jmap { fastmail: true }
+                    Checked::Jmap(crate::jmap::Discovered { fastmail: true, .. })
                 ),
                 "{email}"
             );
@@ -4199,6 +4708,27 @@ mod tests {
     }
 
     #[test]
+    fn a_name_is_the_same_organisations_by_its_registered_domain() {
+        let ours = |name| same_organisation(name, "imap.example.org", "jo@shop.example.co.uk");
+        assert!(ours("mail.example.org"));
+        assert!(ours("example.org"));
+        // The address's own, too: its server was found under another name.
+        assert!(ours("mail.example.co.uk"));
+        for theirs in [
+            "mail.attacker.net",
+            "imap.example.org.attacker.net",
+            "notexample.org",
+            // Only the public suffix is shared.
+            "mail.attacker.co.uk",
+            "co.uk",
+            "localhost",
+        ] {
+            assert!(!ours(theirs), "{theirs}");
+        }
+        assert!(!same_organisation("localhost", "localhost", ""));
+    }
+
+    #[test]
     fn a_program_on_this_computer_with_its_own_certificate_offers_to_trust_it() {
         let servers = Servers {
             username: "me@proton.me".into(),
@@ -4250,12 +4780,12 @@ mod tests {
             "The server could not be reached. Check the connection and try again."
         );
         assert!(matches!(
-            check_jmap("jo@fastmail.com", None, true, "  "),
-            JmapChecked::Failed(_)
+            check_jmap("jo@fastmail.com", None, None, true, "  "),
+            JmapChecked::Failed { .. }
         ));
         assert!(matches!(
-            check_jmap("jo@example.org", None, false, ""),
-            JmapChecked::Failed(_)
+            check_jmap("jo@example.org", None, None, false, ""),
+            JmapChecked::Failed { .. }
         ));
     }
 }
@@ -4306,6 +4836,47 @@ mod live {
 mod window_tests {
     use super::*;
     use crate::app::app_tests::{launched_with, server_with};
+
+    /// A server only DNS names is not the user's choice until they made it: its name is
+    /// shown, and nothing goes there before they pick it and then press Continue.
+    #[test]
+    fn a_jmap_server_of_another_organization_waits_for_the_user_to_agree() {
+        let mut app = gpui::TestAppContext::single();
+        let (_one, _, nimbra, cx) =
+            launched_with(&mut app, &[server_with("me@work.example", "w1")]);
+        nimbra.update(cx, |n, cx| {
+            n.open_account_sheet(None, cx);
+            n.choose_account(Choice::Other, cx);
+        });
+        cx.run_until_parked();
+        cx.simulate_input("Ana@Example.com");
+        nimbra.update(cx, |n, cx| {
+            let sheet = n.account_sheet.as_mut().unwrap();
+            sheet.use_jmap(false, cx);
+            sheet.busy = true;
+            let attempt = sheet.attempt;
+            n.jmap_checked(
+                attempt,
+                "Ana@Example.com".into(),
+                JmapChecked::Foreign("jmap.mallory.com".into()),
+                cx,
+            );
+            let sheet = n.account_sheet.as_ref().unwrap();
+            let error = sheet.error.as_ref().unwrap();
+            assert!(error.text.contains("jmap.mallory.com"), "{}", error.text);
+            assert!(error.text.contains("example.com"), "{}", error.text);
+            assert_eq!(sheet.agreed_host("ana@example.com"), None);
+            n.apply_certificate_fix(cx);
+            let sheet = n.account_sheet.as_ref().unwrap();
+            assert!(!sheet.busy, "picking the name signs in to nothing");
+            assert!(sheet.error.is_some(), "the warning stays to be read");
+            assert_eq!(
+                sheet.agreed_host("ana@example.com").as_deref(),
+                Some("jmap.mallory.com")
+            );
+            assert_eq!(sheet.agreed_host("ben@example.com"), None);
+        });
+    }
 
     #[test]
     fn an_empty_spaces_cards_add_the_account_into_it() {
@@ -4575,6 +5146,241 @@ mod window_tests {
         assert_eq!((imap.as_str(), smtp.as_str()), ("localhost", "127.0.0.1"));
         assert_eq!(certificates, (None, None));
     }
+
+    /// Someone between here and `imap.home.example` answers for it with a certificate that
+    /// holds, for a name of their own (`localhost` stands in for it: it is found).
+    #[test]
+    fn a_certificate_of_someone_elses_never_gets_the_password_at_one_press() {
+        let mut app = gpui::TestAppContext::single();
+        let (_one, _, nimbra, cx) =
+            launched_with(&mut app, &[server_with("me@work.example", "w1")]);
+        let attempt = typed(&nimbra, cx, "me@home.example");
+        let servers = Servers {
+            username: "me@home.example".into(),
+            imap: Server::new("imap.home.example", 143, Security::StartTls),
+            smtp: Server::new("smtp.home.example", 587, Security::StartTls),
+        };
+        let problem = anyhow::Error::new(crate::tls::CertificateProblem::OtherName {
+            host: "imap.home.example".into(),
+            names: vec!["localhost".into()],
+        });
+        let outcome = failed("me@home.example", servers, &problem, "incoming");
+        answer(&nimbra, cx, attempt, outcome);
+        nimbra.update(cx, |n, cx| {
+            let sheet = n.account_sheet.as_mut().expect("the sheet");
+            sheet
+                .password
+                .update(cx, |input, cx| input.set("hunter2".into(), 7, cx));
+        });
+        let warned = sheet(&nimbra, cx).0.expect("why it failed");
+        let checks = |cx: &mut gpui::VisualTestContext| {
+            nimbra.read_with(cx, |n, _| {
+                let sheet = n.account_sheet.as_ref().expect("the sheet");
+                (sheet.attempt, sheet.busy)
+            })
+        };
+        let before = checks(cx);
+        nimbra.update(cx, |n, cx| n.apply_certificate_fix(cx));
+        assert_eq!(checks(cx), before, "signed in to it with the password");
+        // The name is in its field, what is wrong with it still said, both names in it.
+        assert_eq!(fields(&nimbra, cx).1, "localhost");
+        assert_eq!(sheet(&nimbra, cx).0.as_ref(), Some(&warned));
+        assert!(warned.contains("imap.home.example"), "{warned}");
+        assert!(warned.contains("localhost"), "{warned}");
+    }
+
+    #[test]
+    fn manual_setup_toggles_between_imap_and_jmap_preserving_typed_values() {
+        let mut app = gpui::TestAppContext::single();
+        let (_one, _, nimbra, cx) =
+            launched_with(&mut app, &[server_with("me@work.example", "w1")]);
+        let attempt = typed(&nimbra, cx, "alice@myjmap.example");
+        nimbra.update(cx, |n, cx| {
+            let sheet = n.account_sheet.as_mut().unwrap();
+            sheet
+                .password
+                .update(cx, |i, cx| i.set("s3cret".into(), 6, cx));
+        });
+        // Auto-discovery failed: manual IMAP opens.
+        answer(
+            &nimbra,
+            cx,
+            attempt,
+            Checked::Unknown(guess("alice@myjmap.example")),
+        );
+        nimbra.read_with(cx, |n, _| {
+            let sheet = n.account_sheet.as_ref().unwrap();
+            assert!(sheet.manual);
+            assert!(!sheet.jmap);
+        });
+        // Toggle to JMAP: clears the IMAP error, keeps email and password, pre-fills username.
+        nimbra.update(cx, |n, cx| n.set_protocol(true, cx));
+        cx.run_until_parked();
+        nimbra.read_with(cx, |n, cx| {
+            let sheet = n.account_sheet.as_ref().unwrap();
+            assert!(sheet.manual && sheet.jmap && !sheet.fastmail);
+            assert!(sheet.error.is_none());
+            assert_eq!(sheet.password.read(cx).text(), "s3cret");
+            assert_eq!(sheet.username.read(cx).text(), "alice@myjmap.example");
+            let order = sheet.form_order(false, cx);
+            assert!(order.contains(&sheet.protocol));
+            assert!(order.contains(&sheet.jmap_url.read(cx).focus_handle(cx)));
+            assert!(!order.contains(&sheet.imap_host.read(cx).focus_handle(cx)));
+        });
+        // Submitting with empty JMAP server asks for it.
+        nimbra.update(cx, |n, cx| n.account_sheet_continue(cx));
+        cx.run_until_parked();
+        assert_eq!(
+            sheet(&nimbra, cx),
+            (Some(t!("accounts-jmap-server-missing").to_string()), false)
+        );
+        // Plain HTTP is refused before any network request.
+        nimbra.update(cx, |n, cx| {
+            let sheet = n.account_sheet.as_mut().unwrap();
+            sheet.jmap_url.update(cx, |i, cx| {
+                i.set("http://jmap.myjmap.example/session".into(), usize::MAX, cx)
+            });
+            n.account_sheet_continue(cx);
+        });
+        cx.run_until_parked();
+        assert_eq!(
+            sheet(&nimbra, cx),
+            (Some(t!("accounts-jmap-server-https").to_string()), false)
+        );
+        // Type a valid JMAP URL, toggle back to IMAP and back to JMAP: both sides keep values.
+        nimbra.update(cx, |n, cx| {
+            let sheet = n.account_sheet.as_mut().unwrap();
+            sheet.jmap_url.update(cx, |i, cx| {
+                i.set("https://jmap.myjmap.example/session".into(), usize::MAX, cx)
+            });
+            n.set_protocol(false, cx);
+        });
+        cx.run_until_parked();
+        nimbra.read_with(cx, |n, cx| {
+            let sheet = n.account_sheet.as_ref().unwrap();
+            assert!(sheet.manual && !sheet.jmap);
+            assert_eq!(sheet.imap_host.read(cx).text(), "imap.myjmap.example");
+            assert_eq!(sheet.password.read(cx).text(), "s3cret");
+        });
+        nimbra.update(cx, |n, cx| n.set_protocol(true, cx));
+        cx.run_until_parked();
+        nimbra.read_with(cx, |n, cx| {
+            let sheet = n.account_sheet.as_ref().unwrap();
+            assert_eq!(
+                sheet.jmap_url.read(cx).text(),
+                "https://jmap.myjmap.example/session"
+            );
+        });
+    }
+
+    /// A JMAP server of another organization in the manual field, typed or filled in from
+    /// what was found, gets no password before the user agreed to it by name.
+    #[test]
+    fn a_manual_jmap_server_of_another_organization_waits_for_the_user_to_agree() {
+        let mut app = gpui::TestAppContext::single();
+        let (_one, _, nimbra, cx) =
+            launched_with(&mut app, &[server_with("me@work.example", "w1")]);
+        let attempt = typed(&nimbra, cx, "ana@example.com");
+        answer(
+            &nimbra,
+            cx,
+            attempt,
+            Checked::Unknown(guess("ana@example.com")),
+        );
+        nimbra.update(cx, |n, cx| {
+            n.set_protocol(true, cx);
+            let sheet = n.account_sheet.as_mut().unwrap();
+            sheet
+                .password
+                .update(cx, |i, cx| i.set("s3cret".into(), 6, cx));
+            sheet.jmap_url.update(cx, |i, cx| {
+                i.set(
+                    "https://jmap.mallory.com/jmap/session".into(),
+                    usize::MAX,
+                    cx,
+                )
+            });
+            n.account_sheet_continue(cx);
+        });
+        cx.run_until_parked();
+        nimbra.update(cx, |n, cx| {
+            let sheet = n.account_sheet.as_ref().unwrap();
+            assert!(!sheet.busy, "nothing was sent to the server");
+            let error = sheet.error.as_ref().expect("the server is named");
+            assert!(error.text.contains("jmap.mallory.com"), "{}", error.text);
+            n.apply_certificate_fix(cx);
+            let sheet = n.account_sheet.as_ref().unwrap();
+            assert!(!sheet.busy);
+            assert_eq!(
+                sheet.agreed_host("ana@example.com").as_deref(),
+                Some("jmap.mallory.com")
+            );
+        });
+    }
+
+    #[test]
+    fn non_fastmail_jmap_detection_caches_session_and_opens_manual_fields_on_failure() {
+        let mut app = gpui::TestAppContext::single();
+        let (_one, _, nimbra, cx) =
+            launched_with(&mut app, &[server_with("me@work.example", "w1")]);
+        let _ = typed(&nimbra, cx, "alice@stalwart.example");
+        let found = crate::jmap::Discovered {
+            session_url: "https://jmap.stalwart.example/jmap/session".into(),
+            fastmail: false,
+            foreign: None,
+        };
+        nimbra.update(cx, |n, cx| {
+            n.jmap_looked_up("alice@stalwart.example", Some(found.clone()), cx);
+        });
+        cx.run_until_parked();
+        nimbra.read_with(cx, |n, _| {
+            let sheet = n.account_sheet.as_ref().unwrap();
+            assert!(sheet.jmap && !sheet.fastmail && !sheet.manual);
+            assert_eq!(
+                sheet.discovered_jmap.as_ref(),
+                Some(&("alice@stalwart.example".to_string(), found.clone()))
+            );
+        });
+        // A failed JMAP sign-in opens manual JMAP pre-filled with the discovered session URL.
+        let attempt = nimbra.read_with(cx, |n, _| n.account_sheet.as_ref().unwrap().attempt);
+        nimbra.update(cx, |n, cx| {
+            n.jmap_checked(
+                attempt,
+                "alice@stalwart.example".into(),
+                JmapChecked::Failed {
+                    why: "Refused.".into(),
+                    session_url: Some(found.session_url.clone()),
+                },
+                cx,
+            );
+        });
+        cx.run_until_parked();
+        nimbra.read_with(cx, |n, cx| {
+            let sheet = n.account_sheet.as_ref().unwrap();
+            assert!(sheet.manual && sheet.jmap);
+            assert_eq!(
+                sheet.jmap_url.read(cx).text(),
+                "https://jmap.stalwart.example/jmap/session"
+            );
+            assert_eq!(sheet.username.read(cx).text(), "alice@stalwart.example");
+        });
+    }
+
+    #[test]
+    fn open_manual_setup_enters_manual_mode_from_another_address() {
+        let mut app = gpui::TestAppContext::single();
+        let (_one, _, nimbra, cx) =
+            launched_with(&mut app, &[server_with("me@work.example", "w1")]);
+        let _ = typed(&nimbra, cx, "alice@custom.example");
+        nimbra.update(cx, |n, cx| n.open_manual_setup(cx));
+        cx.run_until_parked();
+        nimbra.read_with(cx, |n, cx| {
+            let sheet = n.account_sheet.as_ref().unwrap();
+            assert!(sheet.manual && !sheet.jmap);
+            assert_eq!(sheet.imap_host.read(cx).text(), "imap.custom.example");
+            assert_eq!(sheet.smtp_host.read(cx).text(), "smtp.custom.example");
+        });
+    }
 }
 
 #[cfg(test)]
@@ -4807,5 +5613,58 @@ mod a11y_tests {
         );
         tree.expect("TextInput", &t!("accounts-outgoing-user-name-a11y"));
         tree.expect("PasswordInput", &t!("accounts-outgoing-password-a11y"));
+
+        // The Protocol switch toggles manual setup between IMAP and JMAP.
+        let protocol = tree.expect("RadioGroup", &t!("accounts-protocol"));
+        let options = tree.children(&protocol);
+        let imap_opt = options
+            .iter()
+            .find(|o| o.role() == "RadioButton" && o.label() == Some("IMAP"))
+            .unwrap_or_else(|| panic!("IMAP in the group:\n{}", tree.dump()));
+        let jmap_opt = options
+            .iter()
+            .find(|o| o.role() == "RadioButton" && o.label() == Some("JMAP"))
+            .unwrap_or_else(|| panic!("JMAP in the group:\n{}", tree.dump()));
+        assert_eq!(imap_opt.toggled(), Some("True"));
+        assert_eq!(jmap_opt.toggled(), Some("False"));
+        assert_eq!(
+            (jmap_opt.position_in_set(), jmap_opt.size_of_set()),
+            (Some(2), Some(2))
+        );
+
+        press(cx, jmap_opt);
+        redraw(cx);
+        let tree = A11yTree::of(cx);
+        let protocol = tree.expect("RadioGroup", &t!("accounts-protocol"));
+        assert_eq!(protocol.value(), Some("JMAP"));
+        tree.expect("TextInput", &t!("accounts-jmap-server"));
+        tree.expect("TextInput", &t!("accounts-user-name"));
+        assert!(
+            tree.find("TextInput", &t!("accounts-incoming")).is_none(),
+            "IMAP fields hide when JMAP is selected:\n{}",
+            tree.dump()
+        );
+    }
+
+    #[test]
+    fn manual_setup_button_opens_manual_imap_and_jmap_settings() {
+        let mut app = gpui::TestAppContext::single();
+        let (_one, nimbra, cx) = launched_accessible(&mut app);
+        nimbra.update(cx, |n, cx| {
+            n.open_account_sheet(None, cx);
+            n.choose_account(Choice::Other, cx);
+        });
+        redraw(cx);
+        let tree = A11yTree::of(cx);
+        let manual = tree.expect("Button", &t!("accounts-manual-setup"));
+        assert_eq!(
+            manual.description(),
+            Some(t!("accounts-manual-prompt").as_ref())
+        );
+        press(cx, &manual);
+        redraw(cx);
+        let tree = A11yTree::of(cx);
+        tree.expect("RadioGroup", &t!("accounts-protocol"));
+        assert!(tree.find("Button", &t!("accounts-manual-setup")).is_none());
     }
 }

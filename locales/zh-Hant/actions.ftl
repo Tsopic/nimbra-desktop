@@ -62,6 +62,7 @@ actions-menu-open-link = 打開連結
 actions-menu-copy-link = 拷貝連結
 actions-menu-copy-nimbra-link = 拷貝 Nimbra 連結
 actions-link-copied = 已拷貝連結
+actions-address-copied = 已拷貝地址
 
 # The composer's signature menu.
 actions-menu-no-signature = 無簽名
@@ -89,7 +90,7 @@ actions-menu-hide-from-sidebar = 從側邊欄隱藏
 # Puts a sidebar section's mailboxes back in their first order. { $section } is "split" (the Split Inbox), "labels" or another.
 actions-menu-reset-order =
     { $section ->
-        [split] 重置分類收件匣順序
+        [split] 重置收件匣類別順序
         [labels] 重置標籤順序
        *[other] 重置信箱順序
     }
@@ -107,6 +108,8 @@ actions-menu-forward-attachment = 以附件形式轉寄
 actions-menu-print-conversation = 列印對話
 actions-menu-print = 列印
 actions-menu-avatar-color = 頭像顏色
+actions-menu-always-show-in = 一律顯示於…
+actions-menu-category-automatic = 自動
 actions-menu-block-name = 封鎖{ $name }
 actions-menu-unblock-name = 解除封鎖{ $name }
 actions-menu-delete-message = 刪除此郵件

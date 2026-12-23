@@ -5,11 +5,18 @@
 
 use super::*;
 use crate::imap_mail::Credential;
-use crate::settings::AccountRef;
+use crate::settings::{AccountRef, CategoryStyle};
 
 // How an account with its own servers signs in, from the keychain: the engine's.
 #[cfg(not(test))]
 use nimbra_core::accounts::stored_credential;
+
+/// How long after Nimbra opens its accounts may still be opening (`accounts_opening`), and
+/// how often what waits for them looks again.
+#[cfg(target_os = "macos")]
+const OPENING: Duration = Duration::from_secs(15);
+#[cfg(target_os = "macos")]
+pub(super) const OPENING_LOOK: Duration = Duration::from_millis(100);
 
 /// Shown for a Microsoft account when Microsoft's sign-in is not set up on this Mac.
 fn no_microsoft() -> SharedString {
@@ -214,6 +221,47 @@ impl Nimbra {
     /// JMAP server, and none of Gmail's categories or its Important.
     pub(super) fn own_servers(&self) -> bool {
         self.not_gmail(&self.account_id)
+    }
+
+    /// The inbox categories the sidebar lists (`listing::split_mailboxes`): the shown
+    /// account's, or under All inboxes every account's together (at least its inbox).
+    pub(super) fn shown_split(&self) -> Vec<View> {
+        let styles: Vec<CategoryStyle> = if self.every_mode() {
+            self.settings
+                .space_accounts()
+                .map(|a| self.settings.categories(a))
+                .collect()
+        } else {
+            self.settings
+                .accounts
+                .iter()
+                .find(|a| a.id == self.account_id)
+                .map(|a| self.settings.categories(a))
+                .into_iter()
+                .collect()
+        };
+        let listed = |view: &View| {
+            styles
+                .iter()
+                .any(|s| nimbra_core::listing::split_mailboxes(*s).contains(view))
+        };
+        let every = self.every_mode();
+        [
+            View::Inbox,
+            View::Priority,
+            View::Primary,
+            View::Updates,
+            View::Promotions,
+            View::Other,
+        ]
+        .into_iter()
+        .filter(|view| listed(view) || (every && *view == View::Inbox))
+        .collect()
+    }
+
+    /// Whether the account shown (or under All inboxes, any) has inbox categories.
+    pub(super) fn shows_split(&self) -> bool {
+        !self.shown_split().is_empty()
     }
 
     /// Which kind an account is: `None` when it is not listed (yet: a Gmail sign-in being
@@ -464,6 +512,15 @@ impl Nimbra {
             }
             None => left.mailbox,
         };
+        // An inbox category its account no longer lists (changed in Settings while another
+        // account was shown): it opens on its Inbox instead.
+        let base = mailbox.base();
+        if super::mailbox::in_split(base)
+            && base != View::Inbox
+            && !self.shown_split().contains(&base)
+        {
+            return;
+        }
         if let Some(labels) = labels {
             self.labels = labels;
             self.labels_listed = true;
@@ -526,18 +583,21 @@ impl Nimbra {
             let Ok(microsoft) = self.credential_setup(id) else {
                 return Some(Err(()));
             };
+            let split = crate::gmail_sorting::sorts(&self.settings, &account);
             return Some(Ok(Box::new(move || {
-                stored_connection(&account, microsoft.as_ref())
+                stored_connection(&account, microsoft.as_ref(), split)
             })));
         }
         let config = self.config.clone()?;
         let email = self.email_of(id).unwrap_or_default();
+        let split = crate::gmail_sorting::sorts(&self.settings, &account);
         Some(Ok(Box::new(move || {
             Ok(gmail::stored_refresh_token(&account.id)?.map(|token| {
                 crate::contacts::wrap(
                     gmail::Client::new(config, token, account.id.clone())
                         .with_address(&email)
-                        .with_mailboxes(&account.mailboxes),
+                        .with_mailboxes(&account.mailboxes)
+                        .with_categories(split),
                     &email,
                 )
             }))
@@ -662,6 +722,19 @@ impl Nimbra {
         cx.notify();
     }
 
+    /// Whether Nimbra was just opened and an account's mail or connection isn't there yet:
+    /// each opens in its own time. One that can't open is not waited for past `OPENING`.
+    #[cfg(target_os = "macos")]
+    pub(super) fn accounts_opening(&self) -> bool {
+        !self.is_demo()
+            && self.launched.elapsed() < OPENING
+            && self.settings.on_accounts().any(|account| {
+                self.client_for(Some(&account.id)).is_none()
+                    || self.store_of(&account.id).is_none()
+                    || self.db_of(&account.id).is_none()
+            })
+    }
+
     /// Opens a connection to every signed-in account that is not shown (their sign-ins are
     /// in the keychain). Accounts already connected are left as they are.
     pub(super) fn connect_others(&mut self, cx: &mut Context<Self>) {
@@ -677,11 +750,12 @@ impl Nimbra {
         let (own, missing): (Vec<String>, Vec<String>) =
             missing.into_iter().partition(|id| self.not_gmail(id));
         // A Microsoft account without Microsoft's setup here waits until it is shown.
-        let own: Vec<(AccountRef, Option<crate::microsoft::Config>)> = own
+        let own: Vec<(AccountRef, Option<crate::microsoft::Config>, bool)> = own
             .into_iter()
             .filter_map(|id| {
                 let account = self.settings.accounts.iter().find(|a| a.id == id)?;
-                Some((account.clone(), self.credential_setup(&id).ok()?))
+                let split = crate::gmail_sorting::sorts(&self.settings, account);
+                Some((account.clone(), self.credential_setup(&id).ok()?, split))
             })
             .collect();
         if !own.is_empty() {
@@ -690,9 +764,10 @@ impl Nimbra {
                     .background_executor()
                     .spawn(async move {
                         own.into_iter()
-                            .filter_map(|(account, microsoft)| {
+                            .filter_map(|(account, microsoft, split)| {
                                 let connection =
-                                    stored_connection(&account, microsoft.as_ref()).ok()??;
+                                    stored_connection(&account, microsoft.as_ref(), split)
+                                        .ok()??;
                                 Some((connection, account))
                             })
                             .collect::<Vec<_>>()
@@ -742,16 +817,14 @@ impl Nimbra {
                 for (id, token) in found {
                     if id != this.account_id && this.settings.on_accounts().any(|a| a.id == id) {
                         let email = this.email_of(&id).unwrap_or_default();
-                        let mailboxes = this
-                            .settings
-                            .accounts
-                            .iter()
-                            .find(|a| a.id == id)
-                            .map(|a| a.mailboxes.clone())
-                            .unwrap_or_default();
+                        let account = this.settings.accounts.iter().find(|a| a.id == id);
+                        let mailboxes = account.map(|a| a.mailboxes.clone()).unwrap_or_default();
+                        let split =
+                            account.is_some_and(|a| crate::gmail_sorting::sorts(&this.settings, a));
                         let client = gmail::Client::new(config.clone(), token, id.clone())
                             .with_address(&email)
-                            .with_mailboxes(&mailboxes);
+                            .with_mailboxes(&mailboxes)
+                            .with_categories(split);
                         this.others
                             .insert(id.clone(), crate::contacts::wrap(client, &email));
                         this.open_other_store(id, cx);
@@ -835,6 +908,8 @@ impl Nimbra {
                     this.scan_contacts(account.clone(), cx);
                     // Every account's mailbox on screen lists again, with this one's mail.
                     this.other_store_opened(&account, cx);
+                    // Its send-later list, for Scheduled and the checks before a conversion.
+                    this.read_scheduled_away(cx);
                     this.load_photo(account, cx);
                 }
             })
@@ -898,9 +973,20 @@ impl Nimbra {
         .detach();
     }
 
+    /// Tells the account's connection whether it sorts the inbox, as its settings are now.
+    pub(super) fn sorting_changed(&self, id: &str) {
+        if let (Some(account), Some(client)) = (self.account_ref(id), self.client_for(Some(id))) {
+            client.sort_inbox(crate::gmail_sorting::sorts(&self.settings, account));
+        }
+    }
+
     /// A new Gmail sign-in to the account shown, as the connection to keep: it carries on
     /// with the people the one it replaces learnt (`contacts.rs`).
     fn signed_in_again(&self, client: gmail::Client) -> Arc<mail::Client> {
+        let split = self
+            .account_ref(&self.account_id)
+            .is_some_and(|a| crate::gmail_sorting::sorts(&self.settings, a));
+        let client = client.with_categories(split);
         match self.connection.as_ref().and_then(|c| c.contacts()) {
             Some(contacts) => crate::contacts::wrap_sharing(client, contacts.clone()),
             None => {
@@ -937,14 +1023,7 @@ impl Nimbra {
         self.close_undo(cx);
         // What is being written is saved to its account's Drafts.
         self.close_compose(cx);
-        // What is still finishing in the background stays with the account it is from.
-        for (_, composer) in &mut self.parked {
-            let from = composer
-                .account
-                .take()
-                .unwrap_or_else(|| self.account_id.clone());
-            composer.account = (from != id).then_some(from);
-        }
+        self.keep_composers_accounts(&id);
         // Every account's mailboxes (All inboxes, and every account's Sent, Trash…) are the
         // same whichever account is shown: they outlive a switch, so that they do not load
         // again each time. Not for an account being added (its mail is not in them), and
@@ -1055,6 +1134,12 @@ impl Nimbra {
         self.done.clear();
         self.history.clear();
         self.history_groups.clear();
+        // Rows taken out of the lists let go of here would go back in this account's. Every
+        // account's lists stay, and so do theirs.
+        self.pruned.retain(|_, rows| {
+            rows.retain(|(view, _)| view.is_every());
+            !rows.is_empty()
+        });
         self.cache.clear();
         self.counts.clear();
         self.labels.clear();
@@ -1100,6 +1185,7 @@ impl Nimbra {
         self.undo_nested = None;
         self.wake_failures.clear();
         self.search_opened = None;
+        self.search_found_here = None;
         self.html_shown = None;
         self.mail_views.clear();
         // Other accounts' changes stay (every account's mailboxes still list them); label
@@ -1535,6 +1621,30 @@ impl Nimbra {
     pub(super) fn install(&mut self, fresh: Vec<Mail>, cx: &mut Context<Self>) {
         let anchor = self.list_anchor();
         let mut fresh = crate::data::flatten_mails(fresh);
+        // The search result opened from the search panel, open while the servers' results
+        // it belongs to were on their way (the kept mail's came first, `search_kept_first`),
+        // stays listed and open though they do not have it.
+        if self.mailbox.base() == View::Search
+            && self.open_when_listed.is_none()
+            && let Some(opened) = &self.search_opened
+            && let Some(open) = self.mails.get(self.selected)
+            && self.done.get(self.selected) != Some(&true)
+            && open
+                .all_copy_keys(&self.account_id)
+                .contains(&self.thread_key(opened))
+        {
+            // Each account's copy of its own, as the others here: combined again below.
+            let gone: Vec<Mail> = open
+                .raw_copies()
+                .into_iter()
+                .filter(|copy| {
+                    !fresh
+                        .iter()
+                        .any(|m| self.thread_key(m) == self.thread_key(copy))
+                })
+                .collect();
+            fresh.splice(0..0, gone);
+        }
         // With what was changed here and is not listed yet (`pending`): what left this
         // mailbox elsewhere is left out, but the rows cleared here stay for Undo.
         let shown = self.account_id.clone();
@@ -1603,12 +1713,29 @@ impl Nimbra {
                 &self.mails,
                 fresh,
                 &self.history,
-                |m| self.thread_key(m),
+                |m| {
+                    let elsewhere = m.account.as_deref().filter(|account| *account != shown);
+                    (message_window::key(m), elsewhere)
+                },
                 |m| m.timestamp_ms,
             )
         };
+        // The open conversation as the reader shows it, should it be listed anew below.
+        let open = self
+            .mails
+            .get(self.selected)
+            .filter(|m| m.loaded && !self.reader_waits())
+            .cloned();
         self.mails = crate::data::merge(&self.mails, relisted.list);
         let now = |row: usize| relisted.moved.get(row).copied().flatten();
+        // Listed with another preview (an IMAP check has a longer one) or a new message, it
+        // has no content until `load_selected` below has read it: the reader shows what it
+        // had meanwhile, where it went blank.
+        if let Some(open) = open
+            && now(self.selected).is_some_and(|row| !self.mails[row].loaded)
+        {
+            self.held = Some(open);
+        }
         for &position in relisted.back.iter().rev() {
             self.forget_cleared(position, cx);
         }
@@ -1875,6 +2002,7 @@ impl Nimbra {
             forget_previews(&gone);
         });
         nimbra_core::accounts::remove(&mut self.settings, &account);
+        crate::gmail_sorting::set(&account, false);
         self.detach_account(&account);
         self.save_settings(cx);
         // Every account's mailboxes kept so far still have its mail.
@@ -1981,6 +2109,7 @@ impl Nimbra {
         self.inboxes_saved_empty.remove(account);
         // Signing out or removing it deletes its certificate (`forget_secrets_and_mail`).
         self.certificates.remove(account);
+        self.forget_openpgp_of(account);
         self.snoozed_elsewhere
             .retain(|s| s.mail.account.as_deref() != Some(account));
     }
@@ -2006,6 +2135,7 @@ impl Nimbra {
         self.settings.accounts.retain(|a| a.id != account);
         self.settings.muted_accounts.remove(&account);
         self.settings.off_accounts.remove(&account);
+        crate::gmail_sorting::set(&account, false);
         // The last account on gone, the first one turned off comes on (and is shown below),
         // rather than Nimbra signing out with accounts still here.
         let none_on = self.settings.on_accounts().next().is_none();
@@ -2384,14 +2514,16 @@ fn after_keychain<T>(read: &anyhow::Result<Option<T>>, sign_in: bool) -> Keychai
 
 /// The connection to an account that is not Gmail's, from what the keychain holds for it:
 /// its password or Microsoft sign-in (`microsoft` for a Microsoft account), or its API
-/// token. `None` when it holds nothing (yet, or any more). Nothing is asked of the server.
-/// Blocking: macOS may ask about the keychain first.
+/// token, told whether its Split Inbox is on (`split`). `None` when it holds nothing (yet,
+/// or any more). Nothing is asked of the server. Blocking: macOS may ask about the keychain
+/// first.
 #[cfg(not(test))]
 pub(super) fn stored_connection(
     account: &AccountRef,
     microsoft: Option<&crate::microsoft::Config>,
+    split: bool,
 ) -> anyhow::Result<Option<Arc<mail::Client>>> {
-    Ok(match account.kind() {
+    let connection = match account.kind() {
         AccountKind::Jmap => {
             nimbra_core::accounts::jmap_connection(account, crate::jmap::stored_token(&account.id)?)
         }
@@ -2399,7 +2531,11 @@ pub(super) fn stored_connection(
             account,
             stored_credential(&account.id, microsoft)?,
         ),
-    })
+    };
+    if let Some(connection) = &connection {
+        connection.sort_inbox(split);
+    }
+    Ok(connection)
 }
 
 /// In tests, the sign-in a test saved for the account (`app_tests::launched_with`): a mail
@@ -2408,6 +2544,7 @@ pub(super) fn stored_connection(
 pub(super) fn stored_connection(
     account: &AccountRef,
     _: Option<&crate::microsoft::Config>,
+    _: bool,
 ) -> anyhow::Result<Option<Arc<mail::Client>>> {
     Ok(super::app_tests::sign_in_of(&account.id))
 }

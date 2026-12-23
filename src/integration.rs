@@ -40,6 +40,15 @@ pub enum Event {
     Appearance,
     /// Badges were allowed or disallowed in System Settings › Notifications.
     BadgeSetting,
+    /// A desktop widget asks what to show (`widgets`). Dropping `answer` leaves it as it is.
+    #[cfg(target_os = "macos")]
+    WidgetAsked {
+        kind: crate::widgets::Kind,
+        answer: std::sync::mpsc::SyncSender<crate::widgets::Content>,
+    },
+    /// The last desktop widget of this kind was taken away.
+    #[cfg(target_os = "macos")]
+    WidgetGone(crate::widgets::Kind),
     /// The assistants' server (`mcp`) asks for the signed-in accounts and their connections.
     #[cfg_attr(test, allow(dead_code))]
     McpAccounts(oneshot::Sender<Vec<crate::mcp::Linked>>),

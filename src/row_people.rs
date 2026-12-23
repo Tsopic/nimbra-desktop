@@ -116,7 +116,7 @@ impl Nimbra {
     fn named_face(&self, m: &Mail, n: &Named, size: f32) -> AnyElement {
         let address = &n.person.address;
         let label = n.person.label();
-        let own_mail = self.lists_recipients() || m.header.own_copy;
+        let own_mail = self.lists_recipients() || crate::data::own_copy(m);
         let held = if address.eq_ignore_ascii_case(m.sender_address.trim()) {
             held(own_mail, m.authenticity)
         } else if n.own && own_mail {

@@ -134,6 +134,7 @@ reading-aside-in-trash-or-spam =
 reading-aside-show = 表示
 reading-message-deleted = 削除済み
 reading-message-in-spam = 迷惑メール内
+reading-message-draft = 下書き
 reading-aside-hide = 隠す
 # The line standing for the folded middle of a long conversation.
 reading-hidden-messages =
@@ -226,6 +227,18 @@ reading-smime-mismatch-detail = 署名は有効ですが、証明書は差出人
 reading-smime-invalid-detail = メッセージが署名後に変更されたか、署名が破損しています。
 reading-smime-encrypted-detail = このメッセージはあなた宛てに暗号化され、この{ -device }で復号されました。
 reading-smime-locked-detail = このメッセージは、この{ -device }にない証明書宛てに暗号化されています。読むには、設定で証明書を読み込んでください。
+reading-openpgp-unverified = 署名済み、鍵は未検証
+reading-openpgp-trusted-detail = 署名は有効で、このOpenPGP鍵はあなたが検証済みです。メッセージは署名後に変更されていません。
+reading-openpgp-unverified-detail = 署名は有効です。鍵が差出人のものか確かめるには、フィンガープリントを差出人と照合してから、設定で検証済みにしてください。
+reading-openpgp-mismatch-detail = 署名は有効ですが、OpenPGP鍵は差出人とは別のアドレスのものです。
+reading-openpgp-locked-detail = このメッセージはOpenPGPで暗号化されています。読むには、設定でOpenPGP鍵を追加してください。
+reading-openpgp-changed = { $address }のOpenPGP鍵が変更されました。信頼する前に、新しいフィンガープリントが本人のものか相手に確認してください。
+reading-openpgp-changed-before = 変更前: { $fingerprint }
+reading-openpgp-changed-now = 現在: { $fingerprint }
+reading-openpgp-attached-key = このメッセージにはOpenPGP鍵が添付されています。追加すると、その持ち主に暗号化したメールを送れます。
+reading-openpgp-add-key = 鍵を追加
+reading-openpgp-key-added = { $address }のOpenPGP鍵を追加しました。
+reading-openpgp-key-not-added = その鍵を追加できませんでした。
 
 reading-view-eml = ソースを表示
 reading-source-title = メッセージのソース
@@ -245,7 +258,13 @@ reading-source-saved = { $name } を保存しました
 ## For screen readers (VoiceOver, Narrator, Orca)
 
 reading-message-a11y = { $sender } からのメッセージ、{ $when }
+reading-message-draft-a11y = { $sender } の下書き、{ $when }
 reading-attachments-a11y = 添付ファイル
+reading-more-files = 他{ $n }件
+reading-more-files-a11y =
+    { $n ->
+       *[other] 添付ファイルをあと{ $n }件表示
+    }
 reading-labels-a11y = ラベル
 
 reading-also-in = { $accounts } にもあります

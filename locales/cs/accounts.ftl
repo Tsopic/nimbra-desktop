@@ -78,6 +78,7 @@ accounts-fastmail-title = Fastmail se přihlašuje tokenem API
 accounts-fastmail-body = Vytvoř ho v nastavení Fastmailu s přístupem k poště a k odesílání e-mailů, aby Nimbra mohla odesílat. Tvé heslo zůstane u Fastmailu.
 accounts-jmap-title = Tento server podporuje JMAP
 accounts-jmap-body = Přihlas se heslem. Pokud tvůj poskytovatel vydává hesla aplikací nebo klíče API, funguje i ono.
+accounts-jmap-foreign = Server JMAP uvedený pro { $asked } je { $name }, který patří jiné organizaci. Někdo se možná vydává za tvého poskytovatele, aby získal tvé heslo. Pokračuj s tímto serverem, jen pokud ti ho dal tvůj poskytovatel.
 accounts-make-api-token = Vytvořit token API
 accounts-google-review-title = Google Nimbru ještě posuzuje
 accounts-google-review-body = Do té doby přidej Gmail s heslem aplikace. Zabere to minutu a vyžaduje zapnuté dvoufázové ověření.
@@ -92,6 +93,8 @@ accounts-takes-tokens = Tento server přijímá i tokeny API.
 accounts-use-token-instead = Použít raději token API
 accounts-has-jmap = Tento server podporuje i JMAP.
 accounts-use-jmap-instead = Použít raději JMAP
+accounts-manual-prompt = Znáš nastavení serveru?
+accounts-manual-setup = Nastavit ručně
 
 ## The form’s fields and buttons.
 
@@ -100,6 +103,7 @@ accounts-password = Heslo
 accounts-app-password = Heslo aplikace
 accounts-api-token = Token API
 accounts-user-name = Uživatelské jméno
+accounts-jmap-server = Server JMAP
 accounts-incoming = Příchozí (IMAP)
 accounts-outgoing = Odchozí (SMTP)
 accounts-port = Port
@@ -151,6 +155,10 @@ accounts-oauth-missing = Účty { $provider } vyžadují vlastní přihlášení
 accounts-microsoft-off = Přihlášení přes Microsoft je v této zkušební verzi vypnuté.
 accounts-microsoft-unreachable = Poštovní server Microsoftu není dostupný. Zkontroluj připojení a zkus to znovu.
 accounts-no-jmap = Nimbra pro tuto adresu nenašla server JMAP. Zkontroluj adresu, nebo ji přidej v části Jiná adresa s heslem.
+accounts-jmap-not-found = Nimbra pro tuto adresu nenašla server JMAP. Zadej jeho adresu výše, nebo přepni na IMAP.
+accounts-jmap-server-missing = Zadej adresu serveru JMAP.
+accounts-jmap-server-https = Server JMAP musí používat HTTPS.
+accounts-jmap-server-invalid = Toto není platná adresa serveru JMAP.
 accounts-google-app-password-only = Zadej heslo aplikace ze svého účtu Google. Nimbra zatím nemůže pro nové účty použít přihlášení přes Google.
 accounts-server-unreachable = Server není dostupný. Zkontroluj připojení a zkus to znovu.
 accounts-icloud-custom-domain = iCloud přihlašuje adresu na vlastní doméně tvou adresou iCloud, ne touto. Zadej ji níže jako Uživatelské jméno (končí na @icloud.com, @me.com nebo @mac.com) a použij heslo pro konkrétní aplikaci z account.apple.com.
@@ -184,12 +192,17 @@ accounts-certificate-other-name = { $which ->
         [incoming] Certifikát příchozího serveru (IMAP) je vystaven na jiný název: { $name }. Nimbra může použít tento název a certifikát ověří jako obvykle.
        *[outgoing] Certifikát odchozího serveru (SMTP) je vystaven na jiný název: { $name }. Nimbra může použít tento název a certifikát ověří jako obvykle.
     }
+# The same, but { $name } is a name of another organisation than the server asked for, { $asked }: its host, or an attacker. The button only fills in the name.
+accounts-certificate-foreign-name = { $which ->
+        [incoming] Příchozí server (IMAP) pro { $asked } ukázal certifikát pro { $name }, který patří jiné organizaci. Někdo se možná vydává za tvého poskytovatele, aby získal tvé heslo. Pokračuj s tímto názvem, jen pokud ti ho dal tvůj poskytovatel.
+       *[outgoing] Odchozí server (SMTP) pro { $asked } ukázal certifikát pro { $name }, který patří jiné organizaci. Někdo se možná vydává za tvého poskytovatele, aby získal tvé heslo. Pokračuj s tímto názvem, jen pokud ti ho dal tvůj poskytovatel.
+    }
 # A server on this computer (a program such as Proton Mail Bridge) has a certificate of its own. { $fingerprint } is its SHA-256 fingerprint.
 accounts-certificate-local = { $which ->
         [incoming] Příchozí server (IMAP) na tomto počítači ({ $host }) má vlastní certifikát, jako Proton Mail Bridge. Důvěřuj mu, jen pokud na tomto počítači takový program běží. SHA-256: { $fingerprint }
        *[outgoing] Odchozí server (SMTP) na tomto počítači ({ $host }) má vlastní certifikát, jako Proton Mail Bridge. Důvěřuj mu, jen pokud na tomto počítači takový program běží. SHA-256: { $fingerprint }
     }
-# The button under accounts-certificate-other-name.
+# The button under accounts-certificate-other-name and accounts-certificate-foreign-name.
 accounts-certificate-use-host = Použít { $name }
 # The button under accounts-certificate-local.
 accounts-certificate-trust = Důvěřovat tomuto certifikátu

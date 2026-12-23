@@ -286,7 +286,7 @@ impl Nimbra {
             face: self.sender_face(mail, self.in_drafts()),
             sender: mail.shown_sender(self.in_drafts()),
             subject: mail.shown_subject(),
-            snippet: mail.snippet.clone().into(),
+            snippet: mail.preview().to_string().into(),
             time: mail.time.clone(),
             text,
             size,

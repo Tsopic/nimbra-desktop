@@ -3,6 +3,7 @@
 
 # The undo pill while a sent message can still be taken back.
 sending-sending = Po dërgohet…
+sending-recovery-incomplete = Nimbra nuk mundi t’i kontrollonte të gjitha mesazhet në pritje. Shikoni Të dërguarat dhe Skicat para se të dërgoni sërish.
 sending-sent = Mesazhi u dërgua.
 # { $subject } is the message's subject, shortened.
 sending-sent-waiting = U dërgua “{ $subject }”, që ishte në pritje.

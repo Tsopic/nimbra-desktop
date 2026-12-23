@@ -696,6 +696,7 @@ fn every_titled_row_drawn_is_in_search() {
         // Groups whose every row is in search, by the group's own word too.
         "settings-backup",
         "settings-smime",
+        "settings-openpgp",
         // Privacy's Contacts (on a Mac only): its one row, Apple Contacts, has its word.
         "settings-contacts",
         // The account's own address in Addresses and Signatures: an item of their lists.
@@ -1113,6 +1114,35 @@ fn signature_html(nimbra: &Entity<Nimbra>, cx: &mut VisualTestContext, id: &str)
             .html
             .clone()
     })
+}
+
+#[test]
+fn a_picture_added_to_a_table_signature_goes_into_it_and_no_other() {
+    let mut app = gpui::TestAppContext::single();
+    let (_one, _, nimbra, cx) = launched_with(&mut app, &[server_with("me@work.example", "w1")]);
+    let settings = open_settings(&nimbra, cx);
+    let table = "<table><tbody><tr><td>Mira</td><td>riangle.com</td></tr></tbody></table>";
+    let id = a_signature(settings, cx, table);
+    let logo = crate::folders::cache().expect("a folder").join("logo.png");
+    std::fs::create_dir_all(logo.parent().expect("a folder")).expect("the folder is made");
+    image::RgbaImage::from_pixel(60, 40, image::Rgba([120, 80, 230, 255]))
+        .save(&logo)
+        .expect("the logo is written");
+    settings
+        .update(cx, |settings, _, cx| {
+            settings.sig_mode = SigMode::Html;
+            let sources = vec![settings_signature_picture::Source::File(logo)];
+            settings.add_signature_pictures(id.clone(), sources, None, cx);
+        })
+        .expect("the Settings window is open");
+    cx.run_until_parked();
+    let html = signature_html(&nimbra, cx, &id);
+    assert_eq!(crate::signature::pictures(&html).len(), 1, "{html}");
+    assert!(html.ends_with(table), "{html}");
+    let (mode, waiting) = settings
+        .read_with(cx, |s, _| (s.sig_mode, s.sig_pending_pictures.len()))
+        .expect("the Settings window is open");
+    assert_eq!((mode, waiting), (SigMode::Html, 0));
 }
 
 #[test]
@@ -3005,4 +3035,26 @@ fn clear_log_asks_first_and_empties_both_logs() {
         })
         .unwrap();
     assert_eq!(log, Some(super::super::diagnostics::Log::Empty));
+}
+
+#[test]
+fn a_list_stays_on_the_screen() {
+    let screen = (-100., 900.);
+    // Room under the field: there, whole.
+    assert_eq!(list_place((200., 230.), 378., screen), (234., 378.));
+    // Only over it.
+    assert_eq!(list_place((700., 730.), 378., screen), (318., 378.));
+    // A short one still fits under the same field.
+    assert_eq!(list_place((700., 730.), 74., screen), (734., 74.));
+    // On neither side: the roomier one, as tall as that is.
+    let small = (0., 500.);
+    assert_eq!(list_place((180., 210.), 378., small), (214., 278.));
+    assert_eq!(list_place((300., 330.), 378., small), (8., 288.));
+
+    // Across: with its field, or as far left as it takes, never past the left edge.
+    assert_eq!(list_left(200., 280., (-100., 900.)), 200.);
+    assert_eq!(list_left(700., 280., (-100., 900.)), 612.);
+    assert_eq!(list_left(50., 600., (0., 500.)), 8.);
+    // A window hanging off the left keeps its list with it.
+    assert_eq!(list_left(-40., 280., (0., 900.)), -40.);
 }

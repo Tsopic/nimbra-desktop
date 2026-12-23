@@ -3,6 +3,7 @@
 
 # The undo pill while a sent message can still be taken back.
 sending-sending = Versturen…
+sending-recovery-incomplete = Nimbra kon niet alle wachtende berichten controleren. Kijk in Verstuurd en Concepten voordat je opnieuw verstuurt.
 sending-sent = Bericht verstuurd.
 # { $subject } is the message's subject, shortened.
 sending-sent-waiting = “{ $subject }” verstuurd, dat stond te wachten.

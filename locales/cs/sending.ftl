@@ -3,6 +3,7 @@
 
 # The undo pill while a sent message can still be taken back.
 sending-sending = Odesílání…
+sending-recovery-incomplete = Nimbra nemohla zkontrolovat všechny čekající zprávy. Než pošleš znovu, podívej se do Odeslaných a Konceptů.
 sending-sent = Zpráva odeslána.
 # { $subject } is the message's subject, shortened.
 sending-sent-waiting = Čekající zpráva „{ $subject }“ byla odeslána.

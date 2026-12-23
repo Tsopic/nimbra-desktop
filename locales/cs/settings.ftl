@@ -28,6 +28,7 @@ settings-cancel = Zrušit
 # (a sample person's name), an added address's name, and the search fields.
 settings-signature-name-placeholder = Bez názvu
 settings-address-name-placeholder = Jan Novák
+settings-always-bcc-placeholder = archiv@example.com
 settings-alias-name-placeholder = Jméno
 settings-search = Hledat v nastavení
 settings-shortcuts-search = Hledat zkratky
@@ -279,6 +280,9 @@ settings-scrollbars = Zobrazit posuvníky
 settings-scrollbars-detail = Pruh vedle každého seznamu a e-mailu, který se posouvá: ukáže, kde jsi, a tažením se posuneš.
 settings-app-icon = Ikona aplikace
 settings-inbox-type = Typ doručené pošty
+settings-inbox-categories-off = Vypnuto
+settings-inbox-categories-categories = Kategorie
+settings-inbox-categories-important-other = Důležité a ostatní
 settings-inbox-default = Výchozí
 settings-inbox-starred-first = Nejdřív s hvězdičkou
 settings-reading-pane = Panel čtení
@@ -381,6 +385,9 @@ settings-mark-read-after =
 settings-mark-read-manually = Ručně
 settings-space-next-unread = Mezerník otevře další nepřečtené
 settings-space-next-unread-detail = Na konci zprávy mezerník přejde na další nepřečtenou konverzaci.
+settings-attachments = Zobrazit přílohy
+settings-attachments-below = Pod zprávou
+settings-attachments-above = Nad zprávou
 settings-original = Zobrazit původní formátování
 settings-original-detail = Klávesou ⇧V přepneš jednu zprávu.
 settings-images = Načítat vzdálené obrázky
@@ -415,6 +422,8 @@ settings-addresses-account-jmap = Adresy, ze kterých tento účet může odesí
 settings-addresses-account-other = Další adresy, ze kterých tento účet odesílá. Odpověď odchází z té, na kterou byla původní zpráva poslána.
 settings-addresses-name = Tvé jméno
 settings-addresses-name-detail = Pošta z této adresy odchází s ním, například „Jan Novák <jan@novak.cz>“. Nech prázdné, chceš-li posílat jen adresu.
+settings-always-bcc = Vždy skrytá kopie
+settings-always-bcc-detail = Každá zpráva, kterou tento účet odešle, i odpovědi a přeposlání, jde na tyto adresy jako skrytá kopie. Oddělte je čárkami. Ze zprávy ji odeberete v poli Skrytá kopie.
 # { $address } is where replies go.
 settings-addresses-reply-to = Odpovědi jdou na { $address }
 # A pill beside an address that Gmail lists.
@@ -481,6 +490,8 @@ settings-signature-preview-hint = Obrázky se ukládají na { $os ->
         [windows] tomto PC
        *[linux] tomto počítači
     }.
+settings-signature-image-private = Obrázek se nepodařilo načíst: jeho adresa je v soukromé síti. Přidejte ho ze souboru pomocí Přidat obrázek…
+settings-signature-image-failed = Obrázek se nepodařilo načíst. Zkontrolujte jeho adresu, nebo to zkuste znovu pomocí Obnovit obrázky.
 settings-signature-refresh-images = Obnovit obrázky
 settings-signature-ai-tip = Vytvořit s pomocí s psaním
 settings-signature-ai-placeholder = Popište svůj podpis: jméno, pozice, telefon, odkazy…
@@ -785,6 +796,13 @@ settings-account-color = Barva
 settings-account-color-detail = Obarví výběr v postranním panelu, když je zobrazen tento účet.
 settings-account-avatar-color = Barva avataru
 settings-account-avatar-color-detail = Za vašimi iniciálami všude, kde chybí fotka, i u vaší pošty.
+settings-inbox-categories = Kategorie doručené pošty
+settings-inbox-categories-detail = Kategorie (Lidé, Oznámení, Zpravodaje) nebo Důležité a Ostatní.
+settings-gmail-sorting = Třídit i v Gmailu
+settings-gmail-sorting-detail = Přesouvá automatické e-maily z kategorie Primární přímo v Gmailu a umožní vám vybrat, kam patří pošta od odesílatele.
+settings-important-only = Upozorňovat jen na důležitou poštu
+settings-important-only-categories = Jen Lidé a Oznámení.
+settings-important-only-important = Jen Důležité.
 settings-mailbox-behaviors = Chování schránek
 settings-mailbox-behavior = Chování schránky
 settings-mailbox-archive = Archiv
@@ -960,6 +978,88 @@ settings-smime-keychain = Certifikát se nepodařilo uložit { $os ->
         [windows] ve Správci pověření Windows
        *[linux] v přihlašovací klíčence
     }.
+settings-openpgp = OpenPGP
+settings-openpgp-key = Klíč
+settings-openpgp-key-detail = Podepisuj svou poštu a čti poštu zašifrovanou pro tebe. Vytvoř klíč, nebo importuj svůj jako soubor .asc, .gpg nebo .key.
+settings-openpgp-create = Vytvořit klíč
+settings-openpgp-creating = Vytváření…
+settings-openpgp-import = Importovat…
+settings-openpgp-import-prompt = Importovat
+settings-openpgp-import-button = Importovat
+settings-openpgp-cancel = Zrušit
+settings-openpgp-passphrase = Heslo k souboru { $file }
+settings-openpgp-passphrase-detail = Tento klíč je chráněný heslem. Nimbra se na něj zeptá jednou a uchovává klíč { $os ->
+        [macos] v Klíčence
+        [windows] ve Správci pověření Windows
+       *[linux] v přihlašovací klíčence
+    }, nikdy soubor ani jeho heslo.
+settings-openpgp-passphrase-placeholder = Heslo
+settings-openpgp-fingerprint = Otisk { $fingerprint }
+settings-openpgp-details = { $algorithm }, vytvořen { $created }
+settings-openpgp-details-expires = { $algorithm }, vytvořen { $created }, vyprší { $expires }
+settings-openpgp-public = Veřejný klíč
+settings-openpgp-public-detail = Sdílej ho, aby ti ostatní mohli posílat šifrovanou poštu a ověřit tvůj podpis.
+settings-openpgp-export = Exportovat…
+settings-openpgp-backup = Zálohovat tajný klíč
+settings-openpgp-backup-detail = Kdokoli s tímto souborem může číst poštu zašifrovanou pro tebe a podepisovat se jako ty. Uchovej ho na bezpečném místě.
+settings-openpgp-backup-button = Zálohovat…
+settings-openpgp-backup-passphrase = Heslo k záloze
+settings-openpgp-backup-passphrase-detail = Chrání soubor. Budeš ho potřebovat k opětovnému importu klíče. Nech ho prázdné a klíč se uloží bez hesla.
+settings-openpgp-backup-file = tajný
+settings-openpgp-save = Uložit…
+settings-openpgp-saved = Uloženo: { $name }.
+settings-openpgp-not-saved = Soubor se nepodařilo uložit: { $error }
+settings-openpgp-remove = Odebrat
+settings-openpgp-remove-ask = Odebrat klíč OpenPGP pro { $address }?
+settings-openpgp-remove-detail = Pošta pro něj zašifrovaná se na { $os ->
+        [macos] tomto Macu
+        [windows] tomto PC
+       *[linux] tomto počítači
+    } neotevře, dokud ho znovu neimportuješ. Pokud je to jeho jediná kopie, nejdřív ho zálohuj.
+settings-openpgp-scheme = Nové zprávy používají
+settings-openpgp-scheme-detail = Tento účet má certifikát S/MIME i klíč OpenPGP. Vyber, čím se nové zprávy podepisují a šifrují.
+settings-openpgp-sign = Podepisovat nové zprávy přes OpenPGP
+settings-openpgp-sign-detail = Příjemci uvidí, že zpráva je od tebe a nezměnila se.
+settings-openpgp-encrypt = Šifrovat nové zprávy přes OpenPGP
+settings-openpgp-encrypt-detail = Číst je mohou jen příjemci, jejichž klíč OpenPGP Nimbra má.
+settings-openpgp-unreadable = Ten soubor není klíč OpenPGP.
+settings-openpgp-wrong-passphrase = Tímto heslem klíč nejde odemknout.
+settings-openpgp-no-secret = To je veřejný klíč. Importuj tajný klíč, pak půjde podepisovat a číst šifrovanou poštu.
+settings-openpgp-not-for-address = Tento klíč patří k jiné adrese, než je adresa tohoto účtu.
+settings-openpgp-unusable = Platnost tohoto klíče vypršela, klíč byl odvolán, nebo ho nejde použít.
+settings-openpgp-keychain = Klíč se nepodařilo uložit { $os ->
+        [macos] v Klíčence
+        [windows] ve Správci pověření Windows
+       *[linux] v přihlašovací klíčence
+    }.
+settings-openpgp-not-created = Klíč se nepodařilo vytvořit: { $error }
+settings-openpgp-people = Klíče OpenPGP ostatních
+settings-openpgp-people-detail = Klíče, kterými Nimbra šifruje poštu pro ostatní a ověřuje jejich podpisy.
+settings-openpgp-people-import-title = Importovat veřejný klíč
+settings-openpgp-people-empty = Zatím žádné klíče
+settings-openpgp-people-empty-detail = Nimbra klíč přidá, když ho importuješ, najdeš při psaní nebo přidáš ze zprávy.
+settings-openpgp-people-added =
+    { $count ->
+        [one] Přidán { $count } klíč.
+        [few] Přidány { $count } klíče.
+        [many] Přidáno { $count } klíče.
+       *[other] Přidáno { $count } klíčů.
+    }
+settings-openpgp-origin-imported = Importováno
+settings-openpgp-origin-autocrypt = Z jejich pošty
+settings-openpgp-origin-wkd = Z jejich domény
+settings-openpgp-origin-keyserver = Z keys.openpgp.org
+settings-openpgp-origin-attached = Přiloženo ke zprávě
+settings-openpgp-origin-manual = Přidáno tebou
+settings-openpgp-trust-unverified = Neověřeno
+settings-openpgp-trust-verified = Ověřeno
+settings-openpgp-trust-changed = Změněno
+settings-openpgp-verify = Ověřit…
+settings-openpgp-verify-ask = Porovnej tento otisk s { $address }
+settings-openpgp-verify-detail = Popros majitele, ať ti přečte svůj, osobně nebo při hovoru. Jako ověřený ho označ, jen pokud se shoduje každá skupina.
+settings-openpgp-mark-verified = Označit jako ověřený
+settings-openpgp-remove-key-ask = Odebrat klíč pro { $address }?
+settings-openpgp-remove-key-detail = Poštu pro { $address } nepůjde šifrovat, dokud Nimbra nebude mít pro tuto adresu znovu klíč.
 settings-attachment-reminder = Připomínka přílohy
 settings-attachment-reminder-detail = Před odesláním se zeptá, když zpráva zmiňuje přílohu, ale žádnou nemá.
 settings-compose-in-window = Otevírat nové zprávy a odpovědi v novém okně

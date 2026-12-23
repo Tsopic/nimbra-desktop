@@ -484,6 +484,22 @@ a[data-nimbra-dim] { color: var(--link, var(--accent)) !important; }
   const changed = () => post({ t: 'change', s: session, html: written(), text: editor.innerText });
   // No text and no picture: its hint shows.
   const blank = () => editor.classList.toggle('blank', !editor.textContent.trim() && !editor.querySelector('img, li, hr, table'));
+  // Steps the page made itself (see `beginStep`), done, to undo, and undone, to redo: each
+  // is taken back only while the field is as it left it, so the browser's own steps around
+  // it are undone in order. One that holds an editing command (`runCommand`) hands that
+  // command back to the browser's Undo, so it is taken back only while the browser's
+  // history is where the step left it (`edits`): with a newer edit there, anywhere on
+  // the page, the browser's Undo has the say first.
+  const [undos, redos] = [[], []];
+  // The browser's own edits on the page, less those it undid: where its history stands.
+  let edits = 0;
+  const stepToUndo = (redo) => {
+    if (step) return null;
+    const stack = redo ? redos : undos;
+    const last = stack[stack.length - 1];
+    return last && (!last.parts.includes(NATIVE) || last.history === edits)
+      && bare(last.into) === (redo ? last.beforeHtml : last.afterHtml) ? last : null;
+  };
   const state = () => post({
     t: 'state',
     s: session,
@@ -493,8 +509,8 @@ a[data-nimbra-dim] { color: var(--link, var(--accent)) !important; }
     ul: document.queryCommandState('insertUnorderedList'),
     ol: document.queryCommandState('insertOrderedList'),
     st: document.queryCommandState('strikeThrough'),
-    un: document.queryCommandEnabled('undo'),
-    re: document.queryCommandEnabled('redo'),
+    un: document.queryCommandEnabled('undo') || !!stepToUndo(false),
+    re: document.queryCommandEnabled('redo') || !!stepToUndo(true),
   });
 
   // Back from Settings' Preview: the signature can be edited again, and the Preview's
@@ -701,35 +717,276 @@ a[data-nimbra-dim] { color: var(--link, var(--accent)) !important; }
   const COMMANDS = new Set(['bold', 'italic', 'underline', 'strikeThrough', 'insertUnorderedList',
     'insertOrderedList', 'removeFormat', 'outdent', 'indent']);
 
-  // Clear formatting takes everything off the selected text, as Gmail's does: what the
-  // editor's own command leaves (colours, fonts, sizes, strikethrough) too, and the
-  // alignment and indents of the lines it covers. Links and lists stay; the rest of the
-  // message is untouched. Only the editor's command is undone by Undo; the rest changes
-  // the page directly.
-  const INLINE = new Set(['SPAN', 'FONT', 'B', 'STRONG', 'I', 'EM', 'U', 'S', 'STRIKE', 'DEL']);
+  // Clear formatting turns the selected text into plain text, as Gmail's does: no styles,
+  // links, lists or headings, a quote's lines starting with "> ", line breaks and pictures
+  // kept. The field is worked on as a copy and swapped in, and the same text stays
+  // selected. The browser's undo can't hold such a change (its insertHTML keeps the first
+  // line's heading), so Undo and Redo swap the field's own lines back and forth here, until
+  // the next edit; the browser's history then goes on from the lines it knows.
+  const INLINE = new Set(['SPAN', 'FONT', 'B', 'STRONG', 'I', 'EM', 'U', 'S', 'STRIKE', 'DEL', 'CODE', 'A']);
+  const BLOCK = new Set(['P', 'DIV', 'H1', 'H2', 'H3', 'H4', 'H5', 'H6', 'LI', 'UL', 'OL', 'PRE',
+    'TABLE', 'THEAD', 'TBODY', 'TFOOT', 'TR', 'TD', 'TH', 'CAPTION']);
+  // An indent (the editor's own blockquote with a margin), not a quote.
+  const indent = (el) => /margin/.test(el.getAttribute('style') || '') && !/border-left/.test(el.getAttribute('style'));
+  // The lines of `from` as text and pictures.
+  function plainLines(from, pre = false) {
+    const lines = [[]];
+    const last = () => lines[lines.length - 1];
+    const breakLine = () => { if (last().length) lines.push([]); };
+    const walk = (node, pre) => {
+      for (const child of Array.from(node.childNodes)) {
+        if (child.nodeType === 3) {
+          const text = pre ? child.data : child.data.replace(/[ \t\n\r\f]+/g, ' ');
+          if (text.trim() || (text && last().length)) last().push(text);
+        } else if (child.nodeType !== 1) {
+          continue;
+        } else if (child.tagName === 'BR') {
+          lines.push([]);
+        } else if (child.tagName === 'IMG') {
+          last().push(child);
+        } else if (child.tagName === 'BLOCKQUOTE' && !indent(child)) {
+          breakLine();
+          if (!last().length) lines.pop();
+          for (const line of plainLines(child, pre)) lines.push(line.length ? ['> ', ...line] : ['>']);
+          lines.push([]);
+        } else if (BLOCK.has(child.tagName) || child.tagName === 'BLOCKQUOTE') {
+          breakLine();
+          walk(child, pre || child.tagName === 'PRE');
+          breakLine();
+        } else {
+          walk(child, pre);
+        }
+      }
+    };
+    walk(from, pre);
+    if (lines.length > 1 && !last().length) lines.pop();
+    return lines;
+  }
+  const endsOf = (range) => [range.startContainer, range.startOffset, range.endContainer, range.endOffset];
+  const select = ([startNode, startOffset, endNode, endOffset]) => {
+    const range = document.createRange();
+    range.setStart(startNode, startOffset);
+    range.setEnd(endNode, endOffset);
+    const selection = window.getSelection();
+    selection.removeAllRanges();
+    selection.addRange(range);
+  };
+  // The browser's Undo sees only its own editing commands. A change the page makes to a
+  // field itself (a clear, a picture's size, the tidying after a command) is recorded from
+  // `beginStep` to `endStep` as one step, which `undoStep` takes back or does again on the
+  // same nodes, so the browser's own steps before and after it still apply. Commands run
+  // within a step go through `runCommand`: the step keeps the page's changes either side of
+  // them, and Undo hands the command itself back to the browser. Records the watcher hands
+  // over between events (a picture resized by dragging) wait in `seen`.
+  const seen = [];
+  const watcher = new MutationObserver((records) => seen.push(...records));
+  const records = () => seen.splice(0).concat(watcher.takeRecords());
+  const NATIVE = 'native';
+  let step = null;
+  const selected = (into) => {
+    const selection = window.getSelection();
+    const range = selection.rangeCount && selection.getRangeAt(0);
+    return range && into.contains(range.commonAncestorContainer) ? endsOf(range) : null;
+  };
+  // What changed since the last look, as `swap` replays it; `readable`'s marks left out.
+  const changes = () => records()
+    .filter((r) => r.type !== 'attributes' || (r.attributeName !== DIM && r.attributeName !== CLEAR))
+    .map((r) => ({ type: r.type, at: r.target, name: r.attributeName, value: r.oldValue, added: Array.from(r.addedNodes), removed: Array.from(r.removedNodes), next: r.nextSibling, previous: r.previousSibling }));
+  function beginStep(into) {
+    step = { into, parts: [], beforeHtml: bare(into), beforeEnds: selected(into) };
+    watcher.observe(into, { subtree: true, childList: true, attributes: true, attributeOldValue: true, characterData: true, characterDataOldValue: true });
+  }
+  function runCommand(...args) {
+    if (!step) return document.execCommand(...args);
+    const before = changes();
+    if (before.length) step.parts.push(before);
+    const done = document.execCommand(...args);
+    if (records().length) step.parts.push(NATIVE);
+    return done;
+  }
+  function endStep() {
+    if (!step) return;
+    const last = changes();
+    if (last.length) step.parts.push(last);
+    watcher.disconnect();
+    // Only the browser's own commands changed it: its Undo has it all. Or the page alone
+    // changed nothing (alt text closed as it was): no step, and Redo keeps its own.
+    const afterHtml = bare(step.into);
+    const native = step.parts.includes(NATIVE);
+    if (step.parts.some((part) => part !== NATIVE) && (native || afterHtml !== step.beforeHtml)) {
+      undos.push({ ...step, afterHtml, afterEnds: selected(step.into), history: edits });
+      // Each keeps the field twice, pictures and all: the oldest go.
+      if (undos.length > 50) undos.shift();
+      redos.length = 0;
+    }
+    step = null;
+  }
+  // Another draft, or a field shown anew (`into`, else all): the steps were of what it held.
+  function forgetSteps(into) {
+    if (step && (!into || step.into === into)) {
+      watcher.disconnect();
+      records();
+      step = null;
+    }
+    for (const stack of [undos, redos]) {
+      const kept = into ? stack.filter((done) => done.into !== into) : [];
+      stack.splice(0, stack.length, ...kept);
+    }
+  }
+  // Takes back (or, `redo`, does again) a part's changes: last first when undoing.
+  function swap(part, redo) {
+    for (const change of redo ? part : [...part].reverse()) {
+      if (change.type === 'attributes') {
+        const now = change.at.getAttribute(change.name);
+        if (change.value === null) change.at.removeAttribute(change.name);
+        else change.at.setAttribute(change.name, change.value);
+        change.value = now;
+      } else if (change.type === 'characterData') {
+        [change.at.data, change.value] = [change.value, change.at.data];
+      } else {
+        const [out, back] = redo ? [change.removed, change.added] : [change.added, change.removed];
+        out.forEach((node) => node.remove());
+        if (change.next) change.next.before(...back);
+        else if (change.previous) change.previous.after(...back);
+        else change.at.append(...back);
+      }
+    }
+  }
+  const undoStep = (redo) => {
+    const done = stepToUndo(redo);
+    if (!done) return false;
+    (redo ? redos : undos).pop();
+    (redo ? undos : redos).push(done);
+    for (const part of redo ? done.parts : [...done.parts].reverse()) {
+      if (part === NATIVE) document.execCommand(redo ? 'redo' : 'undo');
+      else swap(part, redo);
+    }
+    // Where the browser's history now stands, for the way back.
+    done.history = edits;
+    const ends = redo ? done.afterEnds : done.beforeEnds;
+    if (ends && ends[0].isConnected && ends[2].isConnected) select(ends);
+    readable(done.into);
+    if (picked) pick(picked);
+    return true;
+  };
+  // Every edit of the browser's own on the page (the fields, and the alt text and link
+  // boxes, which share its history) moves its history on; a new one leaves Redo nothing.
+  document.addEventListener('input', (event) => {
+    if (event.inputType === 'historyUndo') edits -= 1;
+    else if (event.inputType === 'historyRedo') edits += 1;
+    else {
+      edits += 1;
+      if (event.target === editor || event.target === sig || event.target === quote
+        || editor.contains(event.target) || sig.contains(event.target) || quote.contains(event.target)) redos.length = 0;
+    }
+  }, true);
+  const lineOf = (nodes) => {
+    const line = document.createElement('div');
+    line.append(...nodes);
+    return line;
+  };
   function clearFormat() {
     const selection = window.getSelection();
     if (!selection.rangeCount || selection.isCollapsed) return;
-    document.execCommand('removeFormat', false, null);
-    const range = selection.getRangeAt(0);
     const into = target();
-    const inside = (el) => {
-      const whole = document.createRange();
-      whole.selectNodeContents(el);
-      return range.compareBoundaryPoints(Range.START_TO_START, whole) <= 0
-        && range.compareBoundaryPoints(Range.END_TO_END, whole) >= 0;
+    const picked = selection.getRangeAt(0);
+    if (!into.contains(picked.commonAncestorContainer)) return;
+    // The selection's ends, found again in a copy of the field.
+    const path = (node) => {
+      const steps = [];
+      for (; node !== into; node = node.parentNode) steps.unshift(Array.prototype.indexOf.call(node.parentNode.childNodes, node));
+      return steps;
     };
-    for (const el of Array.from(into.querySelectorAll('*')).reverse()) {
-      if (!range.intersectsNode(el)) continue;
-      const block = !INLINE.has(el.tagName);
-      if (!block && inside(el)) el.replaceWith(...el.childNodes);
-      else if (el.tagName === 'BLOCKQUOTE' && /margin/.test(el.getAttribute('style') || '')
-        && !/border-left/.test(el.getAttribute('style'))) el.replaceWith(...el.childNodes);
-      else if (block) {
-        el.style.removeProperty('text-align');
-        if (!(el.getAttribute('style') || '').trim()) el.removeAttribute('style');
+    const copy = into.cloneNode(true);
+    const find = (node) => path(node).reduce((at, i) => at.childNodes[i], copy);
+    const range = document.createRange();
+    range.setStart(find(picked.startContainer), picked.startOffset);
+    range.setEnd(find(picked.endContainer), picked.endOffset);
+    // The lines the selection begins and ends partway into, when it spans several.
+    const lineAt = (node) => {
+      const common = range.commonAncestorContainer;
+      for (let el = node.nodeType === 1 ? node : node.parentNode; el && el !== common && common.contains(el); el = el.parentNode) {
+        if (BLOCK.has(el.tagName)) return el;
+      }
+      return null;
+    };
+    const [startLine, endLine] = [lineAt(range.startContainer), lineAt(range.endContainer)];
+    // The selected part comes out, its broken lines and formatting left behind, and goes
+    // back as plain text between two marks.
+    const lines = plainLines(range.extractContents());
+    const [start, end] = [document.createComment(''), document.createComment('')];
+    const plain = document.createDocumentFragment();
+    plain.append(start);
+    lines.forEach((line, i) => {
+      if (i) plain.append(document.createElement('br'));
+      plain.append(...line);
+    });
+    plain.append(end);
+    range.insertNode(plain);
+    // The plain text's first and last lines join the lines the selection began and ended in.
+    if (startLine) {
+      const moved = [start];
+      for (let node = start.nextSibling; node && node !== end && node.nodeName !== 'BR'; node = node.nextSibling) moved.push(node);
+      const br = moved[moved.length - 1].nextSibling;
+      startLine.append(...moved);
+      if (br?.nodeName === 'BR') br.remove();
+    }
+    if (endLine) {
+      const moved = [end];
+      for (let node = end.previousSibling; node && node !== start && node.nodeName !== 'BR'; node = node.previousSibling) moved.unshift(node);
+      const br = moved[0].previousSibling;
+      if (moved.length > 1) {
+        endLine.prepend(...moved);
+        if (br?.nodeName === 'BR') br.remove();
       }
     }
+    // Formatting the plain text still sits in (a bold word half selected) is split around it.
+    for (let el = start.parentNode; el !== copy && INLINE.has(el.tagName); el = start.parentNode) {
+      for (const [side, put] of [['head', 'before'], ['tail', 'after']]) {
+        const part = document.createRange();
+        if (side === 'head') { part.setStart(el, 0); part.setEndBefore(start); } else { part.setStartAfter(end); part.setEnd(el, el.childNodes.length); }
+        const kept = el.cloneNode(false);
+        kept.append(part.extractContents());
+        if (kept.textContent || kept.querySelector('img')) el[put](kept);
+      }
+      el.replaceWith(...el.childNodes);
+    }
+    // The lines it touches lose their own formatting too, as Google Docs' does: a heading or
+    // list item becomes a plain line, alignment and colours come off. A quote stays a quote.
+    for (const mark of [start, end]) {
+      for (let el = mark.parentNode, up; el && el !== copy; el = up) {
+        up = el.parentNode;
+        if (/^(H[1-6]|PRE)$/.test(el.tagName)) {
+          el.replaceWith(lineOf(el.childNodes));
+        } else if (el.tagName === 'LI' && /^[OU]L$/.test(up.tagName)) {
+          // The item leaves its list, which goes on after it.
+          const [list, rest] = [up, up.cloneNode(false)];
+          up = list.parentNode;
+          while (el.nextSibling) rest.appendChild(el.nextSibling);
+          list.after(lineOf(el.childNodes), rest);
+          el.remove();
+          for (const part of [list, rest]) if (!part.children.length) part.remove();
+        } else if (el.tagName === 'BLOCKQUOTE' && indent(el)) {
+          el.replaceWith(...el.childNodes);
+        } else if (el.tagName !== 'BLOCKQUOTE' && !LAYOUT.has(el.tagName)) {
+          el.removeAttribute('style');
+        }
+      }
+    }
+    // Lines the selection emptied (a heading or list item it began or ended in) go.
+    for (const el of Array.from(copy.querySelectorAll('*')).reverse()) {
+      if (LAYOUT.has(el.tagName) || ['BR', 'IMG'].includes(el.tagName) || el.contains(start) || el.contains(end)) continue;
+      if (!el.textContent && !el.querySelector('br, img')) el.remove();
+    }
+    beginStep(into);
+    into.replaceChildren(...copy.childNodes);
+    const again = document.createRange();
+    again.setStartAfter(start);
+    again.setEndBefore(end);
+    start.remove();
+    end.remove();
+    select(endsOf(again));
+    endStep();
     readable(into);
   }
 
@@ -1112,7 +1369,9 @@ a[data-nimbra-dim] { color: var(--link, var(--accent)) !important; }
     const button = event.target.closest('button');
     if (!button || !picked) return;
     if (button.dataset.size) {
+      beginStep(editor);
       sizeTo(picked, widths(picked)[button.dataset.size]);
+      endStep();
       changed();
       place();
     } else if (button.closest('#imgplace')) {
@@ -1146,8 +1405,10 @@ a[data-nimbra-dim] { color: var(--link, var(--accent)) !important; }
     if (!picked) return;
     if (apply) {
       const text = alt.value.trim();
+      beginStep(editor);
       if (text) picked.setAttribute('alt', text);
       else picked.removeAttribute('alt');
+      endStep();
       changed();
     }
     editor.focus();
@@ -1172,6 +1433,7 @@ a[data-nimbra-dim] { color: var(--link, var(--accent)) !important; }
     const ratio = rect.width / Math.max(rect.height, 1);
     const most = Math.max(editor.clientWidth, picked.naturalWidth || 0);
     const [x0, y0] = [event.clientX, event.clientY];
+    beginStep(editor);
     const move = (e) => {
       const dx = (e.clientX - x0) * (left ? -1 : 1);
       const dy = (e.clientY - y0) * (up ? -1 : 1) * ratio;
@@ -1182,6 +1444,7 @@ a[data-nimbra-dim] { color: var(--link, var(--accent)) !important; }
       handle.removeEventListener('pointermove', move);
       handle.removeEventListener('pointerup', done);
       handle.removeEventListener('pointercancel', done);
+      endStep();
       changed();
     };
     handle.addEventListener('pointermove', move);
@@ -1390,7 +1653,7 @@ a[data-nimbra-dim] { color: var(--link, var(--accent)) !important; }
   function styled(command, value) {
     restore();
     document.execCommand('styleWithCSS', false, true);
-    document.execCommand(command, false, value);
+    runCommand(command, false, value);
     document.execCommand('styleWithCSS', false, false);
   }
   for (const id of Object.values(MENUS)) {
@@ -1400,6 +1663,7 @@ a[data-nimbra-dim] { color: var(--link, var(--accent)) !important; }
       const button = event.target.closest('button');
       if (!button) return;
       const into = target();
+      beginStep(into);
       if (button.dataset.reset) {
         // The message's own colour: a mark colour put on, then taken off with what it
         // replaced.
@@ -1431,6 +1695,7 @@ a[data-nimbra-dim] { color: var(--link, var(--accent)) !important; }
         }
         lineSizes(into, size);
       }
+      endStep();
       closeMenus();
       edited();
       state();
@@ -1469,6 +1734,7 @@ a[data-nimbra-dim] { color: var(--link, var(--accent)) !important; }
       }
     }
     sig.replaceChildren(...Array.from(doc.body.childNodes).map((node) => document.importNode(node, true)));
+    forgetSteps(sig);
     const empty = !sig.textContent.trim() && !sig.querySelector('img');
     sigbox.style.display = empty ? 'none' : 'block';
     readable(sig);
@@ -1614,6 +1880,7 @@ a[data-nimbra-dim] { color: var(--link, var(--accent)) !important; }
     load(id, html, quoted, focus) {
       // A picture picked in the text editor lets go: its frame and bar are the page's own.
       pick(null);
+      forgetSteps();
       session = id;
       saved = null;
       field = null;
@@ -1656,6 +1923,7 @@ a[data-nimbra-dim] { color: var(--link, var(--accent)) !important; }
     preview(html) {
       // A picture picked in the text editor lets go: its frame and bar are the page's own.
       pick(null);
+      forgetSteps();
       session += 1;
       saved = null;
       field = null;
@@ -1674,6 +1942,7 @@ a[data-nimbra-dim] { color: var(--link, var(--accent)) !important; }
     source(id, text) {
       // A picture picked in the text editor lets go: its frame and bar are the page's own.
       pick(null);
+      forgetSteps();
       leavePreview();
       session = id;
       saved = null;
@@ -1775,7 +2044,7 @@ a[data-nimbra-dim] { color: var(--link, var(--accent)) !important; }
       closeMenus();
       if (command === 'undo' || command === 'redo') {
         restore();
-        document.execCommand(command);
+        if (!undoStep(command === 'redo')) document.execCommand(command);
         edited();
         state();
         return;
@@ -1829,8 +2098,19 @@ a[data-nimbra-dim] { color: var(--link, var(--accent)) !important; }
     if (event.key === 'Escape') { event.preventDefault(); post({ t: 'key', k: 'esc' }); return true; }
     return false;
   };
+  // Shift-Return breaks the line inside its paragraph, as in Gmail and the other systems'
+  // web views. A Mac's WebKit reads it as Return (AppKit's insertNewline:) and starts a
+  // new paragraph, so the page breaks the line itself. Not while typing is being composed
+  // (an input method's Return is its own).
+  const lineBreak = (event) => {
+    if (event.key !== 'Enter' || !event.shiftKey || event.metaKey || event.ctrlKey
+      || event.altKey || event.isComposing) return false;
+    event.preventDefault();
+    document.execCommand('insertLineBreak');
+    return true;
+  };
   sig.addEventListener('keydown', (event) => {
-    if (appKey(event)) return;
+    if (appKey(event) || lineBreak(event)) return;
     for (const command of ['bold', 'italic', 'underline', 'link']) {
       if (is(event, command)) { event.preventDefault(); field = sig; window.nimbra.exec(command); return; }
     }
@@ -1838,7 +2118,7 @@ a[data-nimbra-dim] { color: var(--link, var(--accent)) !important; }
   // The quoted message, edited and formatted in place: parts of it, or all of it, can go.
   quote.addEventListener('focus', () => post({ t: 'focus', s: session }));
   quote.addEventListener('keydown', (event) => {
-    if (appKey(event)) return;
+    if (appKey(event) || lineBreak(event)) return;
     for (const command of ['bold', 'italic', 'underline', 'link']) {
       if (is(event, command)) { event.preventDefault(); field = quote; window.nimbra.exec(command); return; }
     }
@@ -1990,9 +2270,12 @@ a[data-nimbra-dim] { color: var(--link, var(--accent)) !important; }
     // By the key's place, as `is` reads keys: with Shift, ⇧7 types "&" on most layouts.
     else if (mod && event.shiftKey && pressed(event) === '7') run('insertOrderedList');
     else if (mod && event.shiftKey && pressed(event) === '8') run('insertUnorderedList');
-    else if (mod && key === 'z') {
+    else if (lineBreak(event)) return;
+    else if (mod && (key === 'z' || (!MAC && key === 'y'))) {
+      // Off the Mac, Ctrl+Y redoes too.
+      const redo = event.shiftKey || key === 'y';
       event.preventDefault();
-      document.execCommand(event.shiftKey ? 'redo' : 'undo');
+      if (!undoStep(redo)) document.execCommand(redo ? 'redo' : 'undo');
       changed();
       state();
     } else if (event.key === 'Tab') {

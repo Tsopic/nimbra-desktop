@@ -103,6 +103,40 @@ compose-smime-missing =
         [one] Não é possível criptografar para { $addresses }: ainda não há certificado para este endereço. Uma mensagem assinada vinda dele traz um.
        *[other] Não é possível criptografar para { $addresses }: ainda não há certificados para estes endereços. Uma mensagem assinada vinda de cada um traz um.
     }
+compose-openpgp-sign = Assinar com sua chave OpenPGP
+compose-openpgp-signed = Assinado com sua chave OpenPGP
+compose-openpgp-attach-key = Anexar minha chave pública
+compose-openpgp-key-attached = Sua chave pública está anexada
+compose-openpgp-key-not-attached = Não foi possível anexar sua chave pública.
+compose-openpgp-no-key = Esta mensagem pede para ser assinada ou criptografada, mas esta conta não tem chave OpenPGP neste { -device }. Desative as duas opções ou adicione uma chave em Ajustes.
+compose-openpgp-missing =
+    { $count ->
+        [one] Não é possível criptografar para { $addresses }: ainda não há chave OpenPGP para este endereço.
+       *[other] Não é possível criptografar para { $addresses }: ainda não há chaves OpenPGP para estes endereços.
+    }
+compose-openpgp-find =
+    { $count ->
+        [one] Buscar chave
+       *[other] Buscar chaves
+    }
+compose-openpgp-finding =
+    { $count ->
+        [one] Buscando a chave…
+       *[other] Buscando as chaves…
+    }
+compose-openpgp-none-on-domain =
+    { $count ->
+        [one] O próprio domínio deste endereço não publica uma chave. Você pode buscar no keys.openpgp.org, que então fica sabendo de quem é a chave que você procurou.
+       *[other] Os próprios domínios destes endereços não publicam chaves. Você pode buscar no keys.openpgp.org, que então fica sabendo de quem são as chaves que você procurou.
+    }
+compose-openpgp-none-on-server =
+    { $count ->
+        [one] O keys.openpgp.org também não tem chave para este endereço. Peça que a pessoa envie a chave dela para você, ou desative Criptografar.
+       *[other] O keys.openpgp.org também não tem chaves para estes endereços. Peça que as pessoas enviem as chaves delas para você, ou desative Criptografar.
+    }
+compose-openpgp-search-server = Buscar no keys.openpgp.org
+compose-openpgp-search-failed = A busca não funcionou: { $error }
+compose-openpgp-found = Chaves encontradas. Agora você pode enviar a mensagem criptografada.
 compose-format-undo = Desfazer
 compose-format-redo = Refazer
 compose-format-font = Fonte

@@ -169,17 +169,21 @@ impl SettingsWindow {
                 })),
             )
             .child(
-                button(
+                copied_mark(
+                    button(
+                        t,
+                        ButtonKind::Secondary,
+                        &setting!(
+                            Diagnostics,
+                            "diagnostics-copy",
+                            "settings-diagnostics-copy",
+                            keywords = ["diagnostics", "report"]
+                        )
+                        .label(),
+                        None,
+                    ),
+                    self.just_copied("diagnostics-copy"),
                     t,
-                    ButtonKind::Secondary,
-                    &setting!(
-                        Diagnostics,
-                        "diagnostics-copy",
-                        "settings-diagnostics-copy",
-                        keywords = ["diagnostics", "report"]
-                    )
-                    .label(),
-                    None,
                 )
                 .id("diagnostics-copy")
                 .debug_selector(|| "diagnostics-copy".into())
@@ -191,7 +195,8 @@ impl SettingsWindow {
                     let Some((_, report)) = &this.diagnostics else {
                         return;
                     };
-                    cx.write_to_clipboard(gpui::ClipboardItem::new_string(report.text.clone()));
+                    let text = report.text.clone();
+                    this.copy_text("diagnostics-copy", text, cx);
                     this.diagnostics_note = Some(t!(
                         "settings-diagnostics-copied",
                         address = diagnostics::SUPPORT

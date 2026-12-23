@@ -72,6 +72,12 @@ fn install_folders() -> Vec<PathBuf> {
         if let Some(home) = &home {
             out.push(home.join(".local\\bin"));
         }
+        if let Some(roaming) = std::env::var_os("APPDATA") {
+            // Claude Code from npm: npm's own folder has only a script that starts this one.
+            out.push(
+                PathBuf::from(roaming).join("npm\\node_modules\\@anthropic-ai\\claude-code\\bin"),
+            );
+        }
         if let Some(local) = std::env::var_os("LOCALAPPDATA") {
             let local = PathBuf::from(local);
             out.push(local.join("Programs\\OpenAI\\Codex\\bin"));
@@ -148,5 +154,17 @@ mod tests {
         let path = child_path(Path::new("/opt/tools/bin/claude"));
         let first = std::env::split_paths(&path).next().unwrap();
         assert_eq!(first, PathBuf::from("/opt/tools/bin"));
+    }
+}
+
+#[cfg(all(test, windows))]
+mod windows_tests {
+    use super::*;
+
+    #[test]
+    fn claude_code_from_npm_is_looked_for() {
+        let roaming = PathBuf::from(std::env::var_os("APPDATA").unwrap());
+        let folder = roaming.join("npm\\node_modules\\@anthropic-ai\\claude-code\\bin");
+        assert!(folders().contains(&folder));
     }
 }

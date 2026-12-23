@@ -58,6 +58,7 @@ accounts-fastmail-title = Fastmail входит по API-токену
 accounts-fastmail-body = Создайте токен в настройках Fastmail с доступом к Mail и к Email submission, чтобы Nimbra могла отправлять письма. Ваш пароль остаётся у Fastmail.
 accounts-jmap-title = Этот сервер поддерживает JMAP
 accounts-jmap-body = Войдите с паролем. Если ваш провайдер выдаёт пароли приложений или API-ключи, подойдут и они.
+accounts-jmap-foreign = Сервер JMAP, указанный для { $asked }: { $name }. Он принадлежит другой организации. Возможно, кто-то выдаёт себя за вашего провайдера, чтобы получить ваш пароль. Продолжайте с этим сервером, только если его вам дал провайдер.
 accounts-make-api-token = Создать API-токен
 accounts-google-review-title = Google ещё проверяет Nimbra
 accounts-google-review-body = А пока добавьте Gmail с паролем приложения. Это займёт минуту, нужна включённая двухэтапная аутентификация.
@@ -72,6 +73,8 @@ accounts-takes-tokens = Этот сервер также принимает API-
 accounts-use-token-instead = Войти с API-токеном
 accounts-has-jmap = Этот сервер также поддерживает JMAP.
 accounts-use-jmap-instead = Использовать JMAP
+accounts-manual-prompt = Знаете настройки сервера?
+accounts-manual-setup = Настроить вручную
 
 ## The form’s fields and buttons.
 
@@ -80,6 +83,7 @@ accounts-password = Пароль
 accounts-app-password = Пароль приложения
 accounts-api-token = API-токен
 accounts-user-name = Имя пользователя
+accounts-jmap-server = Сервер JMAP
 accounts-incoming = Входящая (IMAP)
 accounts-outgoing = Исходящая (SMTP)
 accounts-port = Порт
@@ -131,6 +135,10 @@ accounts-oauth-missing = Для аккаунтов { $provider } нужен со
 accounts-microsoft-off = Вход через Microsoft отключён в этой предварительной версии.
 accounts-microsoft-unreachable = Почтовый сервер Microsoft недоступен. Проверьте подключение и повторите попытку.
 accounts-no-jmap = Nimbra не удалось найти сервер JMAP для этого адреса. Проверьте адрес или добавьте его в разделе «Другой адрес» с паролем.
+accounts-jmap-not-found = Nimbra не удалось найти сервер JMAP для этого адреса. Введите его адрес выше или переключитесь на IMAP.
+accounts-jmap-server-missing = Введите адрес сервера JMAP.
+accounts-jmap-server-https = Сервер JMAP должен использовать HTTPS.
+accounts-jmap-server-invalid = Это не адрес сервера JMAP.
 accounts-google-app-password-only = Введите пароль приложения из аккаунта Google. Nimbra пока не может использовать вход через Google для новых аккаунтов.
 accounts-server-unreachable = Сервер недоступен. Проверьте подключение и повторите попытку.
 accounts-icloud-custom-domain = Для адреса на вашем собственном домене iCloud использует при входе ваш адрес iCloud, а не этот. Введите его как имя пользователя ниже (он заканчивается на @icloud.com, @me.com или @mac.com) и используйте пароль для приложения с account.apple.com.
@@ -164,12 +172,17 @@ accounts-certificate-other-name = { $which ->
         [incoming] Сертификат сервера входящей почты (IMAP) выдан на другое имя: { $name }. Nimbra может использовать это имя и проверит сертификат как обычно.
        *[outgoing] Сертификат сервера исходящей почты (SMTP) выдан на другое имя: { $name }. Nimbra может использовать это имя и проверит сертификат как обычно.
     }
+# The same, but { $name } is a name of another organisation than the server asked for, { $asked }: its host, or an attacker. The button only fills in the name.
+accounts-certificate-foreign-name = { $which ->
+        [incoming] Сервер входящей почты (IMAP) для { $asked } показал сертификат для { $name }, который принадлежит другой организации. Возможно, кто-то выдаёт себя за вашего провайдера, чтобы получить ваш пароль. Продолжайте с этим именем, только если его вам дал провайдер.
+       *[outgoing] Сервер исходящей почты (SMTP) для { $asked } показал сертификат для { $name }, который принадлежит другой организации. Возможно, кто-то выдаёт себя за вашего провайдера, чтобы получить ваш пароль. Продолжайте с этим именем, только если его вам дал провайдер.
+    }
 # A server on this computer (a program such as Proton Mail Bridge) has a certificate of its own. { $fingerprint } is its SHA-256 fingerprint.
 accounts-certificate-local = { $which ->
         [incoming] У сервера входящей почты (IMAP) на этом компьютере ({ $host }) свой сертификат, как у Proton Mail Bridge. Доверяйте ему, только если вы настроили такую программу. SHA-256: { $fingerprint }
        *[outgoing] У сервера исходящей почты (SMTP) на этом компьютере ({ $host }) свой сертификат, как у Proton Mail Bridge. Доверяйте ему, только если вы настроили такую программу. SHA-256: { $fingerprint }
     }
-# The button under accounts-certificate-other-name.
+# The button under accounts-certificate-other-name and accounts-certificate-foreign-name.
 accounts-certificate-use-host = Использовать { $name }
 # The button under accounts-certificate-local.
 accounts-certificate-trust = Доверять этому сертификату

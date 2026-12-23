@@ -41,6 +41,7 @@ shortcuts-action-report-spam = Rapportér spam
 shortcuts-action-find-from = Find mail fra afsenderen
 shortcuts-action-find-with = Find al mail med afsenderen
 shortcuts-action-find-subject = Find mail med samme emne
+shortcuts-action-copy-sender = Kopiér afsenderens adresse
 shortcuts-action-reader-images = Vis eller skjul billeder i læsevisning
 shortcuts-action-undo = Fortryd
 shortcuts-action-sidebar-move-up = Flyt en række i indholdsoversigten op

@@ -28,6 +28,24 @@ impl Nimbra {
         scheduled_box::waiting(lists, shown, every)
     }
 
+    /// The drafts of `account` set to go out later: those waiting, and those still being
+    /// saved to wait (`After::Schedule`).
+    pub(super) fn leaving_later(&self, account: &str) -> Vec<String> {
+        let saving = self
+            .parked
+            .iter()
+            .map(|(_, composer)| composer)
+            .filter(|c| matches!(c.after_save, Some(After::Schedule(_))))
+            .filter(|c| c.account.as_deref().unwrap_or(&self.account_id) == account)
+            .filter_map(|c| c.draft_id.clone());
+        self.waiting(true)
+            .into_iter()
+            .filter(|w| w.account == account)
+            .map(|w| w.item.draft_id)
+            .chain(saving)
+            .collect()
+    }
+
     /// What Scheduled lists: `waiting`, of every account of the Space shown only (sending
     /// goes by `waiting` itself, whatever Space is shown).
     pub(super) fn waiting_listed(&self, every: bool) -> Vec<Waiting> {
@@ -304,6 +322,10 @@ impl Nimbra {
             this.update(cx, |this, cx| {
                 if this.account_gen == generation {
                     this.scheduled_away = lists;
+                    // Sent when due whichever account is shown, as soon as Nimbra opens.
+                    if this.scheduled_away.values().any(|list| !list.is_empty()) {
+                        this.watch_schedule(cx);
+                    }
                     this.scheduled_changed(cx);
                 }
             })

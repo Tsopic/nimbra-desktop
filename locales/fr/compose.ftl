@@ -103,6 +103,40 @@ compose-smime-missing =
         [one] Impossible de chiffrer pour { $addresses } : il n’existe pas encore de certificat pour cette adresse. Un message signé de sa part en apporte un.
        *[other] Impossible de chiffrer pour { $addresses } : il n’existe pas encore de certificats pour ces adresses. Un message signé de chacune en apporte un.
     }
+compose-openpgp-sign = Signer avec votre clé OpenPGP
+compose-openpgp-signed = Signé avec votre clé OpenPGP
+compose-openpgp-attach-key = Joindre ma clé publique
+compose-openpgp-key-attached = Votre clé publique est jointe
+compose-openpgp-key-not-attached = Votre clé publique n’a pas pu être jointe.
+compose-openpgp-no-key = Ce message doit être signé ou chiffré, mais ce compte n’a pas de clé OpenPGP sur votre { -device }. Désactivez les deux, ou ajoutez une clé dans Réglages.
+compose-openpgp-missing =
+    { $count ->
+        [one] Impossible de chiffrer pour { $addresses } : il n’existe pas encore de clé OpenPGP pour cette adresse.
+       *[other] Impossible de chiffrer pour { $addresses } : il n’existe pas encore de clés OpenPGP pour ces adresses.
+    }
+compose-openpgp-find =
+    { $count ->
+        [one] Trouver la clé
+       *[other] Trouver les clés
+    }
+compose-openpgp-finding =
+    { $count ->
+        [one] Recherche de la clé…
+       *[other] Recherche des clés…
+    }
+compose-openpgp-none-on-domain =
+    { $count ->
+        [one] Son propre domaine ne publie pas de clé. Vous pouvez chercher sur keys.openpgp.org, qui saura alors de qui vous cherchiez la clé.
+       *[other] Leurs propres domaines ne publient pas de clés. Vous pouvez chercher sur keys.openpgp.org, qui saura alors de qui vous cherchiez les clés.
+    }
+compose-openpgp-none-on-server =
+    { $count ->
+        [one] keys.openpgp.org n’a pas non plus de clé pour cette adresse. Demandez-lui de vous envoyer sa clé, ou désactivez Chiffrer.
+       *[other] keys.openpgp.org n’a pas non plus de clés pour ces adresses. Demandez-leur de vous envoyer leurs clés, ou désactivez Chiffrer.
+    }
+compose-openpgp-search-server = Chercher sur keys.openpgp.org
+compose-openpgp-search-failed = La recherche n’a pas fonctionné : { $error }
+compose-openpgp-found = Clés trouvées. Vous pouvez maintenant envoyer le message chiffré.
 compose-format-undo = Annuler
 compose-format-redo = Rétablir
 compose-format-font = Police

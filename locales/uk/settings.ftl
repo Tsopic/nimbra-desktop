@@ -24,6 +24,7 @@ settings-cancel = Скасувати
 # (a sample person's name), an added address's name, and the search fields.
 settings-signature-name-placeholder = Без назви
 settings-address-name-placeholder = Тарас Шевченко
+settings-always-bcc-placeholder = archive@example.com
 settings-alias-name-placeholder = Ім’я
 settings-search = Пошук параметрів
 settings-shortcuts-search = Пошук скорочень
@@ -271,6 +272,9 @@ settings-scrollbars = Показувати смуги прокрутки
 settings-scrollbars-detail = Смуга біля кожного списку й листа, що прокручується: видно, де ви, і її можна перетягувати.
 settings-app-icon = Іконка програми
 settings-inbox-type = Тип вхідних
+settings-inbox-categories-off = Вимк.
+settings-inbox-categories-categories = Категорії
+settings-inbox-categories-important-other = Важливі та інше
 settings-inbox-default = Стандартний
 settings-inbox-starred-first = Спершу із зірочкою
 settings-reading-pane = Панель читання
@@ -373,6 +377,9 @@ settings-mark-read-after =
 settings-mark-read-manually = Вручну
 settings-space-next-unread = Пробіл відкриває наступне непрочитане
 settings-space-next-unread-detail = У кінці листа пробіл переходить до наступної непрочитаної розмови.
+settings-attachments = Показувати вкладення
+settings-attachments-below = Під листом
+settings-attachments-above = Над листом
 settings-original = Показувати оригінальне форматування
 settings-original-detail = Натисніть ⇧V, щоб перемкнути один лист.
 settings-images = Завантажувати віддалені зображення
@@ -407,6 +414,8 @@ settings-addresses-account-jmap = Адреси, з яких цей обліко�
 settings-addresses-account-other = Інші адреси, з яких надсилає цей обліковий запис. Відповідь іде з тієї, на яку надійшов лист.
 settings-addresses-name = Ваше ім’я
 settings-addresses-name-detail = Листи з цієї адреси надсилаються з ним, як-от «Тарас Шевченко <taras@shevchenko.com>». Залиште порожнім, щоб надсилати лише адресу.
+settings-always-bcc = Завжди прихована копія
+settings-always-bcc-detail = Кожен лист з цього облікового запису, разом із відповідями й пересиланнями, іде на ці адреси прихованою копією. Розділяйте їх комами. Прибрати адресу з листа можна в полі «Прихована копія».
 # { $address } is where replies go.
 settings-addresses-reply-to = Відповіді йдуть на { $address }
 # A pill beside an address that Gmail lists.
@@ -464,6 +473,8 @@ settings-signature-mode-a11y = Формат підпису
 settings-signature-text-hint = Форматується як лист: { -mod }B, { -mod }I, { -mod }U і { -mod }K для посилань.
 settings-signature-html-hint = Скрипти, форми й небезпечні посилання вилучаються під час збереження.
 settings-signature-preview-hint = Зображення зберігаються на цьому { -device }.
+settings-signature-image-private = Не вдалося завантажити зображення: його адреса в приватній мережі. Додайте його з файлу за допомогою «Додати зображення…».
+settings-signature-image-failed = Не вдалося завантажити зображення. Перевірте його адресу або спробуйте ще раз за допомогою «Оновити зображення».
 settings-signature-refresh-images = Оновити зображення
 settings-signature-ai-tip = Створити з допомогою з текстом
 settings-signature-ai-placeholder = Опишіть підпис: ім’я, посада, телефон, посилання…
@@ -747,6 +758,13 @@ settings-account-color = Колір
 settings-account-color-detail = Забарвлює виділення на бічній панелі, поки показано цей обліковий запис.
 settings-account-avatar-color = Колір аватара
 settings-account-avatar-color-detail = Фон ваших ініціалів усюди, де немає фото, і у ваших листах теж.
+settings-inbox-categories = Категорії вхідних
+settings-inbox-categories-detail = Категорії (Люди, Сповіщення, Розсилки) або Важливі та Інше.
+settings-gmail-sorting = Сортувати й у Gmail
+settings-gmail-sorting-detail = Прибирає автоматичні листи з категорії «Основні» у самому Gmail і дає змогу вибрати, куди потрапляють листи відправника.
+settings-important-only = Сповіщати лише про важливу пошту
+settings-important-only-categories = Лише Люди та Сповіщення.
+settings-important-only-important = Лише Важливі.
 settings-mailbox-behaviors = Поведінка скриньок
 settings-mailbox-behavior = Поведінка скриньки
 settings-mailbox-archive = Архів
@@ -910,6 +928,84 @@ settings-smime-keychain = Не вдалося зберегти сертифік�
         [windows] у Диспетчері облікових даних Windows
        *[linux] у в’язці ключів входу
     }.
+settings-openpgp = OpenPGP
+settings-openpgp-key = Ключ
+settings-openpgp-key-detail = Підписуйте свою пошту й читайте пошту, зашифровану для вас. Створіть ключ або імпортуйте свій як файл .asc, .gpg або .key.
+settings-openpgp-create = Створити ключ
+settings-openpgp-creating = Створення…
+settings-openpgp-import = Імпортувати…
+settings-openpgp-import-prompt = Імпортувати
+settings-openpgp-import-button = Імпортувати
+settings-openpgp-cancel = Скасувати
+settings-openpgp-passphrase = Парольна фраза для { $file }
+settings-openpgp-passphrase-detail = Цей ключ захищено парольною фразою. Nimbra запитає її один раз і збереже ключ { $os ->
+        [macos] у Зв’язці ключів
+        [windows] у Диспетчері облікових даних Windows
+       *[linux] у в’язці ключів входу
+    }, але ніколи не зберігає сам файл чи його парольну фразу.
+settings-openpgp-passphrase-placeholder = Парольна фраза
+settings-openpgp-fingerprint = Відбиток { $fingerprint }
+settings-openpgp-details = { $algorithm }, створено { $created }
+settings-openpgp-details-expires = { $algorithm }, створено { $created }, дійсний до { $expires }
+settings-openpgp-public = Відкритий ключ
+settings-openpgp-public-detail = Поділіться ним, щоб інші могли шифрувати для вас пошту й перевіряти ваш підпис.
+settings-openpgp-export = Експортувати…
+settings-openpgp-backup = Резервна копія секретного ключа
+settings-openpgp-backup-detail = Будь-хто з цим файлом зможе читати пошту, зашифровану для вас, і підписувати від вашого імені. Зберігайте його в безпечному місці.
+settings-openpgp-backup-button = Створити копію…
+settings-openpgp-backup-passphrase = Парольна фраза для резервної копії
+settings-openpgp-backup-passphrase-detail = Захищає файл. Вона знадобиться, щоб знову імпортувати ключ. Залиште поле порожнім, щоб зберегти ключ без неї.
+settings-openpgp-backup-file = secret
+settings-openpgp-save = Зберегти…
+settings-openpgp-saved = Збережено як «{ $name }».
+settings-openpgp-not-saved = Не вдалося зберегти файл: { $error }
+settings-openpgp-remove = Вилучити
+settings-openpgp-remove-ask = Вилучити ключ OpenPGP для { $address }?
+settings-openpgp-remove-detail = Пошта, зашифрована для нього, не відкриється на цьому { -device }, доки ви знову його не імпортуєте. Якщо це його єдина копія, спершу створіть резервну копію.
+settings-openpgp-scheme = Для нових листів
+settings-openpgp-scheme-detail = Цей обліковий запис має сертифікат S/MIME і ключ OpenPGP. Виберіть, чим підписувати й шифрувати нові листи.
+settings-openpgp-sign = Підписувати нові листи за допомогою OpenPGP
+settings-openpgp-sign-detail = Одержувачі бачитимуть, що лист від вас і його не змінено.
+settings-openpgp-encrypt = Шифрувати нові листи за допомогою OpenPGP
+settings-openpgp-encrypt-detail = Прочитати їх зможуть лише одержувачі, чий ключ OpenPGP є в Nimbra.
+settings-openpgp-unreadable = Цей файл не є ключем OpenPGP.
+settings-openpgp-wrong-passphrase = Ця парольна фраза не відмикає ключ.
+settings-openpgp-no-secret = Це відкритий ключ. Імпортуйте секретний ключ, щоб підписувати листи й читати зашифровану пошту.
+settings-openpgp-not-for-address = Цей ключ призначено для іншої адреси, а не для адреси цього облікового запису.
+settings-openpgp-unusable = Термін дії цього ключа минув, ключ відкликано або його не можна використати.
+settings-openpgp-keychain = Не вдалося зберегти ключ { $os ->
+        [macos] у Зв’язці ключів
+        [windows] у Диспетчері облікових даних Windows
+       *[linux] у в’язці ключів входу
+    }.
+settings-openpgp-not-created = Не вдалося створити ключ: { $error }
+settings-openpgp-people = Ключі OpenPGP інших людей
+settings-openpgp-people-detail = Ключі, якими Nimbra шифрує пошту для інших людей і перевіряє їхні підписи.
+settings-openpgp-people-import-title = Імпорт відкритого ключа
+settings-openpgp-people-empty = Ключів ще немає
+settings-openpgp-people-empty-detail = Nimbra додає ключ, коли ви його імпортуєте, знаходите під час написання листа або додаєте з листа.
+settings-openpgp-people-added =
+    { $count ->
+        [one] Додано { $count } ключ.
+        [few] Додано { $count } ключі.
+        [many] Додано { $count } ключів.
+       *[other] Додано { $count } ключа.
+    }
+settings-openpgp-origin-imported = Імпортовано
+settings-openpgp-origin-autocrypt = З листів власника
+settings-openpgp-origin-wkd = З домену власника
+settings-openpgp-origin-keyserver = З keys.openpgp.org
+settings-openpgp-origin-attached = Долучено до листа
+settings-openpgp-origin-manual = Додано вами
+settings-openpgp-trust-unverified = Не перевірено
+settings-openpgp-trust-verified = Перевірено
+settings-openpgp-trust-changed = Змінено
+settings-openpgp-verify = Перевірити…
+settings-openpgp-verify-ask = Звірте цей відбиток із { $address }
+settings-openpgp-verify-detail = Попросіть власника прочитати вам свій відбиток особисто або під час дзвінка. Позначайте ключ як перевірений, лише якщо збігається кожна група.
+settings-openpgp-mark-verified = Позначити як перевірений
+settings-openpgp-remove-key-ask = Вилучити ключ для { $address }?
+settings-openpgp-remove-key-detail = Пошту для { $address } не вдасться зашифрувати, доки в Nimbra знову не з’явиться ключ для цієї адреси.
 settings-attachment-reminder = Нагадування про вкладення
 settings-attachment-reminder-detail = Перед надсиланням питає, якщо лист згадує вкладення, але його немає.
 settings-compose-in-window = Відкривати нові листи й відповіді в новому вікні

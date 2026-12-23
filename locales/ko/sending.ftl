@@ -3,6 +3,7 @@
 
 # The undo pill while a sent message can still be taken back.
 sending-sending = 보내는 중…
+sending-recovery-incomplete = Nimbra가 대기 중인 메시지를 모두 확인하지 못했습니다. 다시 보내기 전에 보낸 편지함과 임시 보관함을 확인하세요.
 sending-sent = 메시지를 보냈습니다.
 # { $subject } is the message's subject, shortened.
 sending-sent-waiting = 대기 중이던 “{ $subject }” 메시지를 보냈습니다.

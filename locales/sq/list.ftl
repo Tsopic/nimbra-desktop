@@ -134,6 +134,7 @@ list-filters-a11y = Filtër
 list-row-a11y = { $sender }, { $subject }, { $time }
 list-row-unread-a11y = E palexuar
 list-row-starred-a11y = E preferuar
+list-row-draft = Skicë
 list-row-more-people-a11y =
     { $n ->
         [one] { $sender } dhe { $n } tjetër

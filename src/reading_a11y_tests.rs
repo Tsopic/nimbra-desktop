@@ -253,6 +253,46 @@ fn an_earlier_message_folded_is_a_button_that_opens_it_and_open_is_an_article() 
 }
 
 #[test]
+fn a_reply_never_sent_is_said_to_be_a_draft_wherever_it_is_in_the_conversation() {
+    let fake = nimbra_core::testing::Fake::new("me@example.com");
+    // Saved by an assistant or another mail app: no composer here knows of these drafts.
+    let first = crate::app::composer::now_ms() - 60_000;
+    for (after, message, label) in [
+        (0, "m1", "INBOX"),
+        (1_000, "m2", "DRAFT"),
+        (2_000, "m3", "SENT"),
+        (3_000, "m4", "DRAFT"),
+    ] {
+        fake.add_message("t1", message, &[label], first + after);
+    }
+    let mut app = gpui::TestAppContext::single();
+    let (_one, _ids, nimbra, cx) = crate::app::app_tests::launched_with(&mut app, &[fake]);
+    screen_reader_on(cx);
+    open_the_top(cx);
+    redraw(cx);
+    let said = |k: usize, nimbra: &Entity<Nimbra>, cx: &mut gpui::VisualTestContext| {
+        nimbra.read_with(cx, |n, _| n.message_said(&n.mails[n.selected], k))
+    };
+    let whose = |sender: &str, draft: bool, said: &str| {
+        let start = if draft {
+            t!("reading-message-draft-a11y", sender = sender, when = "")
+        } else {
+            t!("reading-message-a11y", sender = sender, when = "")
+        };
+        assert!(
+            said.starts_with(start.as_str()),
+            "{said:?} is not {start:?}"
+        );
+    };
+    let latest = said(0, &nimbra, cx);
+    whose("Sender m4", true, &latest);
+    whose("Sender m3", false, &said(1, &nimbra, cx));
+    whose("Sender m2", true, &said(2, &nimbra, cx));
+    whose("Sender m1", false, &said(3, &nimbra, cx));
+    A11yTree::of(cx).expect("Article", &latest);
+}
+
+#[test]
 fn a_screen_reader_pressing_star_stars_the_conversation() {
     let mut app = gpui::TestAppContext::single();
     let (_one, nimbra, cx) = reading(&mut app);

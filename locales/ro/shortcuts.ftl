@@ -41,6 +41,7 @@ shortcuts-action-report-spam = Raportează ca spam
 shortcuts-action-find-from = Găsește e-mailurile de la expeditor
 shortcuts-action-find-with = Găsește toate e-mailurile cu expeditorul
 shortcuts-action-find-subject = Găsește e-mailurile cu același subiect
+shortcuts-action-copy-sender = Copiază adresa expeditorului
 shortcuts-action-reader-images = Afișează sau ascunde imaginile în vizualizarea cititor
 shortcuts-action-undo = Anulează
 shortcuts-action-sidebar-move-up = Mută în sus un rând din bara laterală

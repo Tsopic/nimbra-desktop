@@ -144,6 +144,7 @@ list-filters-a11y = Filtr
 list-row-a11y = { $sender }, { $subject }, { $time }
 list-row-unread-a11y = Nieprzeczytane
 list-row-starred-a11y = Oznaczone gwiazdką
+list-row-draft = Wersja robocza
 list-row-more-people-a11y =
     { $n ->
         [one] { $sender } i { $n } inna osoba

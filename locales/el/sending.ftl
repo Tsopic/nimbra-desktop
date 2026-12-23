@@ -3,6 +3,7 @@
 
 # The undo pill while a sent message can still be taken back.
 sending-sending = Αποστολή…
+sending-recovery-incomplete = Το Nimbra δεν μπόρεσε να ελέγξει όλα τα μηνύματα σε αναμονή. Δείτε τα Απεσταλμένα και τα Πρόχειρα πριν στείλετε ξανά.
 sending-sent = Το μήνυμα στάλθηκε.
 # { $subject } is the message's subject, shortened.
 sending-sent-waiting = Στάλθηκε το «{ $subject }», που περίμενε.

@@ -41,6 +41,7 @@ shortcuts-action-report-spam = Zgłoś spam
 shortcuts-action-find-from = Znajdź pocztę od nadawcy
 shortcuts-action-find-with = Znajdź całą pocztę z nadawcą
 shortcuts-action-find-subject = Znajdź pocztę z tym samym tematem
+shortcuts-action-copy-sender = Kopiuj adres nadawcy
 shortcuts-action-reader-images = Pokaż lub ukryj obrazy w widoku czytnika
 shortcuts-action-undo = Cofnij
 shortcuts-action-sidebar-move-up = Przesuń wiersz paska bocznego w górę

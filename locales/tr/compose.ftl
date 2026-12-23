@@ -103,6 +103,40 @@ compose-smime-missing =
         [one] { $addresses } için şifrelenemiyor: bu adres için henüz sertifika yok. Bu adresten gelen imzalı bir ileti sertifikayı getirir.
        *[other] { $addresses } için şifrelenemiyor: bu adresler için henüz sertifika yok. Her birinden gelen imzalı bir ileti birer sertifika getirir.
     }
+compose-openpgp-sign = OpenPGP anahtarınızla imzala
+compose-openpgp-signed = OpenPGP anahtarınızla imzalandı
+compose-openpgp-attach-key = Açık anahtarımı ekle
+compose-openpgp-key-attached = Açık anahtarınız eklendi
+compose-openpgp-key-not-attached = Açık anahtarınız eklenemedi.
+compose-openpgp-no-key = Bu iletinin imzalanması veya şifrelenmesi isteniyor, ancak bu hesabın bu { -device } üzerinde OpenPGP anahtarı yok. İkisini de kapatın ya da Ayarlar’da bir anahtar ekleyin.
+compose-openpgp-missing =
+    { $count ->
+        [one] { $addresses } için şifrelenemiyor: bu adres için henüz OpenPGP anahtarı yok.
+       *[other] { $addresses } için şifrelenemiyor: bu adresler için henüz OpenPGP anahtarı yok.
+    }
+compose-openpgp-find =
+    { $count ->
+        [one] Anahtarı bul
+       *[other] Anahtarları bul
+    }
+compose-openpgp-finding =
+    { $count ->
+        [one] Anahtar aranıyor…
+       *[other] Anahtarlar aranıyor…
+    }
+compose-openpgp-none-on-domain =
+    { $count ->
+        [one] Bu adresin kendi alan adı bir anahtar yayınlamıyor. keys.openpgp.org’da arayabilirsiniz; bu durumda o hizmet kimin anahtarını aradığınızı öğrenir.
+       *[other] Bu adreslerin kendi alan adları anahtar yayınlamıyor. keys.openpgp.org’da arayabilirsiniz; bu durumda o hizmet kimlerin anahtarlarını aradığınızı öğrenir.
+    }
+compose-openpgp-none-on-server =
+    { $count ->
+        [one] keys.openpgp.org’da da bu adres için anahtar yok. Kişiden anahtarını size göndermesini isteyin ya da Şifrele’yi kapatın.
+       *[other] keys.openpgp.org’da da bu adresler için anahtar yok. Kişilerden anahtarlarını size göndermelerini isteyin ya da Şifrele’yi kapatın.
+    }
+compose-openpgp-search-server = keys.openpgp.org’da ara
+compose-openpgp-search-failed = Arama başarısız oldu: { $error }
+compose-openpgp-found = Anahtarlar bulundu. Artık şifreli gönderebilirsiniz.
 compose-format-undo = Geri al
 compose-format-redo = Yinele
 compose-format-font = Yazı tipi

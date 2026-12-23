@@ -139,6 +139,7 @@ reading-aside-in-trash-or-spam =
 reading-aside-show = Afficher
 reading-message-deleted = Supprimé
 reading-message-in-spam = Dans le spam
+reading-message-draft = Brouillon
 reading-aside-hide = Masquer
 # The line standing for the folded middle of a long conversation.
 reading-hidden-messages =
@@ -235,6 +236,18 @@ reading-smime-mismatch-detail = La signature est valide, mais son certificat con
 reading-smime-invalid-detail = Le message a changé après sa signature, ou la signature est endommagée.
 reading-smime-encrypted-detail = Ce message a été chiffré pour vous, et déchiffré sur votre { -device }.
 reading-smime-locked-detail = Ce message est chiffré pour un certificat qui n’est pas sur votre { -device }. Importez-le dans Réglages pour le lire.
+reading-openpgp-unverified = Signé, clé non vérifiée
+reading-openpgp-trusted-detail = La signature est valide et vous avez vérifié cette clé OpenPGP. Le message n’a pas changé depuis sa signature.
+reading-openpgp-unverified-detail = La signature est valide. Pour être sûr que la clé appartient à l’expéditeur, comparez son empreinte avec lui, puis marquez-la comme vérifiée dans Réglages.
+reading-openpgp-mismatch-detail = La signature est valide, mais sa clé OpenPGP concerne une autre adresse que celle de l’expéditeur.
+reading-openpgp-locked-detail = Ce message est chiffré avec OpenPGP. Ajoutez votre clé OpenPGP dans Réglages pour le lire.
+reading-openpgp-changed = La clé OpenPGP de { $address } a changé. Avant de lui faire confiance, vérifiez auprès de cette personne que la nouvelle empreinte est bien la sienne.
+reading-openpgp-changed-before = Avant : { $fingerprint }
+reading-openpgp-changed-now = Maintenant : { $fingerprint }
+reading-openpgp-attached-key = Une clé OpenPGP est jointe à ce message. Ajoutez-la pour écrire à son propriétaire de façon chiffrée.
+reading-openpgp-add-key = Ajouter la clé
+reading-openpgp-key-added = Clé OpenPGP de { $address } ajoutée.
+reading-openpgp-key-not-added = Cette clé n’a pas pu être ajoutée.
 
 reading-view-eml = Afficher la source
 reading-source-title = Source du message
@@ -254,7 +267,14 @@ reading-source-saved = Enregistré : { $name }
 ## For screen readers (VoiceOver, Narrator, Orca)
 
 reading-message-a11y = Message de { $sender }, { $when }
+reading-message-draft-a11y = Brouillon de { $sender }, { $when }
 reading-attachments-a11y = Pièces jointes
+reading-more-files = +{ $n } autres
+reading-more-files-a11y =
+    { $n ->
+        [one] Afficher { $n } autre pièce jointe
+       *[other] Afficher { $n } autres pièces jointes
+    }
 reading-labels-a11y = Libellés
 
 reading-also-in = Aussi dans { $accounts }

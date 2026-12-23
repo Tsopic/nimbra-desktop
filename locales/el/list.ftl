@@ -134,6 +134,7 @@ list-filters-a11y = Φίλτρο
 list-row-a11y = { $sender }, { $subject }, { $time }
 list-row-unread-a11y = Μη αναγνωσμένο
 list-row-starred-a11y = Με αστέρι
+list-row-draft = Πρόχειρο
 list-row-more-people-a11y =
     { $n ->
         [one] { $sender } και { $n } ακόμη

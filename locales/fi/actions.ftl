@@ -63,6 +63,7 @@ actions-menu-open-link = Avaa linkki
 actions-menu-copy-link = Kopioi linkki
 actions-menu-copy-nimbra-link = Kopioi Nimbra-linkki
 actions-link-copied = Linkki kopioitu
+actions-address-copied = Osoite kopioitu
 
 # The composer's signature menu.
 actions-menu-no-signature = Ei allekirjoitusta
@@ -90,7 +91,7 @@ actions-menu-hide-from-sidebar = Piilota sivupalkista
 # Puts a sidebar section's mailboxes back in their first order. { $section } is "split" (the Split Inbox), "labels" or another.
 actions-menu-reset-order =
     { $section ->
-        [split] Palauta jaettujen saapuneiden järjestys
+        [split] Palauta saapuneiden luokkien järjestys
         [labels] Palauta tunnisteiden järjestys
        *[other] Palauta postilaatikoiden järjestys
     }
@@ -108,6 +109,8 @@ actions-menu-forward-attachment = Välitä liitteenä
 actions-menu-print-conversation = Tulosta keskustelu
 actions-menu-print = Tulosta
 actions-menu-avatar-color = Avatarin väri
+actions-menu-always-show-in = Näytä aina kohteessa…
+actions-menu-category-automatic = Automaattinen
 actions-menu-block-name = Estä { $name }
 actions-menu-unblock-name = Poista esto: { $name }
 actions-menu-delete-message = Poista tämä viesti

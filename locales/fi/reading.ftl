@@ -139,6 +139,7 @@ reading-aside-in-trash-or-spam =
 reading-aside-show = Näytä
 reading-message-deleted = Poistettu
 reading-message-in-spam = Roskapostissa
+reading-message-draft = Luonnos
 reading-aside-hide = Piilota
 # The line standing for the folded middle of a long conversation.
 reading-hidden-messages =
@@ -235,6 +236,18 @@ reading-smime-mismatch-detail = Allekirjoitus on kelvollinen, mutta sen varmenne
 reading-smime-invalid-detail = Viesti on muuttunut allekirjoittamisen jälkeen, tai allekirjoitus on vahingoittunut.
 reading-smime-encrypted-detail = Tämä viesti salattiin sinulle, ja sen salaus purettiin tässä { -device }.
 reading-smime-locked-detail = Tämä viesti on salattu varmenteelle, jota ei ole tässä { -device }. Tuo se Asetuksissa, niin voit lukea viestin.
+reading-openpgp-unverified = Allekirjoitettu, avainta ei vahvistettu
+reading-openpgp-trusted-detail = Allekirjoitus on kelvollinen, ja olet vahvistanut tämän OpenPGP-avaimen. Viesti ei ole muuttunut allekirjoittamisen jälkeen.
+reading-openpgp-unverified-detail = Allekirjoitus on kelvollinen. Jotta voit olla varma, että avain on lähettäjän, vertaa sen sormenjälkeä lähettäjän kanssa ja merkitse se sitten vahvistetuksi Asetuksissa.
+reading-openpgp-mismatch-detail = Allekirjoitus on kelvollinen, mutta sen OpenPGP-avain on eri osoitteelle kuin lähettäjän.
+reading-openpgp-locked-detail = Tämä viesti on salattu OpenPGP:llä. Lisää OpenPGP-avaimesi Asetuksissa, niin voit lukea viestin.
+reading-openpgp-changed = Osoitteen { $address } OpenPGP-avain vaihtui. Ennen kuin luotat siihen, tarkista omistajalta, että uusi sormenjälki on hänen.
+reading-openpgp-changed-before = Ennen: { $fingerprint }
+reading-openpgp-changed-now = Nyt: { $fingerprint }
+reading-openpgp-attached-key = Tähän viestiin on liitetty OpenPGP-avain. Lisää se, niin voit kirjoittaa sen omistajalle salattuna.
+reading-openpgp-add-key = Lisää avain
+reading-openpgp-key-added = Osoitteen { $address } OpenPGP-avain lisättiin.
+reading-openpgp-key-not-added = Avainta ei voitu lisätä.
 
 reading-view-eml = Näytä lähdekoodi
 reading-source-title = Viestin lähdekoodi
@@ -254,7 +267,14 @@ reading-source-saved = Tallennettu: { $name }
 ## For screen readers (VoiceOver, Narrator, Orca)
 
 reading-message-a11y = Viesti lähettäjältä { $sender }, { $when }
+reading-message-draft-a11y = Luonnos käyttäjältä { $sender }, { $when }
 reading-attachments-a11y = Liitteet
+reading-more-files = +{ $n } lisää
+reading-more-files-a11y =
+    { $n ->
+        [one] Näytä { $n } liite lisää
+       *[other] Näytä { $n } liitettä lisää
+    }
 reading-labels-a11y = Tunnisteet
 
 reading-also-in = Myös tilillä { $accounts }

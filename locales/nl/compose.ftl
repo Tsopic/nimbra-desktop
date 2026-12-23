@@ -103,6 +103,40 @@ compose-smime-missing =
         [one] Kan niet versleutelen voor { $addresses }: er is nog geen certificaat voor dit adres. Een ondertekend bericht van dit adres levert er een op.
        *[other] Kan niet versleutelen voor { $addresses }: er zijn nog geen certificaten voor deze adressen. Een ondertekend bericht van elk adres levert er een op.
     }
+compose-openpgp-sign = Ondertekenen met je OpenPGP-sleutel
+compose-openpgp-signed = Ondertekend met je OpenPGP-sleutel
+compose-openpgp-attach-key = Mijn openbare sleutel bijvoegen
+compose-openpgp-key-attached = Je openbare sleutel is bijgevoegd
+compose-openpgp-key-not-attached = Je openbare sleutel kon niet worden bijgevoegd.
+compose-openpgp-no-key = Dit bericht moet worden ondertekend of versleuteld, maar dit account heeft geen OpenPGP-sleutel op deze { -device }. Zet beide uit, of voeg een sleutel toe in Instellingen.
+compose-openpgp-missing =
+    { $count ->
+        [one] Kan niet versleutelen voor { $addresses }: er is nog geen OpenPGP-sleutel voor dit adres.
+       *[other] Kan niet versleutelen voor { $addresses }: er zijn nog geen OpenPGP-sleutels voor deze adressen.
+    }
+compose-openpgp-find =
+    { $count ->
+        [one] Zoek sleutel
+       *[other] Zoek sleutels
+    }
+compose-openpgp-finding =
+    { $count ->
+        [one] Sleutel zoeken…
+       *[other] Sleutels zoeken…
+    }
+compose-openpgp-none-on-domain =
+    { $count ->
+        [one] Het eigen domein van dit adres publiceert geen sleutel. Je kunt zoeken op keys.openpgp.org, dat dan weet wiens sleutel je zocht.
+       *[other] De eigen domeinen van deze adressen publiceren geen sleutels. Je kunt zoeken op keys.openpgp.org, dat dan weet wiens sleutels je zocht.
+    }
+compose-openpgp-none-on-server =
+    { $count ->
+        [one] Ook keys.openpgp.org heeft geen sleutel voor dit adres. Vraag of ze je hun sleutel sturen, of zet Versleutelen uit.
+       *[other] Ook keys.openpgp.org heeft geen sleutels voor deze adressen. Vraag of ze je hun sleutels sturen, of zet Versleutelen uit.
+    }
+compose-openpgp-search-server = Zoek op keys.openpgp.org
+compose-openpgp-search-failed = Het zoeken is mislukt: { $error }
+compose-openpgp-found = Sleutels gevonden. Je kunt het nu versleuteld versturen.
 compose-format-undo = Ongedaan maken
 compose-format-redo = Opnieuw
 compose-format-font = Lettertype

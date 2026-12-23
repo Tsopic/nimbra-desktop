@@ -103,6 +103,40 @@ compose-smime-missing =
         [one] Nem lehet titkosítani ehhez: { $addresses }. Ehhez a címhez még nincs tanúsítvány. Egy innen érkező aláírt üzenet hoz egyet.
        *[other] Nem lehet titkosítani ezekhez: { $addresses }. Ezekhez a címekhez még nincs tanúsítvány. Minden címről egy aláírt üzenet hoz egyet.
     }
+compose-openpgp-sign = Aláírás az OpenPGP-kulcsával
+compose-openpgp-signed = Aláírva az OpenPGP-kulcsával
+compose-openpgp-attach-key = Nyilvános kulcsom csatolása
+compose-openpgp-key-attached = A nyilvános kulcsa csatolva
+compose-openpgp-key-not-attached = A nyilvános kulcsát nem sikerült csatolni.
+compose-openpgp-no-key = Ezt az üzenetet alá kellene írni vagy titkosítani, de ennek a fióknak nincs OpenPGP-kulcsa ezen a { -device }. Kapcsolja ki mindkettőt, vagy adjon hozzá egy kulcsot a Beállításokban.
+compose-openpgp-missing =
+    { $count ->
+        [one] Nem lehet titkosítani ehhez: { $addresses }. Ehhez a címhez még nincs OpenPGP-kulcs.
+       *[other] Nem lehet titkosítani ezekhez: { $addresses }. Ezekhez a címekhez még nincsenek OpenPGP-kulcsok.
+    }
+compose-openpgp-find =
+    { $count ->
+        [one] Kulcs keresése
+       *[other] Kulcsok keresése
+    }
+compose-openpgp-finding =
+    { $count ->
+        [one] A kulcs keresése…
+       *[other] A kulcsok keresése…
+    }
+compose-openpgp-none-on-domain =
+    { $count ->
+        [one] A cím saját domainje nem tesz közzé kulcsot. Kereshet a keys.openpgp.org oldalon, amely így megtudja, kinek a kulcsát kereste.
+       *[other] A címek saját domainjei nem tesznek közzé kulcsokat. Kereshet a keys.openpgp.org oldalon, amely így megtudja, kiknek a kulcsait kereste.
+    }
+compose-openpgp-none-on-server =
+    { $count ->
+        [one] A keys.openpgp.org oldalon sincs kulcs ehhez a címhez. Kérje meg a címzettet, hogy küldje el a kulcsát, vagy kapcsolja ki a Titkosítást.
+       *[other] A keys.openpgp.org oldalon sincsenek kulcsok ezekhez a címekhez. Kérje meg a címzetteket, hogy küldjék el a kulcsaikat, vagy kapcsolja ki a Titkosítást.
+    }
+compose-openpgp-search-server = Keresés a keys.openpgp.org oldalon
+compose-openpgp-search-failed = A keresés nem sikerült: { $error }
+compose-openpgp-found = A kulcsok megvannak. Most már titkosítva küldheti el az üzenetet.
 compose-format-undo = Visszavonás
 compose-format-redo = Ismétlés
 compose-format-font = Betűtípus

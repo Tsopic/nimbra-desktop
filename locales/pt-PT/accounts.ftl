@@ -58,6 +58,7 @@ accounts-fastmail-title = O Fastmail inicia sessão com um token de API
 accounts-fastmail-body = Crie um nas definições do Fastmail com acesso a Mail e a Email submission, para o Nimbra poder enviar. A palavra-passe fica no Fastmail.
 accounts-jmap-title = Este servidor tem JMAP
 accounts-jmap-body = Inicie sessão com a palavra-passe. Se o fornecedor criar palavras-passe de app ou chaves de API, também funcionam.
+accounts-jmap-foreign = O servidor JMAP indicado para { $asked } é { $name }, que pertence a outra organização. Alguém pode estar a fazer-se passar pelo seu fornecedor para obter a sua palavra-passe. Continue com esse servidor apenas se o seu fornecedor lho tiver indicado.
 accounts-make-api-token = Criar um token de API
 accounts-google-review-title = A Google ainda está a rever o Nimbra
 accounts-google-review-body = Até lá, adicione o Gmail com uma palavra-passe de app. Demora um minuto e requer a verificação em dois passos ativada.
@@ -72,6 +73,8 @@ accounts-takes-tokens = Este servidor também aceita tokens de API.
 accounts-use-token-instead = Usar antes um token de API
 accounts-has-jmap = Este servidor também tem JMAP.
 accounts-use-jmap-instead = Usar antes JMAP
+accounts-manual-prompt = Sabe as definições do servidor?
+accounts-manual-setup = Configurar manualmente
 
 ## The form’s fields and buttons.
 
@@ -80,6 +83,7 @@ accounts-password = Palavra-passe
 accounts-app-password = Palavra-passe de app
 accounts-api-token = Token de API
 accounts-user-name = Nome de utilizador
+accounts-jmap-server = Servidor JMAP
 accounts-incoming = Entrada (IMAP)
 accounts-outgoing = Saída (SMTP)
 accounts-port = Porta
@@ -131,6 +135,10 @@ accounts-oauth-missing = As contas { $provider } precisam do início de sessão 
 accounts-microsoft-off = O início de sessão com a Microsoft está desativado nesta versão de pré-visualização.
 accounts-microsoft-unreachable = Não foi possível contactar o servidor de correio da Microsoft. Verifique a ligação e tente novamente.
 accounts-no-jmap = O Nimbra não encontrou um servidor JMAP para este endereço. Verifique o endereço ou adicione-o em Outro endereço com uma palavra-passe.
+accounts-jmap-not-found = O Nimbra não encontrou um servidor JMAP para este endereço. Introduza o endereço dele acima ou mude para IMAP.
+accounts-jmap-server-missing = Escreva o endereço do servidor JMAP.
+accounts-jmap-server-https = O servidor JMAP tem de usar HTTPS.
+accounts-jmap-server-invalid = Esse não é um endereço de servidor JMAP válido.
 accounts-google-app-password-only = Escreva uma palavra-passe de app da Conta Google. O Nimbra ainda não pode usar o início de sessão Google em contas novas.
 accounts-server-unreachable = Não foi possível contactar o servidor. Verifique a ligação e tente novamente.
 accounts-icloud-custom-domain = O iCloud inicia sessão num endereço de domínio próprio com o endereço iCloud, não com este. Escreva-o como Nome de utilizador abaixo (termina em @icloud.com, @me.com ou @mac.com) e use uma palavra-passe específica da app de account.apple.com.
@@ -164,12 +172,17 @@ accounts-certificate-other-name = { $which ->
         [incoming] O certificado do servidor de entrada (IMAP) é para outro nome: { $name }. O Nimbra pode usar esse nome e verifica o certificado como habitualmente.
        *[outgoing] O certificado do servidor de saída (SMTP) é para outro nome: { $name }. O Nimbra pode usar esse nome e verifica o certificado como habitualmente.
     }
+# The same, but { $name } is a name of another organisation than the server asked for, { $asked }: its host, or an attacker. The button only fills in the name.
+accounts-certificate-foreign-name = { $which ->
+        [incoming] O servidor de entrada (IMAP) de { $asked } apresentou um certificado para { $name }, que pertence a outra organização. Alguém pode estar a fazer-se passar pelo seu fornecedor para obter a sua palavra-passe. Continue com esse nome apenas se o seu fornecedor lho tiver indicado.
+       *[outgoing] O servidor de saída (SMTP) de { $asked } apresentou um certificado para { $name }, que pertence a outra organização. Alguém pode estar a fazer-se passar pelo seu fornecedor para obter a sua palavra-passe. Continue com esse nome apenas se o seu fornecedor lho tiver indicado.
+    }
 # A server on this computer (a program such as Proton Mail Bridge) has a certificate of its own. { $fingerprint } is its SHA-256 fingerprint.
 accounts-certificate-local = { $which ->
         [incoming] O servidor de entrada (IMAP) neste computador ({ $host }) tem um certificado próprio, como o Proton Mail Bridge. Confie nele só se configurou um programa assim. SHA-256: { $fingerprint }
        *[outgoing] O servidor de saída (SMTP) neste computador ({ $host }) tem um certificado próprio, como o Proton Mail Bridge. Confie nele só se configurou um programa assim. SHA-256: { $fingerprint }
     }
-# The button under accounts-certificate-other-name.
+# The button under accounts-certificate-other-name and accounts-certificate-foreign-name.
 accounts-certificate-use-host = Usar { $name }
 # The button under accounts-certificate-local.
 accounts-certificate-trust = Confiar neste certificado

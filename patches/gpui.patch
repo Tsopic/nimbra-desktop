@@ -18,6 +18,11 @@ gpui_platform_windows:
 - hold_main_thread_tasks: runs a closure with the app's main-thread tasks held until it
   returns. Building WebView2 pumps messages while it waits, which would otherwise run tasks
   inside whatever has the app borrowed (a render) and panic. Nimbra's editor calls it.
+  A window's callbacks into the app (input, frames, moves) hold them too, also from the
+  timer that runs them while a window is dragged or resized: a message loop inside one, such
+  as Windows' own for a resize, ran a task with the app borrowed, and Nimbra crashed.
+  What has Windows move or resize a window or open its menu meanwhile waits for the callback's
+  end, and a new size that came anyway is said again then: the app kept the old one.
 - A click on the window's own drawing takes the keyboard back from a child window (a web
   view).
 - Pop-ups: one that is not to take the keyboard is never activated (WS_EX_NOACTIVATE, and
@@ -5862,10 +5867,30 @@ index 9c55262ce920a58b6c395b9528460abd9e7a2073..cb471f1ab8d9c463d983310357b00831
      fn tab_intervals_are_cached_by_font_and_size() -> Result<()> {
          let fonts = DirectWriteTextSystem::new()?;
 diff --git a/third_party/gpui/gpui_platform_windows/src/events.rs b/third_party/gpui/gpui_platform_windows/src/events.rs
-index b28715e329040cff78bad8f03e398da0d3976041..b8c9eed4282ddc959846949b4e4fb1664950c8ac 100644
+index b28715e329040cff78bad8f03e398da0d3976041..641b142fd7a3fa925614cf1282b76cc796b9ccd6 100644
 --- a/third_party/gpui/gpui_platform_windows/src/events.rs
 +++ b/third_party/gpui/gpui_platform_windows/src/events.rs
-@@ -94,6 +94,9 @@ impl WindowsWindowInner {
+@@ -88,17 +88,34 @@ impl WindowsWindowInner {
+         lparam: LPARAM,
+     ) -> LRESULT {
+         let handled = match msg {
++            // Nimbra: what has Windows move or resize the window, or open its menu, while the
++            // app is busy with a call from a window (`hold_main_thread_tasks`), waits for it.
++            WM_NCLBUTTONDOWN | WM_NCLBUTTONDBLCLK
++                if matches!(wparam.0 as u32, HTCAPTION | HTLEFT..=HTBOTTOMRIGHT)
++                    && (crate::platform::after_hold(handle, msg, wparam, lparam)
++                        || crate::platform::grab_is_over(msg)) =>
++            {
++                Some(0)
++            }
++            WM_NCRBUTTONUP | WM_SYSCOMMAND
++                if crate::platform::after_hold(handle, msg, wparam, lparam) =>
++            {
++                Some(0)
++            }
+             // `DefWindowProc` answers `MA_NOACTIVATE` for a left click on `HTCAPTION`.
+             // The activation is only triggered when `DefWindowProc` handles the following `WM_NCLBUTTONDOWN`.
+             // The GPUI event is dispatched in between, so a click handler runs while `active_window` is still
              // whichever window was active before the click. If that handler consumes the
              // press, `DefWindowProc` never sees it, so the window is never activated at all.
              // So, let's eagerly activate the window.
@@ -5875,7 +5900,48 @@ index b28715e329040cff78bad8f03e398da0d3976041..b8c9eed4282ddc959846949b4e4fb166
              WM_MOUSEACTIVATE => Some(MA_ACTIVATE as isize),
              WM_ACTIVATE => self.handle_activate_msg(wparam),
              WM_CREATE => self.handle_create_msg(handle),
-@@ -486,7 +489,14 @@ impl WindowsWindowInner {
+             WM_MOVE => self.handle_move_msg(handle, lparam),
+-            WM_SIZE => self.handle_size_msg(wparam, lparam),
++            WM_SIZE => self.handle_size_msg(handle, wparam, lparam),
+             WM_GETMINMAXINFO => self.handle_get_min_max_info_msg(lparam),
+             WM_ENTERSIZEMOVE | WM_ENTERMENULOOP => self.handle_size_move_loop(handle),
+             WM_EXITSIZEMOVE | WM_EXITMENULOOP => self.handle_size_move_loop_exit(handle),
+@@ -223,7 +240,7 @@ impl WindowsWindowInner {
+         Some(0)
+     }
+ 
+-    fn handle_size_msg(self: &Rc<Self>, wparam: WPARAM, lparam: LPARAM) -> Option<isize> {
++    fn handle_size_msg(self: &Rc<Self>, handle: HWND, wparam: WPARAM, lparam: LPARAM) -> Option<isize> {
+         // Minimizing and restoring both arrive as `WM_SIZE`; the deferred report
+         // reads `IsIconic` at delivery, so one call covers both directions.
+         self.report_visibility();
+@@ -253,6 +270,8 @@ impl WindowsWindowInner {
+         }
+ 
+         self.handle_size_change(new_size, scale_factor, should_resize_renderer);
++        // Nimbra: the app is busy and could not take it in: said again once it is not.
++        crate::platform::after_hold(handle, WM_SIZE, wparam, lparam);
+         Some(0)
+     }
+ 
+@@ -301,9 +320,13 @@ impl WindowsWindowInner {
+ 
+     fn handle_timer_msg(&self, handle: HWND, wparam: WPARAM) -> Option<isize> {
+         if wparam.0 == SIZE_MOVE_LOOP_TIMER_ID {
+-            let mut runnables = self.main_receiver.clone().try_iter();
+-            while let Some(Ok(runnable)) = runnables.next() {
+-                WindowsDispatcher::execute_runnable(runnable);
++            // Nimbra: held (`hold_main_thread_tasks`): the next tick runs them, or the wake
++            // posted when it ends.
++            if !crate::platform::main_thread_tasks_held() {
++                let mut runnables = self.main_receiver.clone().try_iter();
++                while let Some(Ok(runnable)) = runnables.next() {
++                    WindowsDispatcher::execute_runnable(runnable);
++                }
+             }
+             self.handle_paint_msg(handle)
+         } else {
+@@ -486,7 +509,14 @@ impl WindowsWindowInner {
          button: MouseButton,
          lparam: LPARAM,
      ) -> Option<isize> {
@@ -5891,7 +5957,7 @@ index b28715e329040cff78bad8f03e398da0d3976041..b8c9eed4282ddc959846949b4e4fb166
  
          let Some(mut func) = self.state.callbacks.input.take() else {
              return Some(1);
-@@ -1855,3 +1865,9 @@ fn notify_frame_changed(handle: HWND) {
+@@ -1855,3 +1885,9 @@ fn notify_frame_changed(handle: HWND) {
          .log_err();
      }
  }
@@ -5934,10 +6000,10 @@ index 8051572aa29ec7dbde6d4ff9d81c7d521b1b4d20..cbcd86f8c9bacc1b9d33e610405325db
  
      pub(crate) enum GraphicsRenderer {}
 diff --git a/third_party/gpui/gpui_platform_windows/src/platform.rs b/third_party/gpui/gpui_platform_windows/src/platform.rs
-index e8cd2a7f2111728199cc9774d89e53e2b640a3b2..4acce817a900e043cb41559c6eb50859970467c4 100644
+index e8cd2a7f2111728199cc9774d89e53e2b640a3b2..4468e29273324103d3c8b55cd9a6eaeb2d1192cc 100644
 --- a/third_party/gpui/gpui_platform_windows/src/platform.rs
 +++ b/third_party/gpui/gpui_platform_windows/src/platform.rs
-@@ -181,6 +181,42 @@ impl Drop for PowerRequest {
+@@ -181,6 +181,117 @@ impl Drop for PowerRequest {
      }
  }
  
@@ -5947,6 +6013,74 @@ index e8cd2a7f2111728199cc9774d89e53e2b640a3b2..4acce817a900e043cb41559c6eb50859
 +    static HELD: std::cell::Cell<u32> = const { std::cell::Cell::new(0) };
 +    static MISSED: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
 +    static TASK_TARGET: std::cell::Cell<Option<(isize, usize)>> = const { std::cell::Cell::new(None) };
++    /// The messages of `after_hold`: window, message and parameters.
++    static LATER: std::cell::RefCell<Vec<(isize, u32, usize, isize)>> = const { std::cell::RefCell::new(Vec::new()) };
++    /// A grab of `LATER` was posted and has not come in yet.
++    static GRABBED: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
++}
++
++/// Nimbra: whether the app's main-thread tasks are held now. If so, they are woken when the
++/// hold ends.
++pub(crate) fn main_thread_tasks_held() -> bool {
++    let held = HELD.with(|held| held.get()) > 0;
++    if held {
++        MISSED.with(|missed| missed.set(true));
++    }
++    held
++}
++
++/// Nimbra: keeps a window's message for when the hold ends, if there is one (the last of its
++/// kind). Moved or resized inside it, the window could tell the app nothing of its new size.
++pub(crate) fn after_hold(handle: HWND, message: u32, wparam: WPARAM, lparam: LPARAM) -> bool {
++    let held = HELD.with(|held| held.get()) > 0;
++    if held {
++        let hwnd = handle.0 as isize;
++        LATER.with_borrow_mut(|later| {
++            later.retain(|(window, kind, ..)| (*window, *kind) != (hwnd, message));
++            later.push((hwnd, message, wparam.0, lparam.0));
++        });
++    }
++    held
++}
++
++/// Nimbra: whether this press is one kept (`after_hold`) whose button was let go since: there
++/// is nothing to drag, and the window would follow the mouse.
++pub(crate) fn grab_is_over(message: u32) -> bool {
++    message == WM_NCLBUTTONDOWN && GRABBED.with(|grabbed| grabbed.take()) && !button_held()
++}
++
++/// The left mouse button, as the user has them.
++fn button_held() -> bool {
++    // SAFETY: plain queries.
++    unsafe {
++        let left = if GetSystemMetrics(SM_SWAPBUTTON) != 0 { VK_RBUTTON } else { VK_LBUTTON };
++        GetAsyncKeyState(left.0 as i32) < 0
++    }
++}
++
++/// Posts what `after_hold` kept.
++fn post_later() {
++    for (hwnd, message, wparam, mut lparam) in LATER.with_borrow_mut(std::mem::take) {
++        let window = HWND(hwnd as _);
++        // SAFETY: plain Win32 calls; those to a window that is gone only fail.
++        unsafe {
++            if message == WM_NCLBUTTONDOWN {
++                if !button_held() {
++                    continue;
++                }
++                GRABBED.with(|grabbed| grabbed.set(true));
++            }
++            if message == WM_SIZE {
++                // As it is by now.
++                let mut client = RECT::default();
++                if IsIconic(window).as_bool() || GetClientRect(window, &mut client).is_err() {
++                    continue;
++                }
++                lparam = (client.right & 0xffff | (client.bottom & 0xffff) << 16) as isize;
++            }
++            PostMessageW(Some(window), message, WPARAM(wparam), LPARAM(lparam)).log_err();
++        }
++    }
 +}
 +
 +/// Nimbra: runs `f` with the app's main-thread tasks held until it returns. A Windows call
@@ -5961,16 +6095,23 @@ index e8cd2a7f2111728199cc9774d89e53e2b640a3b2..4acce817a900e043cb41559c6eb50859
 +        held.set(held.get() - 1);
 +        held.get()
 +    });
++    if depth == 0 {
++        post_later();
++    }
 +    if depth == 0 && MISSED.with(|missed| missed.replace(false)) {
 +        if let Some((hwnd, validation)) = TASK_TARGET.with(|target| target.get()) {
-+            unsafe {
++            let posted = unsafe {
 +                PostMessageW(
 +                    Some(HWND(hwnd as _)),
 +                    WM_GPUI_TASK_DISPATCHED_ON_MAIN_THREAD,
 +                    WPARAM(validation),
 +                    LPARAM(0),
 +                )
-+                .log_err();
++                .log_err()
++            };
++            // No room in the queue: the next hold's end tries again.
++            if posted.is_none() {
++                MISSED.with(|missed| missed.set(true));
 +            }
 +        }
 +    }
@@ -5980,7 +6121,7 @@ index e8cd2a7f2111728199cc9774d89e53e2b640a3b2..4acce817a900e043cb41559c6eb50859
  impl WindowsPlatform {
      pub fn new(headless: bool) -> Result<Self> {
          anyhow::ensure!(
-@@ -238,6 +274,9 @@ impl WindowsPlatform {
+@@ -238,6 +349,9 @@ impl WindowsPlatform {
              .inner
              .take()
              .context("CreateWindowExW did not run correctly")??;
@@ -5990,20 +6131,19 @@ index e8cd2a7f2111728199cc9774d89e53e2b640a3b2..4acce817a900e043cb41559c6eb50859
          let mut power_status = SYSTEM_POWER_STATUS::default();
          match unsafe { GetSystemPowerStatus(&mut power_status) } {
              Ok(()) => inner
-@@ -1329,6 +1368,11 @@ impl WindowsPlatformInner {
+@@ -1329,6 +1443,10 @@ impl WindowsPlatformInner {
  
      #[inline]
      fn run_foreground_task(&self) -> Option<isize> {
 +        // Nimbra: held (`hold_main_thread_tasks`): they stay queued and run when it ends.
-+        if HELD.with(|held| held.get()) > 0 {
-+            MISSED.with(|missed| missed.set(true));
++        if main_thread_tasks_held() {
 +            return Some(0);
 +        }
          const MAIN_TASK_TIMEOUT: u128 = 10;
  
          let start = std::time::Instant::now();
 diff --git a/third_party/gpui/gpui_platform_windows/src/window.rs b/third_party/gpui/gpui_platform_windows/src/window.rs
-index 24677fa7ab6ddd7cb18961c07cbbea0a0000b2cb..5e2198e8f71ec8117ecebab9ad4dc9164626dfaf 100644
+index 24677fa7ab6ddd7cb18961c07cbbea0a0000b2cb..5589ae04a3c20379b14f6b6d9d7851708898ee45 100644
 --- a/third_party/gpui/gpui_platform_windows/src/window.rs
 +++ b/third_party/gpui/gpui_platform_windows/src/window.rs
 @@ -147,7 +147,10 @@ impl WindowsWindowState {
@@ -6065,7 +6205,99 @@ index 24677fa7ab6ddd7cb18961c07cbbea0a0000b2cb..5e2198e8f71ec8117ecebab9ad4dc916
              WindowBackgroundAppearance::Transparent => {
                  set_window_composition_attribute(hwnd, build_number, None, 2);
              }
-@@ -1605,6 +1626,7 @@ fn retrieve_window_placement(
+@@ -989,15 +1010,19 @@ impl PlatformWindow for WindowsWindow {
+         self.state.is_fullscreen()
+     }
+ 
+-    fn on_request_frame(&self, callback: Box<dyn FnMut(RequestFrameOptions)>) {
++    // Nimbra: the app is borrowed while one of these runs (`hold_main_thread_tasks`).
++    fn on_request_frame(&self, mut callback: Box<dyn FnMut(RequestFrameOptions)>) {
++        let callback = Box::new(move |options| hold_main_thread_tasks(|| callback(options)));
+         self.state.callbacks.request_frame.set(Some(callback));
+     }
+ 
+-    fn on_input(&self, callback: Box<dyn FnMut(PlatformInput) -> DispatchEventResult>) {
++    fn on_input(&self, mut callback: Box<dyn FnMut(PlatformInput) -> DispatchEventResult>) {
++        let callback = Box::new(move |input| hold_main_thread_tasks(|| callback(input)));
+         self.state.callbacks.input.set(Some(callback));
+     }
+ 
+-    fn on_active_status_change(&self, callback: Box<dyn FnMut(bool)>) {
++    fn on_active_status_change(&self, mut callback: Box<dyn FnMut(bool)>) {
++        let callback = Box::new(move |active| hold_main_thread_tasks(|| callback(active)));
+         self.inner
+             .state
+             .callbacks
+@@ -1005,7 +1030,8 @@ impl PlatformWindow for WindowsWindow {
+             .set(Some(callback));
+     }
+ 
+-    fn on_visibility_change(&self, callback: Box<dyn FnMut(WindowVisibility)>) {
++    fn on_visibility_change(&self, mut callback: Box<dyn FnMut(WindowVisibility)>) {
++        let callback = Box::new(move |visibility| hold_main_thread_tasks(|| callback(visibility)));
+         self.inner
+             .state
+             .last_visibility
+@@ -1017,7 +1043,8 @@ impl PlatformWindow for WindowsWindow {
+             .set(Some(callback));
+     }
+ 
+-    fn on_hover_status_change(&self, callback: Box<dyn FnMut(bool)>) {
++    fn on_hover_status_change(&self, mut callback: Box<dyn FnMut(bool)>) {
++        let callback = Box::new(move |hovered| hold_main_thread_tasks(|| callback(hovered)));
+         self.inner
+             .state
+             .callbacks
+@@ -1025,27 +1052,33 @@ impl PlatformWindow for WindowsWindow {
+             .set(Some(callback));
+     }
+ 
+-    fn on_resize(&self, callback: Box<dyn FnMut(Size<Pixels>, f32)>) {
++    fn on_resize(&self, mut callback: Box<dyn FnMut(Size<Pixels>, f32)>) {
++        let callback = Box::new(move |size, scale| hold_main_thread_tasks(|| callback(size, scale)));
+         self.state.callbacks.resize.set(Some(callback));
+     }
+ 
+-    fn on_display_changed(&self, callback: Box<dyn FnMut()>) {
++    fn on_display_changed(&self, mut callback: Box<dyn FnMut()>) {
++        let callback = Box::new(move || hold_main_thread_tasks(|| callback()));
+         self.state.callbacks.display_changed.set(Some(callback));
+     }
+ 
+-    fn on_moved(&self, callback: Box<dyn FnMut()>) {
++    fn on_moved(&self, mut callback: Box<dyn FnMut()>) {
++        let callback = Box::new(move || hold_main_thread_tasks(|| callback()));
+         self.state.callbacks.moved.set(Some(callback));
+     }
+ 
+-    fn on_should_close(&self, callback: Box<dyn FnMut() -> bool>) {
++    fn on_should_close(&self, mut callback: Box<dyn FnMut() -> bool>) {
++        let callback = Box::new(move || hold_main_thread_tasks(|| callback()));
+         self.state.callbacks.should_close.set(Some(callback));
+     }
+ 
+     fn on_close(&self, callback: Box<dyn FnOnce()>) {
++        let callback = Box::new(move || hold_main_thread_tasks(|| callback()));
+         self.state.callbacks.close.set(Some(callback));
+     }
+ 
+-    fn on_hit_test_window_control(&self, callback: Box<dyn FnMut() -> Option<WindowControlArea>>) {
++    fn on_hit_test_window_control(&self, mut callback: Box<dyn FnMut() -> Option<WindowControlArea>>) {
++        let callback = Box::new(move || hold_main_thread_tasks(|| callback()));
+         self.inner
+             .state
+             .callbacks
+@@ -1053,7 +1086,8 @@ impl PlatformWindow for WindowsWindow {
+             .set(Some(callback));
+     }
+ 
+-    fn on_appearance_changed(&self, callback: Box<dyn FnMut()>) {
++    fn on_appearance_changed(&self, mut callback: Box<dyn FnMut()>) {
++        let callback = Box::new(move || hold_main_thread_tasks(|| callback()));
+         self.inner
+             .state
+             .callbacks
+@@ -1605,6 +1639,7 @@ fn retrieve_window_placement(
      hwnd: HWND,
      display: WindowsDisplay,
      initial_bounds: Bounds<Pixels>,
@@ -6073,7 +6305,7 @@ index 24677fa7ab6ddd7cb18961c07cbbea0a0000b2cb..5e2198e8f71ec8117ecebab9ad4dc916
      border_offset: &WindowBorderOffset,
  ) -> Result<WINDOWPLACEMENT> {
      let mut placement = WINDOWPLACEMENT {
-@@ -1613,7 +1635,10 @@ fn retrieve_window_placement(
+@@ -1613,7 +1648,10 @@ fn retrieve_window_placement(
      };
      unsafe { GetWindowPlacement(hwnd, &mut placement)? };
      // the bounds may be not inside the display
@@ -6085,7 +6317,7 @@ index 24677fa7ab6ddd7cb18961c07cbbea0a0000b2cb..5e2198e8f71ec8117ecebab9ad4dc916
          initial_bounds
      } else {
          display.default_bounds()
-@@ -1651,6 +1676,35 @@ fn dwm_set_window_composition_attribute(hwnd: HWND, windows_build_number: u32, b
+@@ -1651,6 +1689,35 @@ fn dwm_set_window_composition_attribute(hwnd: HWND, windows_build_number: u32, b
      }
  }
  

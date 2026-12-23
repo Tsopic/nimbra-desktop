@@ -41,6 +41,7 @@ shortcuts-action-report-spam = Αναφορά ως ανεπιθύμητου
 shortcuts-action-find-from = Εύρεση μηνυμάτων από τον αποστολέα
 shortcuts-action-find-with = Εύρεση όλων των μηνυμάτων με τον αποστολέα
 shortcuts-action-find-subject = Εύρεση μηνυμάτων με το ίδιο θέμα
+shortcuts-action-copy-sender = Αντιγραφή διεύθυνσης αποστολέα
 shortcuts-action-reader-images = Εμφάνιση ή απόκρυψη εικόνων στην προβολή ανάγνωσης
 shortcuts-action-undo = Αναίρεση
 shortcuts-action-sidebar-move-up = Μετακίνηση γραμμής της πλαϊνής στήλης πάνω

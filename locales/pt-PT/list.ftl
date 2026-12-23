@@ -138,6 +138,7 @@ list-filters-a11y = Filtro
 list-row-a11y = { $sender }, { $subject }, { $time }
 list-row-unread-a11y = Não lida
 list-row-starred-a11y = Com estrela
+list-row-draft = Rascunho
 list-row-more-people-a11y =
     { $n ->
         [one] { $sender } e mais { $n }

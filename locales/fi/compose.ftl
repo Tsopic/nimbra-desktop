@@ -103,6 +103,40 @@ compose-smime-missing =
         [one] Salaus ei onnistu osoitteelle { $addresses }: sille ei ole vielä varmennetta. Allekirjoitettu viesti siitä osoitteesta tuo sellaisen.
        *[other] Salaus ei onnistu osoitteille { $addresses }: niille ei ole vielä varmenteita. Allekirjoitettu viesti kustakin osoitteesta tuo sellaisen.
     }
+compose-openpgp-sign = Allekirjoita OpenPGP-avaimellasi
+compose-openpgp-signed = Allekirjoitettu OpenPGP-avaimellasi
+compose-openpgp-attach-key = Liitä julkinen avaimeni
+compose-openpgp-key-attached = Julkinen avaimesi on liitetty
+compose-openpgp-key-not-attached = Julkista avaintasi ei voitu liittää.
+compose-openpgp-no-key = Tämä viesti pitäisi allekirjoittaa tai salata, mutta tällä tilillä ei ole OpenPGP-avainta tässä { -device }. Poista molemmat käytöstä tai lisää avain Asetuksissa.
+compose-openpgp-missing =
+    { $count ->
+        [one] Salaus ei onnistu osoitteelle { $addresses }: sille ei ole vielä OpenPGP-avainta.
+       *[other] Salaus ei onnistu osoitteille { $addresses }: niille ei ole vielä OpenPGP-avaimia.
+    }
+compose-openpgp-find =
+    { $count ->
+        [one] Etsi avain
+       *[other] Etsi avaimet
+    }
+compose-openpgp-finding =
+    { $count ->
+        [one] Etsitään avainta…
+       *[other] Etsitään avaimia…
+    }
+compose-openpgp-none-on-domain =
+    { $count ->
+        [one] Vastaanottajan oma verkkotunnus ei julkaise avainta. Voit hakea palvelusta keys.openpgp.org, joka saa silloin tietää, kenen avainta etsit.
+       *[other] Vastaanottajien omat verkkotunnukset eivät julkaise avaimia. Voit hakea palvelusta keys.openpgp.org, joka saa silloin tietää, keiden avaimia etsit.
+    }
+compose-openpgp-none-on-server =
+    { $count ->
+        [one] Palvelussa keys.openpgp.org ei myöskään ole avainta tälle osoitteelle. Pyydä vastaanottajaa lähettämään avaimensa sinulle tai poista Salaa käytöstä.
+       *[other] Palvelussa keys.openpgp.org ei myöskään ole avaimia näille osoitteille. Pyydä vastaanottajia lähettämään avaimensa sinulle tai poista Salaa käytöstä.
+    }
+compose-openpgp-search-server = Hae palvelusta keys.openpgp.org
+compose-openpgp-search-failed = Haku ei onnistunut: { $error }
+compose-openpgp-found = Avaimet löytyivät. Voit nyt lähettää viestin salattuna.
 compose-format-undo = Kumoa
 compose-format-redo = Tee uudelleen
 compose-format-font = Fontti

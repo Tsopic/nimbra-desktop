@@ -139,6 +139,7 @@ reading-aside-in-trash-or-spam =
 reading-aside-show = Mostra
 reading-message-deleted = Eliminato
 reading-message-in-spam = In Spam
+reading-message-draft = Bozza
 reading-aside-hide = Nascondi
 # The line standing for the folded middle of a long conversation.
 reading-hidden-messages =
@@ -235,6 +236,18 @@ reading-smime-mismatch-detail = La firma è valida, ma il suo certificato è per
 reading-smime-invalid-detail = Il messaggio è cambiato dopo la firma, oppure la firma è danneggiata.
 reading-smime-encrypted-detail = Questo messaggio è stato cifrato per te e decifrato su questo { -device }.
 reading-smime-locked-detail = Questo messaggio è cifrato per un certificato che non è su questo { -device }. Importalo in Impostazioni per leggerlo.
+reading-openpgp-unverified = Firmato, chiave non verificata
+reading-openpgp-trusted-detail = La firma è valida e hai verificato questa chiave OpenPGP. Il messaggio non è cambiato da quando è stato firmato.
+reading-openpgp-unverified-detail = La firma è valida. Per essere sicuro che la chiave sia del mittente, confronta la sua impronta con lui, poi contrassegnala come verificata in Impostazioni.
+reading-openpgp-mismatch-detail = La firma è valida, ma la sua chiave OpenPGP è per un indirizzo diverso da quello del mittente.
+reading-openpgp-locked-detail = Questo messaggio è cifrato con OpenPGP. Aggiungi la tua chiave OpenPGP in Impostazioni per leggerlo.
+reading-openpgp-changed = La chiave OpenPGP di { $address } è cambiata. Prima di fidarti, verifica con questa persona che la nuova impronta sia la sua.
+reading-openpgp-changed-before = Prima: { $fingerprint }
+reading-openpgp-changed-now = Ora: { $fingerprint }
+reading-openpgp-attached-key = Questo messaggio ha una chiave OpenPGP allegata. Aggiungila per scrivere al suo proprietario in modo cifrato.
+reading-openpgp-add-key = Aggiungi chiave
+reading-openpgp-key-added = Chiave OpenPGP di { $address } aggiunta.
+reading-openpgp-key-not-added = Impossibile aggiungere quella chiave.
 
 reading-view-eml = Visualizza sorgente
 reading-source-title = Sorgente del messaggio
@@ -254,7 +267,14 @@ reading-source-saved = Salvato: { $name }
 ## For screen readers (VoiceOver, Narrator, Orca)
 
 reading-message-a11y = Messaggio da { $sender }, { $when }
+reading-message-draft-a11y = Bozza di { $sender }, { $when }
 reading-attachments-a11y = Allegati
+reading-more-files = +{ $n } altri
+reading-more-files-a11y =
+    { $n ->
+        [one] Mostra { $n } altro allegato
+       *[other] Mostra altri { $n } allegati
+    }
 reading-labels-a11y = Etichette
 
 reading-also-in = Anche in { $accounts }

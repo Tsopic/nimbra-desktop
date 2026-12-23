@@ -40,6 +40,7 @@ impl HtmlView {
         _loaded: impl Fn() + 'static,
         _ended: impl Fn() + 'static,
         _hovered: impl Fn(Option<String>) + 'static,
+        _pressed: impl Fn() + 'static,
     ) -> Option<Self> {
         None
     }

@@ -454,8 +454,9 @@ impl Deduplicator {
             .filter(|id| !dropped.contains(id.as_str()))
             .cloned()
             .collect();
+        // `fresh` has mail that is not told about too (`new_important_mail`).
+        let more = news.more + surviving.len().saturating_sub(NAMED);
         surviving.truncate(NAMED);
-        let more = fresh.len().saturating_sub(surviving.len());
         NewMail {
             fresh,
             named: surviving,
@@ -738,7 +739,7 @@ mod tests {
                 summary_with_id("t5", Some("<m1@example.com>")),
                 summary_with_id("t6", None),
             ],
-            more: 3,
+            more: 0,
         };
 
         // Muted account (record = false): does not pollute deduplicator.

@@ -139,6 +139,7 @@ reading-aside-in-trash-or-spam =
 reading-aside-show = Göster
 reading-message-deleted = Silindi
 reading-message-in-spam = Spam’de
+reading-message-draft = Taslak
 reading-aside-hide = Gizle
 # The line standing for the folded middle of a long conversation.
 reading-hidden-messages =
@@ -235,6 +236,18 @@ reading-smime-mismatch-detail = İmza geçerli, ancak sertifikası gönderenin a
 reading-smime-invalid-detail = İleti imzalandıktan sonra değişti ya da imza bozuk.
 reading-smime-encrypted-detail = Bu ileti sizin için şifrelendi ve bu { -device } üzerinde şifresi çözüldü.
 reading-smime-locked-detail = Bu ileti, bu { -device } üzerinde olmayan bir sertifika için şifrelenmiş. Okumak için sertifikayı Ayarlar’da içe aktarın.
+reading-openpgp-unverified = İmzalı, anahtar doğrulanmadı
+reading-openpgp-trusted-detail = İmza geçerli ve bu OpenPGP anahtarını siz doğruladınız. İleti imzalandığından beri değişmedi.
+reading-openpgp-unverified-detail = İmza geçerli. Anahtarın gönderene ait olduğundan emin olmak için parmak izini gönderenle karşılaştırın, ardından Ayarlar’da doğrulandı olarak işaretleyin.
+reading-openpgp-mismatch-detail = İmza geçerli, ancak OpenPGP anahtarı gönderenin adresi için değil, başka bir adres için.
+reading-openpgp-locked-detail = Bu ileti OpenPGP ile şifrelenmiş. Okumak için OpenPGP anahtarınızı Ayarlar’da ekleyin.
+reading-openpgp-changed = { $address } için OpenPGP anahtarı değişti. Güvenmeden önce yeni parmak izinin o kişiye ait olduğunu kendisiyle teyit edin.
+reading-openpgp-changed-before = Önce: { $fingerprint }
+reading-openpgp-changed-now = Şimdi: { $fingerprint }
+reading-openpgp-attached-key = Bu iletiye bir OpenPGP anahtarı eklenmiş. Sahibine şifreli yazmak için anahtarı ekleyin.
+reading-openpgp-add-key = Anahtarı ekle
+reading-openpgp-key-added = { $address } için OpenPGP anahtarı eklendi.
+reading-openpgp-key-not-added = Bu anahtar eklenemedi.
 
 reading-view-eml = Kaynağı görüntüle
 reading-source-title = İleti kaynağı
@@ -254,7 +267,14 @@ reading-source-saved = { $name } kaydedildi
 ## For screen readers (VoiceOver, Narrator, Orca)
 
 reading-message-a11y = { $sender } kişisinden ileti, { $when }
+reading-message-draft-a11y = { $sender } kişisinin taslağı, { $when }
 reading-attachments-a11y = Ekler
+reading-more-files = +{ $n } daha
+reading-more-files-a11y =
+    { $n ->
+        [one] { $n } ek daha göster
+       *[other] { $n } ek daha göster
+    }
 reading-labels-a11y = Etiketler
 
 reading-also-in = Şurada da var: { $accounts }

@@ -86,6 +86,39 @@ fn the_list_is_a_list_of_its_conversations_named_after_the_mailbox() {
 }
 
 #[test]
+fn a_row_says_its_conversation_has_a_draft_but_not_in_drafts() {
+    let fake = Fake::new("me@example.com");
+    let now = super::composer::now_ms();
+    // Saved by an assistant or another mail app: no composer here knows of it.
+    fake.add_message("t1", "m1", &["INBOX"], now - 9_000);
+    fake.add_message("t1", "m2", &["DRAFT"], now - 1_000);
+    fake.add_message("t2", "m3", &["INBOX"], now - 8_000);
+    fake.add_message("t2", "m4", &["SENT"], now - 2_000);
+    // Answered since the draft was written.
+    fake.add_message("t3", "m5", &["DRAFT"], now - 7_000);
+    fake.add_message("t3", "m6", &["INBOX"], now - 3_000);
+    let mut app = gpui::TestAppContext::single();
+    let (_one, _ids, nimbra, cx) = launched_with(&mut app, &[fake]);
+    screen_reader_on(cx);
+    let draft = t!("list-row-draft").to_string();
+    let says = |cx: &mut gpui::VisualTestContext| -> Vec<bool> {
+        options(&A11yTree::of(cx))
+            .iter()
+            .map(|row| {
+                let words = row.label().unwrap_or_default();
+                words.split(", ").any(|word| word == draft)
+            })
+            .collect()
+    };
+    assert_eq!(says(cx), [true, false, true]);
+    // Every row there is one.
+    nimbra.update(cx, |nimbra, cx| nimbra.go_to(View::Drafts, cx));
+    cx.run_until_parked();
+    redraw(cx);
+    assert_eq!(says(cx), [false, false]);
+}
+
+#[test]
 fn the_row_the_keyboard_is_on_is_selected_and_announced_as_focused() {
     let mut app = gpui::TestAppContext::single();
     let (_one, _ids, nimbra, cx) = launched_with(&mut app, &[two_threads()]);

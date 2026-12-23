@@ -58,6 +58,7 @@ accounts-fastmail-title = Fastmail hyn me një token API
 accounts-fastmail-body = Krijoni një të tillë te preferencat e Fastmail, me qasje te Mail dhe te Email submission, që Nimbra të mund të dërgojë. Fjalëkalimi juaj mbetet te Fastmail.
 accounts-jmap-title = Ky server ka JMAP
 accounts-jmap-body = Hyni me fjalëkalimin tuaj. Nëse ofruesi juaj krijon fjalëkalime aplikacioni ose çelësa API, edhe ato funksionojnë.
+accounts-jmap-foreign = Serveri JMAP i treguar për { $asked } është { $name }, që i përket një organizate tjetër. Dikush mund të hiqet si ofruesi juaj për të marrë fjalëkalimin tuaj. Vazhdoni me këtë server vetëm nëse jua ka dhënë ofruesi juaj.
 accounts-make-api-token = Krijo një token API
 accounts-google-review-title = Google ende po e shqyrton Nimbra-n
 accounts-google-review-body = Deri atëherë, shtoni Gmail me një fjalëkalim aplikacioni. Zgjat një minutë dhe kërkon verifikimin me 2 hapa të aktivizuar.
@@ -72,6 +73,8 @@ accounts-takes-tokens = Ky server pranon edhe tokenë API.
 accounts-use-token-instead = Përdor një token API
 accounts-has-jmap = Ky server ka edhe JMAP.
 accounts-use-jmap-instead = Përdor JMAP
+accounts-manual-prompt = I njihni cilësimet e serverit?
+accounts-manual-setup = Konfiguro manualisht
 
 ## The form’s fields and buttons.
 
@@ -80,6 +83,7 @@ accounts-password = Fjalëkalimi
 accounts-app-password = Fjalëkalimi i aplikacionit
 accounts-api-token = Token API
 accounts-user-name = Emri i përdoruesit
+accounts-jmap-server = Serveri JMAP
 accounts-incoming = Hyrëse (IMAP)
 accounts-outgoing = Dalëse (SMTP)
 accounts-port = Porta
@@ -131,6 +135,10 @@ accounts-oauth-missing = Llogaritë { $provider } kërkojnë hyrjen e vetë { $p
 accounts-microsoft-off = Hyrja me Microsoft është e çaktivizuar në këtë kopje paraprake.
 accounts-microsoft-unreachable = Serveri i postës i Microsoft nuk u arrit. Kontrolloni lidhjen dhe provoni përsëri.
 accounts-no-jmap = Nimbra nuk gjeti një server JMAP për këtë adresë. Kontrolloni adresën, ose shtojeni te Adresë tjetër me një fjalëkalim.
+accounts-jmap-not-found = Nimbra nuk gjeti një server JMAP për këtë adresë. Shkruani adresën e tij më sipër, ose kaloni te IMAP.
+accounts-jmap-server-missing = Shkruani adresën e serverit JMAP.
+accounts-jmap-server-https = Serveri JMAP duhet të përdorë HTTPS.
+accounts-jmap-server-invalid = Kjo nuk është një adresë e vlefshme serveri JMAP.
 accounts-google-app-password-only = Shkruani një fjalëkalim aplikacioni nga llogaria juaj Google. Nimbra nuk mund të përdorë ende hyrjen me Google për llogari të reja.
 accounts-server-unreachable = Serveri nuk u arrit. Kontrolloni lidhjen dhe provoni përsëri.
 accounts-icloud-custom-domain = Për një adresë në domenin tuaj, iCloud hyn me adresën tuaj iCloud, jo me këtë. Shkruajeni si Emri i përdoruesit më poshtë (mbaron me @icloud.com, @me.com ose @mac.com) dhe përdorni një fjalëkalim specifik aplikacioni nga account.apple.com.
@@ -164,12 +172,17 @@ accounts-certificate-other-name = { $which ->
         [incoming] Certifikata e serverit hyrës (IMAP) është për një emër tjetër: { $name }. Nimbra mund ta përdorë këtë emër dhe e kontrollon certifikatën si zakonisht.
        *[outgoing] Certifikata e serverit dalës (SMTP) është për një emër tjetër: { $name }. Nimbra mund ta përdorë këtë emër dhe e kontrollon certifikatën si zakonisht.
     }
+# The same, but { $name } is a name of another organisation than the server asked for, { $asked }: its host, or an attacker. The button only fills in the name.
+accounts-certificate-foreign-name = { $which ->
+        [incoming] Serveri hyrës (IMAP) për { $asked } tregoi një certifikatë për { $name }, që i përket një organizate tjetër. Dikush mund të hiqet si ofruesi juaj për të marrë fjalëkalimin tuaj. Vazhdoni me këtë emër vetëm nëse jua ka dhënë ofruesi juaj.
+       *[outgoing] Serveri dalës (SMTP) për { $asked } tregoi një certifikatë për { $name }, që i përket një organizate tjetër. Dikush mund të hiqet si ofruesi juaj për të marrë fjalëkalimin tuaj. Vazhdoni me këtë emër vetëm nëse jua ka dhënë ofruesi juaj.
+    }
 # A server on this computer (a program such as Proton Mail Bridge) has a certificate of its own. { $fingerprint } is its SHA-256 fingerprint.
 accounts-certificate-local = { $which ->
         [incoming] Serveri hyrës (IMAP) në këtë kompjuter ({ $host }) ka certifikatën e vet, si Proton Mail Bridge. Besojini vetëm nëse keni konfiguruar një program të tillë. SHA-256: { $fingerprint }
        *[outgoing] Serveri dalës (SMTP) në këtë kompjuter ({ $host }) ka certifikatën e vet, si Proton Mail Bridge. Besojini vetëm nëse keni konfiguruar një program të tillë. SHA-256: { $fingerprint }
     }
-# The button under accounts-certificate-other-name.
+# The button under accounts-certificate-other-name and accounts-certificate-foreign-name.
 accounts-certificate-use-host = Përdor { $name }
 # The button under accounts-certificate-local.
 accounts-certificate-trust = Besoji kësaj certifikate

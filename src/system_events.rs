@@ -47,7 +47,7 @@ pub(super) fn flipped(shown_dark: bool, mac_dark: bool) -> ThemeChoice {
 
 // The Dock badge's number: the engine's (both apps count the same).
 use nimbra_core::notifying::badge;
-use nimbra_core::settings::{BadgeCount, NotifyAbout};
+use nimbra_core::settings::{BadgeCount, CategoryStyle, NotifyAbout};
 
 thread_local! {
     /// What counting each account's own folders gave last (`log_elsewhere`), so the log says
@@ -504,6 +504,8 @@ impl Nimbra {
         cx.observe_self(|this, cx| {
             crate::quitting::set_would_lose(this.would_lose(cx));
             this.update_badge();
+            #[cfg(target_os = "macos")]
+            this.follow_widgets(cx);
             if !this.pending_notes.is_empty() {
                 this.retry_notifications(cx);
             }
@@ -563,6 +565,11 @@ impl Nimbra {
                     }
                     return;
                 }
+                // A desktop widget's, to an inbox (`widget_content`).
+                #[cfg(target_os = "macos")]
+                if urls.iter().any(|url| self.open_inbox_link(url, cx)) {
+                    return;
+                }
                 // A link to an email opens it in a window of its own (`message_links`).
                 if let Some(link) = urls.iter().find(|url| nimbra_core::links::is_link(url)) {
                     self.open_message_link(link, cx);
@@ -612,8 +619,16 @@ impl Nimbra {
                 self.update_badge();
                 cx.notify();
             }
+            #[cfg(target_os = "macos")]
+            Event::WidgetAsked { kind, answer } => self.widget_asked(kind, answer, cx),
+            #[cfg(target_os = "macos")]
+            Event::WidgetGone(kind) => self.widget_gone(kind),
             Event::McpAccounts(answer) => {
-                let linked = crate::mcp::linked(&self.settings, |id| self.client_for(Some(id)));
+                let linked = crate::mcp::linked(
+                    &self.settings,
+                    |id| self.client_for(Some(id)),
+                    |id| self.leaving_later(id),
+                );
                 let _ = answer.send(linked);
             }
             Event::McpOnScreen(answer) => {
@@ -871,9 +886,9 @@ impl Nimbra {
             .detach();
             return;
         };
-        self.sync_thread(client, account.clone(), thread.clone(), change, false, cx);
+        // Any known duplicate copies sharing the same canonical Message-ID change with it.
+        let mut targets = vec![(account.clone(), thread.clone(), client)];
         if self.look.deduplicate_mail {
-            // Find any known duplicate copies sharing the same canonical Message-ID.
             let msg_ids: Vec<String> = self
                 .mails
                 .iter()
@@ -883,24 +898,38 @@ impl Nimbra {
                 .map(|m| m.all_message_ids())
                 .unwrap_or_default();
             let mut acted: HashSet<(String, String)> = HashSet::new();
-            acted.insert((account.clone(), thread.clone()));
+            acted.insert((account, thread));
             for mid in msg_ids {
                 for (dup_account, dup_id) in self.duplicate_copies_of_message_id(&mid) {
                     if !acted.insert((dup_account.clone(), dup_id.clone())) {
                         continue;
                     }
-                    if let Some(dup_client) = self.client_for(Some(&dup_account)) {
-                        self.sync_thread(
-                            dup_client,
-                            dup_account.clone(),
-                            dup_id.clone(),
-                            change,
-                            false,
-                            cx,
-                        );
-                    }
                     crate::notify::withdraw(&dup_account, &dup_id);
+                    if let Some(dup_client) = self.client_for(Some(&dup_account)) {
+                        targets.push((dup_account, dup_id, dup_client));
+                    }
                 }
+            }
+        }
+        for (account, thread, client) in targets {
+            // The new mail kept for when its mailbox opens (`arrived`), and the lists kept for
+            // a return, follow the change: they would show it as it came in.
+            let arrived = self.pending.rows_of(&account, &thread).next().cloned();
+            let known = arrived.or_else(|| {
+                self.cache
+                    .values()
+                    .flatten()
+                    .filter(|m| m.matches_copy(&self.account_id, &account, &thread))
+                    .flat_map(|m| m.raw_copies())
+                    .find(|m| {
+                        m.id.as_deref() == Some(thread.as_str()) && self.account_of(m) == account
+                    })
+            });
+            if let Some(mut mail) = known {
+                mail.account = Some(account.clone());
+                self.change_unlisted(&mail, &account, change, cx);
+            } else {
+                self.sync_thread(client, account, thread, change, false, cx);
             }
         }
     }
@@ -983,7 +1012,8 @@ impl Nimbra {
     /// The Dock icon's number: unread conversations in every signed-in account's inbox, and
     /// with Count: All folders in their own folders and labels too. The menu bar icon shows
     /// the same number when its count is on, whether or not the Dock's is (with the Dock
-    /// hidden, it is the only one seen) and whatever macOS allows the Dock icon.
+    /// hidden, it is the only one seen) and whatever macOS allows the Dock icon. On Windows
+    /// the tray icon shows what the taskbar button does, which goes when the window closes.
     pub(super) fn update_badge(&mut self) {
         let dock = self.settings.dock_badge && crate::notify::badges_allowed();
         let menu_bar = crate::tray::counts_unread();
@@ -997,12 +1027,22 @@ impl Nimbra {
             crate::system::set_badge(on_dock);
             self.badge = Some(on_dock);
         }
-        crate::tray::set_count(if menu_bar { count } else { 0 });
+        crate::tray::set_count(if menu_bar {
+            count
+        } else if cfg!(target_os = "windows") {
+            on_dock
+        } else {
+            0
+        });
     }
 
-    /// Whether either icon counts unread mail: Badge counts and the Spaces on the badge
-    /// apply to both.
+    /// Whether either icon or a desktop widget counts unread mail: Badge counts and the
+    /// Spaces on the badge apply to all of them.
     pub(super) fn counts_unread(&self) -> bool {
+        #[cfg(target_os = "macos")]
+        if self.widgets_count() {
+            return true;
+        }
         self.settings.dock_badge || crate::tray::counts_unread()
     }
 
@@ -1040,6 +1080,15 @@ impl Nimbra {
     /// Whether new mail filed in the user's own folders notifies (Notify about: All folders).
     pub(super) fn notifies_filed(&self) -> bool {
         self.settings.notifications && self.settings.notify_about == NotifyAbout::AllFolders
+    }
+
+    /// Which of this account's inbox mail notifies (`Settings::notifies_only`).
+    pub(super) fn notifies_only(&self, account: &str) -> CategoryStyle {
+        self.settings
+            .accounts
+            .iter()
+            .find(|a| a.id == account)
+            .map_or(CategoryStyle::Off, |a| self.settings.notifies_only(a))
     }
 
     /// Whether new mail filed in the user's own folders is screened for blocked senders:
@@ -1816,6 +1865,44 @@ mod window_tests {
     }
 
     #[test]
+    fn a_notification_changes_a_new_thread_of_an_account_not_shown() {
+        for (action, asked, left) in [
+            (NoteAction::Trash, "Trash", None),
+            (NoteAction::Archive, "Archive", None),
+            (NoteAction::MarkRead, "MarkRead", Some(false)),
+        ] {
+            let work = crate::app::app_tests::server_with("me@work.example", "w1");
+            let home = Fake::new("me@home.example");
+            let mut app = gpui::TestAppContext::single();
+            let (_one, ids, nimbra, cx) =
+                crate::app::app_tests::launched_with(&mut app, &[work.clone(), home.clone()]);
+            cx.run_until_parked();
+            // Just arrived, as its notification shows.
+            let new = Fake::thread("h1", &["INBOX", "UNREAD"], 1_000);
+            home.add(new.clone());
+            let unread_here = nimbra.update(cx, |nimbra, cx| {
+                nimbra.arrived(&ids[1], vec![crate::data::Mail::from_summary(new)], cx);
+                nimbra.account_unread.insert(ids[1].clone(), 1);
+                nimbra.counts.get("INBOX").copied()
+            });
+            event(&nimbra, cx, note(Some(ids[1].clone()), "h1", action));
+            assert_eq!(asked_of(&home, "h1"), [asked]);
+            assert!(asked_of(&work, "h1").is_empty());
+            nimbra.read_with(cx, |nimbra, _| {
+                assert_eq!(nimbra.account_unread[&ids[1]], 0, "{asked}");
+                assert_eq!(nimbra.counts.get("INBOX").copied(), unread_here);
+            });
+            // Its inbox, shown next, has it as the change left it.
+            nimbra.update(cx, |nimbra, cx| nimbra.switch_account(ids[1].clone(), cx));
+            cx.run_until_parked();
+            let listed = nimbra.read_with(cx, |nimbra, _| {
+                nimbra.mails.iter().map(|m| m.unread).collect::<Vec<_>>()
+            });
+            assert_eq!(listed, Vec::from_iter(left), "{asked}");
+        }
+    }
+
+    #[test]
     fn a_notification_for_an_account_not_connected_yet_waits_for_it() {
         let fake = inbox();
         let mut app = gpui::TestAppContext::single();
@@ -1862,6 +1949,45 @@ mod window_tests {
         let linked = answer.try_recv().expect("answered").expect("an answer");
         let emails: Vec<_> = linked.iter().map(|l| l.email.as_str()).collect();
         assert_eq!(emails, ["me@example.com"]);
+    }
+
+    #[test]
+    fn an_assistant_hears_which_drafts_the_user_scheduled() {
+        let mut app = gpui::TestAppContext::single();
+        let (_one, nimbra, cx) = signed_in(&mut app, Fake::new("me@example.com"));
+        let scheduled = |cx: &mut gpui::VisualTestContext| {
+            let (tell, mut answer) = futures::channel::oneshot::channel();
+            event(&nimbra, cx, Event::McpAccounts(tell));
+            let linked = answer.try_recv().expect("answered").expect("an answer");
+            linked[0].scheduled.clone()
+        };
+        assert!(scheduled(cx).is_empty());
+        nimbra.update(cx, |nimbra, cx| {
+            nimbra.open_compose(ComposeKind::New, cx);
+            let composer = nimbra.compose.as_mut().expect("a composer");
+            composer.chips[0].push("sam@example.com".into());
+            composer
+                .subject
+                .clone()
+                .update(cx, |input, cx| input.set("Offer".into(), usize::MAX, cx));
+        });
+        let at = chrono::Utc::now().timestamp_millis() + 3_600_000;
+        nimbra.update(cx, |nimbra, cx| nimbra.schedule_send(at, cx));
+        // The list is written on a thread of its own: it takes the time it takes.
+        let mut waiting: Vec<String> = Vec::new();
+        for _ in 0..1_000 {
+            crate::app::app_tests::wait(cx, std::time::Duration::from_millis(10));
+            waiting = nimbra.read_with(cx, |nimbra, _| {
+                let drafts = nimbra.scheduled.iter().map(|s| s.draft_id.clone());
+                drafts.collect()
+            });
+            if !waiting.is_empty() {
+                break;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(10));
+        }
+        assert_eq!(waiting.len(), 1);
+        assert_eq!(scheduled(cx), waiting);
     }
 
     /// What an assistant is told is on screen (`get_open`): (thread, subject) open, whether

@@ -2,10 +2,14 @@
 //! the user allowed, and the log of everything they did.
 //!
 //! The switch is a plain file (`assistants.json`), so a launch with assistants off never
-//! opens anything more. The rest is in an encrypted store of its own (`mcp`), whose key the
-//! keychain gives to Nimbra only: another program running as the user can flip the switch,
-//! but can't raise a level, allow itself or rewrite the log. Off (no level) is the default
-//! for every account.
+//! opens anything more. The rest is in an encrypted store of its own (`mcp`), whose key is in
+//! the system's keychain. On macOS the Keychain gives it to Nimbra only: another program
+//! running as the user can flip the switch, but can't raise a level, allow itself or
+//! rewrite the log. On Windows (Credential Manager) and Linux (the Secret Service) any
+//! program running as the user can read that key, so there the store keeps assistants'
+//! settings and log out of other users' reach and off the disk in the clear, not out of
+//! reach of the user's own programs (which SECURITY.md leaves out of scope). Off (no level)
+//! is the default for every account.
 
 use std::collections::BTreeMap;
 use std::sync::{Arc, Mutex, OnceLock, PoisonError, RwLock};

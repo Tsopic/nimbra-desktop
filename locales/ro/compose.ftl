@@ -104,6 +104,45 @@ compose-smime-missing =
         [few] Nu se poate cripta pentru { $addresses }: încă nu există certificate pentru aceste adrese. Un mesaj semnat de la fiecare aduce unul.
        *[other] Nu se poate cripta pentru { $addresses }: încă nu există certificate pentru aceste adrese. Un mesaj semnat de la fiecare aduce unul.
     }
+compose-openpgp-sign = Semnează cu cheia dvs. OpenPGP
+compose-openpgp-signed = Semnat cu cheia dvs. OpenPGP
+compose-openpgp-attach-key = Atașează cheia mea publică
+compose-openpgp-key-attached = Cheia dvs. publică este atașată
+compose-openpgp-key-not-attached = Cheia dvs. publică nu a putut fi atașată.
+compose-openpgp-no-key = Acest mesaj trebuie semnat sau criptat, dar contul nu are nicio cheie OpenPGP pe acest { -device }. Dezactivați ambele opțiuni sau adăugați o cheie în Setări.
+compose-openpgp-missing =
+    { $count ->
+        [one] Nu se poate cripta pentru { $addresses }: încă nu există o cheie OpenPGP pentru această adresă.
+        [few] Nu se poate cripta pentru { $addresses }: încă nu există chei OpenPGP pentru aceste adrese.
+       *[other] Nu se poate cripta pentru { $addresses }: încă nu există chei OpenPGP pentru aceste adrese.
+    }
+compose-openpgp-find =
+    { $count ->
+        [one] Găsește cheia
+        [few] Găsește cheile
+       *[other] Găsește cheile
+    }
+compose-openpgp-finding =
+    { $count ->
+        [one] Se caută cheia…
+        [few] Se caută cheile…
+       *[other] Se caută cheile…
+    }
+compose-openpgp-none-on-domain =
+    { $count ->
+        [one] Domeniul acestei adrese nu publică o cheie. Puteți căuta pe keys.openpgp.org, care va afla astfel a cui cheie ați căutat.
+        [few] Domeniile acestor adrese nu publică chei. Puteți căuta pe keys.openpgp.org, care va afla astfel ale cui chei ați căutat.
+       *[other] Domeniile acestor adrese nu publică chei. Puteți căuta pe keys.openpgp.org, care va afla astfel ale cui chei ați căutat.
+    }
+compose-openpgp-none-on-server =
+    { $count ->
+        [one] Nici keys.openpgp.org nu are o cheie pentru această adresă. Cereți-i destinatarului să vă trimită cheia sau dezactivați Criptează.
+        [few] Nici keys.openpgp.org nu are chei pentru aceste adrese. Cereți-le destinatarilor să vă trimită cheile sau dezactivați Criptează.
+       *[other] Nici keys.openpgp.org nu are chei pentru aceste adrese. Cereți-le destinatarilor să vă trimită cheile sau dezactivați Criptează.
+    }
+compose-openpgp-search-server = Caută pe keys.openpgp.org
+compose-openpgp-search-failed = Căutarea nu a reușit: { $error }
+compose-openpgp-found = Cheile au fost găsite. Acum puteți trimite mesajul criptat.
 compose-format-undo = Anulează
 compose-format-redo = Refă
 compose-format-font = Font

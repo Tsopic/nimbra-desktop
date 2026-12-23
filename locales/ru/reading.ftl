@@ -149,6 +149,7 @@ reading-aside-in-trash-or-spam =
 reading-aside-show = Показать
 reading-message-deleted = Удалено
 reading-message-in-spam = В спаме
+reading-message-draft = Черновик
 reading-aside-hide = Скрыть
 # The line standing for the folded middle of a long conversation.
 reading-hidden-messages =
@@ -253,6 +254,18 @@ reading-smime-mismatch-detail = Подпись действительна, но 
 reading-smime-invalid-detail = Письмо изменилось после подписи, или подпись повреждена.
 reading-smime-encrypted-detail = Это письмо было зашифровано для вас и расшифровано на этом { -device }.
 reading-smime-locked-detail = Это письмо зашифровано для сертификата, которого нет на этом { -device }. Импортируйте его в Настройках, чтобы прочитать письмо.
+reading-openpgp-unverified = Подписано, ключ не проверен
+reading-openpgp-trusted-detail = Подпись действительна, и вы проверили этот ключ OpenPGP. Письмо не менялось с момента подписи.
+reading-openpgp-unverified-detail = Подпись действительна. Чтобы убедиться, что ключ принадлежит отправителю, сверьте с ним отпечаток ключа, а затем отметьте ключ как проверенный в Настройках.
+reading-openpgp-mismatch-detail = Подпись действительна, но её ключ OpenPGP принадлежит другому адресу, а не адресу отправителя.
+reading-openpgp-locked-detail = Это письмо зашифровано с помощью OpenPGP. Добавьте свой ключ OpenPGP в Настройках, чтобы прочитать его.
+reading-openpgp-changed = Ключ OpenPGP для { $address } изменился. Прежде чем доверять ему, уточните у владельца адреса, что новый отпечаток действительно его.
+reading-openpgp-changed-before = Было: { $fingerprint }
+reading-openpgp-changed-now = Стало: { $fingerprint }
+reading-openpgp-attached-key = К этому письму прикреплён ключ OpenPGP. Добавьте его, чтобы писать его владельцу в зашифрованном виде.
+reading-openpgp-add-key = Добавить ключ
+reading-openpgp-key-added = Ключ OpenPGP для { $address } добавлен.
+reading-openpgp-key-not-added = Не удалось добавить этот ключ.
 
 reading-view-eml = Показать исходный код
 reading-source-title = Исходный код сообщения
@@ -272,7 +285,16 @@ reading-source-saved = Сохранено: { $name }
 ## For screen readers (VoiceOver, Narrator, Orca)
 
 reading-message-a11y = Письмо от { $sender }, { $when }
+reading-message-draft-a11y = Черновик от { $sender }, { $when }
 reading-attachments-a11y = Вложения
+reading-more-files = Ещё { $n }
+reading-more-files-a11y =
+    { $n ->
+        [one] Показать ещё { $n } вложение
+        [few] Показать ещё { $n } вложения
+        [many] Показать ещё { $n } вложений
+       *[other] Показать ещё { $n } вложения
+    }
 reading-labels-a11y = Ярлыки
 
 reading-also-in = Также в { $accounts }

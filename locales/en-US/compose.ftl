@@ -133,6 +133,40 @@ compose-smime-missing =
         [one] Can’t encrypt for { $addresses }: there is no certificate for them yet. A signed message from them brings one.
        *[other] Can’t encrypt for { $addresses }: there are no certificates for them yet. A signed message from each brings one.
     }
+compose-openpgp-sign = Sign with your OpenPGP key
+compose-openpgp-signed = Signed with your OpenPGP key
+compose-openpgp-attach-key = Attach my public key
+compose-openpgp-key-attached = Your public key is attached
+compose-openpgp-key-not-attached = Your public key couldn’t be attached.
+compose-openpgp-no-key = This message asks to be signed or encrypted, but this account has no OpenPGP key on this { -device }. Turn both off, or add a key in Settings.
+compose-openpgp-missing =
+    { $count ->
+        [one] Can’t encrypt for { $addresses }: there is no OpenPGP key for them yet.
+       *[other] Can’t encrypt for { $addresses }: there are no OpenPGP keys for them yet.
+    }
+compose-openpgp-find =
+    { $count ->
+        [one] Find key
+       *[other] Find keys
+    }
+compose-openpgp-finding =
+    { $count ->
+        [one] Looking for the key…
+       *[other] Looking for the keys…
+    }
+compose-openpgp-none-on-domain =
+    { $count ->
+        [one] Their own domain doesn’t publish a key. You can search keys.openpgp.org, which then learns whose key you looked for.
+       *[other] Their own domains don’t publish keys. You can search keys.openpgp.org, which then learns whose keys you looked for.
+    }
+compose-openpgp-none-on-server =
+    { $count ->
+        [one] keys.openpgp.org has no key for them either. Ask them to send you their key, or turn off Encrypt.
+       *[other] keys.openpgp.org has no keys for them either. Ask them to send you their keys, or turn off Encrypt.
+    }
+compose-openpgp-search-server = Search keys.openpgp.org
+compose-openpgp-search-failed = The search didn’t work: { $error }
+compose-openpgp-found = Found the keys. You can send it encrypted now.
 # Under a link the cursor is in: where it goes (the address follows), and its buttons.
 compose-editor-link-go = Go to link:
 compose-editor-link-change = Change

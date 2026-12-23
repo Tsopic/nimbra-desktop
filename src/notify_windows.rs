@@ -5,37 +5,45 @@
 //!   names itself in the registry (this user's, `HKCU`) at start: its name and icon.
 //! - **What a toast shows.** The sender and subject, the sender's picture in a circle where
 //!   the app's icon would be, and the buttons picked in Settings, like the Mac's.
-//! - **Clicks.** A toast and its buttons open a `nimbra:` link. Windows starts Nimbra with it.
-//!   A second Nimbra hands it to the one running through a message-only window
-//!   (`forward`), and the running one acts on it (`integration::Event::Notification`). The
-//!   link carries a key kept in the app's folder, so a web page that opens a `nimbra:` link
-//!   can do nothing with it. The same window takes the `mailto:` link a second Nimbra was
-//!   started with as the mail app (`one_instance`), which only opens a composer.
+//! - **Clicks.** A toast and its buttons carry a `nimbra:` link. Windows hands it to Nimbra's
+//!   own COM class (`activator`), registered for this user beside the app's name: it calls
+//!   the running Nimbra, starting one if none runs, and lets it come to the front, which
+//!   Windows refuses to a program nobody just clicked. Where that class cannot be set up
+//!   (Windows 10 before 1809, or registering failed), a toast opens the link instead:
+//!   Windows starts a second Nimbra with it, which hands it to the one running through a
+//!   message-only window (`forward`). Either way the running one acts on it
+//!   (`integration::Event::Notification`). The link carries a key kept in the app's folder,
+//!   so a web page that opens a `nimbra:` link can do nothing with it. The same window takes
+//!   the `mailto:` link a second Nimbra was started with as the mail app (`one_instance`),
+//!   which only opens a composer.
 //! - **Sound.** Windows plays an unpackaged app's toast only with its own sounds, so the
 //!   toast is silent and Nimbra plays its chime itself, unless Windows says not to disturb.
 
 use std::path::PathBuf;
-use std::sync::atomic::Ordering;
+use std::sync::atomic::{AtomicBool, Ordering};
 
 use windows::Data::Xml::Dom::XmlDocument;
 use windows::UI::Notifications::{
     NotificationSetting, ToastNotification, ToastNotificationManager, ToastNotifier,
 };
-use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, WPARAM};
+use windows::Win32::Foundation::{ERROR_NOT_FOUND, HWND, LPARAM, LRESULT, WPARAM};
 use windows::Win32::Media::Audio::{PlaySoundW, SND_ASYNC, SND_MEMORY, SND_NODEFAULT};
 use windows::Win32::System::DataExchange::COPYDATASTRUCT;
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
-use windows::Win32::System::Registry::{HKEY_CURRENT_USER, REG_SZ, RegSetKeyValueW};
+use windows::Win32::System::Registry::{
+    HKEY_CURRENT_USER, HKEY_LOCAL_MACHINE, REG_SZ, RRF_RT_REG_SZ, RegGetValueW, RegSetKeyValueW,
+};
 use windows::Win32::UI::Shell::{
     QUNS_ACCEPTS_NOTIFICATIONS, SHQueryUserNotificationState,
     SetCurrentProcessExplicitAppUserModelID,
 };
 use windows::Win32::UI::WindowsAndMessaging::{
     AllowSetForegroundWindow, CreateWindowExW, DefWindowProcW, DispatchMessageW, FindWindowExW,
-    GetMessageW, GetWindowThreadProcessId, HWND_MESSAGE, MSG, RegisterClassW, SMTO_ABORTIFHUNG,
-    SendMessageTimeoutW, WINDOW_EX_STYLE, WINDOW_STYLE, WM_COPYDATA, WNDCLASSW,
+    FindWindowW, GetMessageW, GetWindowThreadProcessId, HWND_MESSAGE, IsIconic, IsWindowVisible,
+    MSG, RegisterClassW, SMTO_ABORTIFHUNG, SW_RESTORE, SW_SHOW, SendMessageTimeoutW,
+    SetForegroundWindow, ShowWindow, WINDOW_EX_STYLE, WINDOW_STYLE, WM_COPYDATA, WNDCLASSW,
 };
-use windows::core::{HSTRING, PCWSTR, w};
+use windows::core::{GUID, HSTRING, PCWSTR, w};
 
 use super::{ALERTS, Sender, about, action_of, buttons};
 
@@ -55,14 +63,31 @@ const LINK_MESSAGE: usize = 0x4e49_4d42;
 /// The longest link taken: a key, an action and two ids.
 const LINK_MAX: usize = 4096;
 
+/// Nimbra's COM class for toast clicks (`activator`). Never changed: toasts already in the
+/// notification center name it.
+const ACTIVATOR: GUID = GUID::from_u128(0x4f72e309_55fe_42f5_8c60_0ca184233428);
+const ACTIVATOR_KEY: &str = "{4F72E309-55FE-42F5-8C60-0CA184233428}";
+
+/// The first Windows build that calls an app's COM class named in the registry alone,
+/// without a Start menu shortcut (Windows 10 1809): a portable copy has none.
+const FIRST_ACTIVATOR_BUILD: u32 = 17763;
+
+/// Set once Windows can call the `activator` for a click: toasts shown from then on ask it
+/// to, and the ones before open their link.
+static ACTIVATOR_READY: AtomicBool = AtomicBool::new(false);
+
 const MAIL_SOUND: &[u8] = include_bytes!("../assets/sounds/mail.wav");
 const WELCOME_SOUND: &[u8] = include_bytes!("../assets/sounds/welcome.wav");
 const ICON: &[u8] = include_bytes!("../assets/app-icon.png");
 
 /// Sets Windows up for Nimbra's toasts, once: its name in the registry, the link that brings
 /// a click back, and the window that takes one from a second Nimbra. A link Nimbra was
-/// started with is acted on too.
+/// started with is acted on too. Not in tests: this user's clicks would go to the test program,
+/// not to the Nimbra they have installed, until that one starts again.
 pub fn show_while_active() {
+    if cfg!(test) {
+        return;
+    }
     static SET: std::sync::Once = std::sync::Once::new();
     SET.call_once(|| {
         // SAFETY: sets this process's own id, before any window shows.
@@ -73,6 +98,7 @@ pub fn show_while_active() {
         }
         register();
         listen();
+        activator::serve();
         clear_old_pictures();
         if let Some(link) = launch_link() {
             take(&link);
@@ -94,8 +120,7 @@ pub fn read_settings(log: bool) {
 }
 
 fn permission(notifier: &ToastNotifier) -> Option<bool> {
-    let setting = notifier
-        .Setting()
+    let allowed = allowed(notifier.Setting())
         .map_err(|error| {
             eprintln!(
                 "nimbra: cannot check notification permission ({:?})",
@@ -103,11 +128,20 @@ fn permission(notifier: &ToastNotifier) -> Option<bool> {
             );
         })
         .ok()?;
-    let allowed = setting == NotificationSetting::Enabled;
     if ALERTS.swap(allowed, Ordering::Relaxed) != allowed {
         crate::integration::post(crate::integration::Event::BadgeSetting);
     }
     Some(allowed)
+}
+
+/// Whether what Windows answered lets Nimbra show toasts. Until an app's first toast Windows
+/// has no setting for it and answers "not found": nobody has turned it off.
+fn allowed(setting: windows::core::Result<NotificationSetting>) -> windows::core::Result<bool> {
+    match setting {
+        Ok(setting) => Ok(setting == NotificationSetting::Enabled),
+        Err(error) if error.code() == ERROR_NOT_FOUND.to_hresult() => Ok(true),
+        Err(error) => Err(error),
+    }
 }
 
 fn chime(sound: bool, permission: Option<bool>, accepts: impl FnOnce() -> bool) -> bool {
@@ -155,6 +189,7 @@ pub fn show_from(id: &str, title: &str, body: &str, sound: bool, sender: Option<
         body,
         about.as_ref().is_some_and(|a| a.thread != "more"),
         picture.as_deref(),
+        ACTIVATOR_READY.load(Ordering::Acquire),
     );
     let shown = (|| -> windows::core::Result<()> {
         let document = XmlDocument::new()?;
@@ -190,7 +225,12 @@ pub fn withdraw(account: &str, thread: &str) {
     let _ = removed;
 }
 
+/// What shows Nimbra's toasts. None in tests: a mail they make up would show on the screen of
+/// whoever runs them, as if from their own Nimbra.
 fn notifier() -> Option<ToastNotifier> {
+    if cfg!(test) {
+        return None;
+    }
     ToastNotificationManager::CreateToastNotifierWithId(&HSTRING::from(APP_ID))
         .map_err(|error| eprintln!("nimbra: cannot create toast notifier ({:?})", error.code()))
         .ok()
@@ -204,11 +244,25 @@ fn accepts_notifications() -> bool {
 }
 
 /// The toast: sender and subject, the sender's picture, and on a thread's its buttons,
-/// each a `nimbra:` link (see the module). Silent: the chime is played by `show_from`.
-fn toast_xml(id: &str, title: &str, body: &str, actions: bool, picture: Option<&str>) -> String {
+/// each a `nimbra:` link (see the module). With `called`, Windows hands a click to the
+/// `activator`, the toast itself in front and its buttons in the background; without, it
+/// opens the link. Silent: the chime is played by `show_from`.
+fn toast_xml(
+    id: &str,
+    title: &str,
+    body: &str,
+    actions: bool,
+    picture: Option<&str>,
+    called: bool,
+) -> String {
     let link = |action: &str| escape(&link(action, id));
+    let (open, button) = if called {
+        ("foreground", "background")
+    } else {
+        ("protocol", "protocol")
+    };
     let mut xml = format!(
-        "<toast launch=\"{}\" activationType=\"protocol\"><visual><binding template=\"ToastGeneric\">\
+        "<toast launch=\"{}\" activationType=\"{open}\"><visual><binding template=\"ToastGeneric\">\
          <text hint-maxLines=\"1\">{}</text><text>{}</text>",
         link("open"),
         escape(title),
@@ -226,7 +280,7 @@ fn toast_xml(id: &str, title: &str, body: &str, actions: bool, picture: Option<&
         xml.push_str("<actions>");
         for (action, label) in buttons {
             xml.push_str(&format!(
-                "<action content=\"{}\" activationType=\"protocol\" arguments=\"{}\"/>",
+                "<action content=\"{}\" activationType=\"{button}\" arguments=\"{}\"/>",
                 escape(&label),
                 link(action),
             ));
@@ -373,6 +427,38 @@ pub fn brings_forward(link: &str) -> bool {
     action_of(action.as_deref().unwrap_or_default()).brings_forward()
 }
 
+/// Nimbra's main window (GPUI's window class, titled Nimbra), shown if hidden in the tray,
+/// restored if minimized, and put in front. Only a process Windows lets come to the front
+/// can: the one a click started, or this one while the `activator` is called.
+pub fn bring_forward() {
+    // SAFETY: plain Win32 calls on a window handle Windows just gave.
+    unsafe {
+        let Ok(window) = FindWindowW(w!("Zed::Window"), w!("Nimbra")) else {
+            return;
+        };
+        if !IsWindowVisible(window).as_bool() {
+            let _ = ShowWindow(window, SW_SHOW);
+        }
+        if IsIconic(window).as_bool() {
+            let _ = ShowWindow(window, SW_RESTORE);
+        }
+        let _ = SetForegroundWindow(window);
+    }
+}
+
+/// A click Windows handed to the `activator`: its link, acted on as one a second Nimbra
+/// hands over. Brought to the front from here, while Windows allows it; a notification's
+/// buttons act in the background.
+fn clicked(link: &str) {
+    if link.len() > LINK_MAX || !is_link(link) {
+        return;
+    }
+    if brings_forward(link) {
+        bring_forward();
+    }
+    take(link);
+}
+
 /// Compares in the same time whatever the bytes, so the key cannot be guessed piece by piece.
 fn same(a: &[u8], b: &[u8]) -> bool {
     a.len() == b.len() && a.iter().zip(b).fold(0u8, |diff, (x, y)| diff | (x ^ y)) == 0
@@ -508,6 +594,14 @@ fn register() {
     if let Some(icon) = icon_file() {
         set(&app, "IconUri", &icon.to_string_lossy());
     }
+    // The `activator`, started as this copy of Nimbra when none runs (COM adds
+    // `-Embedding`, which Nimbra takes as no link).
+    set(&app, "CustomActivator", ACTIVATOR_KEY);
+    set(
+        &format!("Software\\Classes\\CLSID\\{ACTIVATOR_KEY}\\LocalServer32"),
+        "",
+        &format!("\"{exe}\""),
+    );
     let scheme = format!("Software\\Classes\\{SCHEME}");
     set(&scheme, "", "URL:Nimbra");
     set(&scheme, "URL Protocol", "");
@@ -521,6 +615,36 @@ fn register() {
         "",
         &format!("\"{exe}\" \"%1\""),
     );
+}
+
+/// Windows' build number (19045 for Windows 10 22H2), as the registry says it. Not
+/// `GetVersionEx`, which answers an app without a manifest entry for the version that
+/// Windows 8 is.
+fn windows_build() -> Option<u32> {
+    let mut data = [0u16; 32];
+    let mut size = (data.len() * 2) as u32;
+    // SAFETY: the buffer and its size in bytes live through the call.
+    let read = unsafe {
+        RegGetValueW(
+            HKEY_LOCAL_MACHINE,
+            w!("SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion"),
+            w!("CurrentBuildNumber"),
+            RRF_RT_REG_SZ,
+            None,
+            Some(data.as_mut_ptr().cast()),
+            Some(&mut size),
+        )
+    };
+    if read.is_err() {
+        return None;
+    }
+    let text = String::from_utf16_lossy(&data[..(size as usize / 2).min(data.len())]);
+    text.trim_end_matches('\0').trim().parse().ok()
+}
+
+/// Whether this Windows calls an app's COM class for its toasts (`FIRST_ACTIVATOR_BUILD`).
+fn calls_activators(build: Option<u32>) -> bool {
+    build.is_some_and(|build| build >= FIRST_ACTIVATOR_BUILD)
 }
 
 /// Writes one text value under `HKEY_CURRENT_USER` (the key made if needed); `""` is the
@@ -599,10 +723,136 @@ fn clear_old_pictures() {
     }
 }
 
+/// Nimbra's COM class for toast clicks (`ACTIVATOR`): Windows calls it with a toast's or a
+/// button's link, in this Nimbra if it runs (registered here) or in one it starts.
+mod activator {
+    use std::ffi::c_void;
+    use std::sync::atomic::Ordering;
+
+    use windows::Win32::Foundation::{CLASS_E_NOAGGREGATION, E_POINTER};
+    use windows::Win32::System::Com::{
+        CLSCTX_LOCAL_SERVER, COINIT_MULTITHREADED, CoInitializeEx, CoRegisterClassObject,
+        IClassFactory, IClassFactory_Impl, REGCLS_MULTIPLEUSE,
+    };
+    use windows::Win32::UI::Notifications::{
+        INotificationActivationCallback, INotificationActivationCallback_Impl,
+        NOTIFICATION_USER_INPUT_DATA,
+    };
+    use windows::core::{BOOL, GUID, IUnknown, Interface, PCWSTR, Ref, implement};
+
+    use super::{ACTIVATOR, ACTIVATOR_READY, LINK_MAX, calls_activators, clicked, windows_build};
+
+    /// Registers the class for as long as Nimbra runs, on a thread of its own in COM's
+    /// multithreaded apartment: Windows' calls come on COM's own threads, never the UI's.
+    /// Toasts ask for it only once it is registered and Windows calls such classes.
+    pub(super) fn serve() {
+        std::thread::spawn(|| {
+            // SAFETY: COM for this thread, which never leaves it; the class object lives in
+            // COM's table until the process ends, so the cookie is never revoked.
+            unsafe {
+                if CoInitializeEx(None, COINIT_MULTITHREADED).is_err() {
+                    return;
+                }
+                let factory: IClassFactory = Factory.into();
+                match CoRegisterClassObject(
+                    &ACTIVATOR,
+                    &factory,
+                    CLSCTX_LOCAL_SERVER,
+                    REGCLS_MULTIPLEUSE,
+                ) {
+                    Ok(_) => {
+                        if calls_activators(windows_build()) {
+                            ACTIVATOR_READY.store(true, Ordering::Release);
+                        }
+                    }
+                    Err(error) => eprintln!("nimbra: toast clicks open links ({error})"),
+                }
+            }
+            // The apartment lasts while a thread is in it.
+            loop {
+                std::thread::park();
+            }
+        });
+    }
+
+    #[implement(INotificationActivationCallback)]
+    struct Callback;
+
+    impl INotificationActivationCallback_Impl for Callback_Impl {
+        fn Activate(
+            &self,
+            _app: &PCWSTR,
+            arguments: &PCWSTR,
+            _data: *const NOTIFICATION_USER_INPUT_DATA,
+            _count: u32,
+        ) -> windows::core::Result<()> {
+            if arguments.is_null() {
+                return Ok(());
+            }
+            // SAFETY: Windows passes a string ended by a zero, valid for this call; only a
+            // link's worth is read.
+            let link = unsafe {
+                let length = (0..=LINK_MAX)
+                    .find(|&at| *arguments.0.add(at) == 0)
+                    .unwrap_or(LINK_MAX + 1);
+                if length > LINK_MAX {
+                    return Ok(());
+                }
+                String::from_utf16_lossy(std::slice::from_raw_parts(arguments.0, length))
+            };
+            clicked(&link);
+            Ok(())
+        }
+    }
+
+    #[implement(IClassFactory)]
+    struct Factory;
+
+    impl IClassFactory_Impl for Factory_Impl {
+        fn CreateInstance(
+            &self,
+            outer: Ref<IUnknown>,
+            iid: *const GUID,
+            object: *mut *mut c_void,
+        ) -> windows::core::Result<()> {
+            if iid.is_null() || object.is_null() {
+                return Err(E_POINTER.into());
+            }
+            // SAFETY: COM's out pointer, checked above.
+            unsafe { *object = std::ptr::null_mut() };
+            if !outer.is_null() {
+                return Err(CLASS_E_NOAGGREGATION.into());
+            }
+            let callback: INotificationActivationCallback = Callback.into();
+            // SAFETY: the interface asked for, into COM's out pointer.
+            unsafe { callback.query(iid, object) }.ok()
+        }
+
+        fn LockServer(&self, _lock: BOOL) -> windows::core::Result<()> {
+            Ok(())
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::integration::{Event, NoteAction};
+    use windows::Win32::Foundation::{ERROR_ACCESS_DENIED, WIN32_ERROR};
+
+    #[test]
+    fn tests_never_reach_the_real_notifications() {
+        assert!(notifier().is_none());
+    }
+
+    #[test]
+    fn tests_leave_the_notifications_of_the_installed_nimbra_alone() {
+        use windows::Win32::UI::Shell::GetCurrentProcessExplicitAppUserModelID;
+        show_while_active();
+        // The first thing set up, and seen by this process only.
+        // SAFETY: a plain query; the id, if there is one, is left to the process's end.
+        assert!(unsafe { GetCurrentProcessExplicitAppUserModelID() }.is_err());
+    }
 
     #[test]
     fn a_chime_requires_current_permission_and_an_available_desktop() {
@@ -612,6 +862,18 @@ mod tests {
         assert!(!chime(false, Some(true), || true));
         assert!(!chime(true, Some(true), || false));
         assert!(chime(true, Some(true), || true));
+    }
+
+    #[test]
+    fn an_app_windows_has_no_record_of_yet_may_notify() {
+        let failed = |error: WIN32_ERROR| Err(windows::core::Error::from(error.to_hresult()));
+        assert_eq!(allowed(failed(ERROR_NOT_FOUND)), Ok(true));
+        assert!(allowed(failed(ERROR_ACCESS_DENIED)).is_err());
+        assert_eq!(allowed(Ok(NotificationSetting::Enabled)), Ok(true));
+        assert_eq!(
+            allowed(Ok(NotificationSetting::DisabledForApplication)),
+            Ok(false)
+        );
     }
 
     #[test]
@@ -671,11 +933,45 @@ mod tests {
 
     #[test]
     fn the_toast_escapes_what_the_mail_says() {
-        let xml = toast_xml("acct:a:t", "Ann <ann@x>", "Q&A \"today\"", true, None);
+        let xml = toast_xml(
+            "acct:a:t",
+            "Ann <ann@x>",
+            "Q&A \"today\"",
+            true,
+            None,
+            false,
+        );
         assert!(xml.contains("Ann &lt;ann@x&gt;"));
         assert!(xml.contains("Q&amp;A &quot;today&quot;"));
         assert!(xml.contains("content=\"Archive\""));
-        assert!(!toast_xml("acct:a:more", "Nimbra", "2 more", false, None).contains("<actions>"));
+        let more = toast_xml("acct:a:more", "Nimbra", "2 more", false, None, false);
+        assert!(!more.contains("<actions>"));
+    }
+
+    #[test]
+    fn a_click_goes_to_the_activator_once_windows_calls_it_and_else_opens_the_link() {
+        let called = toast_xml("acct:a:t", "Ann", "Hi", true, None, true);
+        assert!(called.starts_with("<toast launch=\"nimbra:notification?"));
+        assert!(called.contains("activationType=\"foreground\""));
+        assert!(called.contains("<action content=\"Archive\" activationType=\"background\""));
+        assert!(!called.contains("protocol"));
+        let linked = toast_xml("acct:a:t", "Ann", "Hi", true, None, false);
+        assert!(linked.contains("activationType=\"protocol\""));
+        assert!(!linked.contains("foreground") && !linked.contains("background"));
+    }
+
+    #[test]
+    fn only_windows_10_1809_and_later_call_the_activator() {
+        assert!(!calls_activators(None));
+        assert!(!calls_activators(Some(17134)));
+        assert!(calls_activators(Some(17763)));
+        assert!(calls_activators(Some(19045)));
+        assert!(calls_activators(Some(26100)));
+    }
+
+    #[test]
+    fn windows_says_its_build() {
+        assert!(windows_build().is_some_and(|build| build >= 10240));
     }
 
     #[test]

@@ -58,6 +58,7 @@ accounts-fastmail-title = Fastmail은 API 토큰으로 로그인합니다
 accounts-fastmail-body = Fastmail 설정에서 메일 접근 권한과, Nimbra가 보낼 수 있도록 이메일 제출 권한이 있는 토큰을 만드십시오. 암호는 Fastmail에만 남습니다.
 accounts-jmap-title = 이 서버는 JMAP을 지원합니다
 accounts-jmap-body = 암호로 로그인하십시오. 제공업체에서 앱 암호나 API 키를 만들 수 있다면 그것도 사용할 수 있습니다.
+accounts-jmap-foreign = { $asked }의 JMAP 서버로 안내된 { $name }은(는) 다른 조직의 서버입니다. 누군가 비밀번호를 얻으려고 제공업체를 사칭하고 있을 수 있습니다. 제공업체가 알려 준 서버일 때만 그 서버로 계속하세요.
 accounts-make-api-token = API 토큰 만들기
 accounts-google-review-title = Google에서 아직 Nimbra를 검토 중입니다
 accounts-google-review-body = 그동안에는 앱 암호로 Gmail을 추가하십시오. 1분 정도 걸리며 2단계 인증이 켜져 있어야 합니다.
@@ -72,6 +73,8 @@ accounts-takes-tokens = 이 서버는 API 토큰도 지원합니다.
 accounts-use-token-instead = 대신 API 토큰 사용
 accounts-has-jmap = 이 서버는 JMAP도 지원합니다.
 accounts-use-jmap-instead = 대신 JMAP 사용
+accounts-manual-prompt = 서버 설정을 알고 계십니까?
+accounts-manual-setup = 수동으로 설정
 
 ## The form’s fields and buttons.
 
@@ -80,6 +83,7 @@ accounts-password = 암호
 accounts-app-password = 앱 암호
 accounts-api-token = API 토큰
 accounts-user-name = 사용자 이름
+accounts-jmap-server = JMAP 서버
 accounts-incoming = 수신(IMAP)
 accounts-outgoing = 발신(SMTP)
 accounts-port = 포트
@@ -131,6 +135,10 @@ accounts-oauth-missing = { $provider } 계정에는 { $provider } 자체 로그�
 accounts-microsoft-off = 이 미리보기 버전에서는 Microsoft 로그인이 꺼져 있습니다.
 accounts-microsoft-unreachable = Microsoft 메일 서버에 연결할 수 없습니다. 연결 상태를 확인하고 다시 시도하십시오.
 accounts-no-jmap = 이 주소의 JMAP 서버를 찾을 수 없습니다. 주소를 확인하거나, 다른 주소에서 암호로 추가하십시오.
+accounts-jmap-not-found = 이 주소의 JMAP 서버를 찾을 수 없습니다. 위에 서버 주소를 입력하거나 IMAP으로 전환하십시오.
+accounts-jmap-server-missing = JMAP 서버 주소를 입력하십시오.
+accounts-jmap-server-https = JMAP 서버는 HTTPS를 사용해야 합니다.
+accounts-jmap-server-invalid = 올바른 JMAP 서버 주소가 아닙니다.
 accounts-google-app-password-only = Google 계정의 앱 암호를 입력하십시오. Nimbra는 아직 새 계정에 Google 로그인을 사용할 수 없습니다.
 accounts-server-unreachable = 서버에 연결할 수 없습니다. 연결 상태를 확인하고 다시 시도하십시오.
 accounts-icloud-custom-domain = iCloud에서는 자체 도메인 주소로 로그인할 때 이 주소가 아니라 iCloud 주소를 사용합니다. 아래 사용자 이름에 iCloud 주소(@icloud.com, @me.com 또는 @mac.com으로 끝남)를 입력하고, account.apple.com에서 만든 앱 전용 암호를 사용하십시오.
@@ -164,12 +172,17 @@ accounts-certificate-other-name = { $which ->
         [incoming] 수신(IMAP) 서버의 인증서는 다른 이름 { $name }용입니다. Nimbra는 그 이름을 사용하고 인증서를 평소처럼 확인합니다.
        *[outgoing] 발신(SMTP) 서버의 인증서는 다른 이름 { $name }용입니다. Nimbra는 그 이름을 사용하고 인증서를 평소처럼 확인합니다.
     }
+# The same, but { $name } is a name of another organisation than the server asked for, { $asked }: its host, or an attacker. The button only fills in the name.
+accounts-certificate-foreign-name = { $which ->
+        [incoming] { $asked }의 수신(IMAP) 서버가 다른 조직의 이름인 { $name }의 인증서를 보여 주었습니다. 누군가 비밀번호를 얻으려고 제공업체를 사칭하고 있을 수 있습니다. 제공업체가 알려 준 이름일 때만 그 이름으로 계속하세요.
+       *[outgoing] { $asked }의 발신(SMTP) 서버가 다른 조직의 이름인 { $name }의 인증서를 보여 주었습니다. 누군가 비밀번호를 얻으려고 제공업체를 사칭하고 있을 수 있습니다. 제공업체가 알려 준 이름일 때만 그 이름으로 계속하세요.
+    }
 # A server on this computer (a program such as Proton Mail Bridge) has a certificate of its own. { $fingerprint } is its SHA-256 fingerprint.
 accounts-certificate-local = { $which ->
         [incoming] 이 컴퓨터의 수신(IMAP) 서버({ $host })는 Proton Mail Bridge처럼 자체 인증서를 사용합니다. 그런 프로그램을 설정한 경우에만 신뢰하십시오. SHA-256: { $fingerprint }
        *[outgoing] 이 컴퓨터의 발신(SMTP) 서버({ $host })는 Proton Mail Bridge처럼 자체 인증서를 사용합니다. 그런 프로그램을 설정한 경우에만 신뢰하십시오. SHA-256: { $fingerprint }
     }
-# The button under accounts-certificate-other-name.
+# The button under accounts-certificate-other-name and accounts-certificate-foreign-name.
 accounts-certificate-use-host = { $name } 사용
 # The button under accounts-certificate-local.
 accounts-certificate-trust = 이 인증서 신뢰

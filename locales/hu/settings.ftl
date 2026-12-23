@@ -24,6 +24,7 @@ settings-cancel = Mégsem
 # (a sample person's name), an added address's name, and the search fields.
 settings-signature-name-placeholder = Névtelen
 settings-address-name-placeholder = Kovács János
+settings-always-bcc-placeholder = archivum@example.com
 settings-alias-name-placeholder = Név
 settings-search = Beállítások keresése
 settings-shortcuts-search = Billentyűparancsok keresése
@@ -261,6 +262,9 @@ settings-scrollbars = Görgetősávok megjelenítése
 settings-scrollbars-detail = Sáv minden görgethető lista és e-mail mellett: látod, hol tartasz, és húzással mozoghatsz.
 settings-app-icon = Alkalmazásikon
 settings-inbox-type = Bejövő típusa
+settings-inbox-categories-off = Ki
+settings-inbox-categories-categories = Kategóriák
+settings-inbox-categories-important-other = Fontos és egyéb
 settings-inbox-default = Alapértelmezett
 settings-inbox-starred-first = Csillagozottak elöl
 settings-reading-pane = Olvasóablak
@@ -361,6 +365,9 @@ settings-mark-read-after =
 settings-mark-read-manually = Kézzel
 settings-space-next-unread = A szóköz megnyitja a következő olvasatlant
 settings-space-next-unread-detail = Egy üzenet végén a szóköz a következő olvasatlan beszélgetésre lép.
+settings-attachments = Mellékletek helye
+settings-attachments-below = Az üzenet alatt
+settings-attachments-above = Az üzenet fölött
 settings-original = Eredeti formázás mutatása
 settings-original-detail = Egy üzenet váltásához nyomja meg a ⇧V billentyűt.
 settings-images = Távoli képek betöltése
@@ -395,6 +402,8 @@ settings-addresses-account-jmap = A címek, amelyekről ez a fiók küldhet, aho
 settings-addresses-account-other = Más címek, amelyekről ez a fiók küld. A válasz arról a címről megy el, amelyre az üzenetet küldték.
 settings-addresses-name = Az Ön neve
 settings-addresses-name-detail = Az erről a címről küldött levelek ezzel a névvel mennek el, például „Kovács János <janos@kovacs.hu>”. Hagyja üresen, ha csak a címet küldené.
+settings-always-bcc = Mindig titkos másolat
+settings-always-bcc-detail = A fiók minden elküldött levele, a válaszok és továbbítások is, titkos másolatként ezekre a címekre is elmegy. Vesszővel válassza el őket. Egy levélből a Titkos másolat mezőben veheti ki.
 # { $address } is where replies go.
 settings-addresses-reply-to = A válaszok ide mennek: { $address }
 # A pill beside an address that Gmail lists.
@@ -452,6 +461,8 @@ settings-signature-mode-a11y = Aláírás formátuma
 settings-signature-text-hint = Úgy formázható, mint egy üzenet: { -mod }B, { -mod }I, { -mod }U, és { -mod }K a hivatkozásokhoz.
 settings-signature-html-hint = A szkriptek, űrlapok és nem biztonságos hivatkozások mentéskor eltávolításra kerülnek.
 settings-signature-preview-hint = A képek ezen a { -device } vannak tárolva.
+settings-signature-image-private = Egy képet nem sikerült betölteni: a címe magánhálózaton van. A Kép hozzáadása… gombbal fájlból is hozzáadható.
+settings-signature-image-failed = Egy képet nem sikerült betölteni. Ellenőrizd a címét, vagy próbáld újra a Képek frissítése gombbal.
 settings-signature-refresh-images = Képek frissítése
 settings-signature-ai-tip = Elkészítés az írássegéddel
 settings-signature-ai-placeholder = Írd le az aláírásod: név, beosztás, telefon, linkek…
@@ -713,6 +724,13 @@ settings-account-color = Szín
 settings-account-color-detail = Ezzel a színnel jelöli a kijelölést az oldalsávon, amíg ez a fiók látható.
 settings-account-avatar-color = Avatar színe
 settings-account-avatar-color-detail = A monogramod mögött mindenhol, ahol nincs fénykép, a saját leveleiden is.
+settings-inbox-categories = Beérkezett kategóriák
+settings-inbox-categories-detail = Kategóriák (Személyek, Értesítések, Hírlevelek) vagy Fontos és Egyéb.
+settings-gmail-sorting = Rendezés a Gmailben is
+settings-gmail-sorting-detail = Magában a Gmailben is kiveszi az automatikus leveleket az Elsődleges kategóriából, és kiválaszthatod, hová kerüljenek egy feladó levelei.
+settings-important-only = Csak a fontos levelekről értesítsen
+settings-important-only-categories = Csak Személyek és Értesítések.
+settings-important-only-important = Csak Fontos.
 settings-mailbox-behaviors = Postafiók viselkedése
 settings-mailbox-behavior = Postafiók viselkedése
 settings-mailbox-archive = Archívum
@@ -876,6 +894,82 @@ settings-smime-keychain = A tanúsítványt nem sikerült menteni { $os ->
         [windows] a Windows Hitelesítőadat-kezelőben
        *[linux] a bejelentkezési kulcstartóban
     }.
+settings-openpgp = OpenPGP
+settings-openpgp-key = Kulcs
+settings-openpgp-key-detail = Írja alá a leveleit, és olvassa el az Önnek titkosított leveleket. Hozzon létre egy kulcsot, vagy importálja a sajátját .asc, .gpg vagy .key fájlként.
+settings-openpgp-create = Kulcs létrehozása
+settings-openpgp-creating = Létrehozás…
+settings-openpgp-import = Importálás…
+settings-openpgp-import-prompt = Importálás
+settings-openpgp-import-button = Importálás
+settings-openpgp-cancel = Mégsem
+settings-openpgp-passphrase = Jelmondat ehhez: { $file }
+settings-openpgp-passphrase-detail = Ezt a kulcsot jelmondat védi. A Nimbra egyszer kéri el, és a kulcsot { $os ->
+        [macos] a kulcskarikában
+        [windows] a Windows Hitelesítőadat-kezelőben
+       *[linux] a bejelentkezési kulcstartóban
+    } tárolja, a fájlt és a jelmondatát soha.
+settings-openpgp-passphrase-placeholder = Jelmondat
+settings-openpgp-fingerprint = Ujjlenyomat: { $fingerprint }
+settings-openpgp-details = { $algorithm }, létrehozva: { $created }
+settings-openpgp-details-expires = { $algorithm }, létrehozva: { $created }, lejár: { $expires }
+settings-openpgp-public = Nyilvános kulcs
+settings-openpgp-public-detail = Ossza meg, hogy mások titkosított levelet küldhessenek Önnek, és ellenőrizhessék az aláírását.
+settings-openpgp-export = Exportálás…
+settings-openpgp-backup = Titkos kulcs biztonsági mentése
+settings-openpgp-backup-detail = Aki hozzáfér ehhez a fájlhoz, elolvashatja az Önnek titkosított leveleket, és aláírhat az Ön nevében. Tartsa biztonságos helyen.
+settings-openpgp-backup-button = Biztonsági mentés…
+settings-openpgp-backup-passphrase = Jelmondat a biztonsági mentéshez
+settings-openpgp-backup-passphrase-detail = Védi a fájlt. Szüksége lesz rá, amikor újra importálja a kulcsot. Hagyja üresen, ha jelmondat nélkül szeretné menteni a kulcsot.
+settings-openpgp-backup-file = titkos
+settings-openpgp-save = Mentés…
+settings-openpgp-saved = Mentve: { $name }.
+settings-openpgp-not-saved = A fájlt nem sikerült menteni: { $error }
+settings-openpgp-remove = Eltávolítás
+settings-openpgp-remove-ask = Eltávolítja ennek a címnek az OpenPGP-kulcsát: { $address }?
+settings-openpgp-remove-detail = Az ehhez titkosított levelek nem nyílnak meg ezen a { -device }, amíg újra nem importálja. Ha ez az egyetlen példánya, előbb készítsen róla biztonsági mentést.
+settings-openpgp-scheme = Új üzenetekhez
+settings-openpgp-scheme-detail = Ennek a fióknak S/MIME-tanúsítványa és OpenPGP-kulcsa is van. Válassza ki, melyikkel legyenek aláírva és titkosítva az új üzenetek.
+settings-openpgp-sign = Új üzenetek aláírása OpenPGP-vel
+settings-openpgp-sign-detail = A címzettek láthatják, hogy az üzenet Öntől származik, és nem változott.
+settings-openpgp-encrypt = Új üzenetek titkosítása OpenPGP-vel
+settings-openpgp-encrypt-detail = Csak azok a címzettek olvashatják el őket, akiknek az OpenPGP-kulcsa megvan a Nimbrában.
+settings-openpgp-unreadable = Ez a fájl nem OpenPGP-kulcs.
+settings-openpgp-wrong-passphrase = Ez a jelmondat nem oldja fel a kulcsot.
+settings-openpgp-no-secret = Ez egy nyilvános kulcs. Importálja a titkos kulcsot az aláíráshoz és a titkosított levelek olvasásához.
+settings-openpgp-not-for-address = Ez a kulcs nem ennek a fióknak a címéhez tartozik.
+settings-openpgp-unusable = Ez a kulcs lejárt, visszavonták, vagy nem használható.
+settings-openpgp-keychain = A kulcsot nem sikerült menteni { $os ->
+        [macos] a kulcskarikában
+        [windows] a Windows Hitelesítőadat-kezelőben
+       *[linux] a bejelentkezési kulcstartóban
+    }.
+settings-openpgp-not-created = A kulcsot nem sikerült létrehozni: { $error }
+settings-openpgp-people = Mások OpenPGP-kulcsai
+settings-openpgp-people-detail = A kulcsok, amelyekkel a Nimbra titkosítja a másoknak küldött leveleket, és ellenőrzi az aláírásaikat.
+settings-openpgp-people-import-title = Nyilvános kulcs importálása
+settings-openpgp-people-empty = Még nincsenek kulcsok
+settings-openpgp-people-empty-detail = A Nimbra akkor ad hozzá egyet, amikor Ön importálja, írás közben megtalálja, vagy egy üzenetből hozzáadja.
+settings-openpgp-people-added =
+    { $count ->
+        [one] { $count } kulcs hozzáadva.
+       *[other] { $count } kulcs hozzáadva.
+    }
+settings-openpgp-origin-imported = Importálva
+settings-openpgp-origin-autocrypt = A leveleikből
+settings-openpgp-origin-wkd = A domainjükről
+settings-openpgp-origin-keyserver = A keys.openpgp.org oldalról
+settings-openpgp-origin-attached = Üzenethez csatolva
+settings-openpgp-origin-manual = Ön adta hozzá
+settings-openpgp-trust-unverified = Nincs ellenőrizve
+settings-openpgp-trust-verified = Ellenőrizve
+settings-openpgp-trust-changed = Megváltozott
+settings-openpgp-verify = Ellenőrzés…
+settings-openpgp-verify-ask = Vesse össze ezt az ujjlenyomatot vele: { $address }
+settings-openpgp-verify-detail = Kérje meg, hogy olvassa fel Önnek a sajátját, személyesen vagy hívásban. Csak akkor jelölje ellenőrzöttnek, ha minden csoport egyezik.
+settings-openpgp-mark-verified = Megjelölés ellenőrzöttként
+settings-openpgp-remove-key-ask = Eltávolítja ennek a címnek a kulcsát: { $address }?
+settings-openpgp-remove-key-detail = Nem lehet titkosítani a leveleket ide: { $address }, amíg a Nimbrának nem lesz újra kulcsa ehhez a címhez.
 settings-attachment-reminder = Csatolmány-emlékeztető
 settings-attachment-reminder-detail = Küldés előtt rákérdez, ha az üzenet csatolmányt említ, de nincs benne.
 settings-compose-in-window = Új üzenetek és válaszok megnyitása új ablakban

@@ -3,6 +3,7 @@
 
 # The undo pill while a sent message can still be taken back.
 sending-sending = Gönderiliyor…
+sending-recovery-incomplete = Nimbra bekleyen iletilerin hepsini denetleyemedi. Yeniden göndermeden önce Gönderilenler ve Taslaklar'a bakın.
 sending-sent = İleti gönderildi.
 # { $subject } is the message's subject, shortened.
 sending-sent-waiting = Bekleyen “{ $subject }” gönderildi.

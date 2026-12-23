@@ -3,6 +3,7 @@
 
 # The undo pill while a sent message can still be taken back.
 sending-sending = 正在发送…
+sending-recovery-incomplete = Nimbra 无法检查所有等待发送的邮件。再次发送前，请查看已发送和草稿。
 sending-sent = 邮件已发送。
 # { $subject } is the message's subject, shortened.
 sending-sent-waiting = 已发送等待中的“{ $subject }”。

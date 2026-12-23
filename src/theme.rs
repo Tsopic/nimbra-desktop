@@ -49,9 +49,10 @@ pub struct Theme {
     /// Where the keyboard is: the 2 pt edge inside the row or around the control a key moved
     /// to (`ui::keyboard_focus`), at `NON_TEXT_CONTRAST` on every background it sits on.
     pub focus: Hsla,
-    /// The edge of a text field, a secondary button and a switch that is off: the theme's ink
-    /// at the least opacity that shows it at `NON_TEXT_CONTRAST` (`control_edge_alpha`).
-    /// `border` and `border_strong` stay for dividers, cards and pills.
+    /// The edge of a text field, and of a switch that is off when contrast is increased: the
+    /// theme's ink at the least opacity that shows it at `NON_TEXT_CONTRAST`
+    /// (`control_edge_alpha`). `border` and `border_strong` stay for dividers, cards, pills,
+    /// secondary buttons and other switches.
     pub control_edge: Hsla,
     /// Rose for icons and fills.
     pub rose: Hsla,
@@ -62,7 +63,7 @@ pub struct Theme {
     pub sky: Hsla,
     /// Labels' colours, in turn: the accents, or Mono's plain icon colour.
     pub tints: [Hsla; 5],
-    /// Mono: labels keep its plain colour, even those given one (`label_tint`).
+    /// Mono: no colour where one isn't asked for, such as a Space's sidebar.
     pub mono: bool,
     /// The sidebar's text, from brightest to faintest, and whether its label icons are
     /// all in its plain colour (`in_sidebar`).
@@ -1049,7 +1050,8 @@ impl Theme {
     }
 
     /// The theme in the sidebar: its own text, hover and lines that show on it (light
-    /// ones on a dark sidebar), and with plain icons, every label in its plain colour.
+    /// ones on a dark sidebar), and with plain icons, every label not given a colour in
+    /// its plain one.
     pub fn in_sidebar(self) -> Self {
         let [text, text2, text3, faint] = self.side_text;
         if [text, text2, text3, faint] == [self.text, self.text2, self.text3, self.faint]
@@ -1090,8 +1092,8 @@ impl Theme {
         }
     }
 
-    /// With one-colour sidebar icons, every label in the plain icon colour, so menus that
-    /// list labels match the sidebar.
+    /// With one-colour sidebar icons, every label not given a colour in the plain icon one,
+    /// so menus that list labels match the sidebar.
     pub fn label_icons(self) -> Self {
         if !self.side_plain {
             return self;
@@ -1144,9 +1146,9 @@ impl Theme {
     }
 
     /// A label's colour: the one it was given (`#rrggbb`, `label_colors`), else the tint of
-    /// its place in the label list. Mono keeps its plain colour for every label.
+    /// its place in the label list (in Mono, its plain colour).
     pub fn label_tint(&self, color: Option<&str>, index: usize) -> Hsla {
-        match color.filter(|_| !self.mono).and_then(hex_color) {
+        match color.and_then(hex_color) {
             Some(given) => given,
             None => self.tints[index % self.tints.len()],
         }
@@ -1287,9 +1289,13 @@ mod tests {
         assert_eq!(t.label_tint(Some("#4a86e8"), 3), c(0x4a86e8, 1.));
         assert_eq!(t.label_tint(None, 6), t.tints[1]);
         assert_eq!(t.label_tint(Some("blue"), 2), t.tints[2]);
-        // Mono keeps every label plain, given a colour or not.
+        // Mono: plain unless given a colour, in the sidebar too.
         let mono = Theme::of_colors(Colors::Mono, false);
-        assert_eq!(mono.label_tint(Some("#4a86e8"), 0), mono.text2);
+        assert_eq!(mono.label_tint(None, 0), mono.text2);
+        assert_eq!(mono.label_tint(Some("#4a86e8"), 0), c(0x4a86e8, 1.));
+        let side = mono.in_sidebar();
+        assert_eq!(side.label_tint(None, 0), side.text2);
+        assert_eq!(side.label_tint(Some("#4a86e8"), 0), c(0x4a86e8, 1.));
         assert_eq!(hex_color("#fb4c2f"), Some(c(0xfb4c2f, 1.)));
         assert_eq!(hex_color("#fb4c2"), None);
     }

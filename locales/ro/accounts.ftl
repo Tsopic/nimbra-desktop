@@ -58,6 +58,7 @@ accounts-fastmail-title = Fastmail se conectează cu un token API
 accounts-fastmail-body = Creați unul în setările Fastmail, cu acces la Mail și la Email submission, ca Nimbra să poată trimite. Parola rămâne la Fastmail.
 accounts-jmap-title = Acest server are JMAP
 accounts-jmap-body = Conectați-vă cu parola. Dacă furnizorul oferă parole de aplicație sau chei API, merge și una dintre acestea.
+accounts-jmap-foreign = Serverul JMAP indicat pentru { $asked } este { $name }, care aparține altei organizații. Poate cineva se dă drept furnizorul dumneavoastră ca să vă afle parola. Continuați cu acest server doar dacă vi l-a dat furnizorul dumneavoastră.
 accounts-make-api-token = Creați un token API
 accounts-google-review-title = Google încă verifică Nimbra
 accounts-google-review-body = Până atunci, adăugați Gmail cu o parolă de aplicație. Durează un minut și necesită verificarea în doi pași activată.
@@ -72,6 +73,8 @@ accounts-takes-tokens = Acest server acceptă și tokenuri API.
 accounts-use-token-instead = Folosiți un token API
 accounts-has-jmap = Acest server are și JMAP.
 accounts-use-jmap-instead = Folosiți JMAP
+accounts-manual-prompt = Cunoașteți setările serverului?
+accounts-manual-setup = Configurați manual
 
 ## The form’s fields and buttons.
 
@@ -80,6 +83,7 @@ accounts-password = Parolă
 accounts-app-password = Parolă de aplicație
 accounts-api-token = Token API
 accounts-user-name = Nume de utilizator
+accounts-jmap-server = Server JMAP
 accounts-incoming = Primire (IMAP)
 accounts-outgoing = Trimitere (SMTP)
 accounts-port = Port
@@ -131,6 +135,10 @@ accounts-oauth-missing = Conturile { $provider } cer conectarea prin { $provider
 accounts-microsoft-off = Conectarea cu Microsoft este dezactivată în această versiune de previzualizare.
 accounts-microsoft-unreachable = Serverul de e-mail Microsoft nu a putut fi contactat. Verificați conexiunea și încercați din nou.
 accounts-no-jmap = Nimbra nu a găsit un server JMAP pentru această adresă. Verificați adresa sau adăugați-o la Altă adresă, cu o parolă.
+accounts-jmap-not-found = Nimbra nu a găsit un server JMAP pentru această adresă. Introduceți adresa lui mai sus sau treceți la IMAP.
+accounts-jmap-server-missing = Scrieți adresa serverului JMAP.
+accounts-jmap-server-https = Serverul JMAP trebuie să folosească HTTPS.
+accounts-jmap-server-invalid = Aceasta nu este o adresă validă de server JMAP.
 accounts-google-app-password-only = Scrieți o parolă de aplicație din contul Google. Nimbra nu poate folosi încă conectarea cu Google pentru conturi noi.
 accounts-server-unreachable = Serverul nu a putut fi contactat. Verificați conexiunea și încercați din nou.
 accounts-icloud-custom-domain = iCloud conectează o adresă de pe domeniul propriu cu adresa iCloud, nu cu aceasta. Scrieți-o mai jos la Nume de utilizator (se termină în @icloud.com, @me.com sau @mac.com) și folosiți o parolă specifică aplicației de pe account.apple.com.
@@ -164,12 +172,17 @@ accounts-certificate-other-name = { $which ->
         [incoming] Certificatul serverului de primire (IMAP) este pentru alt nume: { $name }. Nimbra poate folosi acest nume și verifică certificatul ca de obicei.
        *[outgoing] Certificatul serverului de trimitere (SMTP) este pentru alt nume: { $name }. Nimbra poate folosi acest nume și verifică certificatul ca de obicei.
     }
+# The same, but { $name } is a name of another organisation than the server asked for, { $asked }: its host, or an attacker. The button only fills in the name.
+accounts-certificate-foreign-name = { $which ->
+        [incoming] Serverul de primire (IMAP) pentru { $asked } a prezentat un certificat pentru { $name }, care aparține altei organizații. Poate cineva se dă drept furnizorul dumneavoastră ca să vă afle parola. Continuați cu acest nume doar dacă vi l-a dat furnizorul dumneavoastră.
+       *[outgoing] Serverul de trimitere (SMTP) pentru { $asked } a prezentat un certificat pentru { $name }, care aparține altei organizații. Poate cineva se dă drept furnizorul dumneavoastră ca să vă afle parola. Continuați cu acest nume doar dacă vi l-a dat furnizorul dumneavoastră.
+    }
 # A server on this computer (a program such as Proton Mail Bridge) has a certificate of its own. { $fingerprint } is its SHA-256 fingerprint.
 accounts-certificate-local = { $which ->
         [incoming] Serverul de primire (IMAP) de pe acest computer ({ $host }) are un certificat propriu, ca Proton Mail Bridge. Aveți încredere în el doar dacă ați configurat un astfel de program. SHA-256: { $fingerprint }
        *[outgoing] Serverul de trimitere (SMTP) de pe acest computer ({ $host }) are un certificat propriu, ca Proton Mail Bridge. Aveți încredere în el doar dacă ați configurat un astfel de program. SHA-256: { $fingerprint }
     }
-# The button under accounts-certificate-other-name.
+# The button under accounts-certificate-other-name and accounts-certificate-foreign-name.
 accounts-certificate-use-host = Folosiți { $name }
 # The button under accounts-certificate-local.
 accounts-certificate-trust = Aveți încredere în acest certificat

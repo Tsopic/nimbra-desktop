@@ -113,6 +113,54 @@ compose-smime-missing =
         [many] Pro { $addresses } nelze šifrovat: pro tyto adresy zatím nejsou žádné certifikáty. Přinese je podepsaná zpráva z každé z nich.
        *[other] Pro { $addresses } nelze šifrovat: pro tyto adresy zatím nejsou žádné certifikáty. Přinese je podepsaná zpráva z každé z nich.
     }
+compose-openpgp-sign = Podepsat tvým klíčem OpenPGP
+compose-openpgp-signed = Podepsáno tvým klíčem OpenPGP
+compose-openpgp-attach-key = Přiložit můj veřejný klíč
+compose-openpgp-key-attached = Tvůj veřejný klíč je přiložen
+compose-openpgp-key-not-attached = Tvůj veřejný klíč se nepodařilo přiložit.
+compose-openpgp-no-key = Tato zpráva má být podepsaná nebo zašifrovaná, ale tento účet nemá na { $os ->
+        [macos] tomto Macu
+        [windows] tomto PC
+       *[linux] tomto počítači
+    } žádný klíč OpenPGP. Vypni obojí, nebo přidej klíč v Nastavení.
+compose-openpgp-missing =
+    { $count ->
+        [one] Pro { $addresses } nelze šifrovat: pro tuto adresu zatím není žádný klíč OpenPGP.
+        [few] Pro { $addresses } nelze šifrovat: pro tyto adresy zatím nejsou žádné klíče OpenPGP.
+        [many] Pro { $addresses } nelze šifrovat: pro tyto adresy zatím nejsou žádné klíče OpenPGP.
+       *[other] Pro { $addresses } nelze šifrovat: pro tyto adresy zatím nejsou žádné klíče OpenPGP.
+    }
+compose-openpgp-find =
+    { $count ->
+        [one] Najít klíč
+        [few] Najít klíče
+        [many] Najít klíče
+       *[other] Najít klíče
+    }
+compose-openpgp-finding =
+    { $count ->
+        [one] Hledám klíč…
+        [few] Hledám klíče…
+        [many] Hledám klíče…
+       *[other] Hledám klíče…
+    }
+compose-openpgp-none-on-domain =
+    { $count ->
+        [one] Doména této adresy klíč nezveřejňuje. Můžeš hledat na keys.openpgp.org, který se pak dozví, čí klíč hledáš.
+        [few] Domény těchto adres klíče nezveřejňují. Můžeš hledat na keys.openpgp.org, který se pak dozví, čí klíče hledáš.
+        [many] Domény těchto adres klíče nezveřejňují. Můžeš hledat na keys.openpgp.org, který se pak dozví, čí klíče hledáš.
+       *[other] Domény těchto adres klíče nezveřejňují. Můžeš hledat na keys.openpgp.org, který se pak dozví, čí klíče hledáš.
+    }
+compose-openpgp-none-on-server =
+    { $count ->
+        [one] Ani keys.openpgp.org pro tuto adresu nemá žádný klíč. Popros majitele, ať ti klíč pošle, nebo vypni Šifrovat.
+        [few] Ani keys.openpgp.org pro tyto adresy nemá žádné klíče. Popros majitele, ať ti klíče pošlou, nebo vypni Šifrovat.
+        [many] Ani keys.openpgp.org pro tyto adresy nemá žádné klíče. Popros majitele, ať ti klíče pošlou, nebo vypni Šifrovat.
+       *[other] Ani keys.openpgp.org pro tyto adresy nemá žádné klíče. Popros majitele, ať ti klíče pošlou, nebo vypni Šifrovat.
+    }
+compose-openpgp-search-server = Hledat na keys.openpgp.org
+compose-openpgp-search-failed = Hledání se nepovedlo: { $error }
+compose-openpgp-found = Klíče jsou nalezené. Teď můžeš zprávu poslat zašifrovanou.
 compose-format-undo = Zpět
 compose-format-redo = Znovu
 compose-format-font = Písmo

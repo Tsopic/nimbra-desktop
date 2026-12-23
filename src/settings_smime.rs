@@ -25,6 +25,7 @@ impl SettingsWindow {
         let owner = self.owner.read(cx);
         let certificate = owner.certificate_of(&account.id).cloned();
         let protection = owner.settings.smime_of(&account.id);
+        let owner_uses_smime = owner.scheme_for(&account.id) == Some(crate::smime::Scheme::Smime);
         let id = account.id.clone();
         let mut rows = Vec::new();
         match certificate {
@@ -50,8 +51,12 @@ impl SettingsWindow {
                             cx.notify();
                         })),
                 ));
-                rows.push(self.protection_toggle(t, &id, protection, Switch::Sign, cx));
-                rows.push(self.protection_toggle(t, &id, protection, Switch::Encrypt, cx));
+                // With an OpenPGP key too, the defaults are shown under the standard new
+                // mail uses (`settings_openpgp`'s choice).
+                if owner_uses_smime {
+                    rows.push(self.protection_toggle(t, &id, protection, Switch::Sign, cx));
+                    rows.push(self.protection_toggle(t, &id, protection, Switch::Encrypt, cx));
+                }
             }
             None => match &self.smime_picked {
                 Some(picked) if picked.account == id => {

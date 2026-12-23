@@ -62,7 +62,7 @@ pub(crate) fn save_new(
             Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => continue,
             Err(e) => return Err(e.into()),
         };
-        quarantine(&file);
+        quarantine(&file, &path);
         if let Err(e) = file.write_all(bytes) {
             let _ = std::fs::remove_file(&path);
             return Err(e.into());
@@ -187,7 +187,7 @@ pub(super) fn save_at(path: &std::path::Path, bytes: &[u8]) -> anyhow::Result<()
     #[cfg(unix)]
     std::os::unix::fs::OpenOptionsExt::mode(&mut options, 0o600);
     let mut file = options.open(path)?;
-    quarantine(&file);
+    quarantine(&file, path);
     file.write_all(bytes)?;
     Ok(())
 }
@@ -197,7 +197,7 @@ pub(super) fn save_at(path: &std::path::Path, bytes: &[u8]) -> anyhow::Result<()
 /// mailed in a zip would run unchecked. The value is flags (0x81: downloaded), the time
 /// in hex, and the agent; the event id that may follow is optional.
 #[cfg(target_os = "macos")]
-fn quarantine(file: &std::fs::File) {
+fn quarantine(file: &std::fs::File, _: &std::path::Path) {
     use std::ffi::{c_char, c_int, c_void};
     use std::os::fd::AsRawFd as _;
     unsafe extern "C" {
@@ -231,8 +231,21 @@ fn quarantine(file: &std::fs::File) {
     }
 }
 
-#[cfg(not(target_os = "macos"))]
-fn quarantine(_: &std::fs::File) {}
+/// Marks a file as from the internet, as browsers and Outlook do, so SmartScreen checks a
+/// program before it runs and Office opens a document in Protected View. The mark is a
+/// stream of the file named `Zone.Identifier`; zone 3 is the internet. A disk that isn't
+/// NTFS or ReFS (a USB stick's, say) can't hold it, and the file is saved all the same.
+#[cfg(target_os = "windows")]
+fn quarantine(_: &std::fs::File, path: &std::path::Path) {
+    let mut stream = path.as_os_str().to_owned();
+    stream.push(":Zone.Identifier");
+    if std::fs::write(stream, "[ZoneTransfer]\r\nZoneId=3\r\n").is_err() {
+        eprintln!("nimbra: a saved file could not be marked as downloaded");
+    }
+}
+
+#[cfg(not(any(target_os = "macos", target_os = "windows")))]
+fn quarantine(_: &std::fs::File, _: &std::path::Path) {}
 
 #[cfg(not(test))]
 fn previews_root() -> std::path::PathBuf {
@@ -781,6 +794,89 @@ const BUTTONS_GAP: f32 = 2.;
 /// each) and the one between the buttons.
 const CARD_FIXED: f32 = 2. + 8. + 6. + 3. * 30. + 2. * 10. + BUTTONS_GAP;
 
+/// The room between a message's attachment cards, across and down.
+const FILES_GAP: f32 = 10.;
+/// The padding at the sides of "+N more", after the attachments over a message's text.
+const MORE_PAD: f32 = 14.;
+
+/// An attachment's kind (its extension, in capitals, or "File") and size, as its card
+/// says them.
+fn kind_and_size(att: &mail::Attachment) -> (String, String) {
+    let kind = att
+        .name
+        .rsplit('.')
+        .next()
+        .filter(|e| *e != att.name)
+        .map_or_else(
+            || t!("reading-attachment-kind-file").to_string(),
+            |e| e.to_uppercase(),
+        );
+    (kind, file_size(att.size))
+}
+
+/// How wide an attachment's card is drawn in a row `width` wide: its fixed parts and the
+/// wider of its cut name and its kind and size, at most the card's widest.
+fn card_width(att: &mail::Attachment, width: f32, cx: &App) -> f32 {
+    let room = width.min(CARD_MAX) - CARD_FIXED;
+    let (kind, size) = kind_and_size(att);
+    let name = text_width_in(
+        &fit_name(&att.name, room, cx),
+        13.,
+        crate::theme::SANS,
+        FontWeight::MEDIUM,
+        cx,
+    );
+    let about = text_width_in(
+        &format!("{kind} · {size}"),
+        12.,
+        crate::theme::SANS,
+        FontWeight::NORMAL,
+        cx,
+    );
+    // A point to spare, so rounding never moves a card to another line.
+    (CARD_FIXED + name.max(about)).min(width.min(CARD_MAX)) + 1.
+}
+
+/// How wide "+N more" is drawn, `says` being its words: its padding and border.
+fn more_width(says: &str, cx: &App) -> f32 {
+    2. * MORE_PAD + 2. + text_width_in(says, 13., crate::theme::SANS, FontWeight::MEDIUM, cx) + 1.
+}
+
+/// How many of the cards (their widths, in order) two lines `width` wide hold, `gap` apart
+/// as a wrapping row lays them out: all when they fit, else as many as leave room on the
+/// second line for the button showing the rest, `more(rest)` wide.
+fn two_lines(cards: &[f32], width: f32, gap: f32, more: impl Fn(usize) -> f32) -> usize {
+    let fits = |items: &mut dyn Iterator<Item = f32>| {
+        let (mut lines, mut x) = (1, None::<f32>);
+        for w in items {
+            x = match x {
+                Some(x) if x + gap + w <= width => Some(x + gap + w),
+                Some(_) => {
+                    lines += 1;
+                    Some(w)
+                }
+                None => Some(w),
+            };
+        }
+        lines <= 2
+    };
+    if fits(&mut cards.iter().copied()) {
+        return cards.len();
+    }
+    (0..cards.len())
+        .rev()
+        .find(|&n| {
+            let button = more(cards.len() - n);
+            fits(&mut cards[..n].iter().copied().chain([button]))
+        })
+        .unwrap_or(0)
+}
+
+/// A message's attachments placed over its text or under it (`above`).
+fn placed<T>(files: Option<T>, above: bool) -> (Option<T>, Option<T>) {
+    if above { (files, None) } else { (None, files) }
+}
+
 /// An attachment's name cut with "…" to fit `room`, measured as it is drawn: 13 pt, in the
 /// medium weight.
 fn fit_name(name: &str, room: f32, cx: &App) -> String {
@@ -1025,16 +1121,48 @@ pub(crate) fn file_size(bytes: u64) -> String {
 impl Nimbra {
     /// Switches the open thread between the native reader and its original HTML.
     pub(super) fn toggle_original(&mut self, cx: &mut Context<Self>) {
-        let has_html = self
-            .mails
-            .get(self.selected)
-            .is_some_and(|mail| mail.has_html());
+        let has_html = self.open_mail().is_some_and(|mail| mail.has_html());
         if !self.original && !has_html {
             self.notice = Some(t!("reading-no-html"));
         } else {
             self.original = !self.original;
         }
         cx.notify();
+    }
+
+    /// The open conversation as it was, while its row waits to be read again (`held`).
+    fn held_open(&self) -> Option<Mail> {
+        let held = self.held.as_ref()?;
+        let now = self.mails.get(self.selected).filter(|m| !m.loaded)?;
+        let same = self.thread_key(held) == self.thread_key(now);
+        let draft = crate::data::has_draft(held) || crate::data::has_draft(now);
+        (same && !draft).then(|| crate::data::with_messages_of(held, now))?
+    }
+
+    /// The open conversation as the reader shows it: what a click in it is about. Its row
+    /// has no messages while it is read again.
+    pub(super) fn open_mail(&self) -> Option<std::borrow::Cow<'_, Mail>> {
+        use std::borrow::Cow;
+        match self.held_open() {
+            Some(held) => Some(Cow::Owned(held)),
+            None => self.mails.get(self.selected).map(Cow::Borrowed),
+        }
+    }
+
+    /// Draws with the open conversation as it was, while it is read again (`held`): in its
+    /// row for as long as `draw` runs and no longer, so nothing saves or copies the old
+    /// content as the new. Not a draft, whose old text is no longer it.
+    pub(super) fn with_held<R>(&mut self, draw: impl FnOnce(&mut Self) -> R) -> R {
+        let row = self.selected;
+        let Some(shown) = self.held_open() else {
+            // Read again, or another conversation is open.
+            self.held = None;
+            return draw(self);
+        };
+        let now = std::mem::replace(&mut self.mails[row], shown);
+        let drawn = draw(self);
+        self.mails[row] = now;
+        drawn
     }
 
     /// Whether the open thread's emails show in their own formatting right now. They are
@@ -1065,7 +1193,7 @@ impl Nimbra {
     pub(super) fn original_on(&self) -> bool {
         self.original
             && matches!(self.status, Status::Demo | Status::Ready)
-            && self.mails.get(self.selected).is_some_and(Mail::has_html)
+            && self.open_mail().is_some_and(|mail| mail.has_html())
     }
 
     /// The open thread's key among the web views: its account and id, not its row (new
@@ -1138,11 +1266,7 @@ impl Nimbra {
                 let Some(html) = other.html.as_deref() else {
                     continue;
                 };
-                let key = crate::mail_views::message_key(
-                    &self.original_thread(other),
-                    &other.header.message_id,
-                    0,
-                );
+                let key = crate::mail_views::message_key(&self.original_thread(other), other, 0);
                 wanted.push(crate::mail_views::Wanted {
                     light: self.light_shown.contains(&key),
                     key,
@@ -1153,6 +1277,7 @@ impl Nimbra {
                     account: Some(other.account.as_deref().unwrap_or(&self.account_id)),
                     history: false,
                     images: trusted(&other.header),
+                    ahead: true,
                 });
             }
         }
@@ -1254,10 +1379,9 @@ impl Nimbra {
         cx: &mut Context<Self>,
     ) {
         let Some(mail) = self
-            .mails
-            .get(self.selected)
+            .open_mail()
             .filter(|_| self.visible().contains(&self.selected))
-            .cloned()
+            .map(std::borrow::Cow::into_owned)
         else {
             return;
         };
@@ -1774,10 +1898,14 @@ impl Nimbra {
             return;
         }
         self.open_compose_from(ComposeKind::New, None, cx);
+        // From one of that account's own addresses: the one it opened with can be an alias
+        // of the account shown, which this list has never seen.
+        let from = self.new_message_from(account.as_deref().unwrap_or(&self.account_id));
         let Some(composer) = &mut self.compose else {
             return;
         };
         composer.account = account;
+        composer.from = from;
         composer
             .to
             .update(cx, |input, cx| input.set(mail.to, usize::MAX, cx));
@@ -2116,7 +2244,7 @@ impl Nimbra {
     /// Where text laid out as `layout` is drawn, as block `id` of `selectable`: pressing
     /// on it starts a selection there, dragging carries it across blocks (`selection.rs`),
     /// Shift extends it.
-    fn select_on_press(
+    pub(super) fn select_on_press(
         &self,
         id: usize,
         layout: gpui::TextLayout,
@@ -2504,33 +2632,54 @@ impl Nimbra {
                 .flex()
                 .flex_col()
                 .gap(dp(12.))
+                // However narrow the card: the count gives way first (cut short), then the
+                // keys go under the title, so nothing leaves the card.
                 .child(
                     div()
                         .flex()
+                        .flex_wrap()
                         .items_center()
                         .gap(dp(8.))
-                        .child(icon("sparkles", 16., t.mint))
+                        .child(
+                            // Never narrower than the sparkle and the title: below that the
+                            // keys go under it rather than over it.
+                            div()
+                                .flex()
+                                .flex_1()
+                                .items_center()
+                                .gap(dp(8.))
+                                .child(div().flex_none().child(icon("sparkles", 16., t.mint)))
+                                .child(
+                                    div()
+                                        .flex_none()
+                                        .font_weight(FontWeight::SEMIBOLD)
+                                        .child(t!("reading-brief")),
+                                )
+                                .child(
+                                    meta(
+                                        match m.thread.as_deref().map(str::parse::<u64>) {
+                                            Some(Ok(n)) => t!("reading-brief-from", n = n),
+                                            Some(Err(_)) => t!(
+                                                "reading-brief-from",
+                                                n = m.thread.as_deref().unwrap_or_default()
+                                            ),
+                                            None => t!("reading-brief-from", n = 1),
+                                        },
+                                        t.text3,
+                                    )
+                                    .flex_1()
+                                    .min_w_0()
+                                    .truncate(),
+                                ),
+                        )
                         .child(
                             div()
-                                .font_weight(FontWeight::SEMIBOLD)
-                                .child(t!("reading-brief")),
-                        )
-                        .child(
-                            meta(
-                                match m.thread.as_deref().map(str::parse::<u64>) {
-                                    Some(Ok(n)) => t!("reading-brief-from", n = n),
-                                    Some(Err(_)) => t!(
-                                        "reading-brief-from",
-                                        n = m.thread.as_deref().unwrap_or_default()
-                                    ),
-                                    None => t!("reading-brief-from", n = 1),
-                                },
-                                t.text3,
-                            )
-                            .flex_1(),
-                        )
-                        .child(kbd(t, "⌘"))
-                        .child(kbd(t, "J")),
+                                .flex()
+                                .flex_none()
+                                .gap(dp(8.))
+                                .child(kbd(t, "⌘"))
+                                .child(kbd(t, "J")),
+                        ),
                 )
                 // At the reader's text size, as the email under it is.
                 .child(
@@ -2938,7 +3087,12 @@ impl Nimbra {
                                 }),
                             ),
                     )
-                    .child(meta(m.participants.clone(), t.text3).flex_1())
+                    .child(
+                        meta(m.participants.clone(), t.text3)
+                            .flex_1()
+                            .min_w(dp(0.))
+                            .truncate(),
+                    )
                     .child(mono(m.time.clone(), t.text3))
                     .into_any_element(),
             );
@@ -2949,7 +3103,7 @@ impl Nimbra {
         }
         // The writing help's card, in either view: an email in its own formatting has it
         // over its first message as the reader has it under the subject.
-        if let Some(card) = self.ai_card_view(t, m, None, cx) {
+        if let Some(card) = self.ai_card_view(t, m, None, &selectable, cx) {
             under.push(card);
         }
         // In its own formatting, with remote images held back: the button that loads them
@@ -3193,9 +3347,12 @@ impl Nimbra {
         // The width the messages' text has, as the subject's: the column less its sides. A
         // row of attachments has it, less its indent.
         let content_width = column - 2. * if original { ORIGINAL_SIDE } else { READER_SIDE };
+        // Attachments between a message's sender and its text (Settings › Reading), else
+        // under its text.
+        let above = self.settings.attachments_above;
         // In the original view the latest email runs to the bottom of the pane unless
         // something follows it (its attachments, the sample's extras).
-        let trailing = !m.header.attachments.is_empty() || m.rich;
+        let trailing = !above && (!m.header.attachments.is_empty() || m.rich);
         let email_last = original && !trailing;
         let divider = || div().h(dp(1.)).bg(t.border);
         // The conversation's order (Settings › Appearance), and whether the message the
@@ -3263,7 +3420,9 @@ impl Nimbra {
                 .aria_label(t!("reading-attachments-a11y"))
                 .flex()
                 .gap(dp(10.))
-                .pl(dp(attachments_indent(original && m.html.is_some())))
+                .pl(dp(attachments_indent(
+                    original && m.html.is_some() && !above,
+                )))
                 .child(attachment(
                     "Q4-Launch-Plan.pdf",
                     "PDF · 4.2 MB",
@@ -3362,7 +3521,7 @@ impl Nimbra {
                                         attached(&e.header),
                                         &when,
                                         turn,
-                                        bin_chip(t, &e.header, m.listed_in),
+                                        state_chip(t, &e.header, m.listed_in),
                                     )
                                     .px(dp(across));
                                     if !e.expanded {
@@ -3379,6 +3538,18 @@ impl Nimbra {
                                                 .into_any_element(),
                                         );
                                     }
+                                    let (files_over, files_under) = placed(
+                                        self.message_files(
+                                            t,
+                                            m,
+                                            &e.header.attachments,
+                                            (k + 1) * 100,
+                                            content_width,
+                                            original && e.html.is_some(),
+                                            cx,
+                                        ),
+                                        above,
+                                    );
                                     let body = div()
                                         // An open message: an article, folding again from
                                         // its header (`message_header`).
@@ -3401,9 +3572,10 @@ impl Nimbra {
                                             m,
                                             k + 1,
                                             original,
-                                            &conv.selectable.place,
+                                            conv.selectable,
                                             cx,
                                         ))
+                                        .children(files_over)
                                         .child(self.message_text(
                                             t,
                                             conv,
@@ -3412,7 +3584,7 @@ impl Nimbra {
                                             // under it.
                                             (
                                                 12.,
-                                                if e.header.attachments.is_empty() {
+                                                if files_under.is_none() {
                                                     14.
                                                 } else {
                                                     12. - ORIGINAL_SIDE
@@ -3420,24 +3592,7 @@ impl Nimbra {
                                             ),
                                             cx,
                                         ))
-                                        .when(!e.header.attachments.is_empty(), |d| {
-                                            d.child(
-                                                self.attachment_row(
-                                                    t,
-                                                    &e.header.attachments,
-                                                    (k + 1) * 100,
-                                                    content_width
-                                                        - attachments_indent(
-                                                            original && e.html.is_some(),
-                                                        ),
-                                                    m.account.as_deref(),
-                                                    cx,
-                                                )
-                                                .pl(dp(attachments_indent(
-                                                    original && e.html.is_some(),
-                                                ))),
-                                            )
-                                        });
+                                        .children(files_under);
                                     Some(self.fold_block(
                                         (self.thread_key(m), k),
                                         body,
@@ -3447,6 +3602,18 @@ impl Nimbra {
                                 })
                                 .collect();
                             // The latest, always open, laid out as the earlier ones are.
+                            let (files_over, files_under) = placed(
+                                self.message_files(
+                                    t,
+                                    m,
+                                    &m.header.attachments,
+                                    0,
+                                    content_width,
+                                    original && m.html.is_some(),
+                                    cx,
+                                ),
+                                above,
+                            );
                             let latest_entry = div()
                                 .id(("message", 0usize))
                                 .role(gpui::Role::Article)
@@ -3459,14 +3626,9 @@ impl Nimbra {
                                 .px(dp(across))
                                 .border_t_1()
                                 .border_color(t.border)
-                                .child(self.message_header(
-                                    t,
-                                    m,
-                                    0,
-                                    original,
-                                    &conv.selectable.place,
-                                    cx,
-                                ))
+                                .child(self.message_header(t, m, 0, original, conv.selectable, cx))
+                                .children(files_over)
+                                .when(m.rich && above, |d| d.child(sample_files()))
                                 .child(
                                     self.message_text(
                                         t,
@@ -3485,21 +3647,8 @@ impl Nimbra {
                                     })
                                     .when(no_content(m), |d| d.child(no_content_line(t))),
                                 )
-                                .when(!m.header.attachments.is_empty(), |d| {
-                                    d.child(
-                                        self.attachment_row(
-                                            t,
-                                            &m.header.attachments,
-                                            0,
-                                            content_width
-                                                - attachments_indent(original && m.html.is_some()),
-                                            m.account.as_deref(),
-                                            cx,
-                                        )
-                                        .pl(dp(attachments_indent(original && m.html.is_some()))),
-                                    )
-                                })
-                                .when(m.rich, |d| d.child(sample_files()))
+                                .children(files_under)
+                                .when(m.rich && !above, |d| d.child(sample_files()))
                                 .when(mark_latest, |d| {
                                     d.relative().child(latest_mark(scroll, to_latest))
                                 })
@@ -3532,6 +3681,18 @@ impl Nimbra {
             })
             .when(m.earlier.is_empty() && !original, |d| d.child(divider()))
             .when(m.earlier.is_empty(), |d| {
+                let (files_over, files_under) = placed(
+                    self.message_files(
+                        t,
+                        m,
+                        &m.header.attachments,
+                        0,
+                        content_width,
+                        original && m.html.is_some(),
+                        cx,
+                    ),
+                    above,
+                );
                 let body = div()
                     .id(("message", 0usize))
                     .role(gpui::Role::Article)
@@ -3539,7 +3700,9 @@ impl Nimbra {
                     .flex()
                     .flex_col()
                     .gap(dp(if original { ORIGINAL_GAP } else { 22. }))
-                    .child(self.message_header(t, m, 0, original, &conv.selectable.place, cx))
+                    .child(self.message_header(t, m, 0, original, conv.selectable, cx))
+                    .children(files_over)
+                    .when(m.rich && above, |d| d.child(sample_files()))
                     .child(
                         self.message_text(
                             t,
@@ -3567,20 +3730,8 @@ impl Nimbra {
                         })
                         .when(no_content(m), |d| d.child(no_content_line(t))),
                     )
-                    .when(!m.header.attachments.is_empty(), |d| {
-                        d.child(
-                            self.attachment_row(
-                                t,
-                                &m.header.attachments,
-                                0,
-                                content_width - attachments_indent(original && m.html.is_some()),
-                                m.account.as_deref(),
-                                cx,
-                            )
-                            .pl(dp(attachments_indent(original && m.html.is_some()))),
-                        )
-                    })
-                    .when(m.rich, |d| d.child(sample_files()));
+                    .children(files_under)
+                    .when(m.rich && !above, |d| d.child(sample_files()));
                 // A single message does not fold.
                 d.child(body)
             })
@@ -3705,7 +3856,7 @@ impl Nimbra {
                 .mail_views
                 .slot(&crate::mail_views::message_key(
                     &self.original_thread(m),
-                    &m.header.message_id,
+                    m,
                     0,
                 ))
                 .is_some_and(|slot| slot.waiting())
@@ -3767,9 +3918,10 @@ impl Nimbra {
         mail: &Mail,
         index: usize,
         original: bool,
-        place: &super::selection::Place,
+        selectable: &super::selection::Selectable,
         cx: &mut Context<Self>,
     ) -> Div {
+        let place = &selectable.place;
         let (header, sender, tone, initials, time) = match index {
             0 => (
                 &mail.header,
@@ -3890,7 +4042,7 @@ impl Nimbra {
                                 this.reply_in_window(kind, source(&mail), here, cx);
                             }
                             None => {
-                                let source = this.mails.get(this.selected).and_then(source);
+                                let source = this.open_mail().and_then(|mail| source(&mail));
                                 this.open_compose_from(kind, source, cx);
                             }
                         }
@@ -3899,6 +4051,7 @@ impl Nimbra {
         // An open message in a conversation folds again from its header row, as it opened
         // from its line (its buttons and recipients keep their own clicks).
         let foldable = index > 0;
+        let sender_id = super::selection::sender_block(index * BLOCK_IDS);
         let target = self.thread_key(mail);
         let middle = (2..mail.earlier.len()).contains(&index);
         // The details card needs an address to show.
@@ -3934,8 +4087,18 @@ impl Nimbra {
                     .items_start()
                     .gap(dp(12.))
                     .when(foldable, |d| {
+                        let place = place.clone();
+                        let sender_len = sender.len();
                         d.cursor_pointer()
                             .on_click(cx.listener(move |this, _, _, cx| {
+                                // A drag across the sender's name picked some of it.
+                                if this
+                                    .selection_in(&place)
+                                    .and_then(|s| s.in_block(sender_id, sender_len))
+                                    .is_some()
+                                {
+                                    return;
+                                }
                                 // A middle message open as it came (unread) stays in sight
                                 // folded, with the hidden ones around it.
                                 if middle {
@@ -3995,21 +4158,35 @@ impl Nimbra {
                                     .gap(dp(8.))
                                     .min_w(dp(0.))
                                     .overflow_hidden()
-                                    .child(
-                                        div()
+                                    .child({
+                                        // Picked as the subject is, ahead of the message's
+                                        // text: a drag selects, a click still folds.
+                                        let id = sender_id;
+                                        let selected = self
+                                            .selection_in(place)
+                                            .and_then(|s| s.in_block(id, sender.len()));
+                                        let styled = StyledText::new(sender.clone());
+                                        let layout = styled.layout().clone();
+                                        self.select_on_press(id, layout.clone(), selectable, cx)
+                                            .relative()
+                                            .child(super::selection::wash(
+                                                layout,
+                                                selected,
+                                                t.violet.opacity(0.3),
+                                            ))
                                             .flex_shrink_0()
                                             .max_w(relative(0.7))
                                             .truncate()
                                             .font_weight(FontWeight::SEMIBOLD)
-                                            .child(sender),
-                                    )
+                                            .child(styled)
+                                    })
                                     .children(super::certificates::security_seal(
                                         t,
                                         &header.security,
                                         index,
                                     ))
                                     .when(header.from.address.is_empty(), |d| {
-                                        d.children(bin_chip(t, header, mail.listed_in))
+                                        d.children(state_chip(t, header, mail.listed_in))
                                     })
                                     .when(!header.from.address.is_empty(), |d| {
                                         d.child(
@@ -4021,10 +4198,10 @@ impl Nimbra {
                                                 let rooms = self.address_room.clone();
                                                 let key = room_at.clone();
                                                 let room = rooms.borrow().get(&key).copied();
-                                                // In line after it, a deleted message's chip.
-                                                let chip = bin_chip(t, header, mail.listed_in);
-                                                let chip_w = bin_word(header, mail.listed_in)
-                                                    .map_or(0., |(_, word)| {
+                                                // In line after it, a deleted message's chip, or a draft's.
+                                                let chip = state_chip(t, header, mail.listed_in);
+                                                let chip_w = state_word(header, mail.listed_in)
+                                                    .map_or(0., |(_, word, _)| {
                                                         8. + 27. + 7.5 * word.chars().count() as f32
                                                     });
                                                 let shown = match room {
@@ -4322,19 +4499,30 @@ impl Nimbra {
                         .when(original, |card| card.mb(dp(ORIGINAL_SIDE - ORIGINAL_GAP))),
                 )
             })
-            // Encrypted to a certificate that is not here: why there is nothing to read.
+            // Encrypted to a certificate (or OpenPGP key) that is not here: why there is
+            // nothing to read.
             .when(
                 header.security.encryption == crate::smime::Encryption::Locked,
-                |d| d.child(div().mt(dp(12.)).child(super::certificates::locked_note(t))),
+                |d| {
+                    d.child(
+                        div()
+                            .mt(dp(12.))
+                            .child(super::certificates::locked_note(t, header.security.scheme)),
+                    )
+                },
+            )
+            // Signed with an OpenPGP key that replaced the one the sender had: say so.
+            .children(
+                self.changed_key_note(t, &header.security, index)
+                    .map(|note| div().mt(dp(12.)).child(note)),
+            )
+            // An OpenPGP key attached: Add key, to write to its owner encrypted.
+            .children(
+                self.attached_key_note(t, mail, header, index, cx)
+                    .map(|note| div().mt(dp(12.)).child(note)),
             )
             // Writing help asked from this message's own ⋯: at the top of the message.
-            .children(self.ai_message_card(
-                t,
-                mail,
-                index,
-                matches!(place, super::selection::Place::Window(_)),
-                cx,
-            ))
+            .children(self.ai_message_card(t, mail, index, selectable, cx))
     }
 
     /// A details chip was hovered or left: its copy button opens or closes (`copy_button`).
@@ -4896,7 +5084,7 @@ impl Nimbra {
             .aria_label(t!("reading-attachments-a11y"))
             .flex()
             .flex_wrap()
-            .gap(dp(10.))
+            .gap(dp(FILES_GAP))
             .children(attachments.iter().enumerate().map(|(i, att)| {
                 let (preview, save) = (att.clone(), att.clone());
                 let from = account.map(str::to_string);
@@ -4912,16 +5100,7 @@ impl Nimbra {
                 let key = attachment_key(att);
                 let opening = opens && self.attachment_busy.get(&key) == Some(&Fetch::Open);
                 let (glyph, tint) = file_look(&att.name, &att.mime);
-                let kind = att
-                    .name
-                    .rsplit('.')
-                    .next()
-                    .filter(|e| *e != att.name)
-                    .map_or_else(
-                        || t!("reading-attachment-kind-file").to_string(),
-                        |e| e.to_uppercase(),
-                    );
-                let size = file_size(att.size);
+                let (kind, size) = kind_and_size(att);
                 // Its kind and size for a screen reader, in its language's words.
                 let said = listening().then(|| crate::a11y::spoken_join([&kind, &size]));
                 let about = [kind, size]
@@ -5101,6 +5280,73 @@ impl Nimbra {
             }))
     }
 
+    /// A message's attachments (`base` as `attachment_row` takes it), indented as
+    /// `attachments_indent` says in a column `width` wide: all of them under its text, or
+    /// over it (Settings › Reading) as many as two lines hold, the rest behind "+N more"
+    /// until it is pressed. `None` when it has none.
+    #[allow(clippy::too_many_arguments)]
+    fn message_files(
+        &self,
+        t: &Theme,
+        m: &Mail,
+        attachments: &[mail::Attachment],
+        base: usize,
+        width: f32,
+        under_email: bool,
+        cx: &mut Context<Self>,
+    ) -> Option<Stateful<Div>> {
+        if attachments.is_empty() {
+            return None;
+        }
+        let above = self.settings.attachments_above;
+        let indent = attachments_indent(under_email && !above);
+        let width = width - indent;
+        let all = (self.thread_key(m), base);
+        let shown = if above && !self.all_files.contains(&all) {
+            let cards: Vec<f32> = attachments
+                .iter()
+                .map(|att| card_width(att, width, cx))
+                .collect();
+            two_lines(&cards, width, FILES_GAP, |n| {
+                more_width(&t!("reading-more-files", n = n), cx)
+            })
+        } else {
+            attachments.len()
+        };
+        let rest = attachments.len() - shown;
+        let row = self.attachment_row(
+            t,
+            &attachments[..shown],
+            base,
+            width,
+            m.account.as_deref(),
+            cx,
+        );
+        Some(row.pl(dp(indent)).when(rest > 0, |d| {
+            let id = ("more-files", base);
+            d.child(
+                card(t)
+                    .id(id)
+                    .reader_stop(self.key_stop(id, cx), 8., t.violet)
+                    .role(gpui::Role::Button)
+                    .aria_label(t!("reading-more-files-a11y", n = rest))
+                    .aria_expanded(false)
+                    .flex()
+                    .items_center()
+                    .px(dp(MORE_PAD))
+                    .font_weight(FontWeight::MEDIUM)
+                    .text_color(t.text2)
+                    .cursor_pointer()
+                    .press(t)
+                    .child(t!("reading-more-files", n = rest))
+                    .on_click(cx.listener(move |this, _, _, cx| {
+                        this.all_files.insert(all.clone());
+                        cx.notify();
+                    })),
+            )
+        }))
+    }
+
     /// The thread's labels, and the Trash and Spam notes, when they apply.
     /// The thread's labels and its Trash or Spam notice, under the subject; nothing when it
     /// has none, so the column's gap is not taken twice under the subject.
@@ -5272,6 +5518,10 @@ impl Nimbra {
                                 move |this, _, _, cx| {
                                     for m in this.copies_of(&shows) {
                                         m.show_aside(!showing);
+                                    }
+                                    // And as it is shown while it is read again.
+                                    if let Some(held) = &mut this.held {
+                                        held.show_aside(!showing);
                                     }
                                     cx.notify();
                                 },
@@ -5956,14 +6206,13 @@ impl Nimbra {
                 (&e.blocks[..], &e.header)
             }
         };
-        let message_id = header.message_id.as_str();
         let slot = conv.emails.and_then(|(views, thread)| {
-            views.slot(&crate::mail_views::message_key(thread, message_id, index))
+            views.slot(&crate::mail_views::message_key(thread, m, index))
         });
         let thread = conv
             .emails
             .map_or_else(|| self.original_thread(m), |(_, thread)| thread.to_string());
-        let key = crate::mail_views::message_key(&thread, message_id, index);
+        let key = crate::mail_views::message_key(&thread, m, index);
         let shown = self.history_shown.contains(&key);
         // Its email's page dark, as the frame under it shows until it has painted.
         let darkened = self.darkens_mail() && !self.light_shown.contains(&key);
@@ -6211,20 +6460,27 @@ impl Nimbra {
     /// A message kept before `own_copy` was (false until read again) counts when it is from
     /// the account's own address.
     /// What a screen reader calls message `index` of `m` (0 the latest, `k + 1` for
-    /// `earlier[k]`): its sender and when it came. Empty while no screen reader is on.
+    /// `earlier[k]`): its sender and when it came, and that it is a draft when it was never
+    /// sent (`state_chip`). Empty while no screen reader is on.
     pub(super) fn message_said(&self, m: &Mail, index: usize) -> SharedString {
         if !listening() {
             return SharedString::default();
         }
-        let (sender, when) = match index {
-            0 => (self.latest_from(m), m.latest_time()),
+        let (sender, when, draft) = match index {
+            0 => (self.latest_from(m), m.latest_time(), m.header.draft),
             k => {
                 let (_, _, when) = m.earlier_look(k - 1);
-                let sender = m.earlier.get(k - 1).map(|e| e.sender.clone());
-                (sender.unwrap_or_default().into(), when)
+                let earlier = m.earlier.get(k - 1);
+                let sender = earlier.map(|e| e.sender.clone());
+                let draft = earlier.is_some_and(|e| e.header.draft);
+                (sender.unwrap_or_default().into(), when, draft)
             }
         };
-        t!("reading-message-a11y", sender = sender, when = when)
+        if draft {
+            t!("reading-message-draft-a11y", sender = sender, when = when)
+        } else {
+            t!("reading-message-a11y", sender = sender, when = when)
+        }
     }
 
     pub(super) fn latest_blocks<'a>(&self, m: &'a Mail) -> &'a [Block] {
@@ -6312,6 +6568,15 @@ impl Nimbra {
         if let Some(e) = m.earlier.get_mut(k) {
             e.expanded = open;
         }
+        // And as it is shown while it is read again.
+        if let Some(mut held) = self.held.take() {
+            if self.thread_key(&held) == *target
+                && let Some(e) = held.earlier.get_mut(k)
+            {
+                e.expanded = open;
+            }
+            self.held = Some(held);
+        }
     }
 
     /// The app's copies of a thread: the open mailbox's, then cached lists'.
@@ -6322,8 +6587,7 @@ impl Nimbra {
             .iter_mut()
             .chain(self.cache.values_mut().flatten())
             .filter(move |m| {
-                message_window::key_of(m) == *key
-                    && m.account.as_deref().unwrap_or(shown) == account
+                message_window::has_key(m, key) && m.account.as_deref().unwrap_or(shown) == account
             })
     }
 
@@ -6336,6 +6600,42 @@ impl Nimbra {
             if m.earlier.iter().any(|e| e.expanded) {
                 m.earlier.iter_mut().for_each(|e| e.expanded = false);
             }
+        }
+    }
+
+    /// The messages open in the conversation at `row`, by key, before it is read again: the
+    /// latest, always open, and the earlier ones opened. Only of the conversation open in the
+    /// reader, as it was listed or as the reader still shows it (`held`).
+    pub(super) fn open_messages(&self, row: usize) -> HashSet<String> {
+        let now = &self.mails[row];
+        let key = self.thread_key(now);
+        if self.opened.as_ref() != Some(&key) {
+            return HashSet::new();
+        }
+        let was = if now.loaded {
+            Some(now)
+        } else {
+            self.held.as_ref().filter(|m| self.thread_key(m) == key)
+        };
+        was.into_iter()
+            .flat_map(|m| {
+                let earlier = m.earlier.iter().filter(|e| e.expanded);
+                std::iter::once(&m.header).chain(earlier.map(|e| &e.header))
+            })
+            .map(|header| header.key.clone())
+            .filter(|key| !key.is_empty())
+            .collect()
+    }
+
+    /// Opens again the messages that were open (`open_messages`) in the conversation at
+    /// `row`, read again: a new message, or the server's copy of one just sent, folds none
+    /// being read.
+    pub(super) fn open_again(&mut self, row: usize, open: &HashSet<String>) {
+        if open.is_empty() {
+            return;
+        }
+        for e in self.mails[row].earlier.iter_mut() {
+            e.expanded |= open.contains(&e.header.key);
         }
     }
 
@@ -7020,21 +7320,35 @@ const FULL_VIEW_WIDEST: f32 = 980.;
 /// The space between details chips.
 const CHIP_GAP: f32 = 2.;
 
-/// `bin_chip`'s icon and word.
-fn bin_word(
+/// `state_chip`'s icon and word, and whether it says the message is a draft.
+fn state_word(
     header: &crate::data::Header,
     listed_in: Option<mail::Bin>,
-) -> Option<(&'static str, SharedString)> {
-    Some(match header.bin.filter(|_| header.bin != listed_in)? {
-        mail::Bin::Trash => ("trash", t!("reading-message-deleted")),
-        mail::Bin::Spam => ("ban", t!("reading-message-in-spam")),
-    })
+) -> Option<(&'static str, SharedString, bool)> {
+    match header.bin.filter(|_| header.bin != listed_in) {
+        Some(mail::Bin::Trash) => Some(("trash", t!("reading-message-deleted"), false)),
+        Some(mail::Bin::Spam) => Some(("ban", t!("reading-message-in-spam"), false)),
+        None => header
+            .draft
+            .then(|| ("draft", t!("reading-message-draft"), true)),
+    }
 }
 
-/// A message shown among the others although it is elsewhere (in Trash or Spam, where
-/// the conversation is listed outside them): a chip saying so, as its banner does.
-fn bin_chip(t: &Theme, header: &crate::data::Header, listed_in: Option<mail::Bin>) -> Option<Div> {
-    let (name, word) = bin_word(header, listed_in)?;
+/// A chip on a message that is not simply one of the conversation: it is elsewhere (in Trash
+/// or Spam, where the conversation is listed outside them), as its banner says, or it was
+/// never sent. That one has the composer's accent: a draft looks just like the user's sent
+/// messages otherwise.
+fn state_chip(
+    t: &Theme,
+    header: &crate::data::Header,
+    listed_in: Option<mail::Bin>,
+) -> Option<Div> {
+    let (name, word, draft) = state_word(header, listed_in)?;
+    let (ink, words) = if draft {
+        (t.violet, t.text2)
+    } else {
+        (t.text3, t.text3)
+    };
     Some(
         div()
             .flex()
@@ -7044,9 +7358,9 @@ fn bin_chip(t: &Theme, header: &crate::data::Header, listed_in: Option<mail::Bin
             .px(dp(6.))
             .h(dp(18.))
             .rounded(dp(5.))
-            .bg(t.text3.opacity(0.14))
-            .child(icon(name, 11., t.text3))
-            .child(mono(word, t.text3)),
+            .bg(ink.opacity(0.14))
+            .child(icon(name, 11., ink))
+            .child(mono(word, words)),
     )
 }
 
@@ -7555,6 +7869,14 @@ pub(super) fn button_width(label: &str, cx: &App) -> f32 {
     14. + text_width(label, 13., crate::theme::SANS, cx) * 1.07 + 14. + 2.
 }
 
+/// How much wider a `button` is with a key hint (`ui::kbd`): its padding and border, the keys
+/// in Geist Mono 11, a little more for the symbols drawn as icons; with the button's gap, and
+/// 4 less of its padding.
+pub(super) fn key_width(key: &str, cx: &App) -> f32 {
+    let shown = crate::shortcuts::shown(key);
+    10. + 2. + text_width(&shown, 11., crate::theme::MONO, cx) * 1.15 + 8. - 4.
+}
+
 /// A toolbar action as an icon and a word (Done, Snooze, Reply, Forward); just the icon
 /// where the pane is narrow. Also drawn, dimmed, on the loading screen.
 pub(super) fn action_button(t: &Theme, name: &str, label: &str, worded: bool) -> Div {
@@ -7815,6 +8137,43 @@ mod tests {
             (composer.rich, composer.typed(cx))
         });
         assert_eq!(typed, (false, "Remove me".to_string()));
+    }
+
+    #[test]
+    fn an_unsubscribe_message_is_from_the_account_the_list_writes_to() {
+        use crate::app::app_tests::{launched_with, undo_time, wait};
+        use nimbra_core::testing::Fake;
+        let mut app = gpui::TestAppContext::single();
+        let work = Fake::new("me@work.example");
+        let home = Fake::new("me@home.example");
+        let (_one, ids, nimbra, cx) = launched_with(&mut app, &[work.clone(), home.clone()]);
+        wait(cx, std::time::Duration::from_secs(20));
+        nimbra.update(cx, |nimbra, cx| {
+            let account = nimbra.settings.accounts.iter_mut().find(|a| a.id == ids[0]);
+            account.unwrap().aliases.push(crate::settings::Alias {
+                address: "private@work.example".into(),
+                name: "Work Me".into(),
+                source: nimbra_core::settings::AliasSource::Gmail,
+                relay: String::new(),
+                reply_to: String::new(),
+                gmail_default: true,
+                gmail_signature: String::new(),
+            });
+            let link = "mailto:leave@list.example?subject=unsubscribe";
+            nimbra.unsubscribe(link, Some(ids[1].clone()), None, cx)
+        });
+        cx.run_until_parked();
+        nimbra.update(cx, |nimbra, cx| nimbra.send_mail(cx));
+        let undo = undo_time(&nimbra, cx);
+        wait(cx, undo + std::time::Duration::from_secs(2));
+        assert!(work.sent.lock().unwrap().is_empty());
+        let sent = home.sent.lock().unwrap();
+        assert_eq!(sent.len(), 1);
+        let from = sent[0].from.as_ref().map(|from| from.address.as_str());
+        assert!(
+            from.is_none_or(|from| from == "me@home.example"),
+            "{from:?}"
+        );
     }
 
     fn from(address: &str, authenticity: mail::Authenticity) -> Header {
@@ -8158,6 +8517,31 @@ mod tests {
         );
     }
 
+    #[test]
+    fn a_message_says_it_was_never_sent_or_is_set_aside() {
+        use mail::Bin;
+        let said = |draft: bool, bin: Option<Bin>, listed_in: Option<Bin>| {
+            let header = crate::data::Header {
+                own_copy: true,
+                draft,
+                bin,
+                ..Default::default()
+            };
+            state_word(&header, listed_in).map(|(_, word, draft)| (word.to_string(), draft))
+        };
+        assert_eq!(said(false, None, None), None, "sent");
+        assert_eq!(said(true, None, None), Some(("Draft".into(), true)));
+        let deleted = Some(("Deleted".into(), false));
+        assert_eq!(said(false, Some(Bin::Trash), None), deleted);
+        assert_eq!(said(true, Some(Bin::Trash), None), deleted);
+        // In Trash, being there goes without saying; never having gone out does not.
+        assert_eq!(said(false, Some(Bin::Trash), Some(Bin::Trash)), None);
+        assert_eq!(
+            said(true, Some(Bin::Trash), Some(Bin::Trash)),
+            Some(("Draft".into(), true))
+        );
+    }
+
     fn own_texts(blocks: &[Block]) -> Vec<&str> {
         own_part(blocks).iter().map(|b| b.text.as_str()).collect()
     }
@@ -8262,6 +8646,21 @@ mod tests {
         // One wider than the room still gets a line of its own.
         assert_eq!(chip_lines(&[500., 10.], 100.), [1, 1]);
         assert!(chip_lines(&[], 100.).is_empty());
+    }
+
+    #[test]
+    fn attachments_over_the_text_take_two_lines_and_the_button_the_rest() {
+        let more = |_| 60.;
+        // Three 100-wide cards a line in 330: six fit, all of them.
+        assert_eq!(two_lines(&[100.; 6], 330., 10., more), 6);
+        assert_eq!(two_lines(&[100.; 2], 330., 10., more), 2);
+        // Seven: the button takes the last card's place on the second line.
+        assert_eq!(two_lines(&[100.; 7], 330., 10., more), 5);
+        // A narrow pane, one card a line: one card, then the button under it.
+        assert_eq!(two_lines(&[100.; 4], 150., 10., more), 1);
+        // A wider button than the room left pushes one more card out.
+        assert_eq!(two_lines(&[100.; 7], 330., 10., |_| 150.), 4);
+        assert_eq!(two_lines(&[], 330., 10., more), 0);
     }
 
     #[test]
@@ -8489,6 +8888,47 @@ mod tests {
             (path.file_name().unwrap(), std::fs::read(&path).unwrap()),
             ("Plan.pdf".as_ref(), b"pdf".to_vec())
         );
+    }
+
+    /// What Windows reads to tell where a file came from.
+    #[cfg(target_os = "windows")]
+    fn zone(path: &std::path::Path) -> String {
+        let mut stream = path.as_os_str().to_owned();
+        stream.push(":Zone.Identifier");
+        std::fs::read_to_string(stream).expect("marked as downloaded")
+    }
+
+    #[test]
+    #[cfg(target_os = "windows")]
+    fn a_saved_file_is_marked_as_from_the_internet() {
+        let scratch = Scratch::new();
+        let path = save_new(&scratch.0, "Größe 表.docm", b"macros").unwrap();
+        assert_eq!(zone(&path), "[ZoneTransfer]\r\nZoneId=3\r\n");
+        assert_eq!(std::fs::read(&path).unwrap(), b"macros");
+        let again = save_new(&scratch.0, "Größe 表.docm", b"macros").unwrap();
+        assert_ne!(again, path);
+        assert_eq!(zone(&again), "[ZoneTransfer]\r\nZoneId=3\r\n");
+    }
+
+    #[test]
+    #[cfg(target_os = "windows")]
+    fn a_file_saved_over_another_is_marked_as_from_the_internet() {
+        let scratch = Scratch::new();
+        let path = scratch.0.join("plan.docm");
+        // One of the user's own, then one that said it came from this computer.
+        std::fs::write(&path, b"mine").unwrap();
+        save_at(&path, b"theirs").unwrap();
+        assert_eq!(zone(&path), "[ZoneTransfer]\r\nZoneId=3\r\n");
+        let mut stream = path.as_os_str().to_owned();
+        stream.push(":Zone.Identifier");
+        std::fs::write(
+            stream,
+            "[ZoneTransfer]\r\nZoneId=0\r\nHostUrl=about:blank\r\n",
+        )
+        .unwrap();
+        save_at(&path, b"theirs").unwrap();
+        assert_eq!(zone(&path), "[ZoneTransfer]\r\nZoneId=3\r\n");
+        assert_eq!(std::fs::read(&path).unwrap(), b"theirs");
     }
 
     #[test]

@@ -260,7 +260,7 @@ impl HtmlView {
     /// Creates the (hidden) web view as a child of the app window, with `loaded` called
     /// each time a page has loaded (its images too).
     pub fn with_loaded(window: &gpui::Window, loaded: impl Fn() + 'static) -> Option<Self> {
-        Self::with_events(window, loaded, || {}, |_| {})
+        Self::with_events(window, loaded, || {}, |_| {}, || {})
     }
 
     /// As `with_loaded`, with `ended` called when the process drawing the page has gone:
@@ -271,6 +271,7 @@ impl HtmlView {
         loaded: impl Fn() + 'static,
         ended: impl Fn() + 'static,
         hovered: impl Fn(Option<String>) + 'static,
+        pressed: impl Fn() + 'static,
     ) -> Option<Self> {
         let mark = mark();
         let account = Rc::new(RefCell::new(None::<String>));
@@ -314,7 +315,7 @@ impl HtmlView {
             let view = builder.build_as_child(window).ok()?;
             // Without the check there is no view at all (the reader shows the mail instead).
             let loads = click::watch(&view, account.clone(), from)?;
-            events::watch(&view, keyboard.clone(), ended, hovered);
+            events::watch(&view, keyboard.clone(), ended, hovered, pressed);
             Some((view, loads))
         })?;
         // SAFETY: the live window wry made, a child of the app's.
@@ -774,13 +775,16 @@ mod events {
         keyboard: Rc<Cell<bool>>,
         ended: impl Fn() + 'static,
         hovered: impl Fn(Option<String>) + 'static,
+        pressed: impl Fn() + 'static,
     ) {
         let controller = view.controller();
         let webview = view.webview();
         let mut token = 0i64;
         let (got, lost) = (keyboard.clone(), keyboard);
+        // A click in the page gives it the keyboard.
         let got = FocusChangedEventHandler::create(Box::new(move |_, _| {
             got.set(true);
+            pressed();
             Ok(())
         }));
         let lost = FocusChangedEventHandler::create(Box::new(move |_, _| {

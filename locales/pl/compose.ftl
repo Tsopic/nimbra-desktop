@@ -108,6 +108,50 @@ compose-smime-missing =
         [many] Nie można zaszyfrować dla { $addresses }: nie ma jeszcze certyfikatów dla tych adresów. Przyniesie je podpisana wiadomość z każdego z nich.
        *[other] Nie można zaszyfrować dla { $addresses }: nie ma jeszcze certyfikatów dla tych adresów. Przyniesie je podpisana wiadomość z każdego z nich.
     }
+compose-openpgp-sign = Podpisz swoim kluczem OpenPGP
+compose-openpgp-signed = Podpisano twoim kluczem OpenPGP
+compose-openpgp-attach-key = Dołącz mój klucz publiczny
+compose-openpgp-key-attached = Twój klucz publiczny jest dołączony
+compose-openpgp-key-not-attached = Nie udało się dołączyć twojego klucza publicznego.
+compose-openpgp-no-key = Ta wiadomość ma być podpisana lub zaszyfrowana, ale to konto nie ma klucza OpenPGP na tym { -device }. Wyłącz obie opcje albo dodaj klucz w Ustawieniach.
+compose-openpgp-missing =
+    { $count ->
+        [one] Nie można zaszyfrować dla { $addresses }: nie ma jeszcze klucza OpenPGP dla tego adresu.
+        [few] Nie można zaszyfrować dla { $addresses }: nie ma jeszcze kluczy OpenPGP dla tych adresów.
+        [many] Nie można zaszyfrować dla { $addresses }: nie ma jeszcze kluczy OpenPGP dla tych adresów.
+       *[other] Nie można zaszyfrować dla { $addresses }: nie ma jeszcze kluczy OpenPGP dla tych adresów.
+    }
+compose-openpgp-find =
+    { $count ->
+        [one] Znajdź klucz
+        [few] Znajdź klucze
+        [many] Znajdź klucze
+       *[other] Znajdź klucze
+    }
+compose-openpgp-finding =
+    { $count ->
+        [one] Szukam klucza…
+        [few] Szukam kluczy…
+        [many] Szukam kluczy…
+       *[other] Szukam kluczy…
+    }
+compose-openpgp-none-on-domain =
+    { $count ->
+        [one] Domena tego adresu nie publikuje klucza. Możesz poszukać w keys.openpgp.org, który dowie się wtedy, czyjego klucza szukasz.
+        [few] Domeny tych adresów nie publikują kluczy. Możesz poszukać w keys.openpgp.org, który dowie się wtedy, czyich kluczy szukasz.
+        [many] Domeny tych adresów nie publikują kluczy. Możesz poszukać w keys.openpgp.org, który dowie się wtedy, czyich kluczy szukasz.
+       *[other] Domeny tych adresów nie publikują kluczy. Możesz poszukać w keys.openpgp.org, który dowie się wtedy, czyich kluczy szukasz.
+    }
+compose-openpgp-none-on-server =
+    { $count ->
+        [one] keys.openpgp.org też nie ma klucza dla tego adresu. Poproś o przesłanie klucza albo wyłącz Zaszyfruj.
+        [few] keys.openpgp.org też nie ma kluczy dla tych adresów. Poproś o przesłanie kluczy albo wyłącz Zaszyfruj.
+        [many] keys.openpgp.org też nie ma kluczy dla tych adresów. Poproś o przesłanie kluczy albo wyłącz Zaszyfruj.
+       *[other] keys.openpgp.org też nie ma kluczy dla tych adresów. Poproś o przesłanie kluczy albo wyłącz Zaszyfruj.
+    }
+compose-openpgp-search-server = Szukaj w keys.openpgp.org
+compose-openpgp-search-failed = Wyszukiwanie nie powiodło się: { $error }
+compose-openpgp-found = Znaleziono klucze. Możesz teraz wysłać wiadomość zaszyfrowaną.
 compose-format-undo = Cofnij
 compose-format-redo = Ponów
 compose-format-font = Czcionka

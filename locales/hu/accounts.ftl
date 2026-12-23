@@ -58,6 +58,7 @@ accounts-fastmail-title = A Fastmail API-tokennel jelentkezik be
 accounts-fastmail-body = Hozzon létre egyet a Fastmail beállításaiban, hozzáféréssel a Mail és az Email submission részhez, hogy a Nimbra küldeni is tudjon. A jelszava a Fastmailnél marad.
 accounts-jmap-title = Ez a szerver támogatja a JMAP-ot
 accounts-jmap-body = Jelentkezzen be a jelszavával. Ha a szolgáltatója alkalmazásjelszót vagy API-kulcsot ad, azokkal is működik.
+accounts-jmap-foreign = A(z) { $asked } címhez megadott JMAP-szerver a(z) { $name }, amely egy másik szervezeté. Lehet, hogy valaki az Ön szolgáltatójának adja ki magát, hogy megszerezze a jelszavát. Csak akkor folytassa ezzel a szerverrel, ha a szolgáltatója adta meg.
 accounts-make-api-token = API-token létrehozása
 accounts-google-review-title = A Google még ellenőrzi a Nimbrát
 accounts-google-review-body = Addig alkalmazásjelszóval adja hozzá a Gmailt. Egy percig tart, és be kell hozzá kapcsolni a kétlépcsős azonosítást.
@@ -72,6 +73,8 @@ accounts-takes-tokens = Ez a szerver API-tokent is elfogad.
 accounts-use-token-instead = Inkább API-tokennel
 accounts-has-jmap = Ez a szerver JMAP-ot is támogat.
 accounts-use-jmap-instead = Inkább JMAP-pal
+accounts-manual-prompt = Ismeri a szerver beállításait?
+accounts-manual-setup = Kézi beállítás
 
 ## The form’s fields and buttons.
 
@@ -80,6 +83,7 @@ accounts-password = Jelszó
 accounts-app-password = Alkalmazásjelszó
 accounts-api-token = API-token
 accounts-user-name = Felhasználónév
+accounts-jmap-server = JMAP-szerver
 accounts-incoming = Bejövő (IMAP)
 accounts-outgoing = Kimenő (SMTP)
 accounts-port = Port
@@ -131,6 +135,10 @@ accounts-oauth-missing = A(z) { $provider }-fiókokhoz a szolgáltató saját be
 accounts-microsoft-off = A Microsoft-bejelentkezés ki van kapcsolva ebben az előzetes verzióban.
 accounts-microsoft-unreachable = A Microsoft levelezőszervere nem érhető el. Ellenőrizze a kapcsolatot, és próbálja újra.
 accounts-no-jmap = A Nimbra nem talált JMAP-szervert ehhez a címhez. Ellenőrizze a címet, vagy adja hozzá jelszóval a Másik cím alatt.
+accounts-jmap-not-found = A Nimbra nem talált JMAP-szervert ehhez a címhez. Adja meg fent a címét, vagy váltson IMAP-ra.
+accounts-jmap-server-missing = Írja be a JMAP-szerver címét.
+accounts-jmap-server-https = A JMAP-szervernek HTTPS-t kell használnia.
+accounts-jmap-server-invalid = Ez nem érvényes JMAP-szervercím.
 accounts-google-app-password-only = Írjon be egy alkalmazásjelszót a Google-fiókjából. A Nimbra új fiókokhoz még nem tudja használni a Google-bejelentkezést.
 accounts-server-unreachable = A szerver nem érhető el. Ellenőrizze a kapcsolatot, és próbálja újra.
 accounts-icloud-custom-domain = Az iCloud a saját domainen lévő címet az iCloud-címével jelentkezteti be, nem ezzel. Írja be azt lent Felhasználónévként (@icloud.com, @me.com vagy @mac.com végű), és használjon alkalmazásspecifikus jelszót az account.apple.com oldalról.
@@ -164,12 +172,17 @@ accounts-certificate-other-name = { $which ->
         [incoming] A bejövő (IMAP) szerver tanúsítványa egy másik névre szól: { $name }. A Nimbra használhatja ezt a nevet, és a tanúsítványt a szokásos módon ellenőrzi.
        *[outgoing] A kimenő (SMTP) szerver tanúsítványa egy másik névre szól: { $name }. A Nimbra használhatja ezt a nevet, és a tanúsítványt a szokásos módon ellenőrzi.
     }
+# The same, but { $name } is a name of another organisation than the server asked for, { $asked }: its host, or an attacker. The button only fills in the name.
+accounts-certificate-foreign-name = { $which ->
+        [incoming] A(z) { $asked } bejövő (IMAP) szervere a(z) { $name } névre szóló tanúsítványt mutatott, amely egy másik szervezeté. Lehet, hogy valaki az Ön szolgáltatójának adja ki magát, hogy megszerezze a jelszavát. Csak akkor folytassa ezzel a névvel, ha a szolgáltatója adta meg.
+       *[outgoing] A(z) { $asked } kimenő (SMTP) szervere a(z) { $name } névre szóló tanúsítványt mutatott, amely egy másik szervezeté. Lehet, hogy valaki az Ön szolgáltatójának adja ki magát, hogy megszerezze a jelszavát. Csak akkor folytassa ezzel a névvel, ha a szolgáltatója adta meg.
+    }
 # A server on this computer (a program such as Proton Mail Bridge) has a certificate of its own. { $fingerprint } is its SHA-256 fingerprint.
 accounts-certificate-local = { $which ->
         [incoming] A számítógépen futó bejövő (IMAP) szervernek ({ $host }) saját tanúsítványa van, mint a Proton Mail Bridge-nek. Csak akkor bízzon meg benne, ha ilyen programot állított be. SHA-256: { $fingerprint }
        *[outgoing] A számítógépen futó kimenő (SMTP) szervernek ({ $host }) saját tanúsítványa van, mint a Proton Mail Bridge-nek. Csak akkor bízzon meg benne, ha ilyen programot állított be. SHA-256: { $fingerprint }
     }
-# The button under accounts-certificate-other-name.
+# The button under accounts-certificate-other-name and accounts-certificate-foreign-name.
 accounts-certificate-use-host = { $name } használata
 # The button under accounts-certificate-local.
 accounts-certificate-trust = A tanúsítvány elfogadása

@@ -105,6 +105,35 @@ compose-smime-missing =
     { $count ->
        *[other] { $addresses }宛てには暗号化できません。まだ証明書がありません。各アドレスから署名付きメッセージが届くと、証明書が手に入ります。
     }
+compose-openpgp-sign = OpenPGP鍵で署名
+compose-openpgp-signed = OpenPGP鍵で署名済み
+compose-openpgp-attach-key = 自分の公開鍵を添付
+compose-openpgp-key-attached = 公開鍵が添付されています
+compose-openpgp-key-not-attached = 公開鍵を添付できませんでした。
+compose-openpgp-no-key = このメッセージは署名または暗号化が必要ですが、このアカウントのOpenPGP鍵がこの{ -device }にありません。両方をオフにするか、設定で鍵を追加してください。
+compose-openpgp-missing =
+    { $count ->
+       *[other] { $addresses }宛てには暗号化できません。まだOpenPGP鍵がありません。
+    }
+compose-openpgp-find =
+    { $count ->
+       *[other] 鍵を探す
+    }
+compose-openpgp-finding =
+    { $count ->
+       *[other] 鍵を探しています…
+    }
+compose-openpgp-none-on-domain =
+    { $count ->
+       *[other] 相手のドメインは鍵を公開していません。keys.openpgp.orgで検索できますが、誰の鍵を探したかがkeys.openpgp.orgに伝わります。
+    }
+compose-openpgp-none-on-server =
+    { $count ->
+       *[other] keys.openpgp.orgにも鍵がありません。相手に鍵を送ってもらうか、暗号化をオフにしてください。
+    }
+compose-openpgp-search-server = keys.openpgp.orgを検索
+compose-openpgp-search-failed = 検索できませんでした：{ $error }
+compose-openpgp-found = 鍵が見つかりました。暗号化して送信できます。
 compose-format-undo = 元に戻す
 compose-format-redo = やり直す
 compose-format-font = フォント

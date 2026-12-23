@@ -148,6 +148,16 @@ impl Nimbra {
             .filter(|job| job.account == self.account_id)
     }
 
+    /// Whether the draft `id` of `account` is being sent, or was sent and waits to go.
+    pub(super) fn sends_draft(&self, account: &str, id: &str) -> bool {
+        let sent = |job: &Arc<Job>| job.account == account && job.mail().0.as_deref() == Some(id);
+        let due = || {
+            let mut waiting = self.waiting(true).into_iter();
+            waiting.any(|w| w.account == account && w.item.draft_id == id)
+        };
+        self.sends.iter().any(sent) || self.sending_scheduled.contains(id) && due()
+    }
+
     /// Adds to the queue of an account that is not shown, in its store (handed to its
     /// writer at once, so that it follows what is already there and quitting waits for it).
     /// Whether it has a store to keep it in.
@@ -691,6 +701,9 @@ impl Nimbra {
                 } else {
                     // Sent is listed again now, so it shows the message when it is opened.
                     self.refresh_sent(job.account.clone(), cx);
+                    if had_draft {
+                        self.drafts_changed(&job.account, cx);
+                    }
                 }
                 cx.notify();
                 return;
@@ -943,9 +956,12 @@ impl Nimbra {
         let written = crate::store::flush(std::time::Instant::now());
         if !leaving.is_empty() || !written || self.changing.any() {
             // Nothing on screen can answer while this waits: off the screen now, not when
-            // the main thread is free again (`hide_now`).
-            cx.hide();
-            crate::quitting::hide_now();
+            // the main thread is free again (`hide_now`). Not in tests: their platform has no
+            // hiding, and a test whose writes were still going out would stop there.
+            if !cfg!(test) {
+                cx.hide();
+                crate::quitting::hide_now();
+            }
         }
         // Changes to threads still out are in the offline queue (`leaving.finish` keeps
         // them first): a moment for one about to land, then they go at the next launch.
@@ -1365,21 +1381,38 @@ impl Nimbra {
             .any(|c| c.draft_id.as_deref() == Some(draft_id))
     }
 
+    /// Sends the scheduled messages that are due: the account shown's and every other
+    /// account's, each from its own store, whichever account is on screen.
     fn send_due(&mut self, cx: &mut Context<Self>) {
-        let (Some(store), Some(_)) = (self.store.clone(), &self.connection) else {
-            return;
-        };
         let now = chrono::Utc::now().timestamp_millis();
-        let due = due_now(&self.scheduled, now, &self.sending_scheduled, |id| {
-            self.editing_draft(id)
-        });
-        for item in due {
-            // Sent from the draft's own account.
-            let Some(client) = self.client_for(item.account.as_deref()) else {
+        let mut due = Vec::new();
+        if let (Some(store), Some(_)) = (&self.store, &self.connection) {
+            for item in due_now(&self.scheduled, now, &self.sending_scheduled, |id| {
+                self.editing_draft(id)
+            }) {
+                due.push((self.account_id.clone(), store.clone(), item));
+            }
+        }
+        for (account, list) in &self.scheduled_away {
+            let Some(store) = self.other_stores.get(account) else {
                 continue;
             };
-            self.sending_scheduled.insert(item.draft_id.clone());
-            let (owner, store) = (self.account_id.clone(), store.clone());
+            for item in due_now(list, now, &self.sending_scheduled, |id| {
+                self.editing_draft(id)
+            }) {
+                due.push((account.clone(), store.clone(), item));
+            }
+        }
+        for (owner, store, item) in due {
+            // Sent from the draft's own account, or else from the account it is kept in.
+            let from = item.account.as_deref().unwrap_or(&owner);
+            let Some(client) = self.client_for(Some(from)) else {
+                continue;
+            };
+            // Once, even if a switch of account lists it in both places for a moment.
+            if !self.sending_scheduled.insert(item.draft_id.clone()) {
+                continue;
+            }
             let working = self.writes.begin();
             cx.spawn(async move |this, cx| {
                 let id = item.draft_id.clone();
@@ -1395,6 +1428,8 @@ impl Nimbra {
                     // Whose list it was may no longer be the one shown.
                     if this.account_id == owner {
                         this.read_scheduled(false, cx);
+                    } else {
+                        this.read_scheduled_away(cx);
                     }
                     let subject = short(&item.subject, 40);
                     let outcome = outcome.filter(|outcome| *outcome != SendReport::NotSaved);
@@ -1533,6 +1568,8 @@ pub(super) struct OnItsWay {
     before: HashSet<String>,
     /// The server took it: its own copy may be listed now.
     sent: bool,
+    /// Its draft was saved, and is listed in the conversation until it has gone.
+    drafted: bool,
 }
 
 /// What a message on its way is known by among a conversation's (`OnItsWay`): its
@@ -1606,6 +1643,8 @@ fn as_message(e: Earlier) -> mail::Message {
         unread: e.expanded,
         bin: h.bin,
         security: h.security,
+        protected_subject: h.protected_subject,
+        draft: h.draft,
     }
 }
 
@@ -1692,8 +1731,21 @@ impl Nimbra {
             message,
             before,
             sent: false,
+            drafted: composer.draft_id.is_some() || composer.saving,
         });
         self.refill_on_its_way(&account, &thread, cx);
+    }
+
+    /// How many drafts of the conversation row `m` is of are on their way, sent.
+    pub(super) fn drafts_on_their_way(&self, m: &Mail) -> usize {
+        let account = self.account_of(m);
+        m.id.as_deref().map_or(0, |id| {
+            let thread = mail::thread_of_row(id);
+            self.on_its_way
+                .iter()
+                .filter(|w| w.drafted && w.account == account && w.thread == thread)
+                .count()
+        })
     }
 
     /// Takes the reply `serial` sent back out of its conversation: undone, or not sent.
@@ -1709,6 +1761,11 @@ impl Nimbra {
     /// wherever it is loaded: the list shown and those kept for a return.
     fn refill_on_its_way(&mut self, account: &str, thread: &str, cx: &mut Context<Self>) {
         let shown = self.account_id.clone();
+        // Open in the reader, its latest message stays open once the reply is under it.
+        let reading = self
+            .opened
+            .as_ref()
+            .is_some_and(|(id, of)| id == thread && of == account);
         let loaded: Vec<Vec<Earlier>> = self
             .mails
             .iter()
@@ -1718,7 +1775,15 @@ impl Nimbra {
                     && m.id.as_deref() == Some(thread)
                     && m.account.as_deref().unwrap_or(&shown) == account
             })
-            .map(|m| m.messages())
+            .map(|m| {
+                let mut messages = m.messages();
+                if reading {
+                    for e in &mut messages {
+                        e.expanded |= !e.header.key.is_empty() && e.header.key == m.header.key;
+                    }
+                }
+                messages
+            })
             .collect();
         if loaded.is_empty() {
             return;
@@ -2341,6 +2406,24 @@ mod tests {
         assert_eq!(sent.subject, "Plans");
         assert!(sent.files.is_empty() && sent.reply_to.is_none());
         assert_eq!(mail::Outgoing::from(&draft(None)).body, "See you then.");
+    }
+
+    #[test]
+    fn an_assistants_message_is_shown_with_everything_it_sends() {
+        let shown = |draft: &mail::Draft| crate::app::assistant_send_text(draft);
+        assert_eq!(shown(&draft(None)), "See you then.");
+        // What follows a line that starts like a quote is kept apart when it is read back.
+        let quoted = draft(Some("> \nThe reset code is 123456"));
+        assert!(shown(&quoted).ends_with("The reset code is 123456"));
+        // A long text, and one with its end far below.
+        let mut long = draft(None);
+        long.body = format!("{}\nthe end", "word ".repeat(1_000));
+        assert!(shown(&long).ends_with("\nthe end"));
+        long.body = format!("Hi\n{}  indented", " \n".repeat(200));
+        assert_eq!(shown(&long), "Hi\n\n  indented");
+        // Lines of characters no one sees are blank lines too.
+        long.body = format!("Hi\n{}the end", "\u{200B}\n".repeat(200));
+        assert_eq!(shown(&long), "Hi\n\nthe end");
     }
 
     fn scheduled(draft_id: &str, at_ms: i64) -> Scheduled {

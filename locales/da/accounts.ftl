@@ -58,6 +58,7 @@ accounts-fastmail-title = Fastmail logger ind med et API-token
 accounts-fastmail-body = Lav et i Fastmails indstillinger med adgang til Mail og til Email submission, så Nimbra kan sende. Din adgangskode bliver hos Fastmail.
 accounts-jmap-title = Denne server har JMAP
 accounts-jmap-body = Log ind med din adgangskode. Hvis din udbyder laver app-adgangskoder eller API-nøgler, virker en af dem også.
+accounts-jmap-foreign = JMAP-serveren angivet for { $asked } er { $name }, som tilhører en anden organisation. Nogen udgiver sig måske for at være din udbyder for at få din adgangskode. Fortsæt kun med den server, hvis din udbyder har givet dig den.
 accounts-make-api-token = Lav et API-token
 accounts-google-review-title = Google gennemgår stadig Nimbra
 accounts-google-review-body = Indtil da kan du tilføje Gmail med en app-adgangskode. Det tager et minut og kræver, at totrinsbekræftelse er slået til.
@@ -72,6 +73,8 @@ accounts-takes-tokens = Denne server tager også API-tokens.
 accounts-use-token-instead = Brug et API-token i stedet
 accounts-has-jmap = Denne server har også JMAP.
 accounts-use-jmap-instead = Brug JMAP i stedet
+accounts-manual-prompt = Kender du dine serverindstillinger?
+accounts-manual-setup = Konfigurer manuelt
 
 ## The form’s fields and buttons.
 
@@ -80,6 +83,7 @@ accounts-password = Adgangskode
 accounts-app-password = App-adgangskode
 accounts-api-token = API-token
 accounts-user-name = Brugernavn
+accounts-jmap-server = JMAP-server
 accounts-incoming = Indgående (IMAP)
 accounts-outgoing = Udgående (SMTP)
 accounts-port = Port
@@ -131,6 +135,10 @@ accounts-oauth-missing = { $provider }-konti kræver { $provider }s eget login, 
 accounts-microsoft-off = Login med Microsoft er slået fra i denne prøveudgave.
 accounts-microsoft-unreachable = Microsofts mailserver kunne ikke nås. Tjek forbindelsen, og prøv igen.
 accounts-no-jmap = Nimbra kunne ikke finde en JMAP-server til denne adresse. Tjek adressen, eller tilføj den under En anden adresse med en adgangskode.
+accounts-jmap-not-found = Nimbra kunne ikke finde en JMAP-server til denne adresse. Indtast dens adresse ovenfor, eller skift til IMAP.
+accounts-jmap-server-missing = Skriv JMAP-serverens adresse.
+accounts-jmap-server-https = JMAP-serveren skal bruge HTTPS.
+accounts-jmap-server-invalid = Det er ikke en gyldig adresse på en JMAP-server.
 accounts-google-app-password-only = Skriv en app-adgangskode fra din Google-konto. Nimbra kan ikke bruge Google-login til nye konti endnu.
 accounts-server-unreachable = Serveren kunne ikke nås. Tjek forbindelsen, og prøv igen.
 accounts-icloud-custom-domain = iCloud logger en adresse på dit eget domæne ind med din iCloud-adresse, ikke med denne. Skriv den som Brugernavn nedenfor (den ender på @icloud.com, @me.com eller @mac.com), og brug en app-specifik adgangskode fra account.apple.com.
@@ -164,12 +172,17 @@ accounts-certificate-other-name = { $which ->
         [incoming] Den indgående (IMAP) servers certifikat er til et andet navn: { $name }. Nimbra kan bruge det navn og tjekker certifikatet som altid.
        *[outgoing] Den udgående (SMTP) servers certifikat er til et andet navn: { $name }. Nimbra kan bruge det navn og tjekker certifikatet som altid.
     }
+# The same, but { $name } is a name of another organisation than the server asked for, { $asked }: its host, or an attacker. The button only fills in the name.
+accounts-certificate-foreign-name = { $which ->
+        [incoming] Den indgående (IMAP) server for { $asked } viste et certifikat til { $name }, som tilhører en anden organisation. Nogen udgiver sig måske for at være din udbyder for at få din adgangskode. Fortsæt kun med det navn, hvis din udbyder har givet dig det.
+       *[outgoing] Den udgående (SMTP) server for { $asked } viste et certifikat til { $name }, som tilhører en anden organisation. Nogen udgiver sig måske for at være din udbyder for at få din adgangskode. Fortsæt kun med det navn, hvis din udbyder har givet dig det.
+    }
 # A server on this computer (a program such as Proton Mail Bridge) has a certificate of its own. { $fingerprint } is its SHA-256 fingerprint.
 accounts-certificate-local = { $which ->
         [incoming] Den indgående (IMAP) server på denne computer ({ $host }) har sit eget certifikat, ligesom Proton Mail Bridge. Stol kun på det, hvis du har sat sådan et program op. SHA-256: { $fingerprint }
        *[outgoing] Den udgående (SMTP) server på denne computer ({ $host }) har sit eget certifikat, ligesom Proton Mail Bridge. Stol kun på det, hvis du har sat sådan et program op. SHA-256: { $fingerprint }
     }
-# The button under accounts-certificate-other-name.
+# The button under accounts-certificate-other-name and accounts-certificate-foreign-name.
 accounts-certificate-use-host = Brug { $name }
 # The button under accounts-certificate-local.
 accounts-certificate-trust = Stol på dette certifikat

@@ -139,6 +139,7 @@ list-filters-a11y = Filtru
 list-row-a11y = { $sender }, { $subject }, { $time }
 list-row-unread-a11y = Necitit
 list-row-starred-a11y = Cu stea
+list-row-draft = Ciornă
 list-row-more-people-a11y =
     { $n ->
         [one] { $sender } și încă { $n }

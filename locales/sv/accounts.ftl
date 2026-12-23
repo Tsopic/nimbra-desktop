@@ -58,6 +58,7 @@ accounts-fastmail-title = Fastmail loggar in med en API-token
 accounts-fastmail-body = Skapa en i Fastmails inställningar med åtkomst till Mail, och till Email submission så att Nimbra kan skicka. Ditt lösenord stannar hos Fastmail.
 accounts-jmap-title = Den här servern har JMAP
 accounts-jmap-body = Logga in med ditt lösenord. Om din leverantör erbjuder applösenord eller API-nycklar fungerar de också.
+accounts-jmap-foreign = JMAP-servern som anges för { $asked } är { $name }, som tillhör en annan organisation. Någon kanske utger sig för att vara din leverantör för att komma åt ditt lösenord. Fortsätt med den servern bara om din leverantör har gett dig den.
 accounts-make-api-token = Skapa en API-token
 accounts-google-review-title = Google granskar fortfarande Nimbra
 accounts-google-review-body = Lägg till Gmail med ett applösenord tills dess. Det tar en minut och kräver att tvåstegsverifiering är på.
@@ -72,6 +73,8 @@ accounts-takes-tokens = Den här servern tar även emot API-token.
 accounts-use-token-instead = Använd en API-token i stället
 accounts-has-jmap = Den här servern har även JMAP.
 accounts-use-jmap-instead = Använd JMAP i stället
+accounts-manual-prompt = Kan du serverinställningarna?
+accounts-manual-setup = Konfigurera manuellt
 
 ## The form’s fields and buttons.
 
@@ -80,6 +83,7 @@ accounts-password = Lösenord
 accounts-app-password = Applösenord
 accounts-api-token = API-token
 accounts-user-name = Användarnamn
+accounts-jmap-server = JMAP-server
 accounts-incoming = Inkommande (IMAP)
 accounts-outgoing = Utgående (SMTP)
 accounts-port = Port
@@ -131,6 +135,10 @@ accounts-oauth-missing = { $provider }-konton kräver { $provider }s egen inlogg
 accounts-microsoft-off = Inloggning med Microsoft är avstängd i den här förhandsversionen.
 accounts-microsoft-unreachable = Det gick inte att nå Microsofts e-postserver. Kontrollera anslutningen och försök igen.
 accounts-no-jmap = Nimbra hittade ingen JMAP-server för den här adressen. Kontrollera adressen, eller lägg till den under En annan adress med ett lösenord.
+accounts-jmap-not-found = Nimbra hittade ingen JMAP-server för den här adressen. Ange serverns adress ovan, eller byt till IMAP.
+accounts-jmap-server-missing = Skriv JMAP-serverns adress.
+accounts-jmap-server-https = JMAP-servern måste använda HTTPS.
+accounts-jmap-server-invalid = Det är inte en giltig adress till en JMAP-server.
 accounts-google-app-password-only = Skriv ett applösenord från ditt Google-konto. Nimbra kan inte använda Google-inloggning för nya konton än.
 accounts-server-unreachable = Det gick inte att nå servern. Kontrollera anslutningen och försök igen.
 accounts-icloud-custom-domain = iCloud loggar in en adress på din egen domän med din iCloud-adress, inte den här. Skriv den som Användarnamn nedan (den slutar på @icloud.com, @me.com eller @mac.com) och använd ett appspecifikt lösenord från account.apple.com.
@@ -164,12 +172,17 @@ accounts-certificate-other-name = { $which ->
         [incoming] Den inkommande serverns (IMAP) certifikat gäller ett annat namn: { $name }. Nimbra kan använda det namnet och kontrollerar certifikatet som vanligt.
        *[outgoing] Den utgående serverns (SMTP) certifikat gäller ett annat namn: { $name }. Nimbra kan använda det namnet och kontrollerar certifikatet som vanligt.
     }
+# The same, but { $name } is a name of another organisation than the server asked for, { $asked }: its host, or an attacker. The button only fills in the name.
+accounts-certificate-foreign-name = { $which ->
+        [incoming] Den inkommande servern (IMAP) för { $asked } visade ett certifikat för { $name }, som tillhör en annan organisation. Någon kanske utger sig för att vara din leverantör för att komma åt ditt lösenord. Fortsätt med det namnet bara om din leverantör har gett dig det.
+       *[outgoing] Den utgående servern (SMTP) för { $asked } visade ett certifikat för { $name }, som tillhör en annan organisation. Någon kanske utger sig för att vara din leverantör för att komma åt ditt lösenord. Fortsätt med det namnet bara om din leverantör har gett dig det.
+    }
 # A server on this computer (a program such as Proton Mail Bridge) has a certificate of its own. { $fingerprint } is its SHA-256 fingerprint.
 accounts-certificate-local = { $which ->
         [incoming] Den inkommande servern (IMAP) på den här datorn ({ $host }) har ett eget certifikat, som Proton Mail Bridge. Lita bara på det om du har konfigurerat ett sådant program. SHA-256: { $fingerprint }
        *[outgoing] Den utgående servern (SMTP) på den här datorn ({ $host }) har ett eget certifikat, som Proton Mail Bridge. Lita bara på det om du har konfigurerat ett sådant program. SHA-256: { $fingerprint }
     }
-# The button under accounts-certificate-other-name.
+# The button under accounts-certificate-other-name and accounts-certificate-foreign-name.
 accounts-certificate-use-host = Använd { $name }
 # The button under accounts-certificate-local.
 accounts-certificate-trust = Lita på det här certifikatet

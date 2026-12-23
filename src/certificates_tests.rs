@@ -14,6 +14,7 @@ fn a_removed_certificate_takes_its_defaults_with_it() {
     let both = Protection {
         sign: true,
         encrypt: true,
+        scheme: crate::smime::Scheme::Smime,
     };
     nimbra.update(cx, |nimbra, cx| {
         nimbra.settings.set_smime_of(&id, both);

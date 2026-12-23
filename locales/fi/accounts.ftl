@@ -58,6 +58,7 @@ accounts-fastmail-title = Fastmail kirjautuu API-tunnuksella
 accounts-fastmail-body = Luo sellainen Fastmailin asetuksissa ja anna sille pääsy kohtiin Mail ja Email submission, jotta Nimbra voi lähettää viestejä. Salasanasi pysyy Fastmaililla.
 accounts-jmap-title = Tällä palvelimella on JMAP
 accounts-jmap-body = Kirjaudu salasanallasi. Jos palveluntarjoajasi tarjoaa sovellussalasanoja tai API-avaimia, myös ne toimivat.
+accounts-jmap-foreign = Osoitteelle { $asked } ilmoitettu JMAP-palvelin on { $name }, joka kuuluu toiselle organisaatiolle. Joku saattaa esiintyä palveluntarjoajanasi saadakseen salasanasi. Jatka sillä palvelimella vain, jos palveluntarjoajasi on antanut sen sinulle.
 accounts-make-api-token = Luo API-tunnus
 accounts-google-review-title = Google tarkistaa vielä Nimbraa
 accounts-google-review-body = Siihen asti lisää Gmail sovellussalasanalla. Se vie minuutin ja vaatii, että kaksivaiheinen vahvistus on käytössä.
@@ -72,6 +73,8 @@ accounts-takes-tokens = Tämä palvelin hyväksyy myös API-tunnuksia.
 accounts-use-token-instead = Käytä API-tunnusta
 accounts-has-jmap = Tällä palvelimella on myös JMAP.
 accounts-use-jmap-instead = Käytä JMAPia
+accounts-manual-prompt = Tiedätkö palvelimen asetukset?
+accounts-manual-setup = Määritä käsin
 
 ## The form’s fields and buttons.
 
@@ -80,6 +83,7 @@ accounts-password = Salasana
 accounts-app-password = Sovellussalasana
 accounts-api-token = API-tunnus
 accounts-user-name = Käyttäjänimi
+accounts-jmap-server = JMAP-palvelin
 accounts-incoming = Saapuva (IMAP)
 accounts-outgoing = Lähtevä (SMTP)
 accounts-port = Portti
@@ -131,6 +135,10 @@ accounts-oauth-missing = Palvelun { $provider } tilit vaativat palvelun oman kir
 accounts-microsoft-off = Microsoft-kirjautuminen ei ole käytössä tässä esiversiossa.
 accounts-microsoft-unreachable = Microsoftin sähköpostipalvelimeen ei saatu yhteyttä. Tarkista yhteys ja yritä uudelleen.
 accounts-no-jmap = Nimbra ei löytänyt tälle osoitteelle JMAP-palvelinta. Tarkista osoite tai lisää se salasanalla kohdassa Muu osoite.
+accounts-jmap-not-found = Nimbra ei löytänyt tälle osoitteelle JMAP-palvelinta. Kirjoita sen osoite yllä tai vaihda IMAPiin.
+accounts-jmap-server-missing = Kirjoita JMAP-palvelimen osoite.
+accounts-jmap-server-https = JMAP-palvelimen on käytettävä HTTPS:ää.
+accounts-jmap-server-invalid = Tämä ei ole kelvollinen JMAP-palvelimen osoite.
 accounts-google-app-password-only = Kirjoita Google-tilisi sovellussalasana. Nimbra ei vielä voi käyttää Google-kirjautumista uusille tileille.
 accounts-server-unreachable = Palvelimeen ei saatu yhteyttä. Tarkista yhteys ja yritä uudelleen.
 accounts-icloud-custom-domain = iCloud kirjaa oman verkkotunnuksesi osoitteen sisään iCloud-osoitteellasi, ei tällä. Kirjoita se alle käyttäjänimeksi (se päättyy @icloud.com, @me.com tai @mac.com) ja käytä sovelluskohtaista salasanaa osoitteesta account.apple.com.
@@ -164,12 +172,17 @@ accounts-certificate-other-name = { $which ->
         [incoming] Saapuvan postin (IMAP) palvelimen varmenne on toiselle nimelle: { $name }. Nimbra voi käyttää sitä nimeä ja tarkistaa varmenteen tavalliseen tapaan.
        *[outgoing] Lähtevän postin (SMTP) palvelimen varmenne on toiselle nimelle: { $name }. Nimbra voi käyttää sitä nimeä ja tarkistaa varmenteen tavalliseen tapaan.
     }
+# The same, but { $name } is a name of another organisation than the server asked for, { $asked }: its host, or an attacker. The button only fills in the name.
+accounts-certificate-foreign-name = { $which ->
+        [incoming] Saapuvan postin (IMAP) palvelin osoitteelle { $asked } näytti varmenteen nimelle { $name }, joka kuuluu toiselle organisaatiolle. Joku saattaa esiintyä palveluntarjoajanasi saadakseen salasanasi. Jatka sillä nimellä vain, jos palveluntarjoajasi on antanut sen sinulle.
+       *[outgoing] Lähtevän postin (SMTP) palvelin osoitteelle { $asked } näytti varmenteen nimelle { $name }, joka kuuluu toiselle organisaatiolle. Joku saattaa esiintyä palveluntarjoajanasi saadakseen salasanasi. Jatka sillä nimellä vain, jos palveluntarjoajasi on antanut sen sinulle.
+    }
 # A server on this computer (a program such as Proton Mail Bridge) has a certificate of its own. { $fingerprint } is its SHA-256 fingerprint.
 accounts-certificate-local = { $which ->
         [incoming] Tämän tietokoneen saapuvan postin (IMAP) palvelimella ({ $host }) on oma varmenne, kuten Proton Mail Bridgellä. Luota siihen vain, jos olet ottanut tällaisen ohjelman käyttöön. SHA-256: { $fingerprint }
        *[outgoing] Tämän tietokoneen lähtevän postin (SMTP) palvelimella ({ $host }) on oma varmenne, kuten Proton Mail Bridgellä. Luota siihen vain, jos olet ottanut tällaisen ohjelman käyttöön. SHA-256: { $fingerprint }
     }
-# The button under accounts-certificate-other-name.
+# The button under accounts-certificate-other-name and accounts-certificate-foreign-name.
 accounts-certificate-use-host = Käytä nimeä { $name }
 # The button under accounts-certificate-local.
 accounts-certificate-trust = Luota tähän varmenteeseen

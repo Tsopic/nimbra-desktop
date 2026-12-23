@@ -15,7 +15,7 @@ If you're on an older version, update and check the problem is still there befor
 
 ## Verifying a download
 
-Every release is built from its tag by GitHub Actions, on GitHub's machines, and each file carries a build attestation:
+Every release is built from its tag by GitHub Actions, on Blacksmith's runners, and each file carries a build attestation:
 
 ```sh
 gh attestation verify Nimbra-0.2.0.dmg --repo nimbra-mail/desktop

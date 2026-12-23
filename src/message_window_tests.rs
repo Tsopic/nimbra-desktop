@@ -566,3 +566,32 @@ fn an_assistant_is_told_the_window_used_last_is_where_the_email_is_open() {
     assert!(!is_open(window, cx));
     assert!(!shown(&nimbra, cx).1);
 }
+
+/// The source sheet over a message window closes with Esc, also once nothing in the window
+/// has the keyboard: on Linux the email drawn under the sheet lets go of it as the sheet
+/// hides it, and the window's own view takes it back.
+#[test]
+fn esc_closes_the_source_sheet_over_the_window_even_with_the_keyboard_let_go() {
+    let mut app = gpui::TestAppContext::single();
+    let (_one, _, nimbra, cx) = launched_with(&mut app, &[server_with("me@work.example", "w1")]);
+    let window = open_in_window(&nimbra, cx);
+    let here: gpui::AnyWindowHandle = window.into();
+    for lose_keyboard in [false, true] {
+        window
+            .update(cx, |w, window, cx| {
+                w.view_source(window, cx);
+                if lose_keyboard {
+                    window.blur(cx);
+                }
+            })
+            .expect("the window is open");
+        cx.run_until_parked();
+        assert!(nimbra.read_with(cx, |n, _| n.raw_source_in(here)));
+        keys(window, cx, "escape");
+        assert!(
+            !nimbra.read_with(cx, |n, _| n.raw_source_in(here)),
+            "Esc closes the sheet (keyboard let go: {lose_keyboard})"
+        );
+        assert!(is_open(window, cx), "and only the sheet");
+    }
+}

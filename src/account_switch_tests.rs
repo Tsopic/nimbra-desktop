@@ -3,7 +3,7 @@
 //! already open for it, and what was on its way for the account left never lands in the
 //! one shown (in GPUI's test app, with servers in memory, as `app_tests`).
 
-use super::app_tests::{launched_with, rows};
+use super::app_tests::{launched_with, rows, sent, undo_time, wait};
 use super::*;
 use nimbra_core::testing::Fake;
 
@@ -32,7 +32,20 @@ fn two_connected(
         inbox_of("me@work.example", "w", 60),
         inbox_of("me@home.example", "h", 60),
     );
-    let (one, ids, nimbra, cx) = launched_with(app, &[work, home]);
+    connected(app, &[work, home])
+}
+
+/// The same with these servers.
+fn connected<'a>(
+    app: &'a mut gpui::TestAppContext,
+    servers: &[Arc<Fake>],
+) -> (
+    super::app_tests::OneApp,
+    Vec<String>,
+    Entity<Nimbra>,
+    &'a mut gpui::VisualTestContext,
+) {
+    let (one, ids, nimbra, cx) = launched_with(app, servers);
     for _ in 0..50 {
         let ready = nimbra.read_with(cx, |nimbra, _| {
             nimbra.others.contains_key(&ids[1]) && nimbra.other_stores.contains_key(&ids[1])
@@ -161,6 +174,42 @@ fn back_to_an_account_its_view_and_counts_are_as_they_were_left() {
 }
 
 #[test]
+fn a_conversation_done_before_a_switch_never_comes_back_in_the_other_accounts_inbox() {
+    let mut app = gpui::TestAppContext::single();
+    let (_one, ids, nimbra, cx) = two_connected(&mut app);
+    let show = |nimbra: &Entity<Nimbra>, cx: &mut gpui::VisualTestContext, view: View| {
+        nimbra.update(cx, |nimbra, cx| nimbra.select_mailbox(view, cx));
+        cx.run_until_parked();
+    };
+    // Marks work's conversation `id` done, or not done any more, where it is listed.
+    let done = |nimbra: &Entity<Nimbra>, cx: &mut gpui::VisualTestContext, id: &str| {
+        nimbra.update(cx, |nimbra, cx| {
+            let listed = |mail: &Mail| mail.id.as_deref() == Some(id);
+            nimbra.selected = nimbra.mails.iter().position(listed).expect("listed");
+            nimbra.mark_done(cx);
+        });
+        cx.run_until_parked();
+    };
+    show(&nimbra, cx, View::Inbox);
+    let id = rows(&nimbra, cx)[0].clone();
+    show(&nimbra, cx, View::ALL_INBOXES);
+    done(&nimbra, cx, &id);
+    // Back in the inbox while the other account is shown, its own Inbox kept.
+    nimbra.update(cx, |nimbra, cx| nimbra.switch_account(ids[1].clone(), cx));
+    cx.run_until_parked();
+    let home = rows(&nimbra, cx);
+    show(&nimbra, cx, View::every(View::Done));
+    done(&nimbra, cx, &id);
+    nimbra.update(cx, |nimbra, cx| nimbra.select_mailbox(View::Inbox, cx));
+    assert_eq!(rows(&nimbra, cx), home);
+    // Every account's Inbox has it again at once.
+    nimbra.update(cx, |nimbra, cx| {
+        nimbra.select_mailbox(View::ALL_INBOXES, cx)
+    });
+    assert!(rows(&nimbra, cx).contains(&id));
+}
+
+#[test]
 fn what_was_on_its_way_for_the_account_left_does_not_land_in_the_one_shown() {
     let mut app = gpui::TestAppContext::single();
     let (_one, ids, nimbra, cx) = two_connected(&mut app);
@@ -244,4 +293,104 @@ fn back_to_an_account_whose_picked_thread_was_cleared_the_next_one_is_picked() {
     // Back on work, the thread under it is picked, as after clearing it.
     let picked = nimbra.read_with(cx, |nimbra, _| nimbra.mails[nimbra.selected].id.clone());
     assert_eq!(picked, Some(next));
+}
+
+/// The window a message being written has to itself.
+fn own_window(nimbra: &Entity<Nimbra>, cx: &mut gpui::VisualTestContext) -> gpui::AnyWindowHandle {
+    nimbra
+        .read_with(cx, |nimbra, _| {
+            nimbra.compose_host.filter(|_| nimbra.compose_detached)
+        })
+        .expect("a message in a window of its own")
+}
+
+/// Sends what is written in `own`, past its undo time.
+fn send_from(
+    nimbra: &Entity<Nimbra>,
+    cx: &mut gpui::VisualTestContext,
+    own: gpui::AnyWindowHandle,
+) {
+    nimbra.update(cx, |nimbra, cx| {
+        nimbra.on_desk(Some(own), cx, |nimbra, cx| nimbra.send_mail(cx));
+    });
+    let undo = undo_time(nimbra, cx);
+    wait(cx, undo + Duration::from_secs(2));
+}
+
+#[test]
+fn a_reply_in_its_own_window_stays_with_its_account() {
+    let mut app = gpui::TestAppContext::single();
+    let (work, home) = (
+        inbox_of("me@work.example", "w", 3),
+        inbox_of("me@home.example", "h", 3),
+    );
+    let (_one, ids, nimbra, cx) = connected(&mut app, &[work.clone(), home.clone()]);
+    nimbra.update(cx, |nimbra, cx| {
+        nimbra.settings.compose_in_window = true;
+        assert!(nimbra.open_listed(&ids[0], "w0", cx));
+    });
+    wait(cx, Duration::from_secs(1));
+    nimbra.update(cx, |nimbra, cx| nimbra.open_compose(ComposeKind::Reply, cx));
+    cx.run_until_parked();
+    let own = own_window(&nimbra, cx);
+    cx.cx.simulate_input(own, "The figures you asked for");
+    wait(cx, Duration::from_secs(4));
+
+    // The other account is picked in the main window, and the reply finished in its own.
+    cx.update(|window, _| window.activate_window());
+    cx.run_until_parked();
+    nimbra.update(cx, |nimbra, cx| {
+        nimbra.go_to_row(SidebarRow::Account(ids[1].clone()), cx)
+    });
+    cx.run_until_parked();
+    assert_eq!(shown(&nimbra, cx), ids[1]);
+    cx.cx
+        .update_window(own, |_, window, _| window.activate_window())
+        .expect("its window is open");
+    cx.cx.simulate_input(own, " follow on Monday");
+    wait(cx, Duration::from_secs(6));
+    assert!(
+        home.drafts.lock().unwrap().is_empty(),
+        "a copy in home's Drafts"
+    );
+    send_from(&nimbra, cx, own);
+    assert_eq!(sent(&home), []);
+    assert_eq!(sent(&work).len(), 1);
+}
+
+#[test]
+fn a_new_message_in_its_own_window_stays_with_its_account_when_the_space_changes() {
+    let mut app = gpui::TestAppContext::single();
+    let (work, home) = (
+        inbox_of("me@work.example", "w", 3),
+        inbox_of("me@home.example", "h", 3),
+    );
+    let (_one, ids, nimbra, cx) = connected(&mut app, &[work.clone(), home.clone()]);
+    let other = nimbra.update(cx, |nimbra, cx| {
+        let other = nimbra.settings.add_space("Work", "Home", None, None);
+        nimbra.settings.set_account_space(&ids[1], &other);
+        nimbra.settings.compose_in_window = true;
+        nimbra.open_compose(ComposeKind::New, cx);
+        other
+    });
+    cx.run_until_parked();
+    let own = own_window(&nimbra, cx);
+    nimbra.update(cx, |nimbra, cx| {
+        nimbra.on_desk(Some(own), cx, |nimbra, cx| {
+            let composer = nimbra.compose.as_mut().expect("its composer");
+            composer.chips[0].push("client@example.com".into());
+            composer
+                .subject
+                .clone()
+                .update(cx, |input, cx| input.set("Contract".into(), usize::MAX, cx));
+        })
+    });
+    cx.update(|window, _| window.activate_window());
+    cx.run_until_parked();
+    nimbra.update(cx, |nimbra, cx| nimbra.switch_space(&other, cx));
+    cx.run_until_parked();
+    assert_eq!(shown(&nimbra, cx), ids[1]);
+    send_from(&nimbra, cx, own);
+    assert_eq!(sent(&home), []);
+    assert_eq!(sent(&work).len(), 1);
 }

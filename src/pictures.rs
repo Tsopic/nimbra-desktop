@@ -1028,7 +1028,7 @@ impl Nimbra {
         } else {
             &m.sender_address
         };
-        let held = held(m.header.own_copy || drafts, m.authenticity);
+        let held = held(crate::data::own_copy(m) || drafts, m.authenticity);
         // The user's own: as their account looks everywhere.
         let (tone, initials) = self.own_look(address, held, initials).unwrap_or_else(|| {
             let tone = crate::data::picked_tone(address).unwrap_or(m.tone);

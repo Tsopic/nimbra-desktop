@@ -257,11 +257,10 @@ impl Jobs {
         undo_at: usize,
     ) -> Option<u64> {
         let mut counted: Vec<((String, String), Thread)> = Vec::new();
+        let mut places: HashMap<(&str, &str), usize> = HashMap::new();
         for (account, id) in threads {
-            match counted
-                .iter_mut()
-                .find(|((a, i), _)| a == account && i == id)
-            {
+            let at = *places.entry((account, id)).or_insert(counted.len());
+            match counted.get_mut(at) {
                 Some((_, thread)) => thread.pending += 1,
                 None => counted.push((
                     (account.to_string(), id.to_string()),
@@ -1303,20 +1302,22 @@ impl Nimbra {
             gathered.iter().map(|g| (g.account.as_str(), g.id.as_str())),
             undo_at,
         )?;
-        // Who each is from and its subject, while their rows are still at hand.
-        let described: Vec<((String, String), (String, String))> = gathered
+        // Who each is from and its subject, while their rows are still at hand (the first
+        // row of each).
+        let mut rows: HashMap<(&str, &str), Option<&Mail>> = gathered
             .iter()
-            .filter_map(|g| {
-                let mail = &self.mails[self.row_of(&g.id, &g.account)?];
-                let about = (mail.sender.clone(), mail.subject.clone());
-                Some(((g.account.clone(), g.id.clone()), about))
-            })
+            .map(|g| ((g.account.as_str(), g.id.as_str()), None))
             .collect();
+        for mail in &self.mails {
+            let account = mail.account.as_deref().unwrap_or(&self.account_id);
+            let key = (account, message_window::key(mail));
+            if let Some(row @ None) = rows.get_mut(&key) {
+                *row = Some(mail);
+            }
+        }
         self.jobs.describe(job, |account, thread| {
-            described
-                .iter()
-                .find(|((a, t), _)| a == account && t == thread)
-                .map(|(_, about)| about.clone())
+            let mail = (*rows.get(&(account, thread))?)?;
+            Some((mail.sender.clone(), mail.subject.clone()))
         });
         self.queue_changed();
         self.toast_job(job, cx);

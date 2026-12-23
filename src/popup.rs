@@ -211,7 +211,7 @@ mod platform {
 
     /// The Mac's pop-ups are tied to their window by `attach_to_front` and `enter`.
     pub struct Opener;
-    pub fn opener() -> Opener {
+    pub fn opener(_cx: &gpui::App) -> Opener {
         Opener
     }
     pub fn belong(_window: &gpui::Window, _opener: Opener) {}
@@ -482,19 +482,21 @@ pub fn pointing_cursor(on: bool) {
 /// windows with it.
 #[cfg(target_os = "windows")]
 mod platform {
-    use std::cell::Cell;
+    use std::cell::{Cell, RefCell};
 
     use raw_window_handle::{HasWindowHandle, RawWindowHandle};
     use windows::Win32::Foundation::HWND;
     use windows::Win32::UI::Input::KeyboardAndMouse::GetActiveWindow;
     use windows::Win32::UI::WindowsAndMessaging::{
-        GWLP_HWNDPARENT, HWND_NOTOPMOST, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE, SetWindowLongPtrW,
-        SetWindowPos,
+        GW_OWNER, GWLP_HWNDPARENT, GetWindow, HWND_NOTOPMOST, IsWindow, SWP_NOACTIVATE, SWP_NOMOVE,
+        SWP_NOSIZE, SetWindowLongPtrW, SetWindowPos,
     };
 
     thread_local! {
         /// The main window's handle, as last drawn (`note_main`).
         static MAIN: Cell<isize> = const { Cell::new(0) };
+        /// The pop-ups Windows still has, some of them closed already (`opener`).
+        static OPENED: RefCell<Vec<(isize, gpui::WindowId)>> = const { RefCell::new(Vec::new()) };
     }
 
     fn hwnd(window: &gpui::Window) -> Option<HWND> {
@@ -528,9 +530,38 @@ mod platform {
     /// Taken before the pop-up opens: one that takes the keyboard is already the active
     /// window once it exists, and owned by the main window instead, it brought the main
     /// window up over the one it opened from (Settings' lists).
-    pub fn opener() -> Opener {
-        // SAFETY: a plain query on the main thread.
-        Opener(unsafe { GetActiveWindow() }.0 as isize)
+    ///
+    /// Never a pop-up that has closed: GPUI destroys its window a moment later, and until
+    /// then it can still be the active one. Windows destroys what a window owns with it, so
+    /// a menu that opens itself anew (Snooze's Pick a date) went with its old window.
+    pub fn opener(cx: &gpui::App) -> Opener {
+        let open: Vec<_> = cx.windows().iter().map(|w| w.window_id()).collect();
+        // SAFETY: plain queries on the main thread; a window that is gone has no owner.
+        let (active, closed) = unsafe {
+            let closed: Vec<isize> = OPENED.with_borrow_mut(|opened| {
+                opened.retain(|(popup, _)| IsWindow(Some(HWND(*popup as *mut _))).as_bool());
+                opened
+                    .iter()
+                    .filter(|(_, id)| !open.contains(id))
+                    .map(|(popup, _)| *popup)
+                    .collect()
+            });
+            (GetActiveWindow().0 as isize, closed)
+        };
+        Opener(still_open(active, &closed, |popup| {
+            // SAFETY: as above.
+            unsafe { GetWindow(HWND(popup as *mut _), GW_OWNER) }
+                .map_or(0, |owner| owner.0 as isize)
+        }))
+    }
+
+    /// `window`, or the nearest window it belongs to that is not one of the `closed` pop-ups
+    /// (0 for none).
+    fn still_open(mut window: isize, closed: &[isize], owner: impl Fn(isize) -> isize) -> isize {
+        while closed.contains(&window) {
+            window = owner(window);
+        }
+        window
     }
 
     /// Makes the pop-up Nimbra's (see the module): called for every pop-up as it opens.
@@ -538,6 +569,10 @@ mod platform {
         let Some(popup) = hwnd(window) else {
             return;
         };
+        OPENED.with_borrow_mut(|opened| {
+            opened.retain(|(known, _)| *known != popup.0 as isize);
+            opened.push((popup.0 as isize, window.window_handle().window_id()));
+        });
         // SAFETY: plain Win32 calls on the main thread, with live windows of this process.
         unsafe {
             // The Nimbra window it opened from, else the main window.
@@ -575,6 +610,22 @@ mod platform {
     pub fn visible_area(_number: u32) -> Option<(f64, f64, f64, f64)> {
         None
     }
+
+    #[cfg(test)]
+    mod tests {
+        use super::still_open;
+
+        #[test]
+        fn a_pop_up_never_belongs_to_one_that_has_closed() {
+            // The main window (1), its menu (2) and a menu opened from that one (3).
+            let owner = |window| if window > 1 { window - 1 } else { 0 };
+            assert_eq!(still_open(1, &[], owner), 1);
+            assert_eq!(still_open(2, &[], owner), 2, "an open menu may own another");
+            assert_eq!(still_open(2, &[2], owner), 1);
+            assert_eq!(still_open(3, &[2, 3], owner), 1);
+            assert_eq!(still_open(0, &[2], owner), 0);
+        }
+    }
 }
 
 #[cfg(not(any(target_os = "macos", target_os = "windows")))]
@@ -584,7 +635,7 @@ mod platform {
     }
     pub fn note_main(_window: &gpui::Window) {}
     pub struct Opener;
-    pub fn opener() -> Opener {
+    pub fn opener(_cx: &gpui::App) -> Opener {
         Opener
     }
     pub fn belong(_window: &gpui::Window, _opener: Opener) {}
@@ -770,7 +821,7 @@ pub fn open<V: 'static + gpui::Render>(
     let kind = anchored(bounds, focus, cx);
     let attached = kind.is_some();
     let grabs = attached && focus;
-    let opener = platform::opener();
+    let opener = platform::opener(cx);
     let opened = cx.open_window_sync(
         gpui::WindowOptions {
             window_bounds: Some(gpui::WindowBounds::Windowed(bounds)),

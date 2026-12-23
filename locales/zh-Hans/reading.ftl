@@ -134,6 +134,7 @@ reading-aside-in-trash-or-spam =
 reading-aside-show = 显示
 reading-message-deleted = 已删除
 reading-message-in-spam = 在垃圾邮件中
+reading-message-draft = 草稿
 reading-aside-hide = 隐藏
 # The line standing for the folded middle of a long conversation.
 reading-hidden-messages =
@@ -226,6 +227,18 @@ reading-smime-mismatch-detail = 签名有效，但其证书属于另一个地址
 reading-smime-invalid-detail = 邮件在签名后被更改，或签名已损坏。
 reading-smime-encrypted-detail = 这封邮件是为你加密的，并已在这台{ -device }上解密。
 reading-smime-locked-detail = 这封邮件是为一个不在这台{ -device }上的证书加密的。请在设置中导入该证书以阅读邮件。
+reading-openpgp-unverified = 已签名，密钥未验证
+reading-openpgp-trusted-detail = 签名有效，且你已验证这个 OpenPGP 密钥。邮件自签名后未被更改。
+reading-openpgp-unverified-detail = 签名有效。要确认密钥属于发件人，请与对方核对其指纹，然后在设置中将其标记为已验证。
+reading-openpgp-mismatch-detail = 签名有效，但其 OpenPGP 密钥属于另一个地址，而非发件人的地址。
+reading-openpgp-locked-detail = 这封邮件使用 OpenPGP 加密。请在设置中添加你的 OpenPGP 密钥以阅读邮件。
+reading-openpgp-changed = { $address } 的 OpenPGP 密钥已更改。在信任它之前，请向对方确认新指纹确实属于对方。
+reading-openpgp-changed-before = 之前：{ $fingerprint }
+reading-openpgp-changed-now = 现在：{ $fingerprint }
+reading-openpgp-attached-key = 这封邮件附有一个 OpenPGP 密钥。添加后，即可给其所有者发送加密邮件。
+reading-openpgp-add-key = 添加密钥
+reading-openpgp-key-added = 已添加 { $address } 的 OpenPGP 密钥。
+reading-openpgp-key-not-added = 无法添加该密钥。
 
 reading-view-eml = 查看源文件
 reading-source-title = 邮件源文件
@@ -245,7 +258,13 @@ reading-source-saved = 已保存 { $name }
 ## For screen readers (VoiceOver, Narrator, Orca)
 
 reading-message-a11y = 来自 { $sender } 的邮件，{ $when }
+reading-message-draft-a11y = { $sender } 的草稿，{ $when }
 reading-attachments-a11y = 附件
+reading-more-files = 另外 { $n } 个
+reading-more-files-a11y =
+    { $n ->
+       *[other] 显示另外 { $n } 个附件
+    }
 reading-labels-a11y = 标签
 
 reading-also-in = 同时位于 { $accounts }

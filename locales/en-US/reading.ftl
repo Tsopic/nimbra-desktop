@@ -145,6 +145,8 @@ reading-aside-show = Show
 # On a message shown among the others although it is in Trash or Spam.
 reading-message-deleted = Deleted
 reading-message-in-spam = In Spam
+# On a message of a conversation that was written but never sent.
+reading-message-draft = Draft
 reading-aside-hide = Hide
 # The line standing for the folded middle of a long conversation.
 reading-hidden-messages =
@@ -251,6 +253,18 @@ reading-smime-mismatch-detail = The signature is valid, but its certificate is f
 reading-smime-invalid-detail = The message changed after it was signed, or the signature is damaged.
 reading-smime-encrypted-detail = This message was encrypted for you, and decrypted on this { -device }.
 reading-smime-locked-detail = This message is encrypted for a certificate that isn’t on this { -device }. Import it in Settings to read it.
+reading-openpgp-unverified = Signed, key not verified
+reading-openpgp-trusted-detail = The signature is valid and you verified this OpenPGP key. The message hasn’t changed since it was signed.
+reading-openpgp-unverified-detail = The signature is valid. To be sure the key is the sender’s, compare its fingerprint with them, then mark it verified in Settings.
+reading-openpgp-mismatch-detail = The signature is valid, but its OpenPGP key is for another address than the sender’s.
+reading-openpgp-locked-detail = This message is encrypted with OpenPGP. Add your OpenPGP key in Settings to read it.
+reading-openpgp-changed = The OpenPGP key for { $address } changed. Before you trust it, check with them that the new fingerprint is theirs.
+reading-openpgp-changed-before = Before: { $fingerprint }
+reading-openpgp-changed-now = Now: { $fingerprint }
+reading-openpgp-attached-key = This message has an OpenPGP key attached. Add it to write to its owner encrypted.
+reading-openpgp-add-key = Add key
+reading-openpgp-key-added = Added the OpenPGP key for { $address }.
+reading-openpgp-key-not-added = That key couldn’t be added.
 
 reading-view-eml = View source
 reading-source-title = Message source
@@ -271,8 +285,18 @@ reading-source-saved = Saved { $name }
 
 # One message of a conversation: who sent it and when; { $when } is a date or time as the reader shows it.
 reading-message-a11y = Message from { $sender }, { $when }
+# The same for one that was written but never sent.
+reading-message-draft-a11y = Draft from { $sender }, { $when }
 # A message's attached files.
 reading-attachments-a11y = Attachments
+# Over a message's text (Settings › Reading), the button after the attachments two lines
+# hold: it shows the rest.
+reading-more-files = +{ $n } more
+reading-more-files-a11y =
+    { $n ->
+        [one] Show { $n } more attachment
+       *[other] Show { $n } more attachments
+    }
 # The labels on a conversation, under its subject.
 reading-labels-a11y = Labels
 

@@ -24,6 +24,7 @@ settings-cancel = Annulla
 # (a sample person's name), an added address's name, and the search fields.
 settings-signature-name-placeholder = Senza titolo
 settings-address-name-placeholder = Mario Rossi
+settings-always-bcc-placeholder = archivio@example.com
 settings-alias-name-placeholder = Nome
 settings-search = Cerca impostazioni
 settings-shortcuts-search = Cerca scorciatoie
@@ -261,6 +262,9 @@ settings-scrollbars = Mostra barre di scorrimento
 settings-scrollbars-detail = Una barra accanto a ogni elenco ed email che scorre, per vedere dove sei e trascinarla.
 settings-app-icon = Icona app
 settings-inbox-type = Tipo di Posta in arrivo
+settings-inbox-categories-off = No
+settings-inbox-categories-categories = Categorie
+settings-inbox-categories-important-other = Importanti e altro
 settings-inbox-default = Predefinito
 settings-inbox-starred-first = Prima gli Speciali
 settings-reading-pane = Riquadro di lettura
@@ -365,6 +369,9 @@ settings-mark-read-after =
 settings-mark-read-manually = Manualmente
 settings-space-next-unread = Spazio apre il prossimo non letto
 settings-space-next-unread-detail = Alla fine di un messaggio, Spazio passa alla prossima conversazione non letta.
+settings-attachments = Mostra allegati
+settings-attachments-below = Sotto il messaggio
+settings-attachments-above = Sopra il messaggio
 settings-original = Mostra formattazione originale
 settings-original-detail = Premi ⇧V per cambiare un singolo messaggio.
 settings-images = Carica immagini remote
@@ -399,6 +406,8 @@ settings-addresses-account-jmap = Gli indirizzi da cui questo account può invia
 settings-addresses-account-other = Altri indirizzi da cui questo account invia. Una risposta parte dall’indirizzo a cui era stato inviato il messaggio.
 settings-addresses-name = Il tuo nome
 settings-addresses-name-detail = La posta da questo indirizzo parte con questo nome, come in «Mario Rossi <mario@rossi.it>». Lascialo vuoto per inviare solo l’indirizzo.
+settings-always-bcc = Sempre in Ccn
+settings-always-bcc-detail = Ogni messaggio inviato da questo account, anche risposte e inoltri, va a questi indirizzi in Ccn. Separali con virgole. Toglilo da un messaggio nel suo campo Ccn.
 # { $address } is where replies go.
 settings-addresses-reply-to = Le risposte vanno a { $address }
 # A pill beside an address that Gmail lists.
@@ -456,6 +465,8 @@ settings-signature-mode-a11y = Formato della firma
 settings-signature-text-hint = Formattata come un messaggio: { -mod }B, { -mod }I, { -mod }U e { -mod }K per i link.
 settings-signature-html-hint = Script, moduli e link non sicuri vengono rimossi al salvataggio.
 settings-signature-preview-hint = Le immagini sono salvate su questo { -device }.
+settings-signature-image-private = Non è stato possibile caricare un’immagine: il suo indirizzo è su una rete privata. Usa Aggiungi immagine… per aggiungerla da un file.
+settings-signature-image-failed = Non è stato possibile caricare un’immagine. Controlla l’indirizzo o riprova con Aggiorna immagini.
 settings-signature-refresh-images = Aggiorna immagini
 settings-signature-ai-tip = Creala con l’aiuto alla scrittura
 settings-signature-ai-placeholder = Descrivi la tua firma: nome, ruolo, telefono, link…
@@ -720,6 +731,13 @@ settings-account-color = Colore
 settings-account-color-detail = Colora la selezione nella barra laterale mentre è mostrato questo account.
 settings-account-avatar-color = Colore avatar
 settings-account-avatar-color-detail = Dietro le tue iniziali ovunque non ci sia una foto, anche nella tua posta.
+settings-inbox-categories = Categorie della posta in arrivo
+settings-inbox-categories-detail = Categorie (Persone, Notifiche, Newsletter) oppure Importanti e Altro.
+settings-gmail-sorting = Ordina anche in Gmail
+settings-gmail-sorting-detail = Sposta le email automatiche fuori da Principale anche in Gmail e ti fa scegliere dove va la posta di un mittente.
+settings-important-only = Avvisa solo per la posta importante
+settings-important-only-categories = Solo Persone e Notifiche.
+settings-important-only-important = Solo Importanti.
 settings-mailbox-behaviors = Comportamenti delle caselle
 settings-mailbox-behavior = Comportamento della casella
 settings-mailbox-archive = Archivio
@@ -883,6 +901,82 @@ settings-smime-keychain = Impossibile salvare il certificato { $os ->
         [windows] in Gestione credenziali di Windows
        *[linux] nel portachiavi di accesso
     }.
+settings-openpgp = OpenPGP
+settings-openpgp-key = Chiave
+settings-openpgp-key-detail = Firma la tua posta e leggi la posta cifrata per te. Crea una chiave o importa la tua come file .asc, .gpg o .key.
+settings-openpgp-create = Crea chiave
+settings-openpgp-creating = Creazione…
+settings-openpgp-import = Importa…
+settings-openpgp-import-prompt = Importa
+settings-openpgp-import-button = Importa
+settings-openpgp-cancel = Annulla
+settings-openpgp-passphrase = Passphrase per { $file }
+settings-openpgp-passphrase-detail = Questa chiave è protetta da una passphrase. Nimbra la chiede una volta e conserva la chiave { $os ->
+        [macos] nel Portachiavi
+        [windows] in Gestione credenziali di Windows
+       *[linux] nel portachiavi di accesso
+    }, mai il file o la sua passphrase.
+settings-openpgp-passphrase-placeholder = Passphrase
+settings-openpgp-fingerprint = Impronta { $fingerprint }
+settings-openpgp-details = { $algorithm }, creata il { $created }
+settings-openpgp-details-expires = { $algorithm }, creata il { $created }, scade il { $expires }
+settings-openpgp-public = Chiave pubblica
+settings-openpgp-public-detail = Condividila perché le persone possano inviarti posta cifrata e verificare la tua firma.
+settings-openpgp-export = Esporta…
+settings-openpgp-backup = Backup della chiave segreta
+settings-openpgp-backup-detail = Chiunque abbia questo file può leggere la posta cifrata per te e firmare a tuo nome. Conservalo in un posto sicuro.
+settings-openpgp-backup-button = Backup…
+settings-openpgp-backup-passphrase = Passphrase per il backup
+settings-openpgp-backup-passphrase-detail = Protegge il file. Ti servirà per importare di nuovo la chiave. Lasciala vuota per salvare la chiave senza passphrase.
+settings-openpgp-backup-file = segreta
+settings-openpgp-save = Salva…
+settings-openpgp-saved = { $name } salvato.
+settings-openpgp-not-saved = Impossibile salvare il file: { $error }
+settings-openpgp-remove = Rimuovi
+settings-openpgp-remove-ask = Rimuovere la chiave OpenPGP per { $address }?
+settings-openpgp-remove-detail = La posta cifrata per questa chiave non si aprirà su questo { -device } finché non la importi di nuovo. Prima fanne un backup se è la sua unica copia.
+settings-openpgp-scheme = La nuova posta usa
+settings-openpgp-scheme-detail = Questo account ha un certificato S/MIME e una chiave OpenPGP. Scegli con quale firmare e cifrare i nuovi messaggi.
+settings-openpgp-sign = Firma i nuovi messaggi con OpenPGP
+settings-openpgp-sign-detail = I destinatari possono vedere che il messaggio è tuo e non è stato modificato.
+settings-openpgp-encrypt = Cifra i nuovi messaggi con OpenPGP
+settings-openpgp-encrypt-detail = Possono leggerli solo i destinatari di cui Nimbra ha la chiave OpenPGP.
+settings-openpgp-unreadable = Quel file non è una chiave OpenPGP.
+settings-openpgp-wrong-passphrase = Quella passphrase non sblocca la chiave.
+settings-openpgp-no-secret = Questa è una chiave pubblica. Importa la chiave segreta per firmare e leggere la posta cifrata.
+settings-openpgp-not-for-address = Questa chiave è per un indirizzo diverso da quello di questo account.
+settings-openpgp-unusable = Questa chiave è scaduta, è stata revocata o non può essere usata.
+settings-openpgp-keychain = Impossibile salvare la chiave { $os ->
+        [macos] nel Portachiavi
+        [windows] in Gestione credenziali di Windows
+       *[linux] nel portachiavi di accesso
+    }.
+settings-openpgp-not-created = Impossibile creare la chiave: { $error }
+settings-openpgp-people = Chiavi OpenPGP delle persone
+settings-openpgp-people-detail = Le chiavi con cui Nimbra cifra la posta per le persone e verifica le loro firme.
+settings-openpgp-people-import-title = Importa una chiave pubblica
+settings-openpgp-people-empty = Ancora nessuna chiave
+settings-openpgp-people-empty-detail = Nimbra ne aggiunge una quando la importi, la trovi mentre scrivi o la aggiungi da un messaggio.
+settings-openpgp-people-added =
+    { $count ->
+        [one] { $count } chiave aggiunta.
+       *[other] { $count } chiavi aggiunte.
+    }
+settings-openpgp-origin-imported = Importata
+settings-openpgp-origin-autocrypt = Dalla sua posta
+settings-openpgp-origin-wkd = Dal suo dominio
+settings-openpgp-origin-keyserver = Da keys.openpgp.org
+settings-openpgp-origin-attached = Allegata a un messaggio
+settings-openpgp-origin-manual = Aggiunta da te
+settings-openpgp-trust-unverified = Non verificata
+settings-openpgp-trust-verified = Verificata
+settings-openpgp-trust-changed = Cambiata
+settings-openpgp-verify = Verifica…
+settings-openpgp-verify-ask = Confronta questa impronta con { $address }
+settings-openpgp-verify-detail = Chiedi di leggerti la sua, di persona o durante una chiamata. Contrassegnala come verificata solo se ogni gruppo corrisponde.
+settings-openpgp-mark-verified = Contrassegna come verificata
+settings-openpgp-remove-key-ask = Rimuovere la chiave per { $address }?
+settings-openpgp-remove-key-detail = La posta per { $address } non può essere cifrata finché Nimbra non avrà di nuovo una chiave per quell’indirizzo.
 settings-attachment-reminder = Promemoria allegati
 settings-attachment-reminder-detail = Prima dell’invio, chiede conferma se il messaggio cita un allegato ma non ne ha.
 settings-compose-in-window = Apri i nuovi messaggi e le risposte in una nuova finestra

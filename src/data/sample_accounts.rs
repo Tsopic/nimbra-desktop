@@ -115,7 +115,8 @@ impl Message {
                     ..Header::default()
                 },
                 ..Row::default()
-            },
+            }
+            .into(),
             initials: initials(name).into(),
             tone: tone_for(name),
             time: time.to_string().into(),

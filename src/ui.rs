@@ -1143,6 +1143,42 @@ pub fn redraw_at<V: 'static>(
     *timer = Some((at, task));
 }
 
+/// A row `height` tall (design points) of a list that scrolls, made by `build` only while it
+/// shows: out of the list's view it is an empty box as tall and as wide, so a long list
+/// costs what the window shows of it. Where the row is, is known once the window has laid
+/// this frame out, so `build` is called then, after the view that made the list has drawn.
+/// With a screen reader on, every row is made: it reads those out of view too.
+pub fn row_in_view(
+    height: f32,
+    build: impl FnOnce(&mut Window, &mut gpui::App) -> Option<gpui::AnyElement> + 'static,
+) -> gpui::AnyElement {
+    gpui::canvas(
+        move |bounds, window, cx| {
+            let shows = bounds.intersects(&window.content_mask().bounds);
+            if !shows && !window.is_a11y_active() {
+                return None;
+            }
+            let mut row = div()
+                .size_full()
+                .flex()
+                .flex_col()
+                .child(build(window, cx)?)
+                .into_any_element();
+            row.layout_as_root(bounds.size.into(), window, cx);
+            row.prepaint_at(bounds.origin, window, cx);
+            Some(row)
+        },
+        |_, row, window, cx| {
+            if let Some(mut row) = row {
+                row.paint(window, cx);
+            }
+        },
+    )
+    .flex_none()
+    .h(dp(height))
+    .into_any_element()
+}
+
 /// How long a load runs before its line shows.
 const SHOW_AFTER: std::time::Duration = std::time::Duration::from_millis(150);
 /// How long a line that showed stays, however soon the load is over.

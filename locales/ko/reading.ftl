@@ -134,6 +134,7 @@ reading-aside-in-trash-or-spam =
 reading-aside-show = 보기
 reading-message-deleted = 삭제됨
 reading-message-in-spam = 스팸
+reading-message-draft = 임시 저장
 reading-aside-hide = 가리기
 # The line standing for the folded middle of a long conversation.
 reading-hidden-messages =
@@ -226,6 +227,18 @@ reading-smime-mismatch-detail = 서명은 유효하지만, 인증서가 보낸 �
 reading-smime-invalid-detail = 서명된 후 메시지가 변경되었거나 서명이 손상되었습니다.
 reading-smime-encrypted-detail = 이 메시지는 사용자용으로 암호화되었으며 이 { -device }에서 복호화되었습니다.
 reading-smime-locked-detail = 이 메시지는 이 { -device }에 없는 인증서용으로 암호화되어 있습니다. 읽으려면 설정에서 인증서를 가져오십시오.
+reading-openpgp-unverified = 서명됨, 키 확인 안 됨
+reading-openpgp-trusted-detail = 서명이 유효하며 이 OpenPGP 키를 직접 확인했습니다. 서명된 이후 메시지가 변경되지 않았습니다.
+reading-openpgp-unverified-detail = 서명은 유효합니다. 키가 보낸 사람의 것인지 확인하려면 보낸 사람과 지문을 비교한 다음, 설정에서 확인됨으로 표시하십시오.
+reading-openpgp-mismatch-detail = 서명은 유효하지만, OpenPGP 키가 보낸 사람과 다른 주소용입니다.
+reading-openpgp-locked-detail = 이 메시지는 OpenPGP로 암호화되어 있습니다. 읽으려면 설정에서 OpenPGP 키를 추가하십시오.
+reading-openpgp-changed = { $address }의 OpenPGP 키가 변경되었습니다. 신뢰하기 전에 새 지문이 그 사람의 것인지 직접 확인하십시오.
+reading-openpgp-changed-before = 이전: { $fingerprint }
+reading-openpgp-changed-now = 현재: { $fingerprint }
+reading-openpgp-attached-key = 이 메시지에 OpenPGP 키가 첨부되어 있습니다. 키를 추가하면 그 소유자에게 암호화된 메일을 보낼 수 있습니다.
+reading-openpgp-add-key = 키 추가
+reading-openpgp-key-added = { $address }의 OpenPGP 키를 추가했습니다.
+reading-openpgp-key-not-added = 그 키를 추가할 수 없습니다.
 
 reading-view-eml = 원본 보기
 reading-source-title = 메시지 원본
@@ -245,7 +258,13 @@ reading-source-saved = { $name } 저장됨
 ## For screen readers (VoiceOver, Narrator, Orca)
 
 reading-message-a11y = { $sender }님의 메시지, { $when }
+reading-message-draft-a11y = { $sender }님의 임시 저장 메시지, { $when }
 reading-attachments-a11y = 첨부 파일
+reading-more-files = +{ $n }개 더
+reading-more-files-a11y =
+    { $n ->
+       *[other] 첨부파일 { $n }개 더 보기
+    }
 reading-labels-a11y = 라벨
 
 reading-also-in = { $accounts }에도 있음

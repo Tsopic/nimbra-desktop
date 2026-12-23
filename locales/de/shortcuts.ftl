@@ -41,6 +41,7 @@ shortcuts-action-report-spam = Als Spam melden
 shortcuts-action-find-from = E-Mails vom Absender finden
 shortcuts-action-find-with = Alle E-Mails mit dem Absender finden
 shortcuts-action-find-subject = E-Mails mit gleichem Betreff finden
+shortcuts-action-copy-sender = Adresse des Absenders kopieren
 shortcuts-action-reader-images = Bilder in der Leseansicht zeigen oder ausblenden
 shortcuts-action-undo = Rückgängig
 shortcuts-action-sidebar-move-up = Zeile der Seitenleiste nach oben

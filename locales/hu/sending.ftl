@@ -3,6 +3,7 @@
 
 # The undo pill while a sent message can still be taken back.
 sending-sending = Küldés…
+sending-recovery-incomplete = A Nimbra nem tudta ellenőrizni az összes várakozó üzenetet. Újraküldés előtt nézze meg az Elküldött és a Piszkozatok mappát.
 sending-sent = Üzenet elküldve.
 # { $subject } is the message's subject, shortened.
 sending-sent-waiting = Elküldve a várakozó üzenet: „{ $subject }”.

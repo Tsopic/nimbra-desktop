@@ -5,13 +5,13 @@
 use gpui::{AnyElement, Context, SharedString, prelude::*};
 
 use super::Nimbra;
-use crate::smime::{self, Certificate, Encryption, Protection, Security, Verdict};
+use crate::smime::{self, Certificate, Encryption, Protection, Scheme, Security, Verdict};
 use crate::theme::Theme;
 use crate::ui::{Press, icon_button, tip};
 
 impl Nimbra {
-    /// Reads every account's certificate in the background (the keychain may be slow to
-    /// answer the first time), then shows what depends on it.
+    /// Reads every account's certificate and OpenPGP key in the background (the keychain
+    /// may be slow to answer the first time), then shows what depends on them.
     pub(super) fn load_certificates(&mut self, cx: &mut Context<Self>) {
         let accounts: Vec<String> = self
             .settings
@@ -23,14 +23,17 @@ impl Nimbra {
             let found = cx
                 .background_executor()
                 .spawn(async move {
-                    accounts
-                        .into_iter()
-                        .filter_map(|id| Some((id.clone(), smime::certificate(&id).ok()??)))
-                        .collect::<Vec<_>>()
+                    let certificates = accounts
+                        .iter()
+                        .filter_map(|id| Some((id.clone(), smime::certificate(id).ok()??)))
+                        .collect::<Vec<_>>();
+                    (certificates, super::openpgp_keys::read_openpgp(&accounts))
                 })
                 .await;
             this.update(cx, |this, cx| {
-                this.certificates = found.into_iter().collect();
+                let (certificates, openpgp) = found;
+                this.certificates = certificates.into_iter().collect();
+                this.openpgp_read(openpgp);
                 cx.notify();
             })
             .ok();
@@ -44,10 +47,13 @@ impl Nimbra {
     }
 
     /// What a new message from `account` starts asking for: its defaults, while it has a
-    /// certificate.
+    /// certificate or an OpenPGP key, in the standard it uses (`scheme_for`).
     pub(super) fn new_protection(&self, account: &str) -> Protection {
-        match self.certificate_of(account) {
-            Some(_) => self.settings.smime_of(account),
+        match self.scheme_for(account) {
+            Some(scheme) => Protection {
+                scheme,
+                ..self.default_protection(account)
+            },
             None => Protection::default(),
         }
     }
@@ -71,7 +77,9 @@ impl Nimbra {
             .spawn(async move { smime::remove(&gone) })
             .detach();
         self.certificates.remove(account);
-        if self.settings.set_smime_of(account, Protection::default()) {
+        // With one standard left, there is nothing to choose between.
+        let forgot = self.settings.set_scheme_of(account, None);
+        if self.settings.set_smime_of(account, Protection::default()) || forgot {
             self.save_settings(cx);
         }
         cx.notify();
@@ -79,9 +87,9 @@ impl Nimbra {
 }
 
 impl Nimbra {
-    /// The composer's S/MIME switches, beside the paperclip: Sign and Encrypt, while its
-    /// account has a certificate here (or the draft asks for either, so it can be turned
-    /// off).
+    /// The composer's switches, beside the paperclip: Sign and Encrypt, while its account
+    /// has a certificate or an OpenPGP key here (or the draft asks for either, so it can be
+    /// turned off), in the standard the message uses; with OpenPGP, Attach my public key.
     pub(super) fn protection_switches(
         &self,
         t: &Theme,
@@ -91,9 +99,15 @@ impl Nimbra {
         let account = self
             .compose_from()
             .unwrap_or_else(|| self.account_id.clone());
-        if self.certificate_of(&account).is_none() && !protection.any() {
+        if self.scheme_for(&account).is_none() && !protection.any() {
             return Vec::new();
         }
+        let scheme = if protection.any() {
+            protection.scheme
+        } else {
+            self.scheme_for(&account).unwrap_or_default()
+        };
+        let openpgp = scheme == crate::smime::Scheme::OpenPgp;
         // A switch for a screen reader, named by what it does ("Sign"), on or off as its
         // state; the tooltip says it in words for the eye.
         let switch =
@@ -111,17 +125,18 @@ impl Nimbra {
                     .when(on, |d| d.bg(t.selected))
                     .tooltip(tip(t.dark, tooltip, ""))
             };
-        vec![
+        let (sign, signed) = if openpgp {
+            (t!("compose-openpgp-sign"), t!("compose-openpgp-signed"))
+        } else {
+            (t!("compose-smime-sign"), t!("compose-smime-signed"))
+        };
+        let mut switches = vec![
             switch(
                 "compose-sign",
                 "badge-check",
                 protection.sign,
-                t!("compose-smime-sign"),
-                if protection.sign {
-                    t!("compose-smime-signed")
-                } else {
-                    t!("compose-smime-sign")
-                },
+                sign.clone(),
+                if protection.sign { signed } else { sign },
             )
             .on_click(cx.listener(|this, _, _, cx| this.toggle_protection(|p| p.sign ^= true, cx)))
             .into_any_element(),
@@ -140,32 +155,60 @@ impl Nimbra {
                 cx.listener(|this, _, _, cx| this.toggle_protection(|p| p.encrypt ^= true, cx)),
             )
             .into_any_element(),
-        ]
+        ];
+        if openpgp && self.openpgp_key_of(&account).is_some() {
+            let attached = self.public_key_attached();
+            let name = if attached {
+                t!("compose-openpgp-key-attached")
+            } else {
+                t!("compose-openpgp-attach-key")
+            };
+            switches.push(
+                switch("compose-attach-key", "key", attached, name.clone(), name)
+                    .on_click(cx.listener(|this, _, _, cx| this.toggle_public_key(cx)))
+                    .into_any_element(),
+            );
+        }
+        switches
     }
 
     /// Turns one of the composer's S/MIME switches; the draft is saved again with it.
     fn toggle_protection(&mut self, change: impl FnOnce(&mut Protection), cx: &mut Context<Self>) {
+        let account = self
+            .compose_from()
+            .unwrap_or_else(|| self.account_id.clone());
+        let scheme = self.scheme_for(&account);
         let Some(composer) = &mut self.compose else {
             return;
         };
+        // Asking for nothing yet, it asks in the account's standard.
+        if !composer.protection.any()
+            && let Some(scheme) = scheme
+        {
+            composer.protection.scheme = scheme;
+        }
         change(&mut composer.protection);
         composer.error = None;
+        composer.missing_keys = Default::default();
         composer.edits += 1;
         composer.saved = false;
         cx.notify();
     }
 
     /// Why the composer's message cannot go as it asks, before it is queued: no
-    /// certificate for its account here, or a recipient with none to encrypt to. Blocking
-    /// (keychain, disk; small).
+    /// certificate (or OpenPGP key) for its account here, or a recipient with none to
+    /// encrypt to. Blocking (keychain, disk; small).
     pub(super) fn protection_problem(
-        &self,
+        &mut self,
         account: &str,
         outgoing: &crate::mail::Outgoing,
     ) -> Option<SharedString> {
         let protection = outgoing.protection;
         if !protection.any() {
             return None;
+        }
+        if protection.scheme == crate::smime::Scheme::OpenPgp {
+            return self.openpgp_problem(account, outgoing);
         }
         if self.certificate_of(account).is_none() {
             return Some(t!("compose-smime-no-certificate"));
@@ -228,22 +271,30 @@ struct Shown {
 /// signature's verdict first (it says who), else the encryption.
 fn shown(security: &Security, t: &Theme) -> Option<Shown> {
     let encrypted = security.encryption == Encryption::Decrypted;
+    let openpgp = security.scheme == Scheme::OpenPgp;
     if let Some(signature) = &security.signature {
         let signer = signature.signer.as_ref();
         let (label, tone) = match (signature.verdict, encrypted) {
             (Verdict::Trusted, true) => (t!("reading-smime-signed-encrypted"), t.mint),
             (Verdict::Trusted, false) => (t!("reading-smime-signed"), t.mint),
+            // OpenPGP: a good signature by a key nobody vouched for, as every key is at
+            // first (no authority): signed, the key not compared yet.
+            (Verdict::Untrusted, _) if openpgp => (t!("reading-openpgp-unverified"), t.amber),
             (Verdict::Untrusted, _) => (t!("reading-smime-unverified"), t.amber),
             (Verdict::Mismatch, _) => (t!("reading-smime-mismatch"), t.rose),
             (Verdict::Invalid, _) => (t!("reading-smime-invalid"), t.rose),
         };
-        let why = match signature.verdict {
-            Verdict::Trusted => t!("reading-smime-trusted-detail"),
-            Verdict::Untrusted => t!("reading-smime-unverified-detail"),
-            Verdict::Mismatch => t!("reading-smime-mismatch-detail"),
-            Verdict::Invalid => t!("reading-smime-invalid-detail"),
+        let why = match (signature.verdict, openpgp) {
+            (Verdict::Trusted, false) => t!("reading-smime-trusted-detail"),
+            (Verdict::Trusted, true) => t!("reading-openpgp-trusted-detail"),
+            (Verdict::Untrusted, false) => t!("reading-smime-unverified-detail"),
+            (Verdict::Untrusted, true) => t!("reading-openpgp-unverified-detail"),
+            (Verdict::Mismatch, false) => t!("reading-smime-mismatch-detail"),
+            (Verdict::Mismatch, true) => t!("reading-openpgp-mismatch-detail"),
+            (Verdict::Invalid, _) => t!("reading-smime-invalid-detail"),
         };
         let detail = match signer {
+            Some(signer) if openpgp => format!("{why}\n{}", openpgp_signer(signer)),
             Some(signer) => format!("{why}\n{}", described(signer)),
             None => why.to_string(),
         };
@@ -262,7 +313,11 @@ fn shown(security: &Security, t: &Theme) -> Option<Shown> {
         Encryption::Locked => Some(Shown {
             label: t!("reading-smime-locked"),
             tone: t.amber,
-            detail: t!("reading-smime-locked-detail"),
+            detail: if openpgp {
+                t!("reading-openpgp-locked-detail")
+            } else {
+                t!("reading-smime-locked-detail")
+            },
         }),
         Encryption::None => None,
     }
@@ -287,16 +342,35 @@ pub(super) fn described(certificate: &Certificate) -> String {
     )
 }
 
-/// A locked message's body: it is encrypted, and why it does not open here.
-pub(super) fn locked_note(t: &Theme) -> gpui::AnyElement {
+/// An OpenPGP signer in a few lines: whose key (its User ID) and its fingerprint, to
+/// compare with theirs.
+pub(super) fn openpgp_signer(signer: &Certificate) -> String {
+    let addresses = signer.addresses.join(", ");
+    let who = match (signer.name.is_empty(), addresses.is_empty()) {
+        (false, false) => format!("{} <{addresses}>", signer.name),
+        (false, true) => signer.name.clone(),
+        (true, _) => addresses,
+    };
+    format!(
+        "{who}\n{}",
+        t!(
+            "settings-openpgp-fingerprint",
+            fingerprint = signer.fingerprint.as_str()
+        )
+    )
+}
+
+/// A locked message's body: it is encrypted, and why it does not open here (in its
+/// standard's words: a certificate, or an OpenPGP key).
+pub(super) fn locked_note(t: &Theme, scheme: Scheme) -> gpui::AnyElement {
+    let said = match scheme {
+        Scheme::Smime => t!("reading-smime-locked-detail"),
+        Scheme::OpenPgp => t!("reading-openpgp-locked-detail"),
+    };
     gpui::div()
         .id("smime-locked")
         .role(gpui::Role::Paragraph)
-        .aria_label(t!("reading-smime-locked-detail"))
-        .child(crate::ui::warning_callout(
-            t,
-            &t!("reading-smime-locked-detail"),
-            None,
-        ))
+        .aria_label(said.clone())
+        .child(crate::ui::warning_callout(t, &said, None))
         .into_any_element()
 }

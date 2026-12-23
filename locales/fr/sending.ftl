@@ -3,6 +3,7 @@
 
 # The undo pill while a sent message can still be taken back.
 sending-sending = Envoi…
+sending-recovery-incomplete = Nimbra n’a pas pu vérifier tous les messages en attente. Regardez dans Envoyés et Brouillons avant de renvoyer.
 sending-sent = Message envoyé.
 # { $subject } is the message's subject, shortened.
 sending-sent-waiting = « { $subject } », en attente, a été envoyé.

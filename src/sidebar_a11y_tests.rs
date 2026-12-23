@@ -3,7 +3,8 @@
 //! folds, the unread), its buttons, and the sheets and menus it opens.
 
 use super::super::a11y_tests::{
-    A11yNode, A11yTree, a11y_action, launched_accessible, press, redraw, screen_reader_on,
+    A11yNode, A11yTree, a11y_action, launched_accessible, out_of_view, press, redraw,
+    screen_reader_on,
 };
 use super::super::app_tests::{launched_with, server_with};
 use super::super::spaces_tests::launched_in_spaces;
@@ -114,6 +115,38 @@ fn nested_labels_are_a_level_in_and_fold_under_theirs() {
     let tree = A11yTree::of(cx);
     assert_eq!(item(&tree, "Work").expanded(), Some(false));
     assert!(tree.find("TreeItem", "Taxes").is_none(), "{}", tree.dump());
+}
+
+#[test]
+fn labels_scrolled_out_of_view_are_in_the_tree_too() {
+    let mut app = gpui::TestAppContext::single();
+    let (_one, nimbra, cx) = launched_accessible(&mut app);
+    let names: Vec<String> = (0..80).map(|i| format!("Label {i:03}")).collect();
+    nimbra.update(cx, |nimbra, _| {
+        nimbra.labels = names
+            .iter()
+            .enumerate()
+            .map(|(i, name)| mail::Label::new(format!("L{i}"), name))
+            .collect();
+    });
+    redraw(cx);
+    let tree = A11yTree::of(cx);
+    let rows = tree.expect("Tree", &t!("sidebar-tree-a11y"));
+    let read: Vec<String> = tree
+        .descendants(&rows)
+        .iter()
+        .filter(|node| node.role() == "TreeItem")
+        .filter_map(|node| node.label().map(str::to_string))
+        .filter(|label| label.starts_with("Label "))
+        .collect();
+    assert_eq!(read, names, "in the tree, in the sidebar's order");
+    let last = item(&tree, "Label 079");
+    assert!(out_of_view(cx, &last));
+    press(cx, &last);
+    assert_eq!(
+        nimbra.read_with(cx, |nimbra, _| nimbra.mailbox),
+        View::Label(79)
+    );
 }
 
 /// The fold key of the label "Work" of the account shown.

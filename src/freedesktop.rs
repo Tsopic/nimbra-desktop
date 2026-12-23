@@ -607,6 +607,10 @@ pub mod notifications {
         picture: Option<PathBuf>,
         sound: bool,
     ) {
+        // A mail made up by a test would show on the screen of whoever runs it.
+        if cfg!(test) {
+            return;
+        }
         let (id, title, body) = (id.to_string(), title.to_string(), body.to_string());
         // The buttons, in the language shown now.
         let open = t!("system-notification-open").to_string();

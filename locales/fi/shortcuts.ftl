@@ -41,6 +41,7 @@ shortcuts-action-report-spam = Ilmoita roskapostiksi
 shortcuts-action-find-from = Etsi lähettäjän viestit
 shortcuts-action-find-with = Etsi kaikki viestit lähettäjän kanssa
 shortcuts-action-find-subject = Etsi viestit samalla aiheella
+shortcuts-action-copy-sender = Kopioi lähettäjän osoite
 shortcuts-action-reader-images = Näytä tai piilota kuvat lukunäkymässä
 shortcuts-action-undo = Kumoa
 shortcuts-action-sidebar-move-up = Siirrä sivupalkin riviä ylös

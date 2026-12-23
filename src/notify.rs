@@ -44,8 +44,8 @@ mod toasts;
 use toasts::read_settings;
 #[cfg(target_os = "windows")]
 pub use toasts::{
-    brings_forward, forward, launch_link, preview_sound, request_permission, show_from,
-    show_while_active, welcome_sound, withdraw,
+    bring_forward, brings_forward, forward, launch_link, preview_sound, request_permission,
+    show_from, show_while_active, welcome_sound, withdraw,
 };
 
 /// What a notification is about. `thread` is "more" for the summary of several.

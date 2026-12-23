@@ -58,6 +58,7 @@ accounts-fastmail-title = Fastmail 使用 API 權杖登入
 accounts-fastmail-body = 在 Fastmail 的設定中建立一個權杖，授予「郵件」存取權，以及「電子郵件提交」權限讓 Nimbra 能寄信。你的密碼會留在 Fastmail。
 accounts-jmap-title = 此伺服器支援 JMAP
 accounts-jmap-body = 使用你的密碼登入。如果你的服務供應商提供應用程式密碼或 API 金鑰，也可以使用。
+accounts-jmap-foreign = { $asked } 所列的 JMAP 伺服器是 { $name }，它屬於另一個組織。可能有人冒充你的服務供應商來取得你的密碼。只有在服務供應商告訴過你這個伺服器時，才用它繼續。
 accounts-make-api-token = 建立 API 權杖
 accounts-google-review-title = Google 仍在審查 Nimbra
 accounts-google-review-body = 在此之前，請使用應用程式密碼加入 Gmail。只需要一分鐘，但必須開啟兩步驟驗證。
@@ -72,6 +73,8 @@ accounts-takes-tokens = 此伺服器也接受 API 權杖。
 accounts-use-token-instead = 改用 API 權杖
 accounts-has-jmap = 此伺服器也支援 JMAP。
 accounts-use-jmap-instead = 改用 JMAP
+accounts-manual-prompt = 知道伺服器設定？
+accounts-manual-setup = 手動設定
 
 ## The form’s fields and buttons.
 
@@ -80,6 +83,7 @@ accounts-password = 密碼
 accounts-app-password = 應用程式密碼
 accounts-api-token = API 權杖
 accounts-user-name = 使用者名稱
+accounts-jmap-server = JMAP 伺服器
 accounts-incoming = 收件（IMAP）
 accounts-outgoing = 寄件（SMTP）
 accounts-port = 埠
@@ -131,6 +135,10 @@ accounts-oauth-missing = { $provider } 帳號需要使用 { $provider } 自己�
 accounts-microsoft-off = 此預覽版已關閉 Microsoft 登入。
 accounts-microsoft-unreachable = 無法連線到 Microsoft 的郵件伺服器。請檢查連線後再試一次。
 accounts-no-jmap = Nimbra 找不到此地址的 JMAP 伺服器。請檢查地址，或在「其他地址」下使用密碼加入。
+accounts-jmap-not-found = Nimbra 找不到此地址的 JMAP 伺服器。請在上方輸入伺服器地址，或切換到 IMAP。
+accounts-jmap-server-missing = 請輸入 JMAP 伺服器的地址。
+accounts-jmap-server-https = JMAP 伺服器必須使用 HTTPS。
+accounts-jmap-server-invalid = 這不是有效的 JMAP 伺服器地址。
 accounts-google-app-password-only = 請輸入你 Google 帳戶的應用程式密碼。Nimbra 目前還無法為新帳號使用 Google 登入。
 accounts-server-unreachable = 無法連線到伺服器。請檢查連線後再試一次。
 accounts-icloud-custom-domain = 使用你自己網域的地址時，iCloud 需要以你的 iCloud 地址登入，而不是此地址。請將它輸入到下方的「使用者名稱」（結尾為 @icloud.com、@me.com 或 @mac.com），並使用在 account.apple.com 建立的 App 專用密碼。
@@ -164,12 +172,17 @@ accounts-certificate-other-name = { $which ->
         [incoming] 收件（IMAP）伺服器的憑證屬於另一個名稱：{ $name }。Nimbra 可以改用該名稱，並照常檢查憑證。
        *[outgoing] 寄件（SMTP）伺服器的憑證屬於另一個名稱：{ $name }。Nimbra 可以改用該名稱，並照常檢查憑證。
     }
+# The same, but { $name } is a name of another organisation than the server asked for, { $asked }: its host, or an attacker. The button only fills in the name.
+accounts-certificate-foreign-name = { $which ->
+        [incoming] { $asked } 的收件（IMAP）伺服器出示了 { $name } 的憑證，該名稱屬於另一個組織。可能有人冒充你的服務供應商來取得你的密碼。只有在服務供應商告訴過你這個名稱時，才用它繼續。
+       *[outgoing] { $asked } 的寄件（SMTP）伺服器出示了 { $name } 的憑證，該名稱屬於另一個組織。可能有人冒充你的服務供應商來取得你的密碼。只有在服務供應商告訴過你這個名稱時，才用它繼續。
+    }
 # A server on this computer (a program such as Proton Mail Bridge) has a certificate of its own. { $fingerprint } is its SHA-256 fingerprint.
 accounts-certificate-local = { $which ->
         [incoming] 這台電腦上的收件（IMAP）伺服器（{ $host }）使用自己的憑證，就像 Proton Mail Bridge 一樣。僅在你設定了這類程式時才信任它。SHA-256：{ $fingerprint }
        *[outgoing] 這台電腦上的寄件（SMTP）伺服器（{ $host }）使用自己的憑證，就像 Proton Mail Bridge 一樣。僅在你設定了這類程式時才信任它。SHA-256：{ $fingerprint }
     }
-# The button under accounts-certificate-other-name.
+# The button under accounts-certificate-other-name and accounts-certificate-foreign-name.
 accounts-certificate-use-host = 使用 { $name }
 # The button under accounts-certificate-local.
 accounts-certificate-trust = 信任此憑證

@@ -72,6 +72,8 @@ Name: "{autodesktop}\Nimbra"; Filename: "{app}\nimbra.exe"; AppUserModelID: "com
 ; toast opens); listed here so uninstalling takes them away.
 Root: HKCU; Subkey: "Software\Classes\nimbra"; Flags: uninsdeletekey
 Root: HKCU; Subkey: "Software\Classes\AppUserModelId\com.riangle.nimbra"; Flags: uninsdeletekey
+; The COM class Windows calls with a toast click (ACTIVATOR in src/notify_windows.rs).
+Root: HKCU; Subkey: "Software\Classes\CLSID\{{4F72E309-55FE-42F5-8C60-0CA184233428}"; Flags: uninsdeletekey
 ; Nimbra as a mail app for mailto: links (src/mail_app_windows.rs), for this user like the
 ; rest. Windows then offers it in Settings › Apps › Default apps; only the user can choose
 ; it there (Settings › General › Default mail app opens that page). It is never made the

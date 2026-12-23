@@ -984,6 +984,31 @@ fn the_badge_leaves_out_muted_accounts_and_spaces() {
     });
 }
 
+#[cfg(target_os = "windows")]
+#[test]
+fn the_tray_icon_counts_what_the_taskbar_button_does() {
+    let mut app = gpui::TestAppContext::single();
+    let (_one, ids, nimbra, cx, _work, home) = launched_in_spaces(&mut app);
+    nimbra.update(cx, |n, cx| {
+        n.settings.badge_count = crate::settings::BadgeCount::Inbox;
+        n.settings.dock_badge = true;
+        n.account_unread.insert(ids[2].clone(), 5);
+        n.badge_changed(cx);
+        let all = n.badge_count();
+        assert!(all >= 5, "{all}");
+        assert_eq!(crate::tray::count(), all);
+        // A Space kept off the badge is off the tray icon too.
+        n.toggle_space_badge(&home, cx);
+        n.badge_changed(cx);
+        assert_eq!(crate::tray::count(), all - 5);
+        n.toggle_space_badge(&home, cx);
+        // Badge app icon turned off: neither shows a number.
+        n.settings.dock_badge = false;
+        n.badge_changed(cx);
+        assert_eq!(crate::tray::count(), 0);
+    });
+}
+
 #[test]
 fn a_space_kept_off_the_badge_still_notifies() {
     let mut app = gpui::TestAppContext::single();

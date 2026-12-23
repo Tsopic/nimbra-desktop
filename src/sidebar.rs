@@ -307,16 +307,28 @@ impl Nimbra {
     /// `every_count` as a number, with whether it counts every thread (Drafts) rather than
     /// the unread. None for a mailbox with no count.
     pub(super) fn every_sum(&self, view: View) -> Option<(u32, bool)> {
-        let (id, total) = nimbra_core::listing::count_of(view, None)?;
-        let of = |counts: Option<&HashMap<String, (u32, u32)>>| {
-            counts
+        let (id, total) = match view.base() {
+            base if super::mailbox::in_split(base) && base != View::Inbox => (String::new(), false),
+            _ => nimbra_core::listing::count_of(view, None)?,
+        };
+        let of = |counts: Option<&HashMap<String, (u32, u32)>>| match view.base() {
+            base if id.is_empty() => counts
+                .and_then(|counts| category_unread(base, counts))
+                .unwrap_or(0),
+            _ => counts
                 .and_then(|counts| counts.get(&id))
-                .map_or(0, |(unread, all)| if total { *all } else { *unread })
+                .map_or(0, |(unread, all)| if total { *all } else { *unread }),
         };
         let sum: u32 = self
             .settings
             .space_accounts()
-            .filter(|a| nimbra_core::listing::takes_part(view, a.kind() != AccountKind::Gmail))
+            .filter(|a| {
+                nimbra_core::listing::takes_part(
+                    view,
+                    a.kind() != AccountKind::Gmail,
+                    self.settings.has_split(a),
+                )
+            })
             .map(|a| match (a.id == self.account_id, id == "INBOX") {
                 (_, true) => self.inbox_unread_of(&a.id),
                 (true, false) => of(Some(&self.counts)),
@@ -402,6 +414,7 @@ impl Nimbra {
             } else {
                 self.own_servers()
             },
+            split: self.shown_split(),
             demo: self.is_demo(),
             labels: if every {
                 self.every_labels.len()
@@ -1178,6 +1191,64 @@ impl Nimbra {
         self.fold_row("shared", group.kept, 960 + at, row)
     }
 
+    /// A label's row (`label_line`), made only while it shows in the sidebar
+    /// (`ui::row_in_view`). At once where it matters out of view too: with the keyboard's
+    /// cursor on it, which scrolls to it, and while the rows move (`labels_move`).
+    #[allow(clippy::too_many_arguments)]
+    fn label_in_view(
+        &self,
+        t: &Theme,
+        line: LabelLine,
+        flat: bool,
+        say_folder: bool,
+        cursor: &Option<SidebarRow>,
+        section: &'static str,
+        level: usize,
+        cx: &Context<Self>,
+    ) -> Option<AnyElement> {
+        let (row, moving, ..) = &line;
+        let view = row.label.view;
+        let list = label_list(section);
+        // A row read as folding is drawn so, though the fold has ended since: at its full
+        // height, it would push down those below for a frame.
+        if moving.is_some()
+            || self.labels_move(cx)
+            || cursor.as_ref() == Some(&SidebarRow::Mailbox(view))
+            || !crate::glide::at_rest(list, view_key(view) as u64)
+        {
+            return self.label_line(t, line, flat, say_folder, cursor, section, level, cx);
+        }
+        // A folded section keeps only the open label, and those it is under (`fold_row`).
+        if !row.kept && !self.section_open(section) {
+            return None;
+        }
+        let (t, nimbra) = (*t, cx.entity());
+        Some(crate::ui::row_in_view(NAV_ROW, move |_, cx| {
+            nimbra.update(cx, |this, cx| {
+                this.label_line(&t, line, flat, say_folder, &None, section, level, cx)
+            })
+        }))
+    }
+
+    /// Whether the labels' rows move or are looked at out of view too, or are drawn from
+    /// what is only there while the page is made: something is dragged (a row takes a drop
+    /// once scrolled to), rows fold, unfold or come in, or the Spaces' pages move, one of
+    /// them drawn from another Space's labels (`space_swipe::page_of`).
+    fn labels_move(&self, cx: &App) -> bool {
+        let folds = |at: &std::time::Instant| at.elapsed() < FOLD;
+        self.sidebar_preview
+            || self.space_pager.moving()
+            || cx.has_active_drag()
+            || self.folding.values().any(|(at, _)| folds(at))
+            || self.label_folding.values().any(|(at, _)| folds(at))
+            || self
+                .labels_seen
+                .borrow()
+                .arriving
+                .values()
+                .any(|(at, _)| folds(at))
+    }
+
     /// A label's row in the sidebar (`label_lines`): in from the label it is under, in the
     /// colour of the top of its branch, with the arrow that folds those under it. In the
     /// section `section`: the Labels, the one whose Inbox row it is under, or Shared. A
@@ -1309,6 +1380,7 @@ impl Nimbra {
         let row = nav_in(t, icon_name, &shown, count, selected, tint, indent, fold)
             .when(unread, bold)
             .id(("mailbox", view_key(view)))
+            .debug_selector(move || format!("sidebar-label-{}", view_key(view)))
             // Its whole name, as deep in the tree as it is drawn in (`level` at the top of its
             // section), and whether those under it show.
             .map(|d| {
@@ -1339,12 +1411,7 @@ impl Nimbra {
         let row = draggable(
             row,
             DraggedView {
-                // Proton Mail Bridge's labels move among themselves, the rest among theirs.
-                // A shared mailbox's folders keep its order.
-                section: match section {
-                    "tags" | "shared" => section,
-                    _ => "labels",
-                },
+                section: label_list(section),
                 view,
                 name: self.label_name_of(view).map(str::to_string),
                 look,
@@ -1564,7 +1631,6 @@ impl Nimbra {
                     .cloned()
             })
             .flatten();
-        let unread = self.unread_listed();
         // The other mailboxes are not connected yet, so their counts only show in the demo.
         let demo = self.is_demo();
         let fake = |n: &str| demo.then(|| n.to_string());
@@ -1588,7 +1654,8 @@ impl Nimbra {
         let split_toggle =
             self.section_toggle(t, "split", t!("sidebar-section-split"), &cursor, cx);
         // Titled only where it is not every account's inbox already (All inboxes), and not
-        // for an IMAP account, whose inbox heads MAILBOX (`keyboard::Sidebar::titled`).
+        // for an account without inbox categories, whose inbox heads MAILBOX
+        // (`keyboard::Sidebar::titled`).
         let split_titled = bar.titled("split");
         // How deep a section's rows are in the sidebar's tree, for a screen reader: a level
         // in from its title, or at the top where it has none (Split Inbox's, at times).
@@ -1887,10 +1954,8 @@ impl Nimbra {
         let mailbox = |view: View, icon_name: &'static str, count: Option<String>| {
             // A folded section still shows the mailbox that is open.
             let section: &'static str = match view.base() {
-                View::Inbox if !demo && self.own_servers() => "mailbox",
-                View::Inbox | View::Primary | View::Updates | View::Promotions | View::Social => {
-                    "split"
-                }
+                View::Inbox if !demo && bar.split.is_empty() => "mailbox",
+                view if super::mailbox::in_split(view) => "split",
                 View::Label(_) => "labels",
                 _ => "mailbox",
             };
@@ -1900,11 +1965,7 @@ impl Nimbra {
             let selected = self.mailbox == view;
             // Its count is its unread (not Drafts' or Scheduled's total). Spam keeps
             // its count but not the bold: unread there is almost always junk.
-            let unread = count.is_some()
-                && matches!(
-                    view.base(),
-                    View::Inbox | View::Primary | View::Updates | View::Promotions | View::Social
-                );
+            let unread = count.is_some() && super::mailbox::in_split(view.base());
             let look: crate::glide::Look = {
                 let (dark, title, count) = (t.dark, title.to_string(), count.clone());
                 std::rc::Rc::new(move || {
@@ -1988,15 +2049,19 @@ impl Nimbra {
         // What each mailbox shows beside its name.
         let look_own = |view: View| -> (&'static str, Option<String>) {
             match view {
-                View::Inbox if demo => (
-                    "inbox",
-                    (unread > 0 && self.mailbox == View::Inbox).then(|| unread.to_string()),
-                ),
+                View::Inbox if demo => {
+                    let unread = (self.mailbox == View::Inbox).then(|| self.unread_listed());
+                    ("inbox", unread.filter(|n| *n > 0).map(|n| n.to_string()))
+                }
                 View::Inbox => ("inbox", unread_in("INBOX")),
-                View::Primary => ("users", unread_in("CATEGORY_PERSONAL")),
-                View::Updates => ("bell", unread_in("CATEGORY_UPDATES")),
-                View::Promotions => ("tag", unread_in("CATEGORY_PROMOTIONS")),
-                View::Social => ("news", unread_in("CATEGORY_SOCIAL")),
+                View::Primary | View::Updates | View::Promotions | View::Priority | View::Other => {
+                    (
+                        category_icon(view),
+                        category_unread(view, &self.counts)
+                            .filter(|n| *n > 0)
+                            .map(|n| n.to_string()),
+                    )
+                }
                 View::Starred => ("star", None),
                 View::Important => ("pulse", None),
                 View::Snoozed => ("clock", fake("3")),
@@ -2038,7 +2103,7 @@ impl Nimbra {
                 // The labels inside the inbox, under it.
                 if view == View::Inbox && holds == Some(key) {
                     rows.extend(inbox_lines.iter().cloned().filter_map(|line| {
-                        self.label_line(t, line, false, say_folder, &cursor, key, level(key), cx)
+                        self.label_in_view(t, line, false, say_folder, &cursor, key, level(key), cx)
                     }));
                 }
             }
@@ -2199,7 +2264,7 @@ impl Nimbra {
                 .children(demo_row(
                     912,
                     "split",
-                    "news",
+                    "mails",
                     t!("sidebar-demo-newsletters"),
                     fake("31"),
                     None,
@@ -2280,7 +2345,7 @@ impl Nimbra {
                 // a line, or the row lit, says where it goes (`drag_labels`).
                 d.children(inbox_head.flatten())
                     .children(label_lines.into_iter().filter_map(|line| {
-                        self.label_line(t, line, false, say_folder, &cursor, "labels", 2, cx)
+                        self.label_in_view(t, line, false, say_folder, &cursor, "labels", 2, cx)
                     }))
             })
             // Proton Mail Bridge's labels: a section of their own, under its folders.
@@ -2316,7 +2381,7 @@ impl Nimbra {
                     },
                 ))
                 .children(tag_lines.into_iter().filter_map(|line| {
-                    self.label_line(t, line, flat, false, &cursor, "tags", 2, cx)
+                    self.label_in_view(t, line, flat, false, &cursor, "tags", 2, cx)
                 }))
             })
             // The shared mailboxes: each one's row, then its folders.
@@ -2325,7 +2390,7 @@ impl Nimbra {
                     .children(shared.into_iter().enumerate().flat_map(|(at, group)| {
                         let head = self.shared_head(t, at, &group, cx);
                         let folders = self.label_lines(group.rows).into_iter().filter_map(|line| {
-                            self.label_line(t, line, false, true, &cursor, "shared", 2, cx)
+                            self.label_in_view(t, line, false, true, &cursor, "shared", 2, cx)
                         });
                         head.into_iter().chain(folders).collect::<Vec<_>>()
                     }))
@@ -3107,6 +3172,15 @@ fn lifted_row(
     crate::glide::lifted(row.into_any_element(), size, NAV_RADIUS, lift, &t)
 }
 
+/// The list a label drawn in `section` moves in (`glide::slot`): Proton Mail Bridge's labels
+/// move among themselves, the rest among theirs. A shared mailbox's folders keep its order.
+fn label_list(section: &'static str) -> &'static str {
+    match section {
+        "tags" | "shared" => section,
+        _ => "labels",
+    }
+}
+
 /// A sidebar row that can be dragged onto another of its section to take its place (a
 /// click still opens it: a drag starts only once the pointer moves). With `slides`, the
 /// section's rows make room for it as it is dragged past them (`glide::slot`). A shared
@@ -3490,6 +3564,41 @@ fn every_label_unread(
         })
         .sum()
 }
+
+/// An inbox category's icon (`View::Primary` and the rest of `SPLIT_TABS`).
+pub(super) fn category_icon(view: View) -> &'static str {
+    match view.base() {
+        View::Primary => "users",
+        View::Updates => "bell",
+        View::Promotions => "mails",
+        View::Priority => "zap",
+        _ => "circle-ellipsis",
+    }
+}
+
+/// The unread of an inbox category: its labels' together (Notifications is Gmail's
+/// Updates, Forums and Social; Important, People and Updates). `None` when none of them
+/// is counted, or for another mailbox.
+pub(super) fn category_unread(view: View, counts: &HashMap<String, (u32, u32)>) -> Option<u32> {
+    let labels: &[&str] = match view.base() {
+        View::Primary => &["CATEGORY_PERSONAL"],
+        View::Updates => &["CATEGORY_UPDATES", "CATEGORY_FORUMS", "CATEGORY_SOCIAL"],
+        View::Promotions => &["CATEGORY_PROMOTIONS"],
+        View::Priority => &["CATEGORY_PERSONAL", "CATEGORY_UPDATES"],
+        View::Other => &["CATEGORY_FORUMS", "CATEGORY_PROMOTIONS", "CATEGORY_SOCIAL"],
+        _ => return None,
+    };
+    let found: Vec<u32> = labels
+        .iter()
+        .filter_map(|id| counts.get(*id))
+        .map(|(unread, _)| *unread)
+        .collect();
+    (!found.is_empty()).then(|| found.iter().sum())
+}
+
+#[cfg(test)]
+#[path = "sidebar_tests.rs"]
+mod window_tests;
 
 #[cfg(test)]
 mod tests {

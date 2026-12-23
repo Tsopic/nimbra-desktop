@@ -103,6 +103,40 @@ compose-smime-missing =
         [one] No se puede cifrar para { $addresses }: aún no hay un certificado para esta dirección. Un mensaje firmado desde ella trae uno.
        *[other] No se puede cifrar para { $addresses }: aún no hay certificados para estas direcciones. Un mensaje firmado desde cada una trae uno.
     }
+compose-openpgp-sign = Firmar con tu clave OpenPGP
+compose-openpgp-signed = Firmado con tu clave OpenPGP
+compose-openpgp-attach-key = Adjuntar mi clave pública
+compose-openpgp-key-attached = Tu clave pública va adjunta
+compose-openpgp-key-not-attached = No se pudo adjuntar tu clave pública.
+compose-openpgp-no-key = Este mensaje pide ir firmado o cifrado, pero esta cuenta no tiene clave OpenPGP en este { -device }. Desactiva ambas opciones o añade una clave en Ajustes.
+compose-openpgp-missing =
+    { $count ->
+        [one] No se puede cifrar para { $addresses }: aún no hay una clave OpenPGP para esta dirección.
+       *[other] No se puede cifrar para { $addresses }: aún no hay claves OpenPGP para estas direcciones.
+    }
+compose-openpgp-find =
+    { $count ->
+        [one] Buscar clave
+       *[other] Buscar claves
+    }
+compose-openpgp-finding =
+    { $count ->
+        [one] Buscando la clave…
+       *[other] Buscando las claves…
+    }
+compose-openpgp-none-on-domain =
+    { $count ->
+        [one] Su propio dominio no publica ninguna clave. Puedes buscar en keys.openpgp.org, que entonces sabrá de quién buscaste la clave.
+       *[other] Sus propios dominios no publican claves. Puedes buscar en keys.openpgp.org, que entonces sabrá de quiénes buscaste las claves.
+    }
+compose-openpgp-none-on-server =
+    { $count ->
+        [one] keys.openpgp.org tampoco tiene una clave para esta dirección. Pídele que te envíe su clave, o desactiva Cifrar.
+       *[other] keys.openpgp.org tampoco tiene claves para estas direcciones. Pídeles que te envíen sus claves, o desactiva Cifrar.
+    }
+compose-openpgp-search-server = Buscar en keys.openpgp.org
+compose-openpgp-search-failed = La búsqueda no funcionó: { $error }
+compose-openpgp-found = Se encontraron las claves. Ya puedes enviarlo cifrado.
 compose-format-undo = Deshacer
 compose-format-redo = Rehacer
 compose-format-font = Fuente

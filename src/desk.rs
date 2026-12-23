@@ -229,6 +229,26 @@ impl Nimbra {
             .map(|d| d.key)
     }
 
+    /// The account shown is about to be `next`. Every message being written stays with the
+    /// account it is from, in whichever window it is, and so does what is still finishing
+    /// in the background or was closed: one that names no account is from the one shown.
+    pub(super) fn keep_composers_accounts(&mut self, next: &str) {
+        let shown = self.account_id.clone();
+        let open = self
+            .compose
+            .iter_mut()
+            .chain(self.desks.iter_mut().filter_map(|d| d.compose.as_mut()));
+        let aside = self
+            .parked
+            .iter_mut()
+            .map(|(_, composer)| composer)
+            .chain(self.closed_drafts.iter_mut().map(|(_, composer)| composer));
+        for composer in open.chain(aside) {
+            let from = composer.account.take().unwrap_or_else(|| shown.clone());
+            composer.account = (from != next).then_some(from);
+        }
+    }
+
     /// The composer with this serial in another window's desk.
     pub(super) fn desk_composer_mut(&mut self, serial: u64) -> Option<&mut Composer> {
         self.desks

@@ -139,6 +139,7 @@ reading-aside-in-trash-or-spam =
 reading-aside-show = Zeigen
 reading-message-deleted = Gelöscht
 reading-message-in-spam = Im Spam
+reading-message-draft = Entwurf
 reading-aside-hide = Ausblenden
 # The line standing for the folded middle of a long conversation.
 reading-hidden-messages =
@@ -235,6 +236,18 @@ reading-smime-mismatch-detail = Die Signatur ist gültig, aber ihr Zertifikat gi
 reading-smime-invalid-detail = Die Nachricht wurde nach dem Signieren verändert, oder die Signatur ist beschädigt.
 reading-smime-encrypted-detail = Diese Nachricht wurde für dich verschlüsselt und auf diesem { -device } entschlüsselt.
 reading-smime-locked-detail = Diese Nachricht ist für ein Zertifikat verschlüsselt, das nicht auf diesem { -device } ist. Importiere es in den Einstellungen, um sie zu lesen.
+reading-openpgp-unverified = Signiert, Schlüssel nicht verifiziert
+reading-openpgp-trusted-detail = Die Signatur ist gültig und du hast diesen OpenPGP-Schlüssel verifiziert. Die Nachricht wurde seit dem Signieren nicht verändert.
+reading-openpgp-unverified-detail = Die Signatur ist gültig. Um sicherzugehen, dass der Schlüssel dem Absender gehört, vergleiche den Fingerabdruck mit ihm und markiere den Schlüssel dann in den Einstellungen als verifiziert.
+reading-openpgp-mismatch-detail = Die Signatur ist gültig, aber ihr OpenPGP-Schlüssel gilt für eine andere Adresse als die des Absenders.
+reading-openpgp-locked-detail = Diese Nachricht ist mit OpenPGP verschlüsselt. Füge deinen OpenPGP-Schlüssel in den Einstellungen hinzu, um sie zu lesen.
+reading-openpgp-changed = Der OpenPGP-Schlüssel für { $address } hat sich geändert. Bevor du ihm vertraust, kläre mit der Person, ob der neue Fingerabdruck wirklich ihrer ist.
+reading-openpgp-changed-before = Vorher: { $fingerprint }
+reading-openpgp-changed-now = Jetzt: { $fingerprint }
+reading-openpgp-attached-key = An diese Nachricht ist ein OpenPGP-Schlüssel angehängt. Füge ihn hinzu, um seinem Besitzer verschlüsselt zu schreiben.
+reading-openpgp-add-key = Schlüssel hinzufügen
+reading-openpgp-key-added = Der OpenPGP-Schlüssel für { $address } wurde hinzugefügt.
+reading-openpgp-key-not-added = Dieser Schlüssel konnte nicht hinzugefügt werden.
 
 reading-view-eml = Quelltext anzeigen
 reading-source-title = Quelltext der Nachricht
@@ -254,7 +267,14 @@ reading-source-saved = { $name } gespeichert
 ## For screen readers (VoiceOver, Narrator, Orca)
 
 reading-message-a11y = Nachricht von { $sender }, { $when }
+reading-message-draft-a11y = Entwurf von { $sender }, { $when }
 reading-attachments-a11y = Anhänge
+reading-more-files = +{ $n } weitere
+reading-more-files-a11y =
+    { $n ->
+        [one] { $n } weiteren Anhang zeigen
+       *[other] { $n } weitere Anhänge zeigen
+    }
 reading-labels-a11y = Labels
 
 reading-also-in = Auch in { $accounts }

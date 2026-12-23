@@ -25,14 +25,14 @@ use crate::app::keyboard_menus::{
 };
 use crate::app::{
     AddLabel, AiCompose, AiSummarize, AiTranslateMessage, AiTranslateTo, AttachFiles, Back,
-    Compose, Confirm, FindFromSender, FindSameSubject, FindWithSender, First, FocusSearch,
-    FocusSidebar, Forward, ForwardMessage, GoAllMail, GoDrafts, GoInbox, GoScheduled, GoSent,
-    GoSnoozed, GoStarred, HideApp, HideWindow, Last, MarkDone, MarkUnread, Minimize, MoveTo, Next,
-    NextSpace, OpenInWindow, OpenSettings, OpenSnooze, PageDown, PageUp, PickDown, PickThread,
-    PickUp, Prev, PrevSpace, Print, PrintMessage, Reload, Reply, ReplyAll, ReportSpam, SaveDraft,
-    SelectAllThreads, SendLaterMenu, SendMail, SendScheduledNow, ToggleFullCompose, ToggleList,
-    ToggleOriginal, TogglePalette, ToggleReaderImages, ToggleShortcuts, ToggleSidebar, ToggleStar,
-    ToggleTheme, Trash, Undo,
+    Compose, Confirm, CopySenderAddress, FindFromSender, FindSameSubject, FindWithSender, First,
+    FocusSearch, FocusSidebar, Forward, ForwardMessage, GoAllMail, GoDrafts, GoInbox, GoScheduled,
+    GoSent, GoSnoozed, GoStarred, HideApp, HideWindow, Last, MarkDone, MarkUnread, Minimize,
+    MoveTo, Next, NextSpace, OpenInWindow, OpenSettings, OpenSnooze, PageDown, PageUp, PickDown,
+    PickThread, PickUp, Prev, PrevSpace, Print, PrintMessage, Reload, Reply, ReplyAll, ReportSpam,
+    SaveDraft, SelectAllThreads, SendLaterMenu, SendMail, SendScheduledNow, ToggleFullCompose,
+    ToggleList, ToggleOriginal, TogglePalette, ToggleReaderImages, ToggleShortcuts, ToggleSidebar,
+    ToggleStar, ToggleTheme, Trash, Undo,
 };
 
 /// The operating system key bindings are read and written for: GPUI spells the platform
@@ -231,6 +231,13 @@ pub static TABLE: &[Shortcut] = {
         s("find-from", Reading, &[], M, boxed::<FindFromSender>),
         s("find-with", Reading, &[], M, boxed::<FindWithSender>),
         s("find-subject", Reading, &[], M, boxed::<FindSameSubject>),
+        s(
+            "copy-sender",
+            Reading,
+            &["cmd-shift-c", "ctrl-shift-c"],
+            M,
+            boxed::<CopySenderAddress>,
+        ),
         s(
             "reader-images",
             Reading,
@@ -1469,6 +1476,9 @@ mod tests {
         ("alt-left", M, "SidebarUnnest"),
         ("cmd-shift-backspace", Some("Composer"), "DiscardDraft"),
         ("ctrl-shift-backspace", Some("Composer"), "DiscardDraft"),
+        // And copying the sender's address.
+        ("cmd-shift-c", M, "CopySenderAddress"),
+        ("ctrl-shift-c", M, "CopySenderAddress"),
     ];
 
     #[test]

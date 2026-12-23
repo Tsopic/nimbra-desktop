@@ -24,6 +24,7 @@ settings-cancel = Peruuta
 # (a sample person's name), an added address's name, and the search fields.
 settings-signature-name-placeholder = Nimetön
 settings-address-name-placeholder = Matti Meikäläinen
+settings-always-bcc-placeholder = arkisto@example.com
 settings-alias-name-placeholder = Nimi
 settings-search = Hae asetuksia
 settings-shortcuts-search = Hae pikanäppäimiä
@@ -261,6 +262,9 @@ settings-scrollbars = Näytä vierityspalkit
 settings-scrollbars-detail = Palkki jokaisen vieritettävän listan ja viestin vieressä: näet, missä olet, ja voit vetää sitä.
 settings-app-icon = Sovelluksen kuvake
 settings-inbox-type = Saapuneiden tyyppi
+settings-inbox-categories-off = Pois
+settings-inbox-categories-categories = Luokat
+settings-inbox-categories-important-other = Tärkeät ja muut
 settings-inbox-default = Oletus
 settings-inbox-starred-first = Tähdelliset ensin
 settings-reading-pane = Lukuruutu
@@ -361,6 +365,9 @@ settings-mark-read-after =
 settings-mark-read-manually = Käsin
 settings-space-next-unread = Välilyönti avaa seuraavan lukemattoman
 settings-space-next-unread-detail = Viestin lopussa välilyönti siirtyy seuraavaan lukemattomaan keskusteluun.
+settings-attachments = Näytä liitteet
+settings-attachments-below = Viestin alla
+settings-attachments-above = Viestin yllä
 settings-original = Näytä alkuperäinen muotoilu
 settings-original-detail = Vaihda yksittäisen viestin näkymää painamalla ⇧V.
 settings-images = Lataa etäkuvat
@@ -395,6 +402,8 @@ settings-addresses-account-jmap = Osoitteet, joista tämä tili voi lähettää,
 settings-addresses-account-other = Muut osoitteet, joista tämä tili lähettää. Vastaus lähtee siitä osoitteesta, johon viesti lähetettiin.
 settings-addresses-name = Nimesi
 settings-addresses-name-detail = Tämän osoitteen viestit lähtevät tällä nimellä, kuten ”Matti Meikäläinen <matti@meikalainen.fi>”. Jätä tyhjäksi, jos haluat lähettää pelkällä osoitteella.
+settings-always-bcc = Aina piilokopio
+settings-always-bcc-detail = Jokainen tämän tilin lähettämä viesti, myös vastaukset ja edelleenlähetykset, menee näihin osoitteisiin piilokopiona. Erota ne pilkuilla. Poista osoite viestistä sen Piilokopio-kentästä.
 # { $address } is where replies go.
 settings-addresses-reply-to = Vastaukset osoitteeseen { $address }
 # A pill beside an address that Gmail lists.
@@ -452,6 +461,8 @@ settings-signature-mode-a11y = Allekirjoituksen muoto
 settings-signature-text-hint = Muotoillaan kuten viesti: { -mod }B, { -mod }I, { -mod }U ja { -mod }K linkeille.
 settings-signature-html-hint = Skriptit, lomakkeet ja vaaralliset linkit poistetaan tallennettaessa.
 settings-signature-preview-hint = Kuvat säilytetään tässä { -device }.
+settings-signature-image-private = Kuvaa ei voitu ladata: sen osoite on yksityisessä verkossa. Lisää se tiedostosta valitsemalla Lisää kuva…
+settings-signature-image-failed = Kuvaa ei voitu ladata. Tarkista sen osoite tai yritä uudelleen valitsemalla Päivitä kuvat.
 settings-signature-refresh-images = Päivitä kuvat
 settings-signature-ai-tip = Tee se kirjoitusavulla
 settings-signature-ai-placeholder = Kuvaile allekirjoituksesi: nimi, titteli, puhelin, linkit…
@@ -713,6 +724,13 @@ settings-account-color = Väri
 settings-account-color-detail = Värittää sivupalkin valinnan, kun tämä tili on näkyvissä.
 settings-account-avatar-color = Avatarin väri
 settings-account-avatar-color-detail = Nimikirjaintesi taustalla aina, kun kuvaa ei ole, myös omissa viesteissäsi.
+settings-inbox-categories = Saapuneiden luokat
+settings-inbox-categories-detail = Luokat (Ihmiset, Ilmoitukset, Uutiskirjeet) tai Tärkeät ja Muut.
+settings-gmail-sorting = Lajittele myös Gmailissa
+settings-gmail-sorting-detail = Siirtää automaattiset viestit pois Ensisijainen-luokasta myös itse Gmailissa ja antaa valita, minne lähettäjän viestit menevät.
+settings-important-only = Ilmoita vain tärkeästä postista
+settings-important-only-categories = Vain Ihmiset ja Ilmoitukset.
+settings-important-only-important = Vain Tärkeät.
 settings-mailbox-behaviors = Postilaatikon toiminnot
 settings-mailbox-behavior = Postilaatikon toiminto
 settings-mailbox-archive = Arkisto
@@ -876,6 +894,82 @@ settings-smime-keychain = Varmennetta ei voitu tallentaa { $os ->
         [windows] Windowsin Tunnistetietojen hallinnassa
        *[linux] kirjautumisavainnipussa
     }.
+settings-openpgp = OpenPGP
+settings-openpgp-key = Avain
+settings-openpgp-key-detail = Allekirjoita viestisi ja lue sinulle salattuja viestejä. Luo avain tai tuo omasi .asc-, .gpg- tai .key-tiedostona.
+settings-openpgp-create = Luo avain
+settings-openpgp-creating = Luodaan…
+settings-openpgp-import = Tuo…
+settings-openpgp-import-prompt = Tuo
+settings-openpgp-import-button = Tuo
+settings-openpgp-cancel = Peruuta
+settings-openpgp-passphrase = Tiedoston { $file } salalause
+settings-openpgp-passphrase-detail = Tämä avain on suojattu salalauseella. Nimbra kysyy sen kerran ja säilyttää avaimen { $os ->
+        [macos] Avainnipussa
+        [windows] Windowsin Tunnistetietojen hallinnassa
+       *[linux] kirjautumisavainnipussa
+    }, ei koskaan tiedostoa tai sen salalausetta.
+settings-openpgp-passphrase-placeholder = Salalause
+settings-openpgp-fingerprint = Sormenjälki { $fingerprint }
+settings-openpgp-details = { $algorithm }, luotu { $created }
+settings-openpgp-details-expires = { $algorithm }, luotu { $created }, vanhenee { $expires }
+settings-openpgp-public = Julkinen avain
+settings-openpgp-public-detail = Jaa se, niin muut voivat salata sinulle viestejä ja tarkistaa allekirjoituksesi.
+settings-openpgp-export = Vie…
+settings-openpgp-backup = Varmuuskopioi salainen avain
+settings-openpgp-backup-detail = Kuka tahansa, jolla on tämä tiedosto, voi lukea sinulle salattuja viestejä ja allekirjoittaa sinun nimissäsi. Säilytä se turvallisessa paikassa.
+settings-openpgp-backup-button = Varmuuskopioi…
+settings-openpgp-backup-passphrase = Varmuuskopion salalause
+settings-openpgp-backup-passphrase-detail = Suojaa tiedoston. Tarvitset sen, kun tuot avaimen uudelleen. Jätä kenttä tyhjäksi, niin avain tallennetaan ilman salalausetta.
+settings-openpgp-backup-file = salainen
+settings-openpgp-save = Tallenna…
+settings-openpgp-saved = Tallennettiin { $name }.
+settings-openpgp-not-saved = Tiedostoa ei voitu tallentaa: { $error }
+settings-openpgp-remove = Poista
+settings-openpgp-remove-ask = Poistetaanko osoitteen { $address } OpenPGP-avain?
+settings-openpgp-remove-detail = Sille salatut viestit eivät aukea tässä { -device }, ennen kuin tuot sen uudelleen. Varmuuskopioi se ensin, jos tämä on sen ainoa kopio.
+settings-openpgp-scheme = Uudet viestit käyttävät
+settings-openpgp-scheme-detail = Tällä tilillä on S/MIME-varmenne ja OpenPGP-avain. Valitse, kummalla uudet viestit allekirjoitetaan ja salataan.
+settings-openpgp-sign = Allekirjoita uudet viestit OpenPGP:llä
+settings-openpgp-sign-detail = Vastaanottajat näkevät, että viesti on sinulta eikä sitä ole muutettu.
+settings-openpgp-encrypt = Salaa uudet viestit OpenPGP:llä
+settings-openpgp-encrypt-detail = Vain vastaanottajat, joiden OpenPGP-avain Nimbralla on, voivat lukea ne.
+settings-openpgp-unreadable = Tiedosto ei ole OpenPGP-avain.
+settings-openpgp-wrong-passphrase = Salalause ei avaa avainta.
+settings-openpgp-no-secret = Tämä on julkinen avain. Tuo salainen avain, niin voit allekirjoittaa ja lukea salattuja viestejä.
+settings-openpgp-not-for-address = Tämä avain on eri osoitteelle kuin tämän tilin.
+settings-openpgp-unusable = Tämä avain on vanhentunut, mitätöity tai muuten käyttökelvoton.
+settings-openpgp-keychain = Avainta ei voitu tallentaa { $os ->
+        [macos] Avainnipussa
+        [windows] Windowsin Tunnistetietojen hallinnassa
+       *[linux] kirjautumisavainnipussa
+    }.
+settings-openpgp-not-created = Avainta ei voitu luoda: { $error }
+settings-openpgp-people = Muiden OpenPGP-avaimet
+settings-openpgp-people-detail = Avaimet, joilla Nimbra salaa viestit muille ja tarkistaa heidän allekirjoituksensa.
+settings-openpgp-people-import-title = Tuo julkinen avain
+settings-openpgp-people-empty = Ei vielä avaimia
+settings-openpgp-people-empty-detail = Nimbra lisää avaimen, kun tuot sen, löydät sen kirjoittaessasi tai lisäät sen viestistä.
+settings-openpgp-people-added =
+    { $count ->
+        [one] Lisättiin { $count } avain.
+       *[other] Lisättiin { $count } avainta.
+    }
+settings-openpgp-origin-imported = Tuotu
+settings-openpgp-origin-autocrypt = Heidän viesteistään
+settings-openpgp-origin-wkd = Heidän verkkotunnuksestaan
+settings-openpgp-origin-keyserver = Palvelusta keys.openpgp.org
+settings-openpgp-origin-attached = Liitetty viestiin
+settings-openpgp-origin-manual = Sinun lisäämäsi
+settings-openpgp-trust-unverified = Ei vahvistettu
+settings-openpgp-trust-verified = Vahvistettu
+settings-openpgp-trust-changed = Vaihtunut
+settings-openpgp-verify = Vahvista…
+settings-openpgp-verify-ask = Vertaa tätä sormenjälkeä osoitteen { $address } kanssa
+settings-openpgp-verify-detail = Pyydä häntä lukemaan omansa sinulle, kasvokkain tai puhelussa. Merkitse se vahvistetuksi vain, jos jokainen ryhmä täsmää.
+settings-openpgp-mark-verified = Merkitse vahvistetuksi
+settings-openpgp-remove-key-ask = Poistetaanko osoitteen { $address } avain?
+settings-openpgp-remove-key-detail = Viestejä osoitteeseen { $address } ei voi salata, ennen kuin Nimbralla on taas avain sille.
 settings-attachment-reminder = Liitemuistutus
 settings-attachment-reminder-detail = Kysyy ennen lähettämistä, jos viesti mainitsee liitteen mutta siinä ei ole sitä.
 settings-compose-in-window = Avaa uudet viestit ja vastaukset uudessa ikkunassa

@@ -17,7 +17,7 @@ pub mod access;
 pub mod connect;
 mod drafts;
 pub mod local;
-mod peer;
+pub(crate) mod peer;
 pub mod place;
 pub mod relay;
 #[cfg(test)]
@@ -49,6 +49,9 @@ pub struct Linked {
     /// whether replies quote), for writing drafts as the composer would.
     pub account: AccountRef,
     pub settings: Arc<Settings>,
+    /// The drafts of this account the user has set to go out later. They go as the user
+    /// left them, with nobody asked again: assistants keep their hands off them.
+    pub scheduled: Vec<String>,
 }
 
 /// An assistant's draft it wants sent, for the user to look at in Nimbra. The answer is
@@ -133,6 +136,10 @@ pub async fn on_screen() -> Result<OnScreen, String> {
 #[cfg(test)]
 pub static TEST_ACCOUNTS: Mutex<Vec<(String, String, Arc<mail::Client>)>> = Mutex::new(Vec::new());
 
+/// Tests' drafts set to go out later, in every account.
+#[cfg(test)]
+pub static TEST_SCHEDULED: Mutex<Vec<String>> = Mutex::new(Vec::new());
+
 /// The end-to-end tests share the accounts and levels: one at a time.
 #[cfg(test)]
 pub async fn tests_serial() -> tokio::sync::MutexGuard<'static, ()> {
@@ -154,6 +161,10 @@ pub async fn accounts() -> Result<Vec<Linked>, String> {
             account: serde_json::from_value(serde_json::json!({"id": id, "email": email}))
                 .expect("an account"),
             settings: Arc::new(Settings::default()),
+            scheduled: TEST_SCHEDULED
+                .lock()
+                .unwrap_or_else(PoisonError::into_inner)
+                .clone(),
         })
         .collect())
 }
@@ -180,7 +191,7 @@ pub fn start_if_on() {
 
 /// Whether this Nimbra shows sample mail (`NIMBRA_DEMO`, `NIMBRA_SCREEN`): it has no
 /// accounts to offer and must not take the socket from the Nimbra the user runs.
-fn sample_mail() -> bool {
+pub(crate) fn sample_mail() -> bool {
     std::env::var_os("NIMBRA_DEMO").is_some()
         || std::env::var_os("NIMBRA_SCREEN").is_some_and(|screen| !screen.is_empty())
 }
@@ -409,6 +420,7 @@ async fn allowed(client: &str) -> bool {
 pub fn linked(
     settings: &Settings,
     client_for: impl Fn(&str) -> Option<Arc<mail::Client>>,
+    scheduled: impl Fn(&str) -> Vec<String>,
 ) -> Vec<Linked> {
     use nimbra_core::accounts::Kind;
     let shared = Arc::new(settings.clone());
@@ -428,6 +440,7 @@ pub fn linked(
                 client: client_for(&account.id)?,
                 account: account.clone(),
                 settings: shared.clone(),
+                scheduled: scheduled(&account.id),
             })
         })
         .collect()

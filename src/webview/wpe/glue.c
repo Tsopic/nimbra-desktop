@@ -15,9 +15,13 @@
 
 #include <wpe/webkit.h>
 #include <wpe/wpe-platform.h>
+#include <dlfcn.h>
+#include <fcntl.h>
 #include <poll.h>
+#include <stdint.h>
 #include <stdio.h>
 #include <string.h>
+#include <unistd.h>
 
 // DRM's 32-bit BGRA (drm_fourcc.h's DRM_FORMAT_ARGB8888), rows one after the other
 // (DRM_FORMAT_MOD_LINEAR): the frames' format when WebKit draws on a GPU it was told.
@@ -345,6 +349,55 @@ static void download_started(WebKitNetworkSession *s, WebKitDownload *download, 
     webkit_download_cancel(download);
 }
 
+// Whether the GPU at `render_node` can draw into a buffer of the frames' format
+// (`display_get_preferred_buffer_formats`), as WebKit will ask its GBM to make one. NVIDIA's
+// driver refuses a linear buffer to draw into: told that GPU, WebKit made no frame at all and
+// every email was blank. libgbm is WebKit's own, already loaded; where it can't be asked (an
+// old one without these calls), the GPU is taken as able, as before. One that can't make the
+// buffer is not.
+static gboolean gpu_draws_linear(const char *render_node) {
+    typedef struct gbm_device *(*CreateDevice)(int fd);
+    typedef void (*DestroyDevice)(struct gbm_device *);
+    typedef struct gbm_bo *(*CreateWithModifiers2)(struct gbm_device *, uint32_t width, uint32_t height,
+                                                    uint32_t format, const uint64_t *modifiers,
+                                                    unsigned count, uint32_t flags);
+    typedef void (*DestroyBo)(struct gbm_bo *);
+    // gbm.h's GBM_BO_USE_RENDERING.
+    const uint32_t rendering = 1u << 2;
+    void *gbm = dlopen("libgbm.so.1", RTLD_NOW | RTLD_LOCAL);
+    if (!gbm)
+        return TRUE;
+    CreateDevice create_device = (CreateDevice)dlsym(gbm, "gbm_create_device");
+    DestroyDevice destroy_device = (DestroyDevice)dlsym(gbm, "gbm_device_destroy");
+    CreateWithModifiers2 create_bo = (CreateWithModifiers2)dlsym(gbm, "gbm_bo_create_with_modifiers2");
+    DestroyBo destroy_bo = (DestroyBo)dlsym(gbm, "gbm_bo_destroy");
+    gboolean able = !create_device || !destroy_device || !create_bo || !destroy_bo;
+    int fd = -1;
+    struct gbm_device *device = NULL;
+    if (able)
+        goto done;
+    // One that can't be opened, or isn't a GPU, WebKit couldn't draw on either.
+    fd = open(render_node, O_RDWR | O_CLOEXEC);
+    if (fd < 0)
+        goto done;
+    device = create_device(fd);
+    if (!device)
+        goto done;
+    const uint64_t linear = NIMBRA_MODIFIER_LINEAR;
+    struct gbm_bo *bo = create_bo(device, 1, 1, NIMBRA_FORMAT_ARGB8888, &linear, 1, rendering);
+    if (bo) {
+        destroy_bo(bo);
+        able = TRUE;
+    }
+done:
+    if (device)
+        destroy_device(device);
+    if (fd >= 0)
+        close(fd);
+    dlclose(gbm);
+    return able;
+}
+
 // Starts WebKit's side: once, on WebKit's thread, before any view. `render_node` (and
 // `primary_node`, NULL when unknown) name the GPU WebKit is to draw on; NULL leaves the
 // choice to WebKit. Returns 0 when it could not.
@@ -355,6 +408,14 @@ int nimbra_wpe_init(const NimbraWpeHost *callbacks, const char *primary_node, co
         return 0;
     host = *callbacks;
     display = g_object_new(NIMBRA_TYPE_DISPLAY, NULL);
+    // A GPU that can't draw the frames' format is not told: WebKit then draws where it
+    // would by itself and hands frames over in shared memory.
+    if (render_node && !gpu_draws_linear(render_node)) {
+        fprintf(stderr, "nimbra: %s can't draw emails' frames in a readable format; drawn on the "
+                        "system's default GPU instead\n",
+                render_node);
+        render_node = NULL;
+    }
     if (render_node)
         NIMBRA_DISPLAY(display)->drm = wpe_drm_device_new(primary_node, render_node);
     if (!wpe_display_connect(display, NULL)) {

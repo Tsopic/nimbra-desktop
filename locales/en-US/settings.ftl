@@ -24,6 +24,7 @@ settings-cancel = Cancel
 # (a sample person's name), an added address's name, and the search fields.
 settings-signature-name-placeholder = Untitled
 settings-address-name-placeholder = John Smith
+settings-always-bcc-placeholder = archive@example.com
 settings-alias-name-placeholder = Name
 settings-search = Search settings
 settings-shortcuts-search = Search shortcuts
@@ -262,6 +263,10 @@ settings-scrollbars = Show scroll bars
 settings-scrollbars-detail = A bar beside every list and email that scrolls, to see where you are and drag to move.
 settings-app-icon = App Icon
 settings-inbox-type = Inbox Type
+# An account's inbox categories (Accounts › an account): none, People / Notifications / Newsletters, or Important / Other.
+settings-inbox-categories-off = Off
+settings-inbox-categories-categories = Categories
+settings-inbox-categories-important-other = Important & Other
 settings-inbox-default = Default
 settings-inbox-starred-first = Starred first
 settings-reading-pane = Reading Pane
@@ -363,6 +368,9 @@ settings-mark-read-after =
 settings-mark-read-manually = Manually
 settings-space-next-unread = Space opens the next unread
 settings-space-next-unread-detail = At the end of a message, Space moves on to the next unread conversation.
+settings-attachments = Show attachments
+settings-attachments-below = Below message
+settings-attachments-above = Above message
 settings-original = Show original formatting
 settings-original-detail = Press ⇧V to switch one message.
 settings-images = Load remote images
@@ -401,6 +409,9 @@ settings-addresses-account-jmap = The addresses this account can send from, as i
 settings-addresses-account-other = Other addresses this account sends from. A reply goes out from the one its message was sent to.
 settings-addresses-name = Your name
 settings-addresses-name-detail = Mail from this address goes out with it, as in “John Smith <john@smith.com>”. Leave it empty to send the address alone.
+# Settings › Composing › Addresses: addresses every message of the account goes to as Bcc.
+settings-always-bcc = Always Bcc
+settings-always-bcc-detail = Every message this account sends, replies and forwards too, goes to these addresses as Bcc. Separate them with commas. Remove one from a message in its Bcc.
 # { $address } is where replies go.
 settings-addresses-reply-to = Replies go to { $address }
 # A pill beside an address that Gmail lists.
@@ -459,6 +470,10 @@ settings-signature-mode-a11y = Signature format
 settings-signature-text-hint = Formatted like a message: { -mod }B, { -mod }I, { -mod }U and { -mod }K for links.
 settings-signature-html-hint = Scripts, forms and unsafe links are taken out as it is saved.
 settings-signature-preview-hint = Images are kept on this { -device }.
+# In place of the line above, when a picture the signature links to has no copy to show.
+# Add picture… and Refresh images are the buttons beside it.
+settings-signature-image-private = A picture couldn't be loaded: its address is on a private network. Use Add picture… to add it from a file.
+settings-signature-image-failed = A picture couldn't be loaded. Check its address, or try again with Refresh images.
 settings-signature-refresh-images = Refresh images
 # Writing help in Settings › Composing: the sparkles in the signature's toolbar turn
 # its body into a chat that makes the signature (a tooltip).
@@ -728,6 +743,16 @@ settings-account-color = Color
 settings-account-color-detail = Tints what is selected in the sidebar while this account is shown.
 settings-account-avatar-color = Avatar color
 settings-account-avatar-color-detail = Behind your initials wherever there is no photo, on your mail too.
+# A picker on each account's page. Gmail's categories are its own; another account's inbox is sorted on this device.
+settings-inbox-categories = Inbox categories
+settings-inbox-categories-detail = Categories (People, Notifications, Newsletters) or Important and Other.
+# A switch on a Gmail account's page, under Inbox categories. Primary is Gmail's own category.
+settings-gmail-sorting = Sort on Gmail too
+settings-gmail-sorting-detail = Moves automated mail out of Primary in Gmail itself, and lets you pick where a sender's mail goes.
+# A switch on an account's page, shown while its inbox categories are on. Its detail line names the categories that still notify.
+settings-important-only = Notify only for important mail
+settings-important-only-categories = Only People and Notifications.
+settings-important-only-important = Only Important.
 settings-mailbox-behaviors = Mailbox behaviors
 settings-mailbox-behavior = Mailbox behavior
 settings-mailbox-archive = Archive
@@ -887,3 +912,71 @@ settings-smime-not-for-mail = This certificate isn’t for signing or encrypting
 settings-smime-not-for-address = This certificate is for another address than this account’s.
 settings-smime-expired = This certificate has expired.
 settings-smime-keychain = The certificate couldn’t be saved in { -secrets }.
+settings-openpgp = OpenPGP
+settings-openpgp-key = Key
+settings-openpgp-key-detail = Sign your mail and read mail encrypted for you. Create a key, or import yours as an .asc, .gpg or .key file.
+settings-openpgp-create = Create key
+settings-openpgp-creating = Creating…
+settings-openpgp-import = Import…
+settings-openpgp-import-prompt = Import
+settings-openpgp-import-button = Import
+settings-openpgp-cancel = Cancel
+settings-openpgp-passphrase = Passphrase for { $file }
+settings-openpgp-passphrase-detail = This key is protected with a passphrase. Nimbra asks for it once and keeps the key in { -secrets }, never the file or its passphrase.
+settings-openpgp-passphrase-placeholder = Passphrase
+settings-openpgp-fingerprint = Fingerprint { $fingerprint }
+settings-openpgp-details = { $algorithm }, created { $created }
+settings-openpgp-details-expires = { $algorithm }, created { $created }, expires { $expires }
+settings-openpgp-public = Public key
+settings-openpgp-public-detail = Share it so people can encrypt mail to you and check your signature.
+settings-openpgp-export = Export…
+settings-openpgp-backup = Back up secret key
+settings-openpgp-backup-detail = Anyone with this file can read mail encrypted for you and sign as you. Keep it somewhere safe.
+settings-openpgp-backup-button = Back up…
+settings-openpgp-backup-passphrase = Passphrase for the backup
+settings-openpgp-backup-passphrase-detail = Protects the file. You’ll need it to import the key again. Leave it empty to save the key without one.
+settings-openpgp-backup-file = secret
+settings-openpgp-save = Save…
+settings-openpgp-saved = Saved { $name }.
+settings-openpgp-not-saved = The file couldn’t be saved: { $error }
+settings-openpgp-remove = Remove
+settings-openpgp-remove-ask = Remove the OpenPGP key for { $address }?
+settings-openpgp-remove-detail = Mail encrypted for it won’t open on this { -device } until you import it again. Back it up first if this is its only copy.
+settings-openpgp-scheme = New mail uses
+settings-openpgp-scheme-detail = This account has an S/MIME certificate and an OpenPGP key. Pick the one new messages are signed and encrypted with.
+settings-openpgp-sign = Sign new messages with OpenPGP
+settings-openpgp-sign-detail = Recipients can see the message is from you and hasn’t changed.
+settings-openpgp-encrypt = Encrypt new messages with OpenPGP
+settings-openpgp-encrypt-detail = Only recipients whose OpenPGP key Nimbra has can read them.
+settings-openpgp-unreadable = That file isn’t an OpenPGP key.
+settings-openpgp-wrong-passphrase = That passphrase doesn’t unlock the key.
+settings-openpgp-no-secret = That’s a public key. Import the secret key to sign and read encrypted mail.
+settings-openpgp-not-for-address = This key is for another address than this account’s.
+settings-openpgp-unusable = This key has expired, was revoked, or can’t be used.
+settings-openpgp-keychain = The key couldn’t be saved in { -secrets }.
+settings-openpgp-not-created = The key couldn’t be created: { $error }
+settings-openpgp-people = People’s OpenPGP keys
+settings-openpgp-people-detail = The keys Nimbra encrypts mail to people with, and checks their signatures with.
+settings-openpgp-people-import-title = Import a public key
+settings-openpgp-people-empty = No keys yet
+settings-openpgp-people-empty-detail = Nimbra adds one when you import it, find it while writing, or add it from a message.
+settings-openpgp-people-added =
+    { $count ->
+        [one] Added { $count } key.
+       *[other] Added { $count } keys.
+    }
+settings-openpgp-origin-imported = Imported
+settings-openpgp-origin-autocrypt = From their mail
+settings-openpgp-origin-wkd = From their domain
+settings-openpgp-origin-keyserver = From keys.openpgp.org
+settings-openpgp-origin-attached = Attached to a message
+settings-openpgp-origin-manual = Added by you
+settings-openpgp-trust-unverified = Not verified
+settings-openpgp-trust-verified = Verified
+settings-openpgp-trust-changed = Changed
+settings-openpgp-verify = Verify…
+settings-openpgp-verify-ask = Compare this fingerprint with { $address }
+settings-openpgp-verify-detail = Ask them to read theirs to you, in person or on a call. Mark it verified only if every group matches.
+settings-openpgp-mark-verified = Mark verified
+settings-openpgp-remove-key-ask = Remove the key for { $address }?
+settings-openpgp-remove-key-detail = Mail to { $address } can’t be encrypted until Nimbra has a key for them again.
